@@ -1,7 +1,7 @@
 # FOUNDATION-01C Geometry Asset Publication — Implementation Report v0.1
 
-- Date: 2026-11-29
-- Status: implementation complete; awaiting independent review
+- Date: 2026-11-29 (FOUNDATION-01C-R1 inserted after independent review)
+- Status: implementation complete; R1 P1 remediation complete; awaiting independent re-review
 - Scope: FOUNDATION-01C only
 - Contract: `docs/architecture/FOUNDATION-01C-geometry-asset-publication-design-v0.1.md`
 - Design source: PR #55, merge commit `2b80132ed4129e2165d4ade21ecfedabda4a7cf6`
@@ -30,9 +30,9 @@ Draft PR created from the implementation branch into `master`; exact URL and cur
 
 ## 6. plan.md version and status
 
-- Version: 2.0
+- Version: 2.1
 - Phase 3 status: `FOUNDATION-01A COMPLETE; FOUNDATION-01B COMPLETE; FOUNDATION-01C IMPLEMENTATION COMPLETE / READY FOR INDEPENDENT REVIEW`
-- Immediate next action updated to independent review and PR CI verification.
+- R1 does not mark FOUNDATION-01C `VERIFIED` or `COMPLETE`; the ledger still requires independent re-review and final PR head CI.
 
 ## 7. Modified files and purpose
 
@@ -42,6 +42,8 @@ Draft PR created from the implementation branch into `master`; exact URL and cur
 |---|---|
 | `WorldView/src/WorldView.Domain/Geometry/GeometryPublicationRules.cs` | New authority for required-roles-only projection, typed manifest parsing, precision gate, link projection, component no-reuse and fingerprint V2. |
 | `WorldView/src/WorldView.Domain/Geometry/GeometryAssetEnvelope.cs` | Typed read of `coordinate_precision_profile_id`; malformed envelopes fail closed. |
+| `WorldView/src/WorldView.Domain/Objects/FirstSliceGeometryInsertionGate.cs` | R1: formal insertion boundary gate for POI/River/Landmass — Map registration, complete required geometry, SR precision profile, verified same-Project Asset and hash. |
+| `WorldView/src/WorldView.Domain/Objects/ObjectCreationService.cs` | R1: calls the first-slice gate before any formal insertion plan is built. |
 | `WorldView/src/WorldView.Domain/Objects/CanonicalJson.cs` | Explicit V1/V2 dispatch by persisted baseline schema version; V1 algorithm preserved. |
 | `WorldView/src/WorldView.Domain/Objects/MapInitialStateService.cs` | New revision threshold V2, V2 empty snapshot, V2 child composition. |
 | `WorldView/src/WorldView.Domain/Objects/MapInitialStateRevisions.cs` | Carries `BaselineSchemaVersion` in append plans. |
@@ -71,14 +73,16 @@ Draft PR created from the implementation branch into `master`; exact URL and cur
 | File | Purpose |
 |---|---|
 | `WorldView/tests/WorldView.Domain.Tests/Geometry/Foundation01CPublicationRulesTests.cs` | Pure Domain rules: roles, manifest reader, precision, no-reuse, projection, V1/V2. |
+| `WorldView/tests/WorldView.Domain.Tests/Objects/FirstSliceGeometryInsertionGateTests.cs` | R1 Domain matrix: three first-slice types reject missing membership/registration/empty manifest; River `reach` rejection; correct geometry accepted; non-first-slice no-membership preserved. |
 | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CRevisionAssetMigrationTests.cs` | Real SQLite schema/migration invariants and V1 preservation. |
 | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CRevisionPublicationTests.cs` | Real SQLite one-step POI/River/Landmass writes, rejections, no-reuse and failure injection. |
 | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CReadIntegrityTests.cs` | SQL tamper negative tests for fail-closed reads. |
 | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CApplicationOrchestrationTests.cs` | Real file Asset Store + real SQLite Application flow and byte-integrity failures. |
 | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CReconciliationTests.cs` | Active/old/abandoned/closed/definition-only/orphan reconciliation matrix. |
 | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CLineageIntegrationTests.cs` | V1→V2, Undo/Redo, branch selection and reopen. |
-| Existing Domain/Infrastructure tests updated | Generic non-first-slice fixtures moved from `river` to `road`; migration count and trigger assertions updated. |
-| `plan.md` | Version 2.0; 01C status changed to implementation complete / independent review. |
+| `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CInsertionBoundaryTests.cs` | R1 real SQLite direct low-level `InsertObject` negatives; proves no active object, registration, definition, revision, member, link or cursor advance and preserves Bound reservation. |
+| Existing Domain/Infrastructure tests updated | Generic non-first-slice fixtures migrated from `river` to `road`, `settlement` or `lake`; Definition Asset link fixtures use settlement roles; migration count and trigger assertions updated. |
+| `plan.md` | Version 2.1; 01C status remains implementation complete / ready for independent re-review. |
 | This report | Implementation evidence summary. |
 
 ## 8. Migration content
@@ -101,7 +105,7 @@ No existing V1 revision, member, fingerprint, operation payload, Asset row or de
 
 | Layer | Status | Evidence |
 |---|---|---|
-| Domain | ✅ | required-roles-only, typed manifest parsing, precision gate, V1/V2 dispatch, V2 composition, complete link projection, no-reuse. |
+| Domain | ✅ | required-roles-only, typed manifest parsing, precision gate, V1/V2 dispatch, V2 composition, complete link projection, no-reuse, and first-slice enforcement at the formal `InsertObject` boundary. |
 | Persistence | ✅ | additive migration, composite FKs, transaction-time revalidation, atomic revision/member/link/cursor commit, fail-closed reads. |
 | Application | ✅ | `AuthorFirstSliceGeometryUseCase` performs byte publication, hash confirmation, Core Asset registration/verification and Domain publication; no direct Core table writes. |
 
@@ -118,8 +122,8 @@ Final local results:
 
 | Configuration | Result |
 |---|---|
-| Debug | 1063/1063 passed, 0 failed |
-| Release | 1059/1059 passed, 0 failed |
+| Debug | 1083/1083 passed, 0 failed |
+| Release | 1079/1079 passed, 0 failed |
 
 Release has four fewer tests than Debug because existing configuration-gated Desktop tests do not run in Release. No tests were skipped or removed to obtain a green run.
 
@@ -160,7 +164,7 @@ Only the true orphan is returned. Repeated scans are read-only and stable.
 
 | Severity | Item | Disposition |
 |---|---|---|
-| 🟡 P2 | Low-level `ObjectCreationService.InsertObject` still permits a geometry-less first-slice Object when called directly by legacy code. The formal Application authoring entry point requires one-step geometry, and `MapInitialStateService.ValidateMembers` rejects invalid first-slice manifests. A broad Domain-level ban would break 34 existing non-authoring tests that use River as a generic fixture; it was deliberately not forced into this work package. | ✅ Formal authoring path compliant; 🟡 lower-level entry should be tightened in a separate cleanup with fixture migration. |
+| ✅ P1 resolved | R1 independent review found that low-level `ObjectCreationService.InsertObject` still permitted geometry-less POI/River/Landmass. The Domain gate now enforces registration, complete required manifest, SR precision profile, verified same-Project Asset and hash; all generic fixtures were migrated off River. | ✅ Resolved by FOUNDATION-01C-R1; see §17. |
 | 🟡 P2 | No production precision profile exists by design. Formal publication fails closed until DESIGN-EXTENT / PRA-03 adopts one; tests use test-local DB fixtures only. | ✅ Expected design behavior. |
 | 🟡 P2 | Application use case is not yet wired to a UI command; this package does not implement UI authoring. | ✅ In scope boundary; UI integration follows separately. |
 | 🟡 P2 | Core Asset orphan identification is implemented, but no byte-deletion/collector command was added in this work package. | ✅ Safe boundary: referenced bytes are never collected. |
@@ -168,3 +172,24 @@ Only the true orphan is returned. Repeated scans are read-only and stable.
 ## 16. READY FOR INDEPENDENT REVIEW
 
 Yes, conditional on the final PR head passing Windows/macOS Debug/Release CI. All FOUNDATION-01C contract paths are implemented and locally verified; the residual risks above are disclosed rather than hidden.
+
+## 17. FOUNDATION-01C-R1 remediation
+
+Independent review of PR #56 raised a P1: the formal Application authoring use case required one-step geometry, but legacy code could call `ObjectCreationService.InsertObject` directly and create an active POI/River/Landmass without an Initial State geometry membership.
+
+R1 changes:
+
+- added `FirstSliceGeometryInsertionGate` as a Core Domain rule invoked by `ObjectCreationService.InsertObject`;
+- required Map registration, Initial Membership, complete required-role manifest, bound Map Spatial Reference with a precision profile, verified same-Project Core Asset and exact manifest/Asset hash;
+- kept the SQLite adapter's independent in-transaction re-read and validation, so the Domain pre-check is never trusted as authoritative;
+- migrated generic non-first-slice fixtures from `river` to `road`, `settlement` or `lake` instead of weakening assertions or adding test-only bypasses;
+- added 14 Domain matrix tests and 6 real SQLite insertion-boundary tests.
+
+Verification after R1:
+
+- Domain insertion matrix: 14/14 passed;
+- real SQLite insertion boundary: 6/6 passed;
+- full Debug: 1083/1083 passed; full Release: 1079/1079 passed;
+- final PR head Windows/macOS Debug/Release CI is checked after the R1 commit.
+
+The corrected formal insertion path commits revision, member, link and cursor in the existing single SQLite transaction. The residual risks in §15 no longer include the geometry-less first-slice insertion defect.

@@ -84,10 +84,9 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
         return (project, map);
     }
 
-    private const string RiverDefinition = """{"canonical_name":"Demo","river_class":"other"}""";
     private const string RoadDefinition = """{"road_class":"local"}""";
 
-    private static ObjectDefinitionRecord Definition(Guid projectId, Guid identityId, string payload = RiverDefinition) => new()
+    private static ObjectDefinitionRecord Definition(Guid projectId, Guid identityId, string payload = RoadDefinition) => new()
     {
         ProjectId = projectId,
         ObjectIdentityId = identityId,
@@ -103,8 +102,8 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
         Guid? ownerMapId = null,
         Guid? registerToMapId = null,
         bool withMembership = false,
-        string typeKey = "river",
-        string definitionPayload = RiverDefinition)
+        string typeKey = "road",
+        string definitionPayload = RoadDefinition)
     {
         var core = Core();
         var allocation = ObjectIdReservationService.ReserveByTypeKey(core, projectId, typeKey, null, Now);
@@ -152,10 +151,10 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
     public void DuplicateTypeKey_InsertRaw_RejectedByUnique()
     {
         var (project, _) = SeedProjectAndMap();
-        var type = Core().FindObjectTypeByTypeKey(project.ProjectId, "river")!;
+        var type = Core().FindObjectTypeByTypeKey(project.ProjectId, "road")!;
         Assert.ThrowsAny<Exception>(() => ExecuteRaw(
             $"INSERT INTO core_object_type (object_type_id, project_id, type_key, display_name, allocatable, allocation_format_json, allocation_format_version, created_at_utc_ms, updated_at_utc_ms) "
-            + $"VALUES ('{Guid.NewGuid():D}', '{project.ProjectId:D}', 'river', 'dup', 1, '{{}}', 1, 1, 1);"));
+            + $"VALUES ('{Guid.NewGuid():D}', '{project.ProjectId:D}', 'road', 'dup', 1, '{{}}', 1, 1, 1);"));
         _ = type;
     }
 
@@ -166,14 +165,14 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
     {
         var (project, _) = SeedProjectAndMap();
         var core = Core();
-        var a1 = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now);
-        var a2 = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now);
+        var a1 = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now);
+        var a2 = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now);
         Assert.Equal("1", a1.Reservation.AllocatedIdValue);
         Assert.Equal("2", a2.Reservation.AllocatedIdValue);
 
         // 放弃第二个：allocator 不回退（下一个仍是 3）。
         ObjectIdReservationService.Abandon(core, project.ProjectId, a2.Reservation.ReservationId, "cancelled", Now);
-        var a3 = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now);
+        var a3 = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now);
         Assert.Equal("3", a3.Reservation.AllocatedIdValue);
     }
 
@@ -182,8 +181,8 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
     {
         var (project, _) = SeedProjectAndMap();
         var core = Core();
-        var first = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", "logical-req-1", Now);
-        var retry = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", "logical-req-1", Now + 99);
+        var first = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", "logical-req-1", Now);
+        var retry = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", "logical-req-1", Now + 99);
         Assert.True(retry.RecoveredByRequestKey);
         Assert.Equal(first.Reservation.ReservationId, retry.Reservation.ReservationId);
         Assert.Equal("1", retry.Reservation.AllocatedIdValue);
@@ -196,7 +195,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
     {
         var (project, _) = SeedProjectAndMap();
         var core = Core();
-        ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", "req-x", Now);
+        ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", "req-x", Now);
         Assert.Throws<CoreDomainConflictException>(
             () => ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "lake", "req-x", Now));
     }
@@ -210,7 +209,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
         await Task.WhenAll(Enumerable.Range(0, parallel).Select(i => Task.Run(() =>
         {
             var core = Core();
-            results[i] = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now + i);
+            results[i] = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now + i);
         }))).ConfigureAwait(false);
 
         var sequences = results.Select(r => r.Reservation.AllocatedSequence).OrderBy(s => s).ToArray();
@@ -229,7 +228,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
         var core = Core();
 
         // Reserved→Inserted 直接插入被服务拒绝（仅 Bound 可 Insert）——经构造：未 Bind 就 Insert。
-        var a = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now);
+        var a = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now);
 
         // 1) Reserved→Abandoned→（终态不可重开）
         var abandoned = ObjectIdReservationService.Abandon(core, project.ProjectId, a.Reservation.ReservationId, null, Now);
@@ -239,14 +238,14 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
             () => ObjectIdReservationService.Abandon(core, project.ProjectId, abandoned.ReservationId, null, Now));
 
         // 2) Reserved→Bound→Abandoned→（终态不可重开）
-        var b = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now);
+        var b = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now);
         var bound = ObjectIdReservationService.Bind(core, project.ProjectId, b.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         var abandonedBound = ObjectIdReservationService.Abandon(core, project.ProjectId, bound.ReservationId, null, Now);
         Assert.Throws<CoreDomainConflictException>(
             () => ObjectIdReservationService.Bind(core, project.ProjectId, abandonedBound.ReservationId, ObjectSharingScope.ProjectShared, null, Now));
 
         // 3) Bound→Inserted 之后不可 Abandoned/Bind。
-        var c = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now);
+        var c = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now);
         var bound2 = ObjectIdReservationService.Bind(core, project.ProjectId, c.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         ObjectCreationService.InsertObject(core, project.ProjectId, bound2.ReservationId, Definition(project.ProjectId, bound2.ObjectIdentityId!.Value), null, null, Now);
         Assert.Throws<CoreDomainConflictException>(
@@ -261,7 +260,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
         // 事务内重读校验：并发窗口下状态已被改（此处直接用 Abandoned reservation）→ 拒绝。
         var (project, _) = SeedProjectAndMap();
         var core = Core();
-        var a = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now);
+        var a = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now);
         ObjectIdReservationService.Abandon(core, project.ProjectId, a.Reservation.ReservationId, null, Now);
         Assert.Throws<CoreDomainConflictException>(
             () => ObjectIdReservationService.Bind(core, project.ProjectId, a.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now));
@@ -274,7 +273,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
     {
         var (project, map) = SeedProjectAndMap();
         var core = Core();
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now);
         var bound = ObjectIdReservationService.Bind(
             core, project.ProjectId, allocation.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         var identityId = bound.ObjectIdentityId!.Value;
@@ -325,7 +324,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
     {
         var (project, _) = SeedProjectAndMap();
         var core = Core();
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now);
 
         // 注入：core_object 插入即 ABORT（Bind 路径中途失败）。
         ExecuteRaw("""
@@ -422,20 +421,20 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
     {
         var (project, map) = SeedProjectAndMap();
         var core = Core();
-        var type = core.FindObjectTypeByTypeKey(project.ProjectId, "river")!;
+        var type = core.FindObjectTypeByTypeKey(project.ProjectId, "road")!;
 
         // R-scope：project_shared 带 owner。
         Assert.ThrowsAny<Exception>(() => ExecuteRaw(
             $"INSERT INTO core_object (object_identity_id, project_id, object_type_id, object_type_schema_version, object_type_semantics_id, sharing_scope, owner_map_id, lifecycle_status, created_at_utc_ms, updated_at_utc_ms) "
-            + $"VALUES ('{Guid.NewGuid():D}', '{project.ProjectId:D}', '{type.ObjectTypeId:D}', 2, 'world-view.object-type.river.v1', 'project_shared', '{map.Map.MapId:D}', 'draft', {Now}, {Now});"));
+            + $"VALUES ('{Guid.NewGuid():D}', '{project.ProjectId:D}', '{type.ObjectTypeId:D}', 2, 'world-view.object-type.road.v1', 'project_shared', '{map.Map.MapId:D}', 'draft', {Now}, {Now});"));
         // R-scope：map_local 无 owner。
         Assert.ThrowsAny<Exception>(() => ExecuteRaw(
             $"INSERT INTO core_object (object_identity_id, project_id, object_type_id, object_type_schema_version, object_type_semantics_id, sharing_scope, owner_map_id, lifecycle_status, created_at_utc_ms, updated_at_utc_ms) "
-            + $"VALUES ('{Guid.NewGuid():D}', '{project.ProjectId:D}', '{type.ObjectTypeId:D}', 2, 'world-view.object-type.river.v1', 'map_local', NULL, 'draft', {Now}, {Now});"));
+            + $"VALUES ('{Guid.NewGuid():D}', '{project.ProjectId:D}', '{type.ObjectTypeId:D}', 2, 'world-view.object-type.road.v1', 'map_local', NULL, 'draft', {Now}, {Now});"));
         // 未知 lifecycle。
         Assert.ThrowsAny<Exception>(() => ExecuteRaw(
             $"INSERT INTO core_object (object_identity_id, project_id, object_type_id, object_type_schema_version, object_type_semantics_id, sharing_scope, owner_map_id, lifecycle_status, created_at_utc_ms, updated_at_utc_ms) "
-            + $"VALUES ('{Guid.NewGuid():D}', '{project.ProjectId:D}', '{type.ObjectTypeId:D}', 2, 'world-view.object-type.river.v1', 'project_shared', NULL, 'zombie', {Now}, {Now});"));
+            + $"VALUES ('{Guid.NewGuid():D}', '{project.ProjectId:D}', '{type.ObjectTypeId:D}', 2, 'world-view.object-type.road.v1', 'project_shared', NULL, 'zombie', {Now}, {Now});"));
         // Reservation CHECK：Reserved 带 identity。
         Assert.ThrowsAny<Exception>(() => ExecuteRaw(
             $"INSERT INTO core_object_id_reservation (reservation_id, project_id, object_type_id, object_identity_id, allocated_sequence, allocated_id_value, reservation_state, created_at_utc_ms, updated_at_utc_ms) "
@@ -455,10 +454,10 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
     {
         var (project, _) = SeedProjectAndMap();
         var core = Core();
-        var type = core.FindObjectTypeByTypeKey(project.ProjectId, "river")!;
+        var type = core.FindObjectTypeByTypeKey(project.ProjectId, "road")!;
         var baseSql = $"INSERT INTO core_object_id_reservation (reservation_id, project_id, object_type_id, allocated_sequence, allocated_id_value, reservation_state, request_key, created_at_utc_ms, updated_at_utc_ms) VALUES";
 
-        ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", "k1", Now);
+        ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", "k1", Now);
 
         // 重复 sequence。
         Assert.ThrowsAny<Exception>(() => ExecuteRaw(
@@ -634,7 +633,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
 
         // Initial State 成员缺少注册行（P3⇒P2）→ InsertObject 整体回滚：
         // definition/reservation/identity/revision/成员/cursor 均无变化。
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now);
         var bound = ObjectIdReservationService.Bind(
             core, project.ProjectId, allocation.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         Assert.Throws<CoreDomainConflictException>(
@@ -762,7 +761,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
     {
         var (project, map) = SeedProjectAndMap();
         var core = Core();
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now);
         var bound = ObjectIdReservationService.Bind(
             core, project.ProjectId, allocation.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         var state = core.FindMapInitialStateRevisionState(project.ProjectId, map.Map.MapId)!;
@@ -782,7 +781,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
     {
         var (project, map) = SeedProjectAndMap();
         var core = Core();
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now);
         var bound = ObjectIdReservationService.Bind(
             core, project.ProjectId, allocation.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         var identityId = bound.ObjectIdentityId!.Value;
@@ -808,7 +807,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
         var current = core.ReadObjectDefinition(project.ProjectId, identityId)!;
 
         ObjectDefinitionService.EditDefinition(
-            core, project.ProjectId, identityId, current.DefinitionHash, """{"canonical_name":"V2","river_class":"other"}""",
+            core, project.ProjectId, identityId, current.DefinitionHash, """{"road_class":"major"}""",
             BuiltinObjectTypes.DescriptorSchemaVersion, Now + 1);
         var edited = core.ReadObjectDefinition(project.ProjectId, identityId)!;
         Assert.Equal(CanonicalJson.Sha256Hex(edited.DefinitionPayloadJson), edited.DefinitionHash);
@@ -816,7 +815,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
         // stale CAS 拒绝。
         Assert.Throws<CoreDomainConflictException>(
             () => ObjectDefinitionService.EditDefinition(
-                core, project.ProjectId, identityId, current.DefinitionHash, """{"canonical_name":"V3","river_class":"other"}""",
+                core, project.ProjectId, identityId, current.DefinitionHash, """{"road_class":"local"}""",
                 BuiltinObjectTypes.DescriptorSchemaVersion, Now + 2));
 
         // PK 保证单行。
@@ -860,12 +859,12 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
             var projectB = ProjectRules.CreateProject("B", Now);
             coreB.InsertProject(ProjectCreationPlan.Create(projectB));
 
-            var allocation = ObjectIdReservationService.ReserveByTypeKey(coreA, projectA.ProjectId, "river", null, Now);
+            var allocation = ObjectIdReservationService.ReserveByTypeKey(coreA, projectA.ProjectId, "road", null, Now);
             Assert.Null(coreB.FindReservation(projectB.ProjectId, allocation.Reservation.ReservationId));
             Assert.Null(coreB.FindObject(projectB.ProjectId, Guid.NewGuid()));
-            Assert.NotNull(coreB.FindObjectTypeByTypeKey(projectB.ProjectId, "river"));
+            Assert.NotNull(coreB.FindObjectTypeByTypeKey(projectB.ProjectId, "road"));
             // 同类型同序号在不同 Project 独立分配（V1 不要求跨 Project 唯一）。
-            var allocationB = ObjectIdReservationService.ReserveByTypeKey(coreB, projectB.ProjectId, "river", null, Now);
+            var allocationB = ObjectIdReservationService.ReserveByTypeKey(coreB, projectB.ProjectId, "road", null, Now);
             Assert.Equal("1", allocation.Reservation.AllocatedIdValue);
             Assert.Equal("1", allocationB.Reservation.AllocatedIdValue);
             _ = pathB;
@@ -889,7 +888,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
                 var core = Core();
                 for (var i = 0; i < 10; i++)
                 {
-                    ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "river", null, Now + i);
+                    ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, "road", null, Now + i);
                 }
             }
             catch (Exception ex)
@@ -928,7 +927,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
                 var core = Core();
                 for (var i = 0; i < 60; i++)
                 {
-                    _ = core.FindObjectTypeByTypeKey(project.ProjectId, "river");
+                    _ = core.FindObjectTypeByTypeKey(project.ProjectId, "road");
                 }
             }
             catch (Exception ex)

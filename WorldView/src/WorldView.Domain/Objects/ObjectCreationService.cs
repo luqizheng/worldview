@@ -58,6 +58,13 @@ public static class ObjectCreationService
         var canonicalDefinition = CanonicalJson.Canonicalize(definition.DefinitionPayloadJson);
         var descriptor = Registry.ObjectTypeRegistry.Require(type.TypeKey);
         Registry.ObjectTypeRegistry.ValidateDefinition(type.TypeKey, canonicalDefinition);
+
+        // FOUNDATION-01C-R1: the formal Core Domain insertion boundary itself refuses
+        // geometry-less POI/River/Landmass. Persistence still re-reads and re-validates
+        // every fact inside the committing SQLite transaction.
+        FirstSliceGeometryInsertionGate.Validate(
+            database, projectId, descriptor, registration, initialMembership);
+
         if (descriptor.HasTypedAggregateSchema && HasGeometryComponents(canonicalDefinition))
         {
             throw new CoreDomainConflictException(

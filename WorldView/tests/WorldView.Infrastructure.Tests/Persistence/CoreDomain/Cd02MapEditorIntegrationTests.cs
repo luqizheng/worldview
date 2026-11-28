@@ -177,15 +177,15 @@ public sealed class Cd02MapEditorIntegrationTests : IDisposable
     [Fact]
     public void Me03_SettlementAuthoringPrimitives_ReachableThroughServices()
     {
-        // ME-03 所需基础原语：settlement/road 对象 + 河流等地理对象可创建、可注册、
-        // 可入 Initial State；Road 连接性（relationship）依赖 Relationship 阶段（缺口见报告）。
+        // ME-03 所需基础原语：settlement/road 对象 + 其他非首批地理对象可创建、可注册、
+        // 可入 Initial State；FOUNDATION-01C 首批类型另由其 geometry publication 测试覆盖。
         var core = Core();
         var project = ProjectRules.CreateProject("ME-03 Demo", Now);
         core.InsertProject(ProjectCreationPlan.Create(project));
         var map = MapService.CreateMap(core, project.ProjectId, "Town Map", Now);
         var mapId = map.Map.MapId;
 
-        foreach (var typeKey in new[] { "settlement", "road", "river" })
+        foreach (var typeKey in new[] { "settlement", "road", "lake" })
         {
             var allocation = ObjectIdReservationService.ReserveByTypeKey(core, project.ProjectId, typeKey, $"me03-{typeKey}", Now + 1);
             var bound = ObjectIdReservationService.Bind(
@@ -201,7 +201,7 @@ public sealed class Cd02MapEditorIntegrationTests : IDisposable
                     {
                         "settlement" => """{"canonical_name":"First Town","settlement_class":"village"}""",
                         "road" => """{"road_class":"trail"}""",
-                        _ => """{"canonical_name":"River","river_class":"perennial"}""",
+                        _ => """{"canonical_name":"Lake","water_body_class":"freshwater"}""",
                     },
                     DefinitionHash = string.Empty,
                     UpdatedAtUtcMs = Now + 3,
