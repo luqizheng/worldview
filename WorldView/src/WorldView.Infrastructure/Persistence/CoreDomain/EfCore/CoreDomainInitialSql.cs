@@ -461,6 +461,45 @@ internal static class CoreDomainInitialSql
         """;
 
     /// <summary>
+    /// FOUNDATION-01C §3.2: revision-scoped typed Geometry Asset link. One row per Geometry
+    /// Component per immutable revision. The composite FK to the exact revision member means a
+    /// link cannot exist without that Object in that revision; the composite FK to core_asset
+    /// (project_id, asset_id) makes cross-Project references impossible. The immutable triggers
+    /// match the revision/member contract (§3.5: new revisions never inherit or rewrite rows).
+    /// </summary>
+    public const string CoreMapInitialStateRevisionAssetTableSql = """
+        CREATE UNIQUE INDEX ix_core_map_initial_state_revision_member_exact
+            ON core_map_initial_state_revision_member (project_id, map_id, initial_state_id, revision_id, object_identity_id);
+
+        CREATE TABLE core_map_initial_state_revision_asset (
+            revision_asset_id        TEXT    NOT NULL PRIMARY KEY,
+            project_id               TEXT    NOT NULL,
+            map_id                   TEXT    NOT NULL,
+            initial_state_id         TEXT    NOT NULL,
+            revision_id              TEXT    NOT NULL,
+            object_identity_id       TEXT    NOT NULL,
+            geometry_component_id    TEXT    NOT NULL,
+            geometry_role            TEXT    NOT NULL CHECK (geometry_role IN ('location', 'centerline', 'extent')),
+            asset_id                 TEXT    NOT NULL,
+            created_at_utc_ms        INTEGER NOT NULL,
+            UNIQUE (project_id, revision_asset_id),
+            UNIQUE (revision_id, object_identity_id, geometry_component_id),
+            FOREIGN KEY (project_id, map_id, initial_state_id, revision_id, object_identity_id)
+                REFERENCES core_map_initial_state_revision_member (project_id, map_id, initial_state_id, revision_id, object_identity_id),
+            FOREIGN KEY (project_id, asset_id) REFERENCES core_asset (project_id, asset_id)
+        );
+        CREATE INDEX ix_core_map_initial_state_revision_asset_revision
+            ON core_map_initial_state_revision_asset (project_id, map_id, initial_state_id, revision_id);
+        CREATE INDEX ix_core_map_initial_state_revision_asset_asset
+            ON core_map_initial_state_revision_asset (project_id, asset_id);
+
+        CREATE TRIGGER trg_core_map_initial_state_revision_asset_no_update BEFORE UPDATE ON core_map_initial_state_revision_asset
+        BEGIN SELECT RAISE(ABORT, 'baseline revision asset links are immutable'); END;
+        CREATE TRIGGER trg_core_map_initial_state_revision_asset_no_delete BEFORE DELETE ON core_map_initial_state_revision_asset
+        BEGIN SELECT RAISE(ABORT, 'baseline revision asset links are immutable'); END;
+        """;
+
+    /// <summary>
     /// FOUNDATION-01B §9 convergence: retires the mutable baseline/member storage and
     /// converts existing development data into the revision/cursor model.
     ///

@@ -176,6 +176,26 @@ internal sealed class CoreMapInitialStateRevisionMemberEntity
     public long created_at_utc_ms { get; set; }
 }
 
+/// <summary>
+/// FOUNDATION-01C §3.2: one row per Geometry Component per immutable revision. The relational
+/// row is the typed integrity projection of the canonical manifest; the manifest remains the
+/// semantic authority. Component identity is scoped to its owning Object, so the same opaque
+/// GUID may appear under two Objects in one revision.
+/// </summary>
+internal sealed class CoreMapInitialStateRevisionAssetEntity
+{
+    public Guid revision_asset_id { get; set; }
+    public Guid project_id { get; set; }
+    public Guid map_id { get; set; }
+    public Guid initial_state_id { get; set; }
+    public Guid revision_id { get; set; }
+    public Guid object_identity_id { get; set; }
+    public Guid geometry_component_id { get; set; }
+    public string geometry_role { get; set; } = "";
+    public Guid asset_id { get; set; }
+    public long created_at_utc_ms { get; set; }
+}
+
 internal sealed class CoreMapInitialStateCursorEntity
 {
     public Guid project_id { get; set; }

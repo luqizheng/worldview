@@ -14,7 +14,7 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128042050_CoreMapInitialStateConvergence";
+    public override string LastMigrationId => "20261128172603_CoreMapInitialStateRevisionAssets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -910,6 +910,66 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("core_map_initial_state");
             });
 
+        modelBuilder.Entity("WorldView.Infrastructure.Persistence.CoreDomain.EfCore.CoreMapInitialStateRevisionAssetEntity", b =>
+            {
+                b.Property<string>("revision_asset_id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("asset_id")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("created_at_utc_ms")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("geometry_component_id")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("geometry_role")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("initial_state_id")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("map_id")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("object_identity_id")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("project_id")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("revision_id")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("revision_asset_id");
+
+                b.HasAlternateKey("project_id", "revision_asset_id");
+
+                b.HasAlternateKey("revision_id", "object_identity_id", "geometry_component_id");
+
+                b.HasIndex("project_id", "asset_id");
+
+                b.HasIndex("project_id", "map_id", "initial_state_id", "revision_id");
+
+                b.HasIndex("project_id", "map_id", "initial_state_id", "revision_id", "object_identity_id")
+                    .HasDatabaseName("IX_core_map_initial_state_revision_asset_project_id_map_id_ini~1");
+
+                b.ToTable("core_map_initial_state_revision_asset", t =>
+                    {
+                        t.HasCheckConstraint("CK_core_map_initial_state_revision_asset_role", "geometry_role IN ('location', 'centerline', 'extent')");
+                    });
+            });
+
         modelBuilder.Entity("WorldView.Infrastructure.Persistence.CoreDomain.EfCore.CoreMapInitialStateRevisionEntity", b =>
             {
                 b.Property<string>("revision_id")
@@ -1007,8 +1067,6 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("project_id", "object_identity_id");
 
                 b.HasIndex("project_id", "map_id", "object_identity_id");
-
-                b.HasIndex("project_id", "map_id", "initial_state_id", "revision_id");
 
                 b.ToTable("core_map_initial_state_revision_member", t =>
                     {
@@ -1814,6 +1872,23 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("project_id", "map_id")
                     .HasPrincipalKey("ProjectId", "MapId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("WorldView.Infrastructure.Persistence.CoreDomain.EfCore.CoreMapInitialStateRevisionAssetEntity", b =>
+            {
+                b.HasOne("WorldView.Infrastructure.Persistence.CoreDomain.EfCore.CoreAssetEntity", null)
+                    .WithMany()
+                    .HasForeignKey("project_id", "asset_id")
+                    .HasPrincipalKey("ProjectId", "AssetId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("WorldView.Infrastructure.Persistence.CoreDomain.EfCore.CoreMapInitialStateRevisionMemberEntity", null)
+                    .WithMany()
+                    .HasForeignKey("project_id", "map_id", "initial_state_id", "revision_id", "object_identity_id")
+                    .HasPrincipalKey("project_id", "map_id", "initial_state_id", "revision_id", "object_identity_id")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
             });

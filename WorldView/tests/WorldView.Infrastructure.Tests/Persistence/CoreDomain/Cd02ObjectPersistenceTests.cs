@@ -85,6 +85,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
     }
 
     private const string RiverDefinition = """{"canonical_name":"Demo","river_class":"other"}""";
+    private const string RoadDefinition = """{"road_class":"local"}""";
 
     private static ObjectDefinitionRecord Definition(Guid projectId, Guid identityId, string payload = RiverDefinition) => new()
     {
@@ -102,7 +103,8 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
         Guid? ownerMapId = null,
         Guid? registerToMapId = null,
         bool withMembership = false,
-        string typeKey = "river")
+        string typeKey = "river",
+        string definitionPayload = RiverDefinition)
     {
         var core = Core();
         var allocation = ObjectIdReservationService.ReserveByTypeKey(core, projectId, typeKey, null, Now);
@@ -111,7 +113,7 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
         var identityId = bound.ObjectIdentityId!.Value;
         ObjectCreationService.InsertObject(
             core, projectId, bound.ReservationId,
-            Definition(projectId, identityId),
+            Definition(projectId, identityId, definitionPayload),
             registerToMapId is null ? null : new MapObjectRegistration { MapObjectRefId = Guid.NewGuid(), MapId = registerToMapId.Value },
             withMembership ? new InitialObjectMembership { MembershipPayloadJson = """{"m":1}""" } : null,
             Now);
@@ -728,8 +730,8 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
         var (project, map) = SeedProjectAndMap();
         var core = Core();
         var mapId = map.Map.MapId;
-        var obj1 = CreateActiveObject(project.ProjectId, registerToMapId: mapId);
-        var obj2 = CreateActiveObject(project.ProjectId, registerToMapId: mapId);
+        var obj1 = CreateActiveObject(project.ProjectId, registerToMapId: mapId, typeKey: "road", definitionPayload: RoadDefinition);
+        var obj2 = CreateActiveObject(project.ProjectId, registerToMapId: mapId, typeKey: "road", definitionPayload: RoadDefinition);
 
         var zero = core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
         var first = MapInitialStateService.AppendRevision(

@@ -88,6 +88,35 @@ public static class GeometryAssetEnvelope
         }
     }
 
+    /// <summary>
+    /// Read the envelope's coordinate_precision_profile_id for the FOUNDATION-01C precision gate
+    /// (§4). Structural failures are data corruption; callers compare the value ordinal with the
+    /// Map's immutable Spatial Reference profile. No default/placeholder value is synthesized.
+    /// </summary>
+    public static string ReadCoordinatePrecisionProfileId(string envelopeJson)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(envelopeJson);
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(envelopeJson);
+        }
+        catch (JsonException ex)
+        {
+            throw new CoreDomainDataException($"geometry envelope 不可解析：{ex.Message}", ex);
+        }
+
+        using (document)
+        {
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                throw new CoreDomainDataException("geometry envelope 必须为 JSON object。");
+            }
+
+            return RequireString(document.RootElement, "coordinate_precision_profile_id");
+        }
+    }
+
     private static void ValidateBody(string family, JsonElement body)
     {
         switch (family)

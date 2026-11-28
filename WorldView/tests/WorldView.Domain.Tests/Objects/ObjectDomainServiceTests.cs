@@ -21,6 +21,9 @@ public sealed class ObjectDomainServiceTests
 
     /// <summary>合法 river definition payload（registry typed 校验通过）。</summary>
     private const string RiverDefinition = """{"canonical_name":"Demo","river_class":"other"}""";
+    // FOUNDATION-01C 首批类型要求完整 geometry manifest；generic Initial State
+    // revision tests use a non-first-slice type so they keep testing cursor semantics only.
+    private const string RoadDefinition = """{"road_class":"local"}""";
 
     private static (FakeCoreDomainDatabase Db, ProjectRecord Project, MapCreationPlan Map) Seed()
     {
@@ -445,7 +448,7 @@ public sealed class ObjectDomainServiceTests
     {
         var (db, project, map) = Seed();
         var mapId = map.Map.MapId;
-        var obj1 = CreateActiveObject(db, project.ProjectId, mapId);
+        var obj1 = CreateActiveObject(db, project.ProjectId, mapId, typeKey: "road", definitionPayload: RoadDefinition);
 
         var zero = MapInitialStateService.ReadActiveState(db, project.ProjectId, mapId);
         var afterFirst = MapInitialStateService.AppendRevision(
@@ -512,7 +515,7 @@ public sealed class ObjectDomainServiceTests
         var (db, project, map) = Seed();
         var mapId = map.Map.MapId;
         // 不带 membership 创建（不追加 revision），保持 cursor 在 revision zero。
-        var obj1 = CreateActiveObject(db, project.ProjectId, mapId);
+        var obj1 = CreateActiveObject(db, project.ProjectId, mapId, typeKey: "road", definitionPayload: RoadDefinition);
 
         var zero = MapInitialStateService.ReadActiveState(db, project.ProjectId, mapId);
 
@@ -560,8 +563,8 @@ public sealed class ObjectDomainServiceTests
     {
         var (db, project, map) = Seed();
         var mapId = map.Map.MapId;
-        var obj1 = CreateActiveObject(db, project.ProjectId, mapId);
-        var obj2 = CreateActiveObject(db, project.ProjectId, mapId);
+        var obj1 = CreateActiveObject(db, project.ProjectId, mapId, typeKey: "road", definitionPayload: RoadDefinition);
+        var obj2 = CreateActiveObject(db, project.ProjectId, mapId, typeKey: "road", definitionPayload: RoadDefinition);
 
         var zero = MapInitialStateService.ReadActiveState(db, project.ProjectId, mapId);
         var first = MapInitialStateService.AppendRevision(
@@ -608,8 +611,8 @@ public sealed class ObjectDomainServiceTests
     {
         var (db, project, map) = Seed();
         var mapId = map.Map.MapId;
-        var obj1 = CreateActiveObject(db, project.ProjectId, mapId);
-        var obj2 = CreateActiveObject(db, project.ProjectId, mapId);
+        var obj1 = CreateActiveObject(db, project.ProjectId, mapId, typeKey: "road", definitionPayload: RoadDefinition);
+        var obj2 = CreateActiveObject(db, project.ProjectId, mapId, typeKey: "road", definitionPayload: RoadDefinition);
 
         var zero = MapInitialStateService.ReadActiveState(db, project.ProjectId, mapId);
         var first = MapInitialStateService.AppendRevision(
@@ -708,10 +711,12 @@ public sealed class ObjectDomainServiceTests
         FakeCoreDomainDatabase db,
         Guid projectId,
         Guid? ownerMapId = null,
-        bool withMembership = false)
+        bool withMembership = false,
+        string typeKey = "river",
+        string definitionPayload = RiverDefinition)
     {
         var scope = ownerMapId is null ? ObjectSharingScope.ProjectShared : ObjectSharingScope.MapLocal;
-        var allocation = ObjectIdReservationService.Reserve(db, projectId, db.FindObjectTypeByTypeKey(projectId, "river")!.ObjectTypeId, null, Now);
+        var allocation = ObjectIdReservationService.Reserve(db, projectId, db.FindObjectTypeByTypeKey(projectId, typeKey)!.ObjectTypeId, null, Now);
         var bound = ObjectIdReservationService.Bind(db, projectId, allocation.Reservation.ReservationId, scope, ownerMapId, Now);
         var identityId = bound.ObjectIdentityId!.Value;
 
@@ -729,7 +734,7 @@ public sealed class ObjectDomainServiceTests
                 ProjectId = projectId,
                 ObjectIdentityId = identityId,
                 DefinitionSchemaVersion = BuiltinObjectTypes.DescriptorSchemaVersion,
-                DefinitionPayloadJson = RiverDefinition,
+                DefinitionPayloadJson = definitionPayload,
                 DefinitionHash = "",
                 UpdatedAtUtcMs = Now,
             },

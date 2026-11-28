@@ -5,6 +5,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using WorldView.Domain.Geometry;
 using WorldView.Domain.Persistence;
 
 namespace WorldView.Domain.Objects;
@@ -138,14 +139,35 @@ public static class CanonicalJson
 /// </summary>
 public static class InitialStateFingerprint
 {
-    private const string CompositionVersion = "initial-state-fingerprint-v1";
+    /// <summary>Committed v1 composition version; must remain byte-for-byte unchanged.</summary>
+    public const string CompositionVersionV1 = "initial-state-fingerprint-v1";
 
+    /// <summary>
+    /// Baseline content schema version threshold for the geometry-bearing v2 composition
+    /// (FOUNDATION-01C §3.6). Version 1 = v1 composition; version >= 2 = v2 composition.
+    /// </summary>
+    public const long BaselineSchemaVersionV2 = 2;
+
+    /// <summary>
+    /// Version dispatch is a function of the persisted revision's baseline schema version,
+    /// never of global configuration. Existing v1 fixtures compute with the original v1
+    /// algorithm; geometry-bearing snapshots write with schema version 2 and use v2.
+    /// </summary>
     public static string Compute(long baselineSchemaVersion, IReadOnlyList<IInitialObjectContent> members)
+    {
+        ArgumentNullException.ThrowIfNull(members);
+        return baselineSchemaVersion >= BaselineSchemaVersionV2
+            ? InitialStateFingerprintV2.Compute(baselineSchemaVersion, members)
+            : ComputeV1(baselineSchemaVersion, members);
+    }
+
+    /// <summary>Original v1 composition (kept intact for immutable committed revisions).</summary>
+    public static string ComputeV1(long baselineSchemaVersion, IReadOnlyList<IInitialObjectContent> members)
     {
         ArgumentNullException.ThrowIfNull(members);
 
         var builder = new StringBuilder(256);
-        builder.Append(CompositionVersion)
+        builder.Append(CompositionVersionV1)
             .Append('\n')
             .Append(baselineSchemaVersion.ToString(CultureInfo.InvariantCulture))
             .Append('\n');

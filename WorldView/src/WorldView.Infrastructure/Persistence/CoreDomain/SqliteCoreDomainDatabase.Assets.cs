@@ -180,10 +180,18 @@ public sealed partial class SqliteCoreDomainDatabase
         });
     }
 
+    /// <summary>
+    /// FOUNDATION-01C §5: every committed revision-scoped link is a formal Asset reference,
+    /// regardless of branch, active cursor or Map lifecycle. Definition links and historical
+    /// revision links therefore both protect bytes from orphan cleanup; only an Asset with no
+    /// Definition link and no revision link in any committed revision is an orphan.
+    /// </summary>
     public IReadOnlyList<Guid> FindOrphanAssetIds(Guid projectId) =>
         _ef.Execute(db => (IReadOnlyList<Guid>)db.Assets.AsNoTracking()
             .Where(asset => asset.ProjectId == projectId
                 && !db.ObjectDefinitionAssets.Any(link =>
+                    link.project_id == asset.ProjectId && link.asset_id == asset.AssetId)
+                && !db.MapInitialStateRevisionAssets.Any(link =>
                     link.project_id == asset.ProjectId && link.asset_id == asset.AssetId))
             .OrderBy(asset => asset.AssetId)
             .Select(asset => asset.AssetId)

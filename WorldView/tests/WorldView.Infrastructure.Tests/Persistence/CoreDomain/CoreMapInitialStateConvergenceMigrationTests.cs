@@ -84,9 +84,9 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
             INSERT INTO core_map (map_id, project_id, map_space_id, map_name, lifecycle_status, created_at_utc_ms, updated_at_utc_ms)
             VALUES ('{mapWithoutBaselineId:D}', '{projectId:D}', '{Guid.NewGuid():D}', 'Without Baseline', 'active', {Now}, {Now});
             INSERT INTO core_object_type (object_type_id, project_id, type_key, display_name, allocatable, allocation_format_json, allocation_format_version, created_at_utc_ms, updated_at_utc_ms)
-            VALUES ('{typeId:D}', '{projectId:D}', 'river', 'River', 1, 'fmt', 1, {Now}, {Now});
+            VALUES ('{typeId:D}', '{projectId:D}', 'road', 'Road', 1, 'fmt', 1, {Now}, {Now});
             INSERT INTO core_object (object_identity_id, project_id, object_type_id, object_type_schema_version, object_type_semantics_id, sharing_scope, owner_map_id, lifecycle_status, created_at_utc_ms, updated_at_utc_ms)
-            VALUES ('{objectId:D}', '{projectId:D}', '{typeId:D}', 2, 'world-view.object-type.river.v1', 'map_local', '{mapWithBaselineId:D}', 'active', {Now}, {Now});
+            VALUES ('{objectId:D}', '{projectId:D}', '{typeId:D}', 2, 'world-view.object-type.road.v1', 'map_local', '{mapWithBaselineId:D}', 'active', {Now}, {Now});
             INSERT INTO core_map_object_ref (map_object_ref_id, project_id, map_id, object_identity_id, created_at_utc_ms)
             VALUES ('{registrationId:D}', '{projectId:D}', '{mapWithBaselineId:D}', '{objectId:D}', {Now});
             """);
@@ -192,9 +192,9 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
 
         sb.Append($"""
             INSERT INTO core_object_type (object_type_id, project_id, type_key, display_name, allocatable, allocation_format_json, allocation_format_version, created_at_utc_ms, updated_at_utc_ms)
-            VALUES ('{typeId:D}', '{projectId:D}', 'river', 'River', 1, 'fmt', 1, {Now}, {Now});
+            VALUES ('{typeId:D}', '{projectId:D}', 'road', 'Road', 1, 'fmt', 1, {Now}, {Now});
             INSERT INTO core_object (object_identity_id, project_id, object_type_id, object_type_schema_version, object_type_semantics_id, sharing_scope, owner_map_id, lifecycle_status, created_at_utc_ms, updated_at_utc_ms)
-            VALUES ('{objectId:D}', '{projectId:D}', '{typeId:D}', 2, 'world-view.object-type.river.v1', 'map_local', '{mapIds[0]:D}', 'active', {Now}, {Now});
+            VALUES ('{objectId:D}', '{projectId:D}', '{typeId:D}', 2, 'world-view.object-type.road.v1', 'map_local', '{mapIds[0]:D}', 'active', {Now}, {Now});
             INSERT INTO core_map_object_ref (map_object_ref_id, project_id, map_id, object_identity_id, created_at_utc_ms)
             VALUES ('{registrationId:D}', '{projectId:D}', '{mapIds[0]:D}', '{objectId:D}', {Now});
             """);

@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using WorldView.Infrastructure.Persistence.CoreDomain.EfCore;
 using WorldView.Domain.Aggregates;
 using WorldView.Domain.Assets;
+using WorldView.Domain.Geometry;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
 using WorldView.Domain.Persistence;
@@ -413,6 +414,7 @@ public sealed partial class SqliteCoreDomainDatabase
                 // transaction-scoped SQLite Initial State helper can observe a new registration.
                 SaveChangesOrThrowSqlite(db);
 
+                IReadOnlyList<GeometryLinkKey> expectedLinkKeys = Array.Empty<GeometryLinkKey>();
                 if (plan.InitialMembership is not null)
                 {
                     // P3⇒P2：成员行必须有对应注册行（本事务刚写入）。
@@ -427,7 +429,7 @@ public sealed partial class SqliteCoreDomainDatabase
                             "Initial State 成员缺少同 Map 注册行或 revision 追加上下文（P3⇒P2；FOUNDATION-01B §10），拒绝插入。");
                     }
 
-                    AppendInsertObjectRevisionInDbContext(db, plan, mapId.Value);
+                    expectedLinkKeys = AppendInsertObjectRevisionInDbContext(db, plan, mapId.Value);
                 }
 
                 // 状态转换（同事务原子）：identity draft→active + reservation Bound→Inserted。
@@ -437,6 +439,11 @@ public sealed partial class SqliteCoreDomainDatabase
                 reservationEntity.updated_at_utc_ms = plan.NowUtcMs;
 
                 SaveChangesOrThrowSqlite(db);
+                if (plan.InitialMembership is not null)
+                {
+                    ValidateStoredGeometryLinksInDbContext(
+                        db, plan.InitialRevisionAppend!.NewRevisionId, expectedLinkKeys);
+                }
                 transaction.Commit();
             }
             catch
@@ -844,10 +851,13 @@ public sealed partial class SqliteCoreDomainDatabase
                 return null;
             }
 
+            var members = ListRevisionMembersInDbContext(db, projectId, mapId, revisionId);
+            ValidateRevisionGeometryLinksInDbContext(
+                db, projectId, mapId, revision.initial_state_id, revisionId, members);
             return new MapInitialStateRevisionSnapshot
             {
                 Revision = MapInitialStateRevision(revision),
-                Members = ListRevisionMembersInDbContext(db, projectId, mapId, revisionId),
+                Members = members,
             };
         });
 
@@ -892,12 +902,16 @@ public sealed partial class SqliteCoreDomainDatabase
                 .Select(MapInitialStateRevision)
                 .ToArray();
 
+            var activeMembers = ListRevisionMembersInDbContext(db, projectId, mapId, cursor.active_revision_id);
+            ValidateRevisionGeometryLinksInDbContext(
+                db, projectId, mapId, cursor.initial_state_id, cursor.active_revision_id, activeMembers);
+
             return new MapInitialStateRevisionState
             {
                 Snapshot = new MapInitialStateRevisionSnapshot
                 {
                     Revision = MapInitialStateRevision(activeRevision),
-                    Members = ListRevisionMembersInDbContext(db, projectId, mapId, cursor.active_revision_id),
+                    Members = activeMembers,
                 },
                 Cursor = MapInitialStateCursor(cursor),
                 RedoChildren = redoChildren,
@@ -931,7 +945,9 @@ public sealed partial class SqliteCoreDomainDatabase
                 var childMembers = CanonicalizeChildMembers(db, plan.ProjectId, plan.MapId, plan.Members);
 
                 // 按提交行重算指纹与操作描述并拒绝不一致（FOUNDATION-01B §7）。
-                var childFingerprint = InitialStateFingerprint.Compute(parent.baseline_schema_version, childMembers);
+                // 01C §3.6: 新 revision 的 composition version 来自 plan 中持久化的 schema version，
+                // 必须支持 v1 parent → v2 child 混合 lineage，绝不读取全局配置。
+                var childFingerprint = InitialStateFingerprint.Compute(plan.BaselineSchemaVersion, childMembers);
                 RequireComputedContent(
                     "fingerprint", plan.ContentFingerprint, childFingerprint,
                     $"Map {plan.MapId} revision {plan.RevisionId:D}");
@@ -941,11 +957,11 @@ public sealed partial class SqliteCoreDomainDatabase
                     "operation payload", plan.OperationPayloadJson, operationPayload,
                     $"Map {plan.MapId} revision {plan.RevisionId:D}");
 
-                AppendRevisionInDbContext(
+                var expectedLinkKeys = AppendRevisionInDbContext(
                     db, plan.ProjectId, plan.MapId, plan.InitialStateId,
                     parentRevisionId: parent.revision_id,
                     newRevisionId: plan.RevisionId,
-                    baselineSchemaVersion: parent.baseline_schema_version,
+                    baselineSchemaVersion: plan.BaselineSchemaVersion,
                     contentFingerprint: childFingerprint,
                     operationPayloadJson: operationPayload,
                     members: childMembers,
@@ -960,6 +976,7 @@ public sealed partial class SqliteCoreDomainDatabase
                     nowUtcMs: plan.NowUtcMs);
 
                 SaveChangesOrThrowSqlite(db);
+                ValidateStoredGeometryLinksInDbContext(db, plan.RevisionId, expectedLinkKeys);
                 transaction.Commit();
             }
             catch
@@ -1142,7 +1159,7 @@ public sealed partial class SqliteCoreDomainDatabase
     /// 派生子快照（父成员 + 本事务新成员），重算指纹/操作描述并拒绝与 Domain 计划不一致，
     /// 同事务写入 revision、成员行与 cursor 前移。任何失败随外层事务整体回滚。
     /// </summary>
-    private static void AppendInsertObjectRevisionInDbContext(
+    private static IReadOnlyList<GeometryLinkKey> AppendInsertObjectRevisionInDbContext(
         CoreDomainDbContext db,
         ObjectInsertPlan plan,
         Guid mapId)
@@ -1197,7 +1214,7 @@ public sealed partial class SqliteCoreDomainDatabase
             .Append(newMember)
             .ToArray();
 
-        var childFingerprint = InitialStateFingerprint.Compute(parent.baseline_schema_version, childMembers);
+        var childFingerprint = InitialStateFingerprint.Compute(append.BaselineSchemaVersion, childMembers);
         RequireComputedContent(
             "fingerprint", append.ContentFingerprint, childFingerprint,
             $"Map {mapId} revision {append.NewRevisionId:D}");
@@ -1207,11 +1224,11 @@ public sealed partial class SqliteCoreDomainDatabase
             "operation payload", append.OperationPayloadJson, operationPayload,
             $"Map {mapId} revision {append.NewRevisionId:D}");
 
-        AppendRevisionInDbContext(
+        var expectedLinkKeys = AppendRevisionInDbContext(
             db, plan.ProjectId, mapId, cursor.initial_state_id,
             parentRevisionId: parent.revision_id,
             newRevisionId: append.NewRevisionId,
-            baselineSchemaVersion: parent.baseline_schema_version,
+            baselineSchemaVersion: append.BaselineSchemaVersion,
             contentFingerprint: childFingerprint,
             operationPayloadJson: operationPayload,
             members: childMembers,
@@ -1224,6 +1241,8 @@ public sealed partial class SqliteCoreDomainDatabase
             selectedRedoChildRevisionId: null,
             cursorVersion: append.ExpectedCursorVersion + 1,
             nowUtcMs: plan.NowUtcMs);
+
+        return expectedLinkKeys;
     }
 
     // ---- Initial State revision 事务内辅助（调用方已持有事务与连接协调器临界区） ----
@@ -1335,7 +1354,7 @@ public sealed partial class SqliteCoreDomainDatabase
     /// 父快照中内容未变成员的原值（provenance：成员关系首次建立时刻），内容新增或
     /// 变化的成员取本次 revision 时刻；指纹不含时间戳，两种取值都不影响内容校验。
     /// </summary>
-    private static void AppendRevisionInDbContext(
+    private static IReadOnlyList<GeometryLinkKey> AppendRevisionInDbContext(
         CoreDomainDbContext db,
         Guid projectId,
         Guid mapId,
@@ -1400,7 +1419,200 @@ public sealed partial class SqliteCoreDomainDatabase
                 created_at_utc_ms = preservedCreatedAt,
             });
         }
+
+        return ValidateAndStageGeometryLinksInDbContext(
+            db, projectId, mapId, initialStateId, newRevisionId,
+            members, parentMembers, nowUtcMs);
     }
+
+    /// <summary>
+    /// FOUNDATION-01C §3.3/§3.4/§4: in-transaction re-validation of the complete geometry
+    /// manifest projection. No file I/O, hashing of bytes or asynchronous work happens here —
+    /// Application publishes and verifies bytes before this short SQLite transaction. The
+    /// adapter re-reads immutable Spatial Reference, descriptors, Asset metadata and every
+    /// committed revision of this baseline, then stages exactly one typed link per component.
+    /// </summary>
+    private static IReadOnlyList<GeometryLinkKey> ValidateAndStageGeometryLinksInDbContext(
+        CoreDomainDbContext db,
+        Guid projectId,
+        Guid mapId,
+        Guid initialStateId,
+        Guid revisionId,
+        IReadOnlyList<InitialObjectWrite> childMembers,
+        IReadOnlyList<InitialObjectRecord> parentMembers,
+        long nowUtcMs)
+    {
+        if (db.MapInitialStateRevisionAssets.AsNoTracking().Any(x => x.revision_id == revisionId))
+        {
+            throw new CoreDomainDataException(
+                $"新 revision {revisionId:D} 在写入前已存在 Geometry Asset link 行（数据损坏/身份冲突）。");
+        }
+
+        var manifestsByObject = new Dictionary<Guid, IReadOnlyList<GeometryComponentManifest>>();
+        foreach (var member in childMembers)
+        {
+            var manifests = GeometryComponentManifestReader.Read(member.MembershipPayloadJson);
+            manifestsByObject.Add(member.ObjectIdentityId, manifests);
+        }
+
+        if (manifestsByObject.Values.All(static manifests => manifests.Count == 0))
+        {
+            return Array.Empty<GeometryLinkKey>();
+        }
+
+        var map = db.Maps.AsNoTracking().SingleOrDefault(x =>
+            x.ProjectId == projectId && x.MapId == mapId)
+            ?? throw new CoreDomainDataException($"Map {mapId} 不存在（数据损坏）。");
+        var spatialReferenceId = map.SpatialReferenceId
+            ?? throw new CoreDomainConflictException(
+                $"Map {mapId} 未绑定 Spatial Reference，拒绝 geometry publication。");
+        var spatialReferenceEntity = db.SpatialReferences.AsNoTracking().SingleOrDefault(x =>
+            x.ProjectId == projectId && x.SpatialReferenceId == spatialReferenceId)
+            ?? throw new CoreDomainDataException(
+                $"Map {mapId} 绑定的 Spatial Reference {spatialReferenceId} 不存在（数据损坏）。");
+        var spatialReference = MapSpatialReference(spatialReferenceEntity);
+        GeometryPublicationPrecisionGate.RequireProfile(spatialReference);
+
+        foreach (var member in childMembers)
+        {
+            var manifests = manifestsByObject[member.ObjectIdentityId];
+            var identity = db.Objects.AsNoTracking().SingleOrDefault(x =>
+                x.project_id == projectId && x.object_identity_id == member.ObjectIdentityId)
+                ?? throw new CoreDomainDataException(
+                    $"成员 {member.ObjectIdentityId} 的 Object identity 不存在（数据损坏）。");
+            var typeKey = db.ObjectTypes.AsNoTracking()
+                .Where(x => x.project_id == projectId && x.object_type_id == identity.object_type_id)
+                .Select(x => x.type_key)
+                .SingleOrDefault()
+                ?? throw new CoreDomainDataException(
+                    $"成员 {member.ObjectIdentityId} 引用的 Object Type 不存在（数据损坏）。");
+            ObjectRules.ValidateKnownPin(
+                typeKey, identity.object_type_schema_version, identity.object_type_semantics_id);
+            var descriptor = ObjectTypeRegistry.Require(typeKey);
+
+            if (FirstSliceGeometryRoles.IsFirstSliceType(typeKey) || manifests.Count > 0)
+            {
+                FirstSliceGeometryRoles.ValidateFirstSliceManifests(descriptor, manifests);
+            }
+
+            foreach (var manifest in manifests)
+            {
+                if (!string.Equals(manifest.SpatialReferenceId, spatialReferenceId, StringComparison.Ordinal))
+                {
+                    throw new CoreDomainConflictException(
+                        $"Geometry Component {manifest.GeometryComponentId:D} 的 spatial_reference_id "
+                        + $"\"{manifest.SpatialReferenceId}\" 与 Map {mapId} 的 Spatial Reference "
+                        + $"\"{spatialReferenceId}\" 不一致。");
+                }
+
+                var expectedHash = NormalizeManifestHash(manifest);
+                var asset = db.Assets.AsNoTracking().SingleOrDefault(x =>
+                    x.ProjectId == projectId && x.AssetId == manifest.AssetId);
+                if (asset is null)
+                {
+                    throw new CoreDomainConflictException(
+                        $"Asset {manifest.AssetId:D} 不存在或不属于 Project {projectId}，拒绝 geometry publication。");
+                }
+
+                if (!string.Equals(asset.IntegrityState, "verified", StringComparison.Ordinal))
+                {
+                    throw new CoreDomainConflictException(
+                        $"Asset {manifest.AssetId:D} integrity_state 为 {asset.IntegrityState}；只有 Verified Asset 可进入正式 revision。");
+                }
+
+                var storedHash = AssetRules.NormalizeContentHash(asset.ContentHash);
+                if (!string.Equals(storedHash, expectedHash, StringComparison.Ordinal))
+                {
+                    throw new CoreDomainConflictException(
+                        $"Asset {manifest.AssetId:D} 的 content_hash 与 Geometry Component "
+                        + $"{manifest.GeometryComponentId:D} 不一致。");
+                }
+            }
+        }
+
+        var priorRevisionIds = db.MapInitialStateRevisions.AsNoTracking()
+            .Where(x => x.project_id == projectId
+                && x.map_id == mapId
+                && x.initial_state_id == initialStateId
+                && x.revision_id != revisionId)
+            .OrderBy(x => x.revision_number)
+            .Select(x => x.revision_id)
+            .ToArray();
+        var priorRevisionMembers = new List<IReadOnlyList<IInitialObjectContent>>(priorRevisionIds.Length);
+        foreach (var priorRevisionId in priorRevisionIds)
+        {
+            priorRevisionMembers.Add(ListRevisionMembersInDbContext(db, projectId, mapId, priorRevisionId));
+        }
+
+        GeometryLinkProjection.ValidateComponentIdentityNoReuse(
+            childMembers, parentMembers, priorRevisionMembers);
+
+        var links = GeometryLinkProjection.Project(
+            projectId, mapId, initialStateId, revisionId, childMembers, nowUtcMs);
+        foreach (var link in links)
+        {
+            db.MapInitialStateRevisionAssets.Add(new CoreMapInitialStateRevisionAssetEntity
+            {
+                revision_asset_id = link.RevisionAssetId,
+                project_id = link.ProjectId,
+                map_id = link.MapId,
+                initial_state_id = link.InitialStateId,
+                revision_id = link.RevisionId,
+                object_identity_id = link.ObjectIdentityId,
+                geometry_component_id = link.GeometryComponentId,
+                geometry_role = link.GeometryRole,
+                asset_id = link.AssetId,
+                created_at_utc_ms = link.CreatedAtUtcMs,
+            });
+        }
+
+        return GeometryLinkProjection.ProjectKeys(childMembers);
+    }
+
+    private static string NormalizeManifestHash(GeometryComponentManifest manifest)
+    {
+        try
+        {
+            return AssetRules.NormalizeContentHash(manifest.ContentHash);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new CoreDomainDataException(
+                $"Geometry Component {manifest.GeometryComponentId:D} 的 content_hash 格式非法。", ex);
+        }
+    }
+
+    /// <summary>
+    /// After the single SaveChanges and before Commit, prove the stored link rows are exactly the
+    /// canonical manifest projection. Any difference is committed-data corruption, never repaired.
+    /// </summary>
+    private static void ValidateStoredGeometryLinksInDbContext(
+        CoreDomainDbContext db,
+        Guid revisionId,
+        IReadOnlyList<GeometryLinkKey> expected)
+    {
+        var stored = db.MapInitialStateRevisionAssets.AsNoTracking()
+            .Where(x => x.revision_id == revisionId)
+            .AsEnumerable()
+            .Select(x => new GeometryLinkKey(
+                x.object_identity_id, x.geometry_component_id, x.geometry_role, x.asset_id))
+            .OrderBy(KeyOrder)
+            .ToArray();
+        var sortedExpected = expected.OrderBy(KeyOrder).ToArray();
+        if (!stored.SequenceEqual(sortedExpected))
+        {
+            throw new CoreDomainDataException(
+                $"revision {revisionId:D} 的 Geometry Asset link rows 与 canonical manifest projection 不一致"
+                + $"（stored={stored.Length}, expected={sortedExpected.Length}）。");
+        }
+    }
+
+    private static string KeyOrder(GeometryLinkKey key) =>
+        string.Join('\u001f',
+            key.ObjectIdentityId.ToString("D"),
+            key.GeometryComponentId.ToString("D"),
+            key.GeometryRole,
+            key.AssetId.ToString("D"));
 
     /// <summary>按提交行重算结果与 Domain 计划不一致即 fail-closed（FOUNDATION-01B §7）。</summary>
     private static void RequireComputedContent(
@@ -1424,6 +1636,92 @@ public sealed partial class SqliteCoreDomainDatabase
             .AsEnumerable()
             .Select(MapInitialRevisionMember)
             .ToArray();
+
+    /// <summary>
+    /// FOUNDATION-01C §3.3 read-path contract: every snapshot/active-state resolution
+    /// re-derives the link set from canonical membership manifests and compares it with the
+    /// stored rows. Any missing/extra/mismatched row, or Asset ownership/hash/integrity
+    /// drift, is committed-data corruption (<see cref="CoreDomainDataException"/>) — never
+    /// silently repaired.
+    /// </summary>
+    private static void ValidateRevisionGeometryLinksInDbContext(
+        CoreDomainDbContext db,
+        Guid projectId,
+        Guid mapId,
+        Guid initialStateId,
+        Guid revisionId,
+        IReadOnlyList<InitialObjectRecord> members)
+    {
+        var storedKeys = db.MapInitialStateRevisionAssets.AsNoTracking()
+            .Where(x => x.project_id == projectId
+                && x.map_id == mapId
+                && x.initial_state_id == initialStateId
+                && x.revision_id == revisionId)
+            .AsEnumerable()
+            .Select(x => new GeometryLinkKey(
+                x.object_identity_id, x.geometry_component_id, x.geometry_role, x.asset_id))
+            .OrderBy(KeyOrder)
+            .ToArray();
+
+        var expected = new List<GeometryLinkKey>();
+        var expectedHashes = new Dictionary<GeometryLinkKey, string>();
+        foreach (var member in members)
+        {
+            foreach (var manifest in GeometryComponentManifestReader.Read(member.MembershipPayloadJson))
+            {
+                var key = new GeometryLinkKey(
+                    member.ObjectIdentityId,
+                    manifest.GeometryComponentId,
+                    manifest.GeometryRole,
+                    manifest.AssetId);
+                expected.Add(key);
+                expectedHashes[key] = NormalizeManifestHash(manifest);
+            }
+        }
+
+        var sortedExpected = expected.OrderBy(KeyOrder).ToArray();
+        if (!storedKeys.SequenceEqual(sortedExpected))
+        {
+            throw new CoreDomainDataException(
+                $"revision {revisionId:D} 的 Geometry Asset link rows 与 canonical membership manifest 不一致"
+                + $"（stored={storedKeys.Length}, expected={sortedExpected.Length}；"
+                + $"manifest↔link 集合必须精确相等）。");
+        }
+
+        foreach (var key in sortedExpected)
+        {
+            var asset = db.Assets.AsNoTracking().SingleOrDefault(x =>
+                x.ProjectId == projectId && x.AssetId == key.AssetId);
+            if (asset is null)
+            {
+                throw new CoreDomainDataException(
+                    $"revision {revisionId:D} 的 Geometry link 引用 Asset {key.AssetId:D} 不存在或不属于 Project {projectId}。");
+            }
+
+            if (!string.Equals(asset.IntegrityState, "verified", StringComparison.Ordinal))
+            {
+                throw new CoreDomainDataException(
+                    $"revision {revisionId:D} 引用的 Asset {key.AssetId:D} integrity_state 为 {asset.IntegrityState}（非 Verified）。");
+            }
+
+            string storedHash;
+            try
+            {
+                storedHash = AssetRules.NormalizeContentHash(asset.ContentHash);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new CoreDomainDataException(
+                    $"Asset {key.AssetId:D} 的 content_hash 格式非法（数据损坏）。", ex);
+            }
+
+            if (!string.Equals(storedHash, expectedHashes[key], StringComparison.Ordinal))
+            {
+                throw new CoreDomainDataException(
+                    $"revision {revisionId:D} 的 Asset {key.AssetId:D} content_hash 与 canonical manifest 不一致。");
+            }
+        }
+    }
 
     private static ObjectTypeRecord MapObjectType(CoreObjectTypeEntity entity) => new()
     {

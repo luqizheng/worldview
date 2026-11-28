@@ -246,6 +246,8 @@ internal static class CoreDomainV1AggregateModelConfiguration
                 t.HasCheckConstraint("CK_core_map_initial_state_revision_member_placement_pair",
                     "(initial_placement_payload_json IS NULL AND initial_placement_schema_version IS NULL) OR (initial_placement_payload_json IS NOT NULL AND initial_placement_schema_version IS NOT NULL)"));
             e.HasKey(x => new { x.revision_id, x.object_identity_id });
+            // 01C §3.2: principal for the exact revision-member FK of the typed Asset link.
+            e.HasAlternateKey(x => new { x.project_id, x.map_id, x.initial_state_id, x.revision_id, x.object_identity_id });
             e.HasOne<CoreMapInitialStateRevisionEntity>().WithMany()
                 .HasForeignKey(x => new { x.project_id, x.map_id, x.initial_state_id, x.revision_id })
                 .HasPrincipalKey(x => new { x.project_id, x.map_id, x.initial_state_id, x.revision_id })
@@ -258,6 +260,31 @@ internal static class CoreDomainV1AggregateModelConfiguration
                 .HasForeignKey(x => new { x.project_id, x.object_identity_id })
                 .HasPrincipalKey(x => new { x.project_id, x.object_identity_id })
                 .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<CoreMapInitialStateRevisionAssetEntity>(e =>
+        {
+            ConfigureGuidText(e);
+            e.ToTable("core_map_initial_state_revision_asset", t =>
+            {
+                t.HasCheckConstraint("CK_core_map_initial_state_revision_asset_role",
+                    "geometry_role IN ('location', 'centerline', 'extent')");
+            });
+            e.HasKey(x => x.revision_asset_id);
+            e.HasAlternateKey(x => new { x.project_id, x.revision_asset_id });
+            // revision + Object identity + component identity uniqueness (§3.2); component
+            // identity is per-Owner so the same GUID under two Objects is legal.
+            e.HasAlternateKey(x => new { x.revision_id, x.object_identity_id, x.geometry_component_id });
+            e.HasOne<CoreMapInitialStateRevisionMemberEntity>().WithMany()
+                .HasForeignKey(x => new { x.project_id, x.map_id, x.initial_state_id, x.revision_id, x.object_identity_id })
+                .HasPrincipalKey(x => new { x.project_id, x.map_id, x.initial_state_id, x.revision_id, x.object_identity_id })
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<CoreAssetEntity>().WithMany()
+                .HasForeignKey(x => new { x.project_id, x.asset_id })
+                .HasPrincipalKey(x => new { x.ProjectId, x.AssetId })
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.project_id, x.map_id, x.initial_state_id, x.revision_id });
+            e.HasIndex(x => new { x.project_id, x.asset_id });
         });
 
         modelBuilder.Entity<CoreMapInitialStateCursorEntity>(e =>

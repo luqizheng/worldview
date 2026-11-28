@@ -166,7 +166,9 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
 
         // FOUNDATION-01B §5：baseline identity + revision zero + cursor 同事务建立。
         var baseline = plan.InitialStateBaseline;
-        if (baseline.BaselineSchemaVersion != MapInitialStateService.StructuralBaselineSchemaVersion
+        if (baseline.BaselineSchemaVersion is not (
+                MapInitialStateService.StructuralBaselineSchemaVersion
+                or MapInitialStateService.LegacyV1BaselineSchemaVersion)
             || !string.Equals(
                 baseline.RevisionZeroFingerprint,
                 InitialStateFingerprint.Compute(baseline.BaselineSchemaVersion, []),
@@ -707,7 +709,7 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
 
         var parentMembers = ListRevisionMembers(plan.ProjectId, plan.MapId, parent.RevisionId);
         var childMembers = CanonicalizeMembers(plan.ProjectId, plan.MapId, plan.Members);
-        var childFingerprint = InitialStateFingerprint.Compute(parent.BaselineSchemaVersion, childMembers);
+        var childFingerprint = InitialStateFingerprint.Compute(plan.BaselineSchemaVersion, childMembers);
         if (!string.Equals(childFingerprint, plan.ContentFingerprint, StringComparison.Ordinal))
         {
             throw new CoreDomainDataException("fingerprint 与 Domain 计划不一致（fail-closed）。");
@@ -721,7 +723,7 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
         }
 
         InsertRevisionInMemory(plan.ProjectId, plan.MapId, cursor.InitialStateId, parent.RevisionId,
-            plan.RevisionId, parent.BaselineSchemaVersion, childFingerprint, operationPayload, childMembers, plan.NowUtcMs);
+            plan.RevisionId, plan.BaselineSchemaVersion, childFingerprint, operationPayload, childMembers, plan.NowUtcMs);
         SetCursor(cursor, plan.RevisionId, null, plan.ExpectedCursorVersion + 1, plan.NowUtcMs);
     }
 
@@ -1058,7 +1060,7 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
                 PlacementSchemaVersion = newMember.PlacementSchemaVersion,
             })
             .ToArray();
-        var childFingerprint = InitialStateFingerprint.Compute(parent.BaselineSchemaVersion, childMembers);
+        var childFingerprint = InitialStateFingerprint.Compute(append.BaselineSchemaVersion, childMembers);
         if (!string.Equals(childFingerprint, append.ContentFingerprint, StringComparison.Ordinal))
         {
             throw new CoreDomainDataException("fingerprint 与 Domain 计划不一致（fail-closed）。");
@@ -1072,7 +1074,7 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
         }
 
         InsertRevisionInMemory(plan.ProjectId, mapId, cursor.InitialStateId, parent.RevisionId,
-            append.NewRevisionId, parent.BaselineSchemaVersion, childFingerprint, operationPayload, childMembers, plan.NowUtcMs);
+            append.NewRevisionId, append.BaselineSchemaVersion, childFingerprint, operationPayload, childMembers, plan.NowUtcMs);
         SetCursor(cursor, append.NewRevisionId, null, append.ExpectedCursorVersion + 1, plan.NowUtcMs);
     }
 

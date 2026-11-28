@@ -36,6 +36,7 @@ public class CoreDomainDbContext(DbContextOptions<CoreDomainDbContext> options) 
     internal DbSet<CoreMapInitialStateEntity> MapInitialStates => Set<CoreMapInitialStateEntity>();
     internal DbSet<CoreMapInitialStateRevisionEntity> MapInitialStateRevisions => Set<CoreMapInitialStateRevisionEntity>();
     internal DbSet<CoreMapInitialStateRevisionMemberEntity> MapInitialStateRevisionMembers => Set<CoreMapInitialStateRevisionMemberEntity>();
+    internal DbSet<CoreMapInitialStateRevisionAssetEntity> MapInitialStateRevisionAssets => Set<CoreMapInitialStateRevisionAssetEntity>();
     internal DbSet<CoreMapInitialStateCursorEntity> MapInitialStateCursors => Set<CoreMapInitialStateCursorEntity>();
     internal DbSet<CoreObjectDefinitionAssetEntity> ObjectDefinitionAssets => Set<CoreObjectDefinitionAssetEntity>();
 

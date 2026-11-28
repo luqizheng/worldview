@@ -1,7 +1,7 @@
 # World View — Product Development Roadmap
 
-- Version: 1.8
-- Date: 2026-11-28
+- Version: 2.0
+- Date: 2026-11-29
 - Status: Project-level execution baseline; phase details are refined through versioned design contracts before implementation
 - Product: World View — local-first desktop software for creating, editing, reconstructing and presenting fictional or historical worlds and maps
 - Target platforms: Windows and macOS
@@ -201,7 +201,7 @@ Audit: `docs/architecture/ARCH-01-cross-domain-dependency-and-reconciliation-v0.
 
 ### Phase 3 — Core Domain and persistence completion for map authoring
 
-**Status: FOUNDATION-01A COMPLETE; FOUNDATION-01B COMPLETE — PR #54 merged at `671cd862` (2026-11-28); FOUNDATION-01C DESIGN IN REVIEW.** Default Spatial Reference and durable baseline revision foundations are integrated. The current work package is the source-audited Geometry Asset publication design.
+**Status: FOUNDATION-01A COMPLETE; FOUNDATION-01B COMPLETE; FOUNDATION-01C IMPLEMENTATION COMPLETE / READY FOR INDEPENDENT REVIEW.** The 01C design was merged by PR #55 at `2b80132` (2026-11-28) with review amendments 01C-REVIEW-01…08 incorporated. Default Spatial Reference and durable baseline revision foundations are integrated. Geometry Asset publication is implemented on branch `foundation-01c-geometry-asset-publication`; implementation evidence is in `docs/architecture/FOUNDATION-01C-geometry-asset-publication-implementation-v0.1.md`. The work package is not marked COMPLETE until independent review passes.
 
 **Current work package: FOUNDATION-01C**
 
@@ -210,6 +210,7 @@ Audit: `docs/architecture/ARCH-01-cross-domain-dependency-and-reconciliation-v0.
 - FOUNDATION-01B revision/cursor design: `docs/architecture/FOUNDATION-01B-durable-baseline-revision-design-v0.1.md`.
 - FOUNDATION-01B implementation report: `docs/architecture/FOUNDATION-01B-durable-baseline-revision-implementation-v0.1.md`.
 - FOUNDATION-01C source audit and geometry publication design: `docs/architecture/FOUNDATION-01C-geometry-asset-publication-design-v0.1.md`.
+- FOUNDATION-01C implementation report: `docs/architecture/FOUNDATION-01C-geometry-asset-publication-implementation-v0.1.md`.
 - Authoritative time-zero baseline and geometry publication contract: `docs/core-domain/FOUNDATION-01-time-zero-baseline-contract-v1.0.md`.
 - Binding product decisions remain in `docs/architecture/ARCH-01-decisions-accepted-v1.0.md`.
 
@@ -218,7 +219,7 @@ Audit: `docs/architecture/ARCH-01-cross-domain-dependency-and-reconciliation-v0.
 **Sequential implementation gates**
 1. **FOUNDATION-01A — Default Spatial Reference:** COMPLETE — merged in PR #50 (`02adf552`). Create and bind the immutable 2D Local Cartesian / XY / `world-unit` Map-local definition in the same transaction as Map, root History, Calendar and day-zero configuration. Precision policy remains unspecified; Field Revision publication that requires it must fail closed.
 2. **FOUNDATION-01B — Durable baseline revisions:** COMPLETE — PR #54 merged at `671cd862`. Map creation atomically establishes the baseline identity, empty revision zero and active cursor; mutable baseline/member storage is retired by the convergence migration; authoritative reads resolve through immutable revision snapshots and edits append immutable revisions behind expected active-revision/cursor CAS checks with deterministic Core Domain Undo/Redo/redo-branch selection.
-3. **FOUNDATION-01C — Geometry Asset publication:** DESIGN IN REVIEW — source audit and proposed contract in `docs/architecture/FOUNDATION-01C-geometry-asset-publication-design-v0.1.md`. Add revision-scoped typed Asset references, Geometry Component manifests, v2 fingerprint composition, and atomic publication for POI/River/Landmass membership and Object insertion. Implementation follows independent design review.
+3. **FOUNDATION-01C — Geometry Asset publication:** IMPLEMENTATION COMPLETE / READY FOR INDEPENDENT REVIEW — authoritative contract `docs/architecture/FOUNDATION-01C-geometry-asset-publication-design-v0.1.md` merged by PR #55 at `2b80132` (review amendments 01C-REVIEW-01…08 incorporated). Scope: revision-scoped typed Asset references (`core_map_initial_state_revision_asset`), Geometry Component manifests under `geometry_components`, required-roles-only projection, precision-profile fail-closed gate, component identity no-reuse, read-path re-projection, v2 fingerprint composition, atomic publication for POI/River/Landmass membership and Object insertion, and Asset orphan reconciliation. Implementation, real-SQLite tests, failure injection and local Windows Debug/Release evidence are on branch `foundation-01c-geometry-asset-publication`; see `docs/architecture/FOUNDATION-01C-geometry-asset-publication-implementation-v0.1.md`. Not marked COMPLETE until PR CI and independent review pass.
 
 **Design constraints**
 - Use the accepted descriptor types and only their required geometry roles.
@@ -568,7 +569,7 @@ This queue is updated after BASELINE-01 and PR #41. Statuses below are grounded 
 | 4 | WP-RA-03 — Spatial Chunk & LOD Contract V0.1 | COMPLETE — PR #41, merge `73da06f` | Contract is authoritative design input for PRA-05; no implementation implied |
 | 5 | PRODUCT-01 — V1 product scope and end-to-end acceptance scenarios | COMPLETE — PR #45, merge `edb978e` | Approved M1/V1 boundary, explicit non-goals and E2E-01 through E2E-09 |
 | 6 | ARCH-01 — Cross-domain dependency and architecture reconciliation | COMPLETE — audit PR #46 merged; decisions accepted 2026-11-27 | Source-backed E2E ownership map and four binding product decisions recorded |
-| 7 | FOUNDATION-01 — Close only blocking Core Domain/Application gaps | IN PROGRESS — 01A/01B integrated; 01C design in review | Complete revision-scoped Geometry Asset publication and required verification before moving to dependent authoring slices |
+| 7 | FOUNDATION-01 — Close only blocking Core Domain/Application gaps | IN REVIEW — 01A/01B integrated; 01C implementation complete on `foundation-01c-geometry-asset-publication`, ready for independent review | Complete revision-scoped Geometry Asset publication and required verification before moving to dependent authoring slices |
 | 8 | PRA-01 — Immutable Presentation Context and Scene Snapshot | COMPLETE — verified by BASELINE-01 | Snapshot, freshness, cancellation and publication tests pass |
 | 9 | PRA-02 / WP-30C — Viewport lifecycle, interaction and camera transforms | PARTIAL / NEXT RENDERER GATE | Complete pan/zoom/input/transform path and obtain platform GUI evidence |
 | 10 | DESIGN-EXTENT + DESIGN-SCENE — Map bounds and immutable SceneItem/style contract | PENDING | Freeze authoritative spatial extent and the minimal point/line/polygon scene schema |
@@ -594,4 +595,4 @@ No work package may bypass a failed prerequisite. PR #41 being merged closes onl
 
 ## 12. Immediate next action
 
-PRODUCT-01 is complete (PR #45); ARCH-01 audit and accepted product decisions are merged (PRs #46–48). FOUNDATION-01A is complete (PR #50) and FOUNDATION-01B is complete (PR #54, merge `671cd862`). The current gate is independent review of the FOUNDATION-01C source audit/design at `docs/architecture/FOUNDATION-01C-geometry-asset-publication-design-v0.1.md`. Review the revision-scoped per-component Asset link model, Object-insertion atomicity, mixed v1/v2 immutable fingerprint history, component identity no-reuse across branches, and Asset orphan reconciliation. After the design is accepted, implement 01C on the latest integrated master. Keep DESIGN-EXTENT/PRA-03 as the gate for numeric precision, tolerances and valid extent; geometry publication must fail closed until a valid precision policy is adopted. Then continue the M1 window/camera and content-projection prerequisites in dependency order. Do not start PRA-05 optimization before correctness and representative fixtures are proven.
+FOUNDATION-01C implementation is complete on branch `foundation-01c-geometry-asset-publication`, based on master `2b80132`; the contract came from PR #55 with review amendments 01C-REVIEW-01…08. Evidence is in `docs/architecture/FOUNDATION-01C-geometry-asset-publication-implementation-v0.1.md`: Domain, additive schema/migration, atomic append/insertion, fail-closed reads, Application orchestration, revision-link-aware orphan reconciliation, failure injection, V1/V2 lineage, Undo/Redo, branch selection, reopen, and local Windows Debug/Release tests all pass. Next: verify Windows/macOS Debug/Release CI on the final PR head and complete independent review. Do not mark 01C COMPLETE until review passes. Keep DESIGN-EXTENT/PRA-03 as the gate for numeric precision, tolerances and valid extent; formal geometry publication must fail closed until a valid precision policy is adopted, and only test-local DB fixtures may install a test profile. Then continue the M1 window/camera and content-projection prerequisites in dependency order. Do not start PRA-05 optimization before correctness and representative fixtures are proven.
