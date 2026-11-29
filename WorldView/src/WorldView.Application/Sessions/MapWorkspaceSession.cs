@@ -301,13 +301,13 @@ public sealed class MapWorkspaceSession
 /// </summary>
 public sealed class WorkspaceViewState
 {
-    /// <summary>相机 X（占位单位）。</summary>
+    /// <summary>视口中心对应的世界 X 坐标（world-unit）。</summary>
     public double CameraX { get; set; }
 
-    /// <summary>相机 Y（占位单位）。</summary>
+    /// <summary>视口中心对应的世界 Y 坐标（world-unit）。</summary>
     public double CameraY { get; set; }
 
-    /// <summary>缩放（占位）。</summary>
+    /// <summary>缩放比例：每个 world-unit 对应的 Avalonia logical pixel 数。</summary>
     public double Zoom { get; set; } = 1.0;
 
     /// <summary>活动工具名（占位）。</summary>
