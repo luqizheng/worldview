@@ -458,7 +458,7 @@ are folded into the existing migration rather than stacked behind a second one):
 - primary key `(project_id, asset_id)`, composite FK to `core_asset`, and both immutability triggers
   are unchanged;
 - migration count stays 10; trigger count stays 13;
-- `Designer.cs` and `CoreDomainDbContextModelSnapshot.cs` were regenerated so the runtime model and
+- `Designer.cs` and `CoreDomainDbContextModelSnapshot.cs` were regenerated so the design-time relational model and
   the snapshot agree (verified by `CoreDomainModelSnapshotDiagnosticsTests`).
 
 ### 19.8 R2.1 test matrix
@@ -492,7 +492,7 @@ rejection of tampered evidence values outside the vocabulary.
 | `Foundation01CEnvelopeIntegrityTests` | 23/23 |
 | Full Debug | 1162/1162, 0 failed |
 | Full Release | 1158/1158, 0 failed |
-| Migration/trigger invariants | 10 migrations, 13 triggers, model snapshot matches runtime model |
+| Migration/trigger invariants | 10 migrations, 13 triggers, model snapshot matches design-time relational model |
 
 No test was skipped, removed or relaxed. Fixtures that previously used placeholder `axis_order` /
 `unit` values were migrated to the supported vocabulary; the Spatial Reference fixtures now take the
@@ -538,9 +538,9 @@ New infrastructure helper GeometryEnvelopeVocabularySql projects the Domain voca
 - SQL literals are escaped centrally;
 - an empty vocabulary fails closed.
 
-Both CoreDomainV1AggregateModelConfiguration and the executable CoreDomainInitialSql.CoreAssetGeometryValidationTableSql now call this same helper. The evidence-table axis-order and unit constraints therefore cannot silently diverge between the EF runtime model and the actual migration DDL.
+Both CoreDomainV1AggregateModelConfiguration and the executable CoreDomainInitialSql.CoreAssetGeometryValidationTableSql now call this same helper. The evidence-table axis-order and unit constraints therefore cannot silently diverge between the EF design-time model and the actual migration DDL.
 
-The generated migration snapshot remains a historical, fixed representation. The existing CoreDomainModelSnapshotDiagnosticsTests compares it against the runtime relational model and will fail if a vocabulary change alters the runtime CHECK without a corresponding migration/snapshot update.
+The generated migration snapshot remains a historical, fixed representation. The existing CoreDomainModelSnapshotDiagnosticsTests compares it against the EF design-time relational model and will fail if a vocabulary change alters the persisted CHECK without a corresponding migration/snapshot update.
 
 ### 20.4 Added consistency tests
 
@@ -550,7 +550,7 @@ GeometryEnvelopeVocabularySchemaConsistencyTests covers:
 2. supported axis orders exactly mirror SpatialAxisOrder;
 3. the EF design-time model's CHECK expressions equal the shared vocabulary projection;
 4. real SQLite executes the migration DDL and accepts every validator-supported axis/unit value;
-5. real SQLite rejects values the validator rejects (xy, ZYX, meters, World-Unit).
+5. real SQLite rejects every unsupported value at the database boundary (`xy`, `ZYX`, `meters`, `World-Unit`), independently of the Domain validator.
 
 No migration was added. The existing R2/R2.1 evidence migration remains the sole schema migration for this table.
 
@@ -588,7 +588,9 @@ No test was deleted, skipped, weakened or replaced with a fake.
 
 The remaining checks in the class needed no change and continued to pass on all four jobs:
 `FrozenSet` immutability plus enum mirroring, and the real-SQLite DDL test that accepts every
-validator-supported axis order and unit and rejects `xy`, `ZYX`, `meters` and `World-Unit`.
+validator-supported axis order and unit. At that head, SQLite negative inserts covered `xy` and
+`meters`; `ZYX` and `World-Unit` were only checked by the Domain validator. R2.2-FIX2 below closes
+that test-evidence gap.
 
 ### 20.6 Verification status
 
@@ -608,3 +610,20 @@ Status: `IMPLEMENTATION COMPLETE / R2.2 IMPLEMENTED / READY FOR INDEPENDENT RE-R
 on the four CI jobs for this exact head passing.
 
 FOUNDATION-01C remains unverified and unmerged pending final independent review.
+
+
+### 20.7 R2.2-FIX2 — complete SQLite negative vocabulary coverage
+
+Independent re-review found that the original real-SQLite test executed CHECK-rejection inserts for
+only `xy` and `meters`; `ZYX` and `World-Unit` were checked by the Domain validator but had not
+been submitted to SQLite. The test now attempts all four unsupported values against the executable
+evidence-table DDL, using a distinct Asset identity for each attempt. The Asset parent row is inserted
+successfully first, so the expected `SqliteException` is raised by the target evidence-table CHECK,
+not by the composite foreign key.
+
+The report's terminology is also corrected: CHECK constraints are read from the EF **design-time
+model**, and snapshot diagnostics compare the migration snapshot with the design-time relational
+model. No production code, migration, table shape, trigger, or accepted vocabulary changed.
+
+R2.2-FIX2 is implementation-only until the updated Windows/macOS Debug/Release CI run for its exact
+head is green. The PR remains Draft/Open/unmerged, and FOUNDATION-01C remains unverified.
