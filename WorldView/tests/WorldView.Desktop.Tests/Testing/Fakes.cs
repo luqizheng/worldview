@@ -166,18 +166,55 @@ public sealed class FakeMapQueryService : IMapQueryService
         => Task.FromResult<MapSummary?>(Maps.FirstOrDefault(m => m.MapId == mapId));
 }
 
-/// <summary>固定成功的上下文解析替身（WP-UI-04B：VM 打开工作区路径测试用）。</summary>
+/// <summary>固定成功的上下文解析替身（WP-UI-04B：VM 打开工作区路径测试用）。
+/// WP-30C-UI-TABS-01：ResolveCount 记录解析调用次数（快速激活路径不得触发会话往返）。</summary>
 public sealed class StubContextResolver : IWorkspaceContextResolver
 {
+    /// <summary>ResolveAsync 调用计数（测试断言"快速激活不重复解析"）。</summary>
+    public int ResolveCount { get; private set; }
+
     public Task<WorkspaceContextResolution> ResolveAsync(
         Guid projectId, Guid mapId, Guid? branchId, string? historicalTimeInput, CancellationToken cancellationToken = default)
-        => Task.FromResult(WorkspaceContextResolution.Ok(new ValidatedWorkspaceContext
+    {
+        ResolveCount++;
+        return Task.FromResult(WorkspaceContextResolution.Ok(new ValidatedWorkspaceContext
         {
             MapId = mapId,
             BranchId = branchId,
             RootHistoryId = Guid.NewGuid(),
             HistoricalTime = HistoricalTime.Epoch,
         }));
+    }
+}
+
+/// <summary>
+/// 门控成功的上下文解析替身（WP-30C-UI-TABS-01）：ResolveAsync 挂起直到 <see
+/// cref="Release"/>，用于在测试中把"打开地图"固定在途状态——确定性验证 Loading
+/// 状态机与防重复入口守卫（连续点击只产生一次解析、一个会话），无轮询、无延迟。
+/// </summary>
+public sealed class GatedWorkspaceContextResolver : IWorkspaceContextResolver
+{
+    private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>ResolveAsync 实际进入的次数（守卫拒绝的请求不会到达解析层）。</summary>
+    public int ResolveCount { get; private set; }
+
+    /// <summary>释放门控：所有挂起的解析以成功结果继续。</summary>
+    public void Release() => _gate.TrySetResult();
+
+    public async Task<WorkspaceContextResolution> ResolveAsync(
+        Guid projectId, Guid mapId, Guid? branchId, string? historicalTimeInput, CancellationToken cancellationToken = default)
+    {
+        ResolveCount++;
+        await _gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return WorkspaceContextResolution.Ok(new ValidatedWorkspaceContext
+        {
+            MapId = mapId,
+            BranchId = branchId,
+            RootHistoryId = Guid.NewGuid(),
+            HistoricalTime = HistoricalTime.Epoch,
+        });
+    }
 }
 
 /// <summary>

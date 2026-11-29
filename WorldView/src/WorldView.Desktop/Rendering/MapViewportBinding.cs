@@ -62,6 +62,7 @@ internal class MapViewportBinding
     private readonly ViewportPresentationRuntime _runtime;
     private readonly MapSceneRenderer _renderer;
     private readonly WorkspaceViewState _viewState;
+    private ViewportDemoScene? _demoScene;
     private readonly object _closeGate = new();
     private readonly List<string> _closeStageLog = new();
 
@@ -536,6 +537,75 @@ internal class MapViewportBinding
         _runtime.ViewportGeneration.Advance();
     }
 
+    /// <summary>当前工作区的视口相机（UI 线程读取）。</summary>
+    internal ViewportCamera Camera => new(_viewState.CameraX, _viewState.CameraY, _viewState.Zoom);
+
+    /// <summary>
+    /// 应用一次相机变更。相机只属于 Workspace 瞬态视图状态，不写入 Core Domain；
+    /// 每次变化推进视口代，使下一帧明确携带最新相机上下文。
+    /// </summary>
+    internal void SetCamera(ViewportCamera camera)
+    {
+        if (!double.IsFinite(camera.CenterX) || !double.IsFinite(camera.CenterY)
+            || !double.IsFinite(camera.Zoom) || camera.Zoom <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(camera), "Camera values must be finite and zoom must be positive.");
+        }
+
+        _viewState.CameraX = camera.CenterX;
+        _viewState.CameraY = camera.CenterY;
+        _viewState.Zoom = camera.Zoom;
+        _runtime.ViewportGeneration.Advance();
+    }
+
+    /// <summary>
+    /// Installs an in-memory diagnostic map and fits it to the current viewport.
+    /// The fixture is presentation-only and never enters Core Domain or persistence.
+    /// </summary>
+    internal void SetDemoScene(ViewportDemoScene scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        _demoScene = scene;
+        if (_width > 0 && _height > 0)
+        {
+            var camera = scene.FitCamera(_width, _height);
+            _viewState.CameraX = camera.CenterX;
+            _viewState.CameraY = camera.CenterY;
+            _viewState.Zoom = camera.Zoom;
+        }
+
+        _runtime.ViewportGeneration.Advance();
+    }
+
+    /// <summary>Removes the diagnostic fixture without changing formal map content.</summary>
+    internal void ClearDemoScene()
+    {
+        if (_demoScene is null)
+        {
+            return;
+        }
+
+        _demoScene = null;
+        _runtime.ViewportGeneration.Advance();
+    }
+
+    /// <summary>
+    /// 尝试把已驻留的诊断地图适配到当前视口（WP-30C-UI-LAYOUT-02 工具栏「适应窗口」）。
+    /// 无诊断地图或视口尺寸无效时返回 false——正式地图尚无权威 extent
+    /// （DESIGN-EXTENT 门槛），不虚构适配范围。适配经 <see cref="SetCamera"/>
+    /// 走标准相机变更路径（校验 + 视口代推进），相机语义与滚轮/拖动完全一致。
+    /// </summary>
+    internal bool TryFitDemoScene()
+    {
+        if (_demoScene is null || _width <= 0 || _height <= 0)
+        {
+            return false;
+        }
+
+        SetCamera(_demoScene.FitCamera(_width, _height));
+        return true;
+    }
+
     /// <summary>
     /// 唯一捕获点（ADR-11）：UI 线程一次同步值拷贝——快照引用（一次原子读取）
     /// + 缓存的视口标量 + ViewState 相机标量 + 当前视口代。不保存"当前帧"状态，
@@ -551,7 +621,8 @@ internal class MapViewportBinding
             CameraX: _viewState.CameraX,
             CameraY: _viewState.CameraY,
             Zoom: _viewState.Zoom,
-            ViewportGeneration: _runtime.ViewportGeneration.Current);
+            ViewportGeneration: _runtime.ViewportGeneration.Current,
+            DemoScene: _demoScene);
     }
 
     private void RecordStage(string stage)

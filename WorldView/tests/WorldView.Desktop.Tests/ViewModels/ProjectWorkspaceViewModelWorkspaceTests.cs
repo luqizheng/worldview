@@ -64,9 +64,12 @@ public class ProjectWorkspaceViewModelWorkspaceTests
         await vm.OpenWorkspaceCommand.ExecuteAsync(CancellationToken.None);
 
         Assert.Single(vm.Workspaces); // UI 集合不重复添加
-        Assert.Single(session.Workspaces); // Session 层去重：无第二个 Session
+        Assert.Single(session.Workspaces); // 无第二个 Session
         Assert.Same(first, vm.Workspaces[0]);
-        Assert.Contains("复用现有工作区", vm.WorkspaceStatusText, StringComparison.Ordinal);
+        // WP-30C-UI-TABS-01：已镜像的 Ready 工作区走快速激活路径——直接切 Tab，
+        // 不触发会话往返，也不产生多余 Loading（会话层去重仍是权威兜底）。
+        Assert.Contains("已切换到对应 Tab", vm.WorkspaceStatusText, StringComparison.Ordinal);
+        Assert.Equal(OpenLoadingState.Idle, vm.OpenLoadingState);
     }
 
     [Fact]

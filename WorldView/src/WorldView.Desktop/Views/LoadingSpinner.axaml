@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="WorldView.Desktop.Views.LoadingSpinner"
+             Width="18" Height="18" IsHitTestVisible="False" Focusable="False">
+    <!-- WP-30C-UI-TABS-01：轻量连续旋转加载图标。
+         纯矢量 Path 圆弧（不依赖字体字形，避免平台字体差异）；
+         RenderTransform 旋转动画经 Avalonia 合成器驱动（Style.Animations），
+         Windows / macOS 行为一致；headless 布局测试只断言结构与可见性，
+         不依赖动画帧推进。Viewbox 使任意 Width/Height 下的圆弧等比缩放。 -->
+    <UserControl.Styles>
+        <Style Selector="Path.spinnerArc">
+            <Style.Animations>
+                <Animation Duration="0:0:1" IterationCount="Infinite">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RotateTransform.Angle" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RotateTransform.Angle" Value="360" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+    <Viewbox>
+        <Path Classes="spinnerArc" Width="18" Height="18"
+              RenderTransformOrigin="0.5,0.5"
+              Stroke="{DynamicResource AccentBrush}" StrokeThickness="2.5"
+              Data="M 9,2.2 A 6.8,6.8 0 1 1 2.9,5.4">
+            <Path.RenderTransform>
+                <RotateTransform />
+            </Path.RenderTransform>
+        </Path>
+    </Viewbox>
+</UserControl>

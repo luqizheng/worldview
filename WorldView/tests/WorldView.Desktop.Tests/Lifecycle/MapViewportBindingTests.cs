@@ -553,6 +553,35 @@ public class MapViewportBindingTests
     }
 
     [Fact]
+    public void SetCamera_AdvancesGeneration_AndCaptureFrameCopiesCameraValues()
+    {
+        var (binding, _) = CreateBinding();
+        var before = binding.Runtime.ViewportGeneration.Current;
+        var camera = new ViewportCamera(125.5, -42.25, 3.0);
+
+        binding.SetCamera(camera);
+
+        var frame = binding.CaptureFrame();
+        Assert.Equal(before + 1, frame.ViewportGeneration);
+        Assert.Equal(camera.CenterX, frame.CameraX);
+        Assert.Equal(camera.CenterY, frame.CameraY);
+        Assert.Equal(camera.Zoom, frame.Zoom);
+    }
+
+    [Fact]
+    public void SetCamera_RejectsNonFiniteCenterAndInvalidZoom()
+    {
+        var (binding, _) = CreateBinding();
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => binding.SetCamera(new ViewportCamera(double.NaN, 0, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => binding.SetCamera(new ViewportCamera(0, double.PositiveInfinity, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => binding.SetCamera(new ViewportCamera(0, 0, 0)));
+    }
+
+    [Fact]
     public void OnViewportChanged_AdvancesGeneration()
     {
         var (binding, _) = CreateBinding();
@@ -562,4 +591,22 @@ public class MapViewportBindingTests
 
         Assert.True(binding.Runtime.ViewportGeneration.Current > before);
     }
+
+    [Fact]
+    public void SetDemoScene_AdvancesGeneration_AndCapturesTransientFixtureAndFitCamera()
+    {
+        var (binding, _) = CreateBinding();
+        binding.OnViewportChanged(800, 300, 1.0);
+        var scene = ViewportDemoScene.Create();
+        var before = binding.Runtime.ViewportGeneration.Current;
+
+        binding.SetDemoScene(scene);
+
+        var frame = binding.CaptureFrame();
+        Assert.Same(scene, frame.DemoScene);
+        Assert.Equal(before + 1, frame.ViewportGeneration);
+        Assert.Equal(scene.FitCamera(800, 300), binding.Camera);
+        Assert.Null(frame.Snapshot); // Demo 内容不伪装成正式 Domain 场景快照
+    }
+
 }

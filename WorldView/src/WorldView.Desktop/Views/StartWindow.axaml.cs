@@ -26,7 +26,14 @@ public partial class StartWindow : Window
         var vm = services.GetRequiredService<StartViewModel>();
         DataContext = vm;
         vm.ProjectOpened += OnProjectOpened;
-        Closed += (_, _) => vm.ProjectOpened -= OnProjectOpened;
+        // 窗口销毁时按订阅时的实例退订 + 取消在途打开（WP-30C-UI-TABS-01 生命周期契约：
+        // 窗口关闭时正确取消仍在进行的加载任务；用例按取消契约逆序释放已获取资源，
+        // 不产生半初始化会话）。
+        Closed += (_, _) =>
+        {
+            vm.ProjectOpened -= OnProjectOpened;
+            vm.CancelPendingOpenProject();
+        };
         _ = ObserveRecentProjectsLoadAsync(vm);
     }
 
@@ -80,9 +87,30 @@ public partial class StartWindow : Window
         Hide();
     }
 
-    /// <summary>选择目标父目录（创建项目包）。</summary>
+    /// <summary>双击最近项目条目直接打开（与"打开所选项目"按钮走同一命令编排；
+    /// 任一在途操作（创建/打开，WP-30C-REVIEW-FIX-01）时双击被入口守卫与命令自身的权威守卫双重拒绝）。</summary>
+    private async void OnRecentItemDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        e.Handled = true;
+        if (DataContext is not StartViewModel vm || vm.IsInFlightOperation)
+        {
+            return;
+        }
+
+        if (sender is Border { DataContext: RecentProjectEntry entry })
+        {
+            await vm.OpenRecentCommand.ExecuteAsync(entry);
+        }
+    }
+
+    /// <summary>选择目标父目录（创建项目包）。任一在途操作期间禁止改变输入（Loading 冻结，WP-30C-REVIEW-FIX-01）。</summary>
     private async void OnChooseCreateLocationClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
+        if (DataContext is not StartViewModel vm || vm.IsInFlightOperation)
+        {
+            return;
+        }
+
         var folders = await this.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = "选择项目包保存位置",
@@ -91,13 +119,18 @@ public partial class StartWindow : Window
 
         if (folders.Count > 0)
         {
-            ((StartViewModel)DataContext!).CreateParentDirectory = folders[0].Path.LocalPath;
+            vm.CreateParentDirectory = folders[0].Path.LocalPath;
         }
     }
 
-    /// <summary>选择 .wvproject 包目录（打开项目）。</summary>
+    /// <summary>选择 .wvproject 包目录（打开项目）。任一在途操作期间禁止改变输入（Loading 冻结，WP-30C-REVIEW-FIX-01）。</summary>
     private async void OnChoosePackageClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
+        if (DataContext is not StartViewModel vm || vm.IsInFlightOperation)
+        {
+            return;
+        }
+
         var folders = await this.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = "选择 .wvproject 项目包目录",
@@ -106,7 +139,6 @@ public partial class StartWindow : Window
 
         if (folders.Count > 0)
         {
-            var vm = (StartViewModel)DataContext!;
             vm.SelectedPackagePath = folders[0].Path.LocalPath;
             RecentList.SelectedItem = vm.RecentProjects
                 .FirstOrDefault(r => string.Equals(r.PackagePath, vm.SelectedPackagePath, StringComparison.OrdinalIgnoreCase));

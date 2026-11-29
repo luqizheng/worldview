@@ -1,6 +1,8 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 
 namespace WorldView.Desktop.Rendering;
@@ -19,11 +21,47 @@ namespace WorldView.Desktop.Rendering;
 /// </summary>
 internal sealed class MapViewportControl : Control
 {
+    /// <summary>
+    /// 右键平移激活阈值（WP-30C-INPUT-PAN-RIGHT-02，P2-01）：按下后移动距离
+    /// <b>达到</b>该值（DIP，欧氏距离）才正式进入平移；死区内移动不改相机，
+    /// 右键单击（死区内按下+释放）不改相机。
+    /// </summary>
+    private const double PanActivationThresholdDips = 5;
+
     private MapViewportBinding? _binding;
     private TopLevel? _topLevel;
 
+    /// <summary>右键手势指针：按下即登记（含死区阶段），捕获保证释放事件可达。</summary>
+    private IPointer? _panPointer;
+
+    /// <summary>按下起始屏幕坐标（死区距离判定的基准点）。</summary>
+    private Point _panOriginPoint;
+
+    /// <summary>是否已越过阈值进入正式平移（true 后移动才改相机）。</summary>
+    private bool _panActive;
+
+    /// <summary>上次增量基准点；激活瞬间重置为当前点（丢弃死区位移，无跳变）。</summary>
+    private Point _lastPanPoint;
+
+    /// <summary>
+    /// 相机变化通知（WP-30C-UI-LAYOUT-02：工具栏/状态栏缩放读数更新用）。
+    /// 仅在 UI 线程触发（全部发起点都是 UI 线程输入/按钮路径）；事件不携带参数，
+    /// 订阅方经 <see cref="CurrentZoom"/> 读取。
+    /// </summary>
+    internal event Action? CameraChanged;
+
+    /// <summary>当前缩放（逻辑像素/世界单位；1 = 100%）。无存活 Binding 时为 NaN。</summary>
+    internal double CurrentZoom => _binding is { IsClosed: false } binding ? binding.Camera.Zoom : double.NaN;
+
+    /// <summary>
+    /// 指针世界坐标通知（WP-30C-UI-LAYOUT-03 状态栏读数）。参数为指针处的世界坐标；
+    /// null 表示指针已离开视口或无存活相机。仅 UI 线程触发。
+    /// </summary>
+    internal event Action<Point?>? PointerWorldPositionChanged;
+
     public MapViewportControl()
     {
+        Focusable = true;
         SizeChanged += OnSizeChanged;
     }
 
@@ -46,6 +84,58 @@ internal sealed class MapViewportControl : Control
         _binding = binding;
         PushViewportSize();
         InvalidateVisual();
+        CameraChanged?.Invoke();
+    }
+
+    /// <summary>Generate a repeatable in-memory map fixture for manual viewport acceptance.</summary>
+    internal void GenerateDemoMap()
+    {
+        if (_binding is null || _binding.IsClosed) return;
+        _binding.SetDemoScene(ViewportDemoScene.Create());
+        InvalidateVisual();
+        CameraChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// 以视口中心为锚点缩放一步（WP-30C-UI-LAYOUT-02 工具栏放大/缩小按钮）。
+    /// 锚点=视口中心，与滚轮在中心点的 <see cref="ViewportTransform.ZoomAt"/>
+    /// 路径完全一致——缩放数学不因布局调整改变。无效输入静默忽略（无相机可变）。
+    /// </summary>
+    internal void ZoomAtCenter(double factor)
+    {
+        if (_binding is null || _binding.IsClosed
+            || !double.IsFinite(factor) || factor <= 0)
+        {
+            return;
+        }
+
+        var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
+        _binding.SetCamera(transform.ZoomAt(
+            new Point(Bounds.Width / 2, Bounds.Height / 2), factor));
+        InvalidateVisual();
+        CameraChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// 适应窗口（WP-30C-UI-LAYOUT-02）：当前视口驻留诊断地图时适配其世界范围，
+    /// 返回 true；无 Binding 或无诊断地图返回 false（正式地图尚无权威 extent，
+    /// 调用方如实呈现，不虚构适配行为）。
+    /// </summary>
+    internal bool ZoomToFit()
+    {
+        if (_binding is null || _binding.IsClosed)
+        {
+            return false;
+        }
+
+        if (!_binding.TryFitDemoScene())
+        {
+            return false;
+        }
+
+        InvalidateVisual();
+        CameraChanged?.Invoke();
+        return true;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -74,6 +164,7 @@ internal sealed class MapViewportControl : Control
             _topLevel = null;
         }
 
+        EndPanGesture();
         _binding?.Detach();
         base.OnDetachedFromVisualTree(e);
     }
@@ -94,12 +185,180 @@ internal sealed class MapViewportControl : Control
 
         base.Render(context);
 
+        // Hit-test 基底：本控件是裸 Control，自身没有 Background / 绘制几何时不参与
+        // 指针 hit-test——指针事件会穿透到外层宿主（Border 等），右键拖动与滚轮缩放
+        // 在真实窗口中收不到输入（WP-30C 修复）。Transparent 填充提供覆盖 Bounds 的
+        // 命中几何且视觉上不可见；绘制顺序在前，几何位于 MapDrawOperation 之下。
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
+
         // 唯一捕获点（ADR-11）：控件只调用 CaptureFrame 并转发，不自行组装帧输入。
         var frame = binding.CaptureFrame();
         context.Custom(new MapDrawOperation(
             frame,
             binding.Renderer,
             new Rect(0, 0, frame.Width, frame.Height)));
+    }
+
+    /// <summary>
+    /// 右键按下 → 开始右键手势（WP-30C-INPUT-PAN-RIGHT-01，由中键平移改右键平移；
+    /// 中键不再是平移键）。按下只<b>登记</b>手势（记录起始点、捕获指针），尚未平移——
+    /// 移动距离达到 <see cref="PanActivationThresholdDips"/> 才正式进入平移
+    /// （WP-30C-INPUT-PAN-RIGHT-02 P2-01 拖动阈值，右键单击/微动不改相机）。
+    /// 按下即置 <c>Handled</c>：Avalonia 的
+    /// <see cref="Avalonia.Controls.Control.OnPointerReleased"/> 仅在右键释放未被
+    /// 处理时合成 <c>ContextRequested</c>（上下文菜单入口），按下与释放两侧都拦截，
+    /// 整个手势期间（含死区与单击）不会意外弹出上下文菜单。中键 / 左键按下不进入
+    /// 平移分支，照常向上冒泡。
+    /// </summary>
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (_binding is null || _binding.IsClosed || !e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+        {
+            return;
+        }
+
+        Focus();
+        _panPointer = e.Pointer;
+        _panOriginPoint = e.GetPosition(this);
+        _panActive = false;
+        _lastPanPoint = _panOriginPoint;
+        e.Pointer.Capture(this);
+        e.Handled = true;
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+
+        // 指针世界坐标读数（状态栏）：无论是否在拖动中，只要相机存活就发布。
+        if (_binding is { IsClosed: false } bindingForReading && Bounds.Width > 0 && Bounds.Height > 0)
+        {
+            var readTransform = new ViewportTransform(bindingForReading.Camera, Bounds.Width, Bounds.Height);
+            PointerWorldPositionChanged?.Invoke(readTransform.ScreenToWorld(e.GetPosition(this)));
+        }
+        else
+        {
+            PointerWorldPositionChanged?.Invoke(null);
+        }
+
+        if (_panPointer is null || !ReferenceEquals(_panPointer, e.Pointer))
+        {
+            return;
+        }
+
+        if (_binding is null || _binding.IsClosed)
+        {
+            EndPanGesture();
+            return;
+        }
+
+        var current = e.GetPosition(this);
+
+        // 死区阶段（P2-01）：未越过阈值前不改相机；距离达到阈值才激活平移。
+        // 激活瞬间把增量基准点重置为当前点——死区内的位移被丢弃而不是一次性
+        // 应用，正式平移从激活点连续起算，不出现首次触发的坐标跳变。
+        if (!_panActive)
+        {
+            var dx = current.X - _panOriginPoint.X;
+            var dy = current.Y - _panOriginPoint.Y;
+            if (dx * dx + dy * dy < PanActivationThresholdDips * PanActivationThresholdDips)
+            {
+                e.Handled = true;
+                return;
+            }
+
+            _panActive = true;
+            _lastPanPoint = current;
+            e.Handled = true;
+            return;
+        }
+
+        // 已激活：连续平移。
+        var delta = current - _lastPanPoint;
+        _lastPanPoint = current;
+        if (delta.X == 0 && delta.Y == 0)
+        {
+            return;
+        }
+
+        var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
+        _binding.SetCamera(transform.Pan(new Point(delta.X, delta.Y)));
+        InvalidateVisual();
+        CameraChanged?.Invoke();
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// 释放即结束手势（含未激活的死区/单击）：Avalonia 输入管线保证鼠标
+    /// <c>PointerReleased</c> 仅在<b>最后一枚</b>按键释放时发出——仍有按键按住的
+    /// 释放走 Move 路径、不产生释放事件（MouseDevice 按 <c>ButtonCount(props)</c>
+    /// 分流，12.1.6 已核实），因此混合按键时平移会一直持续到全部按键释放，由这
+    /// 唯一的释放事件结束手势；任何"其他按键的释放"都不会错误触发本逻辑或上下文
+    /// 菜单。置 <c>Handled</c> 同时阻断 <c>Control.OnPointerReleased</c> 的
+    /// <c>ContextRequested</c> 合成（右键单击与拖动释放均不弹上下文菜单）。注意
+    /// 不能用 <c>InitialPressMouseButton == Right</c> 判定：多键序列下它记录的是
+    /// 最后一次<b>单独按下</b>的键，不可靠。
+    /// </summary>
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        if (_panPointer is not null && ReferenceEquals(_panPointer, e.Pointer))
+        {
+            EndPanGesture();
+            e.Handled = true;
+        }
+
+        base.OnPointerReleased(e);
+    }
+
+    /// <summary>指针离开视口：状态栏坐标读数回到 —（null 发布）。</summary>
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        PointerWorldPositionChanged?.Invoke(null);
+    }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        EndPanGesture();
+        base.OnLostFocus(e);
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        ClearPanGestureState();
+        base.OnPointerCaptureLost(e);
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        if (_binding is null || _binding.IsClosed || e.Delta.Y == 0)
+        {
+            return;
+        }
+
+        var factor = Math.Pow(1.2, e.Delta.Y);
+        var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
+        _binding.SetCamera(transform.ZoomAt(e.GetPosition(this), factor));
+        InvalidateVisual();
+        CameraChanged?.Invoke();
+        e.Handled = true;
+    }
+
+    /// <summary>结束右键手势：释放捕获并清除全部手势状态（含阈值激活标志）。</summary>
+    private void EndPanGesture()
+    {
+        var pointer = _panPointer;
+        ClearPanGestureState();
+        pointer?.Capture(null);
+    }
+
+    /// <summary>仅清除手势状态（捕获已被系统夺回时使用，不再重复释放捕获）。</summary>
+    private void ClearPanGestureState()
+    {
+        _panPointer = null;
+        _panActive = false;
     }
 
     private void OnSizeChanged(object? sender, SizeChangedEventArgs e)

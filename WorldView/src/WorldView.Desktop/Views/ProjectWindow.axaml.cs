@@ -1,31 +1,40 @@
 using System;
 using System.ComponentModel;
+using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
-#if DEBUG
 using Avalonia.Input;
-#endif
 using Avalonia.Interactivity;
+using WorldView.Application.Abstractions;
+using WorldView.Application.Sessions;
 using WorldView.Desktop.Rendering;
 using WorldView.Desktop.ViewModels;
 
 namespace WorldView.Desktop.Views;
 
 /// <summary>
-/// 项目工作区窗口（WP-30B 3A 统一生命周期）：
+/// 项目工作区窗口（WP-30B 3A 统一生命周期 + WP-30C-UI-LAYOUT-03 布局）：
 /// - 命令入口（CloseProjectCommand）与 Window.Closing 入口汇聚同一 C2 编排
 ///   （<see cref="ProjectWorkspaceViewModel.CloseProjectLifetimeAsync"/>）——两入口
 ///   并发触发时共享同一编排任务，不并行、不重复释放；
 /// - Closing 先取消本次立即关闭，接入编排并等待：成功路径由 ProjectClosed（编排
 ///   步骤 4，会话已 Closed）置 <see cref="_allowClose"/> 后重入 Closing 放行；
-///   失败路径保留窗口并复位在途标记，用户可再次关闭重试（统一裁决 2.2：失败不
-///   永久锁死生命周期对象；窗口不强制关闭避免会话停留 CloseFailed 后无人重试）；
-/// - 窗口销毁时按订阅时的实例退订，避免 DataContext 切换导致订阅泄漏（PR #34 模式）。
+///   失败路径保留窗口并复位在途标记，用户可再次关闭重试（统一裁决 2.2）；
+/// - 窗口销毁时按订阅时的实例退订，避免 DataContext 切换导致订阅泄漏；
+/// - 布局层职责（WP-30C-UI-LAYOUT-03）：快速打开对话框（Ctrl+P / Session Tab「+」/
+///   空态按钮共用）、Project Content 双击打开、键盘导航（Ctrl+W 关闭当前地图、
+///   Ctrl+Tab 切换、Ctrl+1…9 跳转、Ctrl+=/- 缩放）、缩放与指针世界坐标读数——
+///   全部复用 ViewModel 既有编排，不新增第二条生命周期路径。
 /// </summary>
 public partial class ProjectWindow : Window
 {
+    /// <summary>工具栏放大/缩小的单步缩放系数（与滚轮一致，1.2^N）。</summary>
+    private const double ZoomStep = 1.2;
+
     private bool _allowClose;
     private bool _closeInProgress;
     private ProjectWorkspaceViewModel? _subscribedViewModel;
+    private MapViewportControl? _viewportControl;
 #if DEBUG
     // 仅 Debug 编译：一次性故障注入的可见武装入口（Release 无此字段 / 快捷键 / 分支）。
     private readonly string _debugBaseTitle;
@@ -36,7 +45,6 @@ public partial class ProjectWindow : Window
         InitializeComponent();
 #if DEBUG
         _debugBaseTitle = Title ?? string.Empty;
-        KeyDown += OnDebugFaultKeyDown;
 #endif
 
         // 标题栏关闭也必须走项目会话关闭流程，不能只销毁窗口而遗留活动会话。
@@ -69,13 +77,11 @@ public partial class ProjectWindow : Window
             catch (Exception ex)
             {
                 // 编排体已记录诊断；此处呈现失败并保留窗口（重试入口）。
-                // 编排失败后任务字段已复位，再次 Closing / 命令都会启动重试编排。
                 vm.WorkspaceStatusText = $"项目关闭失败：{ex.Message}（可再次关闭重试；详见日志）";
             }
             finally
             {
                 // 成功路径由 ProjectClosed 关闭窗口；失败路径取消本次关闭但保留再次尝试能力。
-                // 所有分支都必须复位，否则窗口会永久拒绝关闭。
                 _closeInProgress = false;
 #if DEBUG
                 // 故障被消费后同步撤下标题栏武装标记，避免误导后续重试。
@@ -85,8 +91,6 @@ public partial class ProjectWindow : Window
         };
 
         // 项目会话关闭 → 允许并执行最终窗口关闭（返回启动面）。
-        // ProjectClosed 仅在 C2 编排全部阶段成功时触发（此时会话已 Closed），
-        // 因此该次 Close() 直接被 Closing 处理器放行，无重入循环。
         PropertyChanged += (_, e) =>
         {
             if (e.Property.Name != nameof(DataContext))
@@ -105,6 +109,7 @@ public partial class ProjectWindow : Window
             {
                 fresh.ProjectClosed += OnProjectClosed;
                 fresh.PropertyChanged += OnViewModelPropertyChanged;
+                UpdateZoomReadout();
             }
         };
 
@@ -120,6 +125,12 @@ public partial class ProjectWindow : Window
             _subscribedViewModel = null;
         };
 
+#if DEBUG
+        KeyDown += OnDebugFaultKeyDown;
+#endif
+        // 键盘导航（Ctrl/Cmd 修饰；macOS 上 Meta=⌘ 同样接受）。
+        KeyDown += OnGlobalKeyDown;
+
         // 地图列表在窗口加载后拉取（经 Core Domain 查询端口；未实现时显示依赖门槛）。
         Opened += (_, _) =>
         {
@@ -133,7 +144,6 @@ public partial class ProjectWindow : Window
 #if DEBUG
     /// <summary>
     /// 人工验收专用入口：Ctrl+Shift+F9 武装一次性 Publisher 阶段关闭故障。
-    /// 标题栏与状态栏同时提示；再次按同一组合键重复武装仍只有"一次"故障。
     /// </summary>
     private void OnDebugFaultKeyDown(object? sender, KeyEventArgs e)
     {
@@ -160,6 +170,53 @@ public partial class ProjectWindow : Window
             + (DebugCloseFault.IsArmed ? DebugCloseFault.ArmedTitleSuffix : string.Empty);
 #endif
 
+    /// <summary>
+    /// 全局键盘导航（WP-30C-UI-LAYOUT-03）：Ctrl/Cmd+P 快速打开、Ctrl+W 关闭当前
+    /// 地图工作区、Ctrl+Tab[/Shift+Tab] 切换地图、Ctrl+1…9 跳转、Ctrl+=/- 缩放。
+    /// 在途打开（Loading）期间 P/W/Tab 一律忽略（与入口守卫同一策略）。
+    /// </summary>
+    private void OnGlobalKeyDown(object? sender, KeyEventArgs e)
+    {
+        var commandHeld = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
+        if (!commandHeld)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.P:
+                _ = ShowOpenMapDialogAsync();
+                e.Handled = true;
+                break;
+            case Key.W:
+                CloseCurrentWorkspace();
+                e.Handled = true;
+                break;
+            case Key.Tab:
+                CycleWorkspaceTab((e.KeyModifiers & KeyModifiers.Shift) != 0);
+                e.Handled = true;
+                break;
+            case Key.OemPlus or Key.Add:
+                _viewportControl?.ZoomAtCenter(ZoomStep);
+                e.Handled = true;
+                break;
+            case Key.OemMinus or Key.Subtract:
+                _viewportControl?.ZoomAtCenter(1 / ZoomStep);
+                e.Handled = true;
+                break;
+            default:
+                var digit = e.Key - Key.D1;
+                if (digit is >= 0 and < 9)
+                {
+                    JumpToWorkspace(digit);
+                    e.Handled = true;
+                }
+
+                break;
+        }
+    }
+
     private void OnProjectClosed()
     {
         _allowClose = true;
@@ -175,7 +232,10 @@ public partial class ProjectWindow : Window
         }
     }
 
-    /// <summary>为选中工作区创建/替换视口控件；无选中或 Binding 已关闭时清空宿主。</summary>
+    /// <summary>
+    /// 为选中工作区创建/替换视口控件；无选中或 Binding 已关闭时清空宿主。
+    /// 替换时按实例退订旧控件的相机/指针事件，新控件 Bind 后立即刷新读数。
+    /// </summary>
     private void RefreshViewportHost()
     {
         if (DataContext is not ProjectWorkspaceViewModel vm)
@@ -183,17 +243,228 @@ public partial class ProjectWindow : Window
             return;
         }
 
+        if (_viewportControl is not null)
+        {
+            _viewportControl.CameraChanged -= OnViewportCameraChanged;
+            _viewportControl.PointerWorldPositionChanged -= OnPointerWorldPositionChanged;
+        }
+
         var workspace = vm.SelectedWorkspace;
         var binding = workspace is null ? null : vm.GetViewportBinding(workspace);
         if (binding is null)
         {
+            _viewportControl = null;
             ViewportHost.Content = null;
+            UpdateZoomReadout();
+            OnPointerWorldPositionChanged(null);
             return;
         }
 
         var control = new MapViewportControl();
+        control.CameraChanged += OnViewportCameraChanged;
+        control.PointerWorldPositionChanged += OnPointerWorldPositionChanged;
         control.Bind(binding);
+        _viewportControl = control;
         ViewportHost.Content = control;
+        UpdateZoomReadout();
+    }
+
+    /// <summary>相机变化（平移/缩放/适应窗口/Demo 生成）→ 同步工具栏与状态栏缩放读数。</summary>
+    private void OnViewportCameraChanged() => UpdateZoomReadout();
+
+    /// <summary>指针世界坐标（状态栏读数；离开视口/无相机时显示 —）。UI 线程专用。</summary>
+    private void OnPointerWorldPositionChanged(Point? world)
+        => PointerPositionText.Text = world is { } w
+            ? $"X {w.X.ToString("F1", CultureInfo.InvariantCulture)}  Y {w.Y.ToString("F1", CultureInfo.InvariantCulture)}"
+            : "X —  Y —";
+
+    /// <summary>缩放读数（百分比；无存活视口时显示 —）。UI 线程专用。</summary>
+    private void UpdateZoomReadout()
+    {
+        var zoom = _viewportControl?.CurrentZoom;
+        var text = double.IsFinite(zoom.GetValueOrDefault(double.NaN))
+            ? $"{Math.Round(zoom.GetValueOrDefault() * 100)}%"
+            : "—";
+        ToolbarZoomText.Text = text;
+        StatusBarZoomText.Text = $"缩放 {text}";
+    }
+
+    /// <summary>
+    /// 快速打开对话框（Ctrl+P / Session Tab「+」/ 空态「打开地图」按钮的唯一入口）：
+    /// 对话框只产出选中的地图，真正的打开交给 <see cref="ProjectWorkspaceViewModel
+    /// .OpenMapAsync(MapSummary, CancellationToken)"/> 唯一编排。Loading 在途时忽略；
+    /// 项目中无地图时给出状态提示（对话框空转没有意义）。
+    /// </summary>
+    private async void OnOpenMapDialogClick(object? sender, RoutedEventArgs e)
+        => await ShowOpenMapDialogAsync().ConfigureAwait(true);
+
+    private async System.Threading.Tasks.Task ShowOpenMapDialogAsync()
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm || vm.IsOpeningMap)
+        {
+            return;
+        }
+
+        if (vm.Maps.Count == 0)
+        {
+            vm.WorkspaceStatusText = "项目中还没有地图。请先在 Project Content 页创建。";
+            return;
+        }
+
+        try
+        {
+            var dialog = new OpenMapDialog(new OpenMapDialogViewModel(vm.Maps.ToList()));
+            var selected = await dialog.ShowDialog<MapSummary?>(this).ConfigureAwait(true);
+            if (selected is not null)
+            {
+                await vm.OpenMapAsync(selected).ConfigureAwait(true);
+            }
+        }
+        catch (Exception ex)
+        {
+            // 对话框自身流程异常兜底；打开错误已由 VM 状态机呈现。
+            vm.WorkspaceStatusText = $"打开地图流程异常：{ex.Message}";
+        }
+    }
+
+    /// <summary>Ctrl+W：关闭当前地图工作区（只关会话，不删数据；Loading 在途忽略）。</summary>
+    private async void CloseCurrentWorkspace()
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm || vm.IsOpeningMap)
+        {
+            return;
+        }
+
+        var workspace = vm.SelectedWorkspace;
+        if (workspace is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await vm.CloseTabAsync(workspace).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            vm.WorkspaceStatusText = $"关闭工作区失败：{ex.Message}";
+        }
+    }
+
+    /// <summary>Ctrl+Tab[/Shift+Tab]：在工作区 Tab 间循环切换（无工作区时空操作）。</summary>
+    private void CycleWorkspaceTab(bool backwards)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm || vm.Workspaces.Count == 0)
+        {
+            return;
+        }
+
+        var current = vm.Workspaces.IndexOf(vm.SelectedWorkspace!);
+        var next = (current + (backwards ? -1 : 1) + vm.Workspaces.Count) % vm.Workspaces.Count;
+        vm.SelectedWorkspace = vm.Workspaces[next];
+    }
+
+    /// <summary>Ctrl+1…9：跳转到第 N 个工作区 Tab（超出范围时空操作）。</summary>
+    private void JumpToWorkspace(int index)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm
+            || index < 0 || index >= vm.Workspaces.Count)
+        {
+            return;
+        }
+
+        vm.SelectedWorkspace = vm.Workspaces[index];
+    }
+
+    /// <summary>
+    /// Project Content 地图条目双击：单击仅选中（ListBox 既有语义），双击经
+    /// <see cref="ProjectWorkspaceViewModel.OpenMapAsync(MapSummary,
+    /// CancellationToken)"/> 打开——快速激活既有会话、Loading 守卫与防重复全部在
+    /// VM 唯一编排内；打开发起即聚焦 Map Editor 页（加载反馈随之可见）。
+    /// Loading 在途时直接忽略（权威入口守卫会拒绝并呈现状态）。
+    /// </summary>
+    private async void OnMapListDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        e.Handled = true;
+        if (DataContext is not ProjectWorkspaceViewModel vm || vm.IsOpeningMap)
+        {
+            return;
+        }
+
+        if (sender is Border { DataContext: MapSummary map })
+        {
+            await vm.OpenMapAsync(map).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>工具栏放大（视口中心锚点；复用滚轮同一 ZoomAt 数学）。</summary>
+    private void OnZoomInClick(object? sender, RoutedEventArgs e)
+        => _viewportControl?.ZoomAtCenter(ZoomStep);
+
+    /// <summary>工具栏缩小（视口中心锚点；复用滚轮同一 ZoomAt 数学）。</summary>
+    private void OnZoomOutClick(object? sender, RoutedEventArgs e)
+        => _viewportControl?.ZoomAtCenter(1 / ZoomStep);
+
+    /// <summary>
+    /// 适应窗口：仅当视口驻留 Demo 诊断地图时可适配；正式地图尚无权威 extent
+    /// （DESIGN-EXTENT 门槛），如实呈现说明，不虚构适配行为。
+    /// </summary>
+    private void OnZoomToFitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        if (_viewportControl is null)
+        {
+            vm.WorkspaceStatusText = "请先打开并选中一个地图工作区，再使用适应窗口。";
+            return;
+        }
+
+        vm.WorkspaceStatusText = _viewportControl.ZoomToFit()
+            ? "已按当前视口适配显示范围。"
+            : "适应窗口当前仅对已生成的 Demo 诊断地图可用（正式地图尚无权威显示范围）。";
+    }
+
+    /// <summary>
+    /// Tab 关闭按钮（WP-30C-UI-TABS-01）：只关闭对应 MapWorkspaceSession（经
+    /// ViewModel 唯一核心路径）；不删除地图数据、不关闭项目会话。
+    /// </summary>
+    private async void OnTabCloseClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: MapWorkspaceSession workspace }
+            || DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        try
+        {
+            await vm.CloseTabAsync(workspace).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            vm.WorkspaceStatusText = $"关闭工作区失败：{ex.Message}";
+        }
+    }
+
+    /// <summary>生成仅驻留内存的诊断地图，用真实视口相机路径验收平移、缩放与 DPI。</summary>
+    private void OnGenerateDemoMapClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewportControl is null)
+        {
+            if (DataContext is ProjectWorkspaceViewModel vm)
+                vm.WorkspaceStatusText = "请先打开并选中一个地图工作区，再生成 Demo 地图。";
+            return;
+        }
+
+        _viewportControl.GenerateDemoMap();
+        if (DataContext is ProjectWorkspaceViewModel workspaceViewModel)
+        {
+            workspaceViewModel.WorkspaceStatusText =
+                "Demo 地图已生成。右键拖动平移，滚轮缩放；此诊断内容仅驻留内存，不会保存到项目。";
+        }
     }
 
     /// <summary>

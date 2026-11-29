@@ -710,7 +710,7 @@ public class ProjectCloseOrchestrationTests
         gatedQuery.ReleaseGetMap();
         await openTask.WaitAsync(GateTimeout);
 
-        Assert.Contains("打开工作区失败", vm.WorkspaceStatusText);
+        Assert.Contains("打开地图失败", vm.WorkspaceStatusText); // WP-30C-UI-TABS-01：打开文案统一为"打开地图"
         Assert.Equal(0, factoryCalls);               // 未创建任何 Binding
         Assert.Empty(vm.Workspaces);
         Assert.Empty(session.Workspaces);
@@ -785,9 +785,9 @@ public class ProjectCloseOrchestrationTests
         Assert.Equal(1, log.WarnThrowCount);
         Assert.Contains("已被拦截，就地关闭", log.WarnMessages[0]);
 
-        // 2) 回收路径未因日志异常提前退出：状态为拦截文案而非"打开工作区失败"。
+        // 2) 回收路径未因日志异常提前退出：状态为拦截文案而非"打开地图失败"。
         Assert.Contains("拦截", vm.WorkspaceStatusText);
-        Assert.DoesNotContain("打开工作区失败", vm.WorkspaceStatusText);
+        Assert.DoesNotContain("打开地图失败", vm.WorkspaceStatusText);
 
         // 3) 孤儿实例已创建（第二个），且与常规工作区是不同实例——计数互不误计的前提。
         Assert.Equal(2, created.Count);
