@@ -85,10 +85,17 @@ public sealed class GeometryEnvelopeVocabularySchemaConsistencyTests
         Assert.False(GeometryAssetEnvelope.IsSupportedUnit("meters"));
         Assert.False(GeometryAssetEnvelope.IsSupportedUnit("World-Unit"));
 
+        // Exercise every unsupported value against the actual SQLite CHECK constraints,
+        // not only against the Domain validator. Each attempt uses a distinct Asset identity so
+        // the expected failure can only come from the envelope evidence row's CHECK constraint.
         Assert.Throws<SqliteException>(() =>
             InsertAssetAndEvidence(connection, ++index, "xy", GeometryAssetEnvelope.WorldUnit));
         Assert.Throws<SqliteException>(() =>
+            InsertAssetAndEvidence(connection, ++index, "ZYX", GeometryAssetEnvelope.WorldUnit));
+        Assert.Throws<SqliteException>(() =>
             InsertAssetAndEvidence(connection, ++index, GeometryAssetEnvelope.SupportedAxisOrders.First(), "meters"));
+        Assert.Throws<SqliteException>(() =>
+            InsertAssetAndEvidence(connection, ++index, GeometryAssetEnvelope.SupportedAxisOrders.First(), "World-Unit"));
     }
 
     private static void InsertAssetAndEvidence(
