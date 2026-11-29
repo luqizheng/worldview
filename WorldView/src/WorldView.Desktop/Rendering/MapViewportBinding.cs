@@ -536,6 +536,27 @@ internal class MapViewportBinding
         _runtime.ViewportGeneration.Advance();
     }
 
+    /// <summary>当前工作区的视口相机（UI 线程读取）。</summary>
+    internal ViewportCamera Camera => new(_viewState.CameraX, _viewState.CameraY, _viewState.Zoom);
+
+    /// <summary>
+    /// 应用一次相机变更。相机只属于 Workspace 瞬态视图状态，不写入 Core Domain；
+    /// 每次变化推进视口代，使下一帧明确携带最新相机上下文。
+    /// </summary>
+    internal void SetCamera(ViewportCamera camera)
+    {
+        if (!double.IsFinite(camera.CenterX) || !double.IsFinite(camera.CenterY)
+            || !double.IsFinite(camera.Zoom) || camera.Zoom <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(camera), "Camera values must be finite and zoom must be positive.");
+        }
+
+        _viewState.CameraX = camera.CenterX;
+        _viewState.CameraY = camera.CenterY;
+        _viewState.Zoom = camera.Zoom;
+        _runtime.ViewportGeneration.Advance();
+    }
+
     /// <summary>
     /// 唯一捕获点（ADR-11）：UI 线程一次同步值拷贝——快照引用（一次原子读取）
     /// + 缓存的视口标量 + ViewState 相机标量 + 当前视口代。不保存"当前帧"状态，
