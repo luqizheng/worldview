@@ -34,7 +34,7 @@
                  The local-project footer is a sibling row and therefore cannot be pushed off-screen. -->
             <Grid Grid.Column="0" RowDefinitions="*,Auto" RowSpacing="14">
                 <Border Grid.Row="0" Classes="surface-card">
-                    <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="12">
+                    <Grid RowDefinitions="Auto,*,Auto,Auto,Auto" RowSpacing="12">
                         <StackPanel Spacing="3">
                             <TextBlock Classes="eyebrow" Text="PROJECT CONTENT" />
                             <TextBlock Classes="section-title" Text="地图" />
@@ -121,9 +121,16 @@
                             </ListBox>
                         </Grid>
 
-                        <!-- WP-30B Phase 3A：选中工作区的视口宿主（M1 单视口；内容由 code-behind 按
-                             SelectedWorkspace 挂载 MapViewportControl，生命周期接线见 ADR-10）。 -->
-                        <Border Grid.Row="2" MinHeight="140"
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right"
+                                    VerticalAlignment="Center" Spacing="10">
+                            <TextBlock VerticalAlignment="Center" FontSize="11"
+                                       Foreground="{DynamicResource MutedTextBrush}"
+                                       Text="诊断地图仅驻留内存，不会写入项目数据。" />
+                            <Button Content="生成 Demo 地图" Click="OnGenerateDemoMapClick" />
+                        </StackPanel>
+
+                        <!-- WP-30C：视口诊断地图与正式地图内容隔离，仅用于交互验收。 -->
+                        <Border Grid.Row="3" MinHeight="220"
                                 Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
                                 BorderBrush="{DynamicResource SystemControlForegroundBaseBrush}" BorderThickness="1"
                                 CornerRadius="4" Padding="2">
@@ -132,7 +139,7 @@
                                             VerticalContentAlignment="Stretch" />
                         </Border>
 
-                        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                             <Button Content="关闭所选工作区" Command="{Binding CloseWorkspaceCommand}" />
                             <Button Classes="primary" Content="关闭项目" Command="{Binding CloseProjectCommand}" />
                         </StackPanel>

@@ -591,4 +591,22 @@ public class MapViewportBindingTests
 
         Assert.True(binding.Runtime.ViewportGeneration.Current > before);
     }
+
+    [Fact]
+    public void SetDemoScene_AdvancesGeneration_AndCapturesTransientFixtureAndFitCamera()
+    {
+        var (binding, _) = CreateBinding();
+        binding.OnViewportChanged(800, 300, 1.0);
+        var scene = ViewportDemoScene.Create();
+        var before = binding.Runtime.ViewportGeneration.Current;
+
+        binding.SetDemoScene(scene);
+
+        var frame = binding.CaptureFrame();
+        Assert.Same(scene, frame.DemoScene);
+        Assert.Equal(before + 1, frame.ViewportGeneration);
+        Assert.Equal(scene.FitCamera(800, 300), binding.Camera);
+        Assert.Null(frame.Snapshot); // Demo 内容不伪装成正式 Domain 场景快照
+    }
+
 }

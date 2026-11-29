@@ -62,6 +62,7 @@ internal class MapViewportBinding
     private readonly ViewportPresentationRuntime _runtime;
     private readonly MapSceneRenderer _renderer;
     private readonly WorkspaceViewState _viewState;
+    private ViewportDemoScene? _demoScene;
     private readonly object _closeGate = new();
     private readonly List<string> _closeStageLog = new();
 
@@ -558,6 +559,37 @@ internal class MapViewportBinding
     }
 
     /// <summary>
+    /// Installs an in-memory diagnostic map and fits it to the current viewport.
+    /// The fixture is presentation-only and never enters Core Domain or persistence.
+    /// </summary>
+    internal void SetDemoScene(ViewportDemoScene scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        _demoScene = scene;
+        if (_width > 0 && _height > 0)
+        {
+            var camera = scene.FitCamera(_width, _height);
+            _viewState.CameraX = camera.CenterX;
+            _viewState.CameraY = camera.CenterY;
+            _viewState.Zoom = camera.Zoom;
+        }
+
+        _runtime.ViewportGeneration.Advance();
+    }
+
+    /// <summary>Removes the diagnostic fixture without changing formal map content.</summary>
+    internal void ClearDemoScene()
+    {
+        if (_demoScene is null)
+        {
+            return;
+        }
+
+        _demoScene = null;
+        _runtime.ViewportGeneration.Advance();
+    }
+
+    /// <summary>
     /// 唯一捕获点（ADR-11）：UI 线程一次同步值拷贝——快照引用（一次原子读取）
     /// + 缓存的视口标量 + ViewState 相机标量 + 当前视口代。不保存"当前帧"状态，
     /// 不复制场景内容。返回后控件只把帧输入交给 draw operation。
@@ -572,7 +604,8 @@ internal class MapViewportBinding
             CameraX: _viewState.CameraX,
             CameraY: _viewState.CameraY,
             Zoom: _viewState.Zoom,
-            ViewportGeneration: _runtime.ViewportGeneration.Current);
+            ViewportGeneration: _runtime.ViewportGeneration.Current,
+            DemoScene: _demoScene);
     }
 
     private void RecordStage(string stage)

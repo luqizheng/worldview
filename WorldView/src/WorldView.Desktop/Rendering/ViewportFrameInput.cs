@@ -27,4 +27,5 @@ internal readonly record struct ViewportFrameInput(
     double CameraX,
     double CameraY,
     double Zoom,
-    long ViewportGeneration);
+    long ViewportGeneration,
+    ViewportDemoScene? DemoScene = null);

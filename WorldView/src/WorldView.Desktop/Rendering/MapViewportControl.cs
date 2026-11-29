@@ -53,6 +53,14 @@ internal sealed class MapViewportControl : Control
         InvalidateVisual();
     }
 
+    /// <summary>Generate a repeatable in-memory map fixture for manual viewport acceptance.</summary>
+    internal void GenerateDemoMap()
+    {
+        if (_binding is null || _binding.IsClosed) return;
+        _binding.SetDemoScene(ViewportDemoScene.Create());
+        InvalidateVisual();
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);

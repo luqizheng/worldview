@@ -26,6 +26,7 @@ public partial class ProjectWindow : Window
     private bool _allowClose;
     private bool _closeInProgress;
     private ProjectWorkspaceViewModel? _subscribedViewModel;
+    private MapViewportControl? _viewportControl;
 #if DEBUG
     // 仅 Debug 编译：一次性故障注入的可见武装入口（Release 无此字段 / 快捷键 / 分支）。
     private readonly string _debugBaseTitle;
@@ -187,13 +188,34 @@ public partial class ProjectWindow : Window
         var binding = workspace is null ? null : vm.GetViewportBinding(workspace);
         if (binding is null)
         {
+            _viewportControl = null;
             ViewportHost.Content = null;
             return;
         }
 
         var control = new MapViewportControl();
         control.Bind(binding);
+        _viewportControl = control;
         ViewportHost.Content = control;
+    }
+
+
+    /// <summary>生成仅驻留内存的诊断地图，用真实视口相机路径验收平移、缩放与 DPI。</summary>
+    private void OnGenerateDemoMapClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewportControl is null)
+        {
+            if (DataContext is ProjectWorkspaceViewModel vm)
+                vm.WorkspaceStatusText = "请先打开并选中一个地图工作区，再生成 Demo 地图。";
+            return;
+        }
+
+        _viewportControl.GenerateDemoMap();
+        if (DataContext is ProjectWorkspaceViewModel workspaceViewModel)
+        {
+            workspaceViewModel.WorkspaceStatusText =
+                "Demo 地图已生成。中键拖动平移，滚轮缩放；此诊断内容仅驻留内存，不会保存到项目。";
+        }
     }
 
     /// <summary>
