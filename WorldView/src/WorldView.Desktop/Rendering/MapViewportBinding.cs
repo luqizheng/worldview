@@ -590,6 +590,23 @@ internal class MapViewportBinding
     }
 
     /// <summary>
+    /// 尝试把已驻留的诊断地图适配到当前视口（WP-30C-UI-LAYOUT-02 工具栏「适应窗口」）。
+    /// 无诊断地图或视口尺寸无效时返回 false——正式地图尚无权威 extent
+    /// （DESIGN-EXTENT 门槛），不虚构适配范围。适配经 <see cref="SetCamera"/>
+    /// 走标准相机变更路径（校验 + 视口代推进），相机语义与滚轮/拖动完全一致。
+    /// </summary>
+    internal bool TryFitDemoScene()
+    {
+        if (_demoScene is null || _width <= 0 || _height <= 0)
+        {
+            return false;
+        }
+
+        SetCamera(_demoScene.FitCamera(_width, _height));
+        return true;
+    }
+
+    /// <summary>
     /// 唯一捕获点（ADR-11）：UI 线程一次同步值拷贝——快照引用（一次原子读取）
     /// + 缓存的视口标量 + ViewState 相机标量 + 当前视口代。不保存"当前帧"状态，
     /// 不复制场景内容。返回后控件只把帧输入交给 draw operation。

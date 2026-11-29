@@ -130,6 +130,50 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     public bool IsProjectCloseLifetimeFinished => _projectCloseLifetimeFinished;
 
     /// <summary>
+    /// 项目功能页签条目（WP-30C-UI-LAYOUT-02；顺序即 <see cref="ProjectWorkspaceTab"/>
+    /// 枚举顺序）。桌面 Presentation 状态，不进 Core Domain。
+    /// </summary>
+    public IReadOnlyList<ProjectTabItem> ProjectTabs { get; } = new[]
+    {
+        new ProjectTabItem("Overview"),
+        new ProjectTabItem("Project Content"),
+        new ProjectTabItem("Map Editor"),
+        new ProjectTabItem("Tasks"),
+        new ProjectTabItem("Risks"),
+        new ProjectTabItem("Settings"),
+    };
+
+    /// <summary>当前项目功能页索引（0=Overview … 5=Settings；默认 Map Editor——地图是视觉中心）。</summary>
+    [ObservableProperty]
+    private int _selectedProjectTabIndex = (int)ProjectWorkspaceTab.MapEditor;
+
+    /// <summary>左侧应用导航是否展开（false=仅图标紧凑态）。默认折叠：不挤压地图画布。</summary>
+    [ObservableProperty]
+    private bool _isAppNavExpanded;
+
+    public bool IsOverviewActive => SelectedProjectTabIndex == (int)ProjectWorkspaceTab.Overview;
+
+    public bool IsProjectContentActive => SelectedProjectTabIndex == (int)ProjectWorkspaceTab.ProjectContent;
+
+    public bool IsMapEditorActive => SelectedProjectTabIndex == (int)ProjectWorkspaceTab.MapEditor;
+
+    public bool IsTasksActive => SelectedProjectTabIndex == (int)ProjectWorkspaceTab.Tasks;
+
+    public bool IsRisksActive => SelectedProjectTabIndex == (int)ProjectWorkspaceTab.Risks;
+
+    public bool IsSettingsActive => SelectedProjectTabIndex == (int)ProjectWorkspaceTab.Settings;
+
+    partial void OnSelectedProjectTabIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsOverviewActive));
+        OnPropertyChanged(nameof(IsProjectContentActive));
+        OnPropertyChanged(nameof(IsMapEditorActive));
+        OnPropertyChanged(nameof(IsTasksActive));
+        OnPropertyChanged(nameof(IsRisksActive));
+        OnPropertyChanged(nameof(IsSettingsActive));
+    }
+
+    /// <summary>
     /// C2 是否已启动（P1-01：启动即不可逆关闭状态）。线性化点为
     /// <see cref="CloseProjectLifetimeAsync"/> 中 CAS 成功时刻——该时刻之后新的
     /// OpenWorkspace 必须被拒绝，在途打开必须在注册前就地回收。
@@ -205,6 +249,23 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     [RelayCommand]
     private Task OpenWorkspaceAsync(CancellationToken cancellationToken)
         => OpenMapAsync(cancellationToken);
+
+    /// <summary>
+    /// 打开指定地图（WP-30C-UI-LAYOUT-02：Project Content 地图条目双击入口与
+    /// 工具栏「打开」共用同一编排）。先把目标地图落到 <see cref="SelectedMap"/>
+    /// （列表单击选中时幂等），再进入唯一打开编排 <see cref="OpenMapAsync(CancellationToken)"/>——
+    /// Loading 守卫、快速激活、会话去重、防重复语义全部复用，不存在第二条打开路径。
+    /// </summary>
+    public Task OpenMapAsync(MapSummary map, CancellationToken cancellationToken = default)
+    {
+        if (map is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        SelectedMap = map;
+        return OpenMapAsync(cancellationToken);
+    }
 
     /// <summary>
     /// 打开选定地图工作区的唯一编排入口（WP-30C-UI-TABS-01；命令与测试共用）。
@@ -299,6 +360,11 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             // 活动身份是桌面 Presentation 状态（SelectedWorkspace），不进 Core Domain。
             SelectedWorkspace = workspace;
 
+            // WP-30C-UI-LAYOUT-02：打开成功即聚焦地图编辑器页（Project Content 双击
+            // 与工具栏打开的统一收尾；已在编辑器页时幂等）。失败/取消路径不切页——
+            // 用户留在发起页看到错误状态。
+            SelectedProjectTabIndex = (int)ProjectWorkspaceTab.MapEditor;
+
             if (newBinding is not null)
             {
                 // 初始场景请求（WP-RA-02-A 验收链路）：等待 Prepare 完成；结果可观察，
@@ -377,6 +443,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         }
 
         SelectedWorkspace = existing;
+        SelectedProjectTabIndex = (int)ProjectWorkspaceTab.MapEditor;
         WorkspaceStatusText = $"地图「{existing.MapName}」已有打开的工作区，已切换到对应 Tab。";
         return true;
     }

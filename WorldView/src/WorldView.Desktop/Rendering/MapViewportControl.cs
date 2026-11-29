@@ -26,6 +26,16 @@ internal sealed class MapViewportControl : Control
     private IPointer? _panPointer;
     private Point _lastPanPoint;
 
+    /// <summary>
+    /// 相机变化通知（WP-30C-UI-LAYOUT-02：工具栏/状态栏缩放读数更新用）。
+    /// 仅在 UI 线程触发（全部发起点都是 UI 线程输入/按钮路径）；事件不携带参数，
+    /// 订阅方经 <see cref="CurrentZoom"/> 读取。
+    /// </summary>
+    internal event Action? CameraChanged;
+
+    /// <summary>当前缩放（逻辑像素/世界单位；1 = 100%）。无存活 Binding 时为 NaN。</summary>
+    internal double CurrentZoom => _binding is { IsClosed: false } binding ? binding.Camera.Zoom : double.NaN;
+
     public MapViewportControl()
     {
         Focusable = true;
@@ -51,6 +61,7 @@ internal sealed class MapViewportControl : Control
         _binding = binding;
         PushViewportSize();
         InvalidateVisual();
+        CameraChanged?.Invoke();
     }
 
     /// <summary>Generate a repeatable in-memory map fixture for manual viewport acceptance.</summary>
@@ -59,6 +70,49 @@ internal sealed class MapViewportControl : Control
         if (_binding is null || _binding.IsClosed) return;
         _binding.SetDemoScene(ViewportDemoScene.Create());
         InvalidateVisual();
+        CameraChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// 以视口中心为锚点缩放一步（WP-30C-UI-LAYOUT-02 工具栏放大/缩小按钮）。
+    /// 锚点=视口中心，与滚轮在中心点的 <see cref="ViewportTransform.ZoomAt"/>
+    /// 路径完全一致——缩放数学不因布局调整改变。无效输入静默忽略（无相机可变）。
+    /// </summary>
+    internal void ZoomAtCenter(double factor)
+    {
+        if (_binding is null || _binding.IsClosed
+            || !double.IsFinite(factor) || factor <= 0)
+        {
+            return;
+        }
+
+        var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
+        _binding.SetCamera(transform.ZoomAt(
+            new Point(Bounds.Width / 2, Bounds.Height / 2), factor));
+        InvalidateVisual();
+        CameraChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// 适应窗口（WP-30C-UI-LAYOUT-02）：当前视口驻留诊断地图时适配其世界范围，
+    /// 返回 true；无 Binding 或无诊断地图返回 false（正式地图尚无权威 extent，
+    /// 调用方如实呈现，不虚构适配行为）。
+    /// </summary>
+    internal bool ZoomToFit()
+    {
+        if (_binding is null || _binding.IsClosed)
+        {
+            return false;
+        }
+
+        if (!_binding.TryFitDemoScene())
+        {
+            return false;
+        }
+
+        InvalidateVisual();
+        CameraChanged?.Invoke();
+        return true;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -162,6 +216,7 @@ internal sealed class MapViewportControl : Control
         var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
         _binding.SetCamera(transform.Pan(new Point(delta.X, delta.Y)));
         InvalidateVisual();
+        CameraChanged?.Invoke();
         e.Handled = true;
     }
 
@@ -200,6 +255,7 @@ internal sealed class MapViewportControl : Control
         var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
         _binding.SetCamera(transform.ZoomAt(e.GetPosition(this), factor));
         InvalidateVisual();
+        CameraChanged?.Invoke();
         e.Handled = true;
     }
 

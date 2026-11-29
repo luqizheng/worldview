@@ -1,10 +1,9 @@
 using System;
 using System.ComponentModel;
 using Avalonia.Controls;
-#if DEBUG
 using Avalonia.Input;
-#endif
 using Avalonia.Interactivity;
+using WorldView.Application.Abstractions;
 using WorldView.Application.Sessions;
 using WorldView.Desktop.Rendering;
 using WorldView.Desktop.ViewModels;
@@ -12,7 +11,7 @@ using WorldView.Desktop.ViewModels;
 namespace WorldView.Desktop.Views;
 
 /// <summary>
-/// 项目工作区窗口（WP-30B 3A 统一生命周期）：
+/// 项目工作区窗口（WP-30B 3A 统一生命周期 + WP-30C-UI-LAYOUT-02 布局）：
 /// - 命令入口（CloseProjectCommand）与 Window.Closing 入口汇聚同一 C2 编排
 ///   （<see cref="ProjectWorkspaceViewModel.CloseProjectLifetimeAsync"/>）——两入口
 ///   并发触发时共享同一编排任务，不并行、不重复释放；
@@ -20,10 +19,16 @@ namespace WorldView.Desktop.Views;
 ///   步骤 4，会话已 Closed）置 <see cref="_allowClose"/> 后重入 Closing 放行；
 ///   失败路径保留窗口并复位在途标记，用户可再次关闭重试（统一裁决 2.2：失败不
 ///   永久锁死生命周期对象；窗口不强制关闭避免会话停留 CloseFailed 后无人重试）；
-/// - 窗口销毁时按订阅时的实例退订，避免 DataContext 切换导致订阅泄漏（PR #34 模式）。
+/// - 窗口销毁时按订阅时的实例退订，避免 DataContext 切换导致订阅泄漏（PR #34 模式）；
+/// - 布局层职责（WP-30C-UI-LAYOUT-02）：Project Content 双击打开、应用导航页级
+///   跳转、缩放按钮/适应窗口、缩放读数同步——全部复用 ViewModel 既有编排，
+///   不新增第二条生命周期路径。
 /// </summary>
 public partial class ProjectWindow : Window
 {
+    /// <summary>工具栏放大/缩小的单步缩放系数（与滚轮一致，1.2^N）。</summary>
+    private const double ZoomStep = 1.2;
+
     private bool _allowClose;
     private bool _closeInProgress;
     private ProjectWorkspaceViewModel? _subscribedViewModel;
@@ -107,6 +112,7 @@ public partial class ProjectWindow : Window
             {
                 fresh.ProjectClosed += OnProjectClosed;
                 fresh.PropertyChanged += OnViewModelPropertyChanged;
+                UpdateZoomReadout();
             }
         };
 
@@ -177,12 +183,21 @@ public partial class ProjectWindow : Window
         }
     }
 
-    /// <summary>为选中工作区创建/替换视口控件；无选中或 Binding 已关闭时清空宿主。</summary>
+    /// <summary>
+    /// 为选中工作区创建/替换视口控件；无选中或 Binding 已关闭时清空宿主。
+    /// 替换时按实例退订旧控件的相机事件（WP-30C-UI-LAYOUT-02 缩放读数），
+    /// 新控件 Bind 后立即刷新一次读数（快速激活/切 Tab 的初始读数）。
+    /// </summary>
     private void RefreshViewportHost()
     {
         if (DataContext is not ProjectWorkspaceViewModel vm)
         {
             return;
+        }
+
+        if (_viewportControl is not null)
+        {
+            _viewportControl.CameraChanged -= OnViewportCameraChanged;
         }
 
         var workspace = vm.SelectedWorkspace;
@@ -191,15 +206,97 @@ public partial class ProjectWindow : Window
         {
             _viewportControl = null;
             ViewportHost.Content = null;
+            UpdateZoomReadout();
             return;
         }
 
         var control = new MapViewportControl();
+        control.CameraChanged += OnViewportCameraChanged;
         control.Bind(binding);
         _viewportControl = control;
         ViewportHost.Content = control;
+        UpdateZoomReadout();
     }
 
+    /// <summary>相机变化（平移/缩放/适应窗口/Demo 生成）→ 同步工具栏与状态栏缩放读数。</summary>
+    private void OnViewportCameraChanged() => UpdateZoomReadout();
+
+    /// <summary>缩放读数（百分比；无存活视口时显示 —）。UI 线程专用。</summary>
+    private void UpdateZoomReadout()
+    {
+        var zoom = _viewportControl?.CurrentZoom;
+        var text = double.IsFinite(zoom.GetValueOrDefault(double.NaN))
+            ? $"{Math.Round(zoom.GetValueOrDefault() * 100)}%"
+            : "—";
+        ToolbarZoomText.Text = text;
+        StatusBarZoomText.Text = $"缩放 {text}";
+    }
+
+    /// <summary>
+    /// Project Content 地图条目双击（WP-30C-UI-LAYOUT-02）：单击仅选中（ListBox
+    /// 既有语义），双击经 <see cref="ProjectWorkspaceViewModel.OpenMapAsync(MapSummary,
+    /// CancellationToken)"/> 打开——快速激活既有会话、Loading 守卫与防重复全部在
+    /// VM 唯一编排内；打开成功后 VM 自动切换到 Map Editor 页签。
+    /// Loading 在途时直接忽略（权威入口守卫会拒绝并呈现状态，此处静默即可）。
+    /// </summary>
+    private async void OnMapListDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        e.Handled = true;
+        if (DataContext is not ProjectWorkspaceViewModel vm || vm.IsOpeningMap)
+        {
+            return;
+        }
+
+        if (sender is Border { DataContext: MapSummary map })
+        {
+            await vm.OpenMapAsync(map).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>应用导航页级跳转（Tag = <see cref="ProjectWorkspaceTab"/> 名称）。</summary>
+    private void OnAppNavTabClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        if (sender is Button { Tag: string tag }
+            && Enum.TryParse(tag, out ProjectWorkspaceTab tab))
+        {
+            vm.SelectedProjectTabIndex = (int)tab;
+        }
+    }
+
+    /// <summary>工具栏放大（视口中心锚点；复用滚轮同一 ZoomAt 数学）。</summary>
+    private void OnZoomInClick(object? sender, RoutedEventArgs e)
+        => _viewportControl?.ZoomAtCenter(ZoomStep);
+
+    /// <summary>工具栏缩小（视口中心锚点；复用滚轮同一 ZoomAt 数学）。</summary>
+    private void OnZoomOutClick(object? sender, RoutedEventArgs e)
+        => _viewportControl?.ZoomAtCenter(1 / ZoomStep);
+
+    /// <summary>
+    /// 适应窗口：仅当视口驻留 Demo 诊断地图时可适配；正式地图尚无权威 extent
+    /// （DESIGN-EXTENT 门槛），如实呈现说明，不虚构适配行为。
+    /// </summary>
+    private void OnZoomToFitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        if (_viewportControl is null)
+        {
+            vm.WorkspaceStatusText = "请先打开并选中一个地图工作区，再使用适应窗口。";
+            return;
+        }
+
+        vm.WorkspaceStatusText = _viewportControl.ZoomToFit()
+            ? "已按当前视口适配显示范围。"
+            : "适应窗口当前仅对已生成的 Demo 诊断地图可用（正式地图尚无权威显示范围）。";
+    }
 
     /// <summary>
     /// Tab 关闭按钮（WP-30C-UI-TABS-01）：只关闭对应 MapWorkspaceSession（经
