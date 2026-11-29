@@ -553,6 +553,35 @@ public class MapViewportBindingTests
     }
 
     [Fact]
+    public void SetCamera_AdvancesGeneration_AndCaptureFrameCopiesCameraValues()
+    {
+        var (binding, _) = CreateBinding();
+        var before = binding.Runtime.ViewportGeneration.Current;
+        var camera = new ViewportCamera(125.5, -42.25, 3.0);
+
+        binding.SetCamera(camera);
+
+        var frame = binding.CaptureFrame();
+        Assert.Equal(before + 1, frame.ViewportGeneration);
+        Assert.Equal(camera.CenterX, frame.CameraX);
+        Assert.Equal(camera.CenterY, frame.CameraY);
+        Assert.Equal(camera.Zoom, frame.Zoom);
+    }
+
+    [Fact]
+    public void SetCamera_RejectsNonFiniteCenterAndInvalidZoom()
+    {
+        var (binding, _) = CreateBinding();
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => binding.SetCamera(new ViewportCamera(double.NaN, 0, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => binding.SetCamera(new ViewportCamera(0, double.PositiveInfinity, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => binding.SetCamera(new ViewportCamera(0, 0, 0)));
+    }
+
+    [Fact]
     public void OnViewportChanged_AdvancesGeneration()
     {
         var (binding, _) = CreateBinding();
