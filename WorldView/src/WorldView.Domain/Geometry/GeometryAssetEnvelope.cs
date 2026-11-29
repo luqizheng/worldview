@@ -19,8 +19,42 @@ public static class GeometryAssetEnvelope
     public const string FormatId = "worldview.geometry-json";
     public const long CurrentFormatVersion = 1;
 
+    /// <summary>
+    /// FOUNDATION-01C-R2 §4.3: the exact set of envelope schema versions this build accepts.
+    /// An unsupported version cannot produce validation evidence, so publication stays closed
+    /// until the validator and the evidence schema are advanced together.
+    /// </summary>
+    public static readonly IReadOnlyList<long> SupportedFormatVersions = [CurrentFormatVersion];
+
+    /// <summary>True when the envelope schema version is in the supported (closed) set.</summary>
+    public static bool IsSupportedFormatVersion(long formatVersion) =>
+        SupportedFormatVersions.Contains(formatVersion);
+
     /// <summary>校验 envelope JSON 文本（通常为已发布 Asset 字节的 UTF-8 文本）。</summary>
     public static void Validate(string envelopeJson, string expectedFamily, int expectedDimension)
+    {
+        var facts = ValidateAndDescribe(envelopeJson);
+
+        if (facts.Dimension != expectedDimension)
+        {
+            throw new CoreDomainDataException(
+                $"geometry envelope dimension {facts.Dimension} 与期望 {expectedDimension} 不一致。");
+        }
+
+        if (!string.Equals(facts.GeometryFamily, expectedFamily, StringComparison.Ordinal))
+        {
+            throw new CoreDomainDataException(
+                $"geometry envelope family \"{facts.GeometryFamily}\" 与期望 \"{expectedFamily}\" 不一致。");
+        }
+    }
+
+    /// <summary>
+    /// Structural validation of a complete envelope, reporting the facts the bytes actually
+    /// declare. This is the authority behind <see cref="GeometryEnvelopeValidator"/>: it never
+    /// takes an expected family/dimension, so evidence records what the bytes say rather than
+    /// echoing the caller's intent.
+    /// </summary>
+    public static GeometryEnvelopeFacts ValidateAndDescribe(string envelopeJson)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(envelopeJson);
 
@@ -49,34 +83,23 @@ public static class GeometryAssetEnvelope
             }
 
             var formatVersion = RequireInt64(root, "format_version");
-            if (formatVersion < 1)
-            {
-                throw new CoreDomainDataException("geometry envelope format_version 必须 >= 1。");
-            }
-
-            RequireString(root, "spatial_reference_id");
-            RequireString(root, "axis_order");
-            RequireString(root, "unit");
-            RequireString(root, "coordinate_precision_profile_id");
-            RequireString(root, "geometry_family");
-
-            var dimension = RequireInt64(root, "dimension");
-            if (dimension != expectedDimension)
+            if (!IsSupportedFormatVersion(formatVersion))
             {
                 throw new CoreDomainDataException(
-                    $"geometry envelope dimension {dimension} 与期望 {expectedDimension} 不一致。");
+                    $"geometry envelope format_version {formatVersion} 不在受支持版本 "
+                    + $"[{string.Join(", ", SupportedFormatVersions)}] 内，拒绝 envelope 语义验证。");
             }
 
+            var spatialReferenceId = RequireString(root, "spatial_reference_id");
+            var axisOrder = RequireString(root, "axis_order");
+            var unit = RequireString(root, "unit");
+            var precisionProfileId = RequireString(root, "coordinate_precision_profile_id");
+            var family = RequireString(root, "geometry_family");
+
+            var dimension = RequireInt64(root, "dimension");
             if (dimension != GeometryRules.SupportedDimension)
             {
                 throw new CoreDomainDataException($"geometry envelope dimension {dimension} 不受 V1 支持（仅 2D）。");
-            }
-
-            var family = RequireString(root, "geometry_family");
-            if (!string.Equals(family, expectedFamily, StringComparison.Ordinal))
-            {
-                throw new CoreDomainDataException(
-                    $"geometry envelope family \"{family}\" 与期望 \"{expectedFamily}\" 不一致。");
             }
 
             if (!root.TryGetProperty("body", out var body))
@@ -85,6 +108,18 @@ public static class GeometryAssetEnvelope
             }
 
             ValidateBody(family, body);
+
+            return new GeometryEnvelopeFacts
+            {
+                FormatId = formatId,
+                FormatVersion = formatVersion,
+                SpatialReferenceId = spatialReferenceId,
+                AxisOrder = axisOrder,
+                Unit = unit,
+                CoordinatePrecisionProfileId = precisionProfileId,
+                GeometryFamily = family,
+                Dimension = checked((int)dimension),
+            };
         }
     }
 
@@ -336,4 +371,28 @@ public static class GeometryAssetEnvelope
 
     private static bool IsFinite(double value) =>
         !double.IsNaN(value) && !double.IsInfinity(value) && !double.IsNegativeInfinity(value) && !double.IsPositiveInfinity(value);
+}
+
+/// <summary>
+/// Facts declared by a structurally valid <c>worldview.geometry-json</c> envelope. These are the
+/// values persisted as envelope validation evidence; they are read from the bytes, never supplied
+/// by the authoring caller.
+/// </summary>
+public sealed record GeometryEnvelopeFacts
+{
+    public required string FormatId { get; init; }
+
+    public required long FormatVersion { get; init; }
+
+    public required string SpatialReferenceId { get; init; }
+
+    public required string AxisOrder { get; init; }
+
+    public required string Unit { get; init; }
+
+    public required string CoordinatePrecisionProfileId { get; init; }
+
+    public required string GeometryFamily { get; init; }
+
+    public required int Dimension { get; init; }
 }

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -116,9 +115,10 @@ public sealed class AuthorFirstSliceGeometryUseCase(
                     $"geometry family \"{component.GeometryFamily}\" 不在 role \"{requiredRole}\" 的声明 families 内。");
             }
 
-            var envelopeJson = Encoding.UTF8.GetString(component.EnvelopeBytes);
-            GeometryAssetEnvelope.Validate(envelopeJson, component.GeometryFamily, GeometryRules.SupportedDimension);
-            GeometryPublicationPrecisionGate.Validate(spatialReference, envelopeJson);
+            // Fail before publishing anything: invalid envelope bytes must never reach the
+            // Asset Store. The proof is recomputed from the read-back bytes below.
+            var declaredProof = GeometryEnvelopeValidator.Validate(component.EnvelopeBytes);
+            RequireProofMatchesIntent(declaredProof, component, spatialReference, spatialReferenceId);
 
             var contentHash = AssetRules.Sha256Hex(component.EnvelopeBytes);
             var put = await assetStore.PutAsync(
@@ -129,24 +129,48 @@ public sealed class AuthorFirstSliceGeometryUseCase(
                     $"IAssetStore.PutAsync 未返回与本地计算一致的 SHA-256：{put.Diagnostic ?? "hash mismatch"}");
             }
 
-            await using var published = await assetStore.OpenReadAsync(contentHash, cancellationToken).ConfigureAwait(false);
-            if (published is null)
+            // Read back the actual published bytes: the digest and the envelope proof must both
+            // come from what is stored, not from the caller's input buffer.
+            byte[] publishedBytes;
+            await using (var published = await assetStore.OpenReadAsync(contentHash, cancellationToken).ConfigureAwait(false))
             {
-                throw new CoreDomainDataException($"Asset {contentHash} 已登记但字节不可读取（Asset Store 数据损坏）。");
+                if (published is null)
+                {
+                    throw new CoreDomainDataException($"Asset {contentHash} 已登记但字节不可读取（Asset Store 数据损坏）。");
+                }
+
+                using var buffer = new MemoryStream();
+                await published.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+                publishedBytes = buffer.ToArray();
             }
 
-            var digest = await AssetByteDigest.MeasureAsync(published, cancellationToken).ConfigureAwait(false);
+            var digest = await AssetByteDigest.MeasureAsync(
+                new MemoryStream(publishedBytes, writable: false), cancellationToken).ConfigureAwait(false);
             if (!string.Equals(digest.ContentHash, contentHash, StringComparison.Ordinal)
                 || digest.ByteLength != component.EnvelopeBytes.LongLength)
             {
                 throw new CoreDomainDataException($"Asset {contentHash} 的回读字节摘要与发布输入不一致。");
             }
 
+            // FOUNDATION-01C-R2 §4.3: semantic envelope validation is a separate fact from byte
+            // integrity. The recorded proof is produced from the actual published bytes (the
+            // read-back digest already proved they equal the input hash), then persisted through
+            // the Core Asset evidence API; it is never accepted from a caller.
+            var proof = GeometryEnvelopeValidator.Validate(publishedBytes);
+            if (!string.Equals(proof.ContentHash, declaredProof.ContentHash, StringComparison.Ordinal))
+            {
+                throw new CoreDomainDataException(
+                    $"Asset {contentHash} 的回读 envelope content hash 与发布输入不一致。");
+            }
+
+            RequireProofMatchesIntent(proof, component, spatialReference, spatialReferenceId);
+
             var asset = database.FindAssetByContentHash(request.ProjectId, "sha-256", contentHash)
                 ?? AssetService.RegisterAsset(
                     database, request.ProjectId, Guid.NewGuid(), contentHash,
                     digest.ByteLength, "application/json", "1", nowUtcMs);
             database.MarkAssetVerified(request.ProjectId, asset.AssetId, digest, nowUtcMs);
+            database.RecordAssetEnvelopeValidation(request.ProjectId, asset.AssetId, proof, nowUtcMs);
 
             assetIds.Add(asset.AssetId);
             manifests.Add(new
@@ -208,6 +232,35 @@ public sealed class AuthorFirstSliceGeometryUseCase(
             RevisionId = state.Cursor.ActiveRevisionId,
             AssetIds = assetIds.ToArray(),
         };
+    }
+
+    private static void RequireProofMatchesIntent(
+        EnvelopeValidationProof proof,
+        FirstSliceGeometryComponentInput component,
+        SpatialReferenceDefinitionRecord spatialReference,
+        string mapSpatialReferenceId)
+    {
+        if (!string.Equals(proof.GeometryFamily, component.GeometryFamily, StringComparison.Ordinal))
+        {
+            throw new CoreDomainConflictException(
+                $"envelope geometry_family \"{proof.GeometryFamily}\" 与声明的 \"{component.GeometryFamily}\" 不一致。");
+        }
+
+        if (!string.Equals(proof.SpatialReferenceId, mapSpatialReferenceId, StringComparison.Ordinal))
+        {
+            throw new CoreDomainConflictException(
+                $"envelope spatial_reference_id \"{proof.SpatialReferenceId}\" 与 Map Spatial Reference "
+                + $"\"{mapSpatialReferenceId}\" 不一致，拒绝 geometry publication。");
+        }
+
+        var profile = spatialReference.PrecisionProfile
+            ?? throw new CoreDomainConflictException(GeometryPublicationPrecisionGate.MissingProfileMessage);
+        if (!string.Equals(proof.CoordinatePrecisionProfileId, profile.ProfileId, StringComparison.Ordinal))
+        {
+            throw new CoreDomainConflictException(
+                $"envelope coordinate_precision_profile_id \"{proof.CoordinatePrecisionProfileId}\" "
+                + $"与 Spatial Reference 的 precision profile \"{profile.ProfileId}\" 不一致。");
+        }
     }
 
     private Guid ResolveReservation(AuthorFirstSliceGeometryRequest request, long nowUtcMs)

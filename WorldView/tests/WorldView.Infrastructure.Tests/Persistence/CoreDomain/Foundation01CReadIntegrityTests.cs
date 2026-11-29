@@ -114,8 +114,11 @@ public sealed class Foundation01CReadIntegrityTests : IDisposable
             _core, project.ProjectId, Guid.NewGuid(), hash, bytes.LongLength,
             "application/json", "1", Now + 3);
         _core.MarkAssetVerified(
-            project.ProjectId, asset.AssetId,
+            project.ProjectId,
+            asset.AssetId,
             AssetByteDigest.MeasureAsync(new MemoryStream(bytes)).GetAwaiter().GetResult(), Now + 4);
+        _core.RecordAssetEnvelopeValidation(
+            project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
 
         var componentId = Guid.NewGuid();
         var membership = CanonicalJson.Canonicalize(JsonSerializer.Serialize(new

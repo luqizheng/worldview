@@ -13,6 +13,8 @@ public class CoreDomainDbContext(DbContextOptions<CoreDomainDbContext> options) 
     internal DbSet<CoreMapEntity> Maps => Set<CoreMapEntity>();
     internal DbSet<CoreSpatialReferenceEntity> SpatialReferences => Set<CoreSpatialReferenceEntity>();
     internal DbSet<CoreAssetEntity> Assets => Set<CoreAssetEntity>();
+    internal DbSet<CoreAssetEnvelopeValidationEntity> AssetEnvelopeValidations =>
+        Set<CoreAssetEnvelopeValidationEntity>();
     internal DbSet<CoreMapFieldDatasetEntity> FieldDatasets => Set<CoreMapFieldDatasetEntity>();
     internal DbSet<CoreMapFieldRevisionEntity> FieldRevisions => Set<CoreMapFieldRevisionEntity>();
     internal DbSet<CoreMapFieldRevisionPlaneEntity> FieldRevisionPlanes => Set<CoreMapFieldRevisionPlaneEntity>();

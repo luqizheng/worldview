@@ -1426,11 +1426,12 @@ public sealed partial class SqliteCoreDomainDatabase
     }
 
     /// <summary>
-    /// FOUNDATION-01C §3.3/§3.4/§4: in-transaction re-validation of the complete geometry
-    /// manifest projection. No file I/O, hashing of bytes or asynchronous work happens here —
-    /// Application publishes and verifies bytes before this short SQLite transaction. The
-    /// adapter re-reads immutable Spatial Reference, descriptors, Asset metadata and every
-    /// committed revision of this baseline, then stages exactly one typed link per component.
+    /// FOUNDATION-01C §3.3/§3.4/§4 and FOUNDATION-01C-R2 §6: in-transaction re-validation of the
+    /// complete geometry manifest projection. No file I/O, hashing of Asset bytes, envelope
+    /// parsing or asynchronous work happens here — Application publishes and validates bytes
+    /// before this short SQLite transaction. The adapter re-reads immutable Spatial Reference,
+    /// descriptors, Asset metadata, persisted envelope validation evidence and every committed
+    /// revision of this baseline, then stages exactly one typed link per component.
     /// </summary>
     private static IReadOnlyList<GeometryLinkKey> ValidateAndStageGeometryLinksInDbContext(
         CoreDomainDbContext db,
@@ -1505,28 +1506,22 @@ public sealed partial class SqliteCoreDomainDatabase
                         + $"\"{spatialReferenceId}\" 不一致。");
                 }
 
-                var expectedHash = NormalizeManifestHash(manifest);
-                var asset = db.Assets.AsNoTracking().SingleOrDefault(x =>
-                    x.ProjectId == projectId && x.AssetId == manifest.AssetId);
-                if (asset is null)
-                {
-                    throw new CoreDomainConflictException(
+                var assetEntity = db.Assets.AsNoTracking().SingleOrDefault(x =>
+                    x.ProjectId == projectId && x.AssetId == manifest.AssetId)
+                    ?? throw new CoreDomainConflictException(
                         $"Asset {manifest.AssetId:D} 不存在或不属于 Project {projectId}，拒绝 geometry publication。");
-                }
 
-                if (!string.Equals(asset.IntegrityState, "verified", StringComparison.Ordinal))
-                {
-                    throw new CoreDomainConflictException(
-                        $"Asset {manifest.AssetId:D} integrity_state 为 {asset.IntegrityState}；只有 Verified Asset 可进入正式 revision。");
-                }
+                // FOUNDATION-01C-R2 §6: the transaction re-reads the persisted envelope evidence
+                // and re-applies the same publication rules as the Domain gate. No caller-supplied
+                // assertion is trusted, and no file I/O / JSON parsing / hashing happens here.
+                var validationEntity = db.AssetEnvelopeValidations.AsNoTracking().SingleOrDefault(x =>
+                    x.project_id == projectId && x.asset_id == manifest.AssetId);
 
-                var storedHash = AssetRules.NormalizeContentHash(asset.ContentHash);
-                if (!string.Equals(storedHash, expectedHash, StringComparison.Ordinal))
-                {
-                    throw new CoreDomainConflictException(
-                        $"Asset {manifest.AssetId:D} 的 content_hash 与 Geometry Component "
-                        + $"{manifest.GeometryComponentId:D} 不一致。");
-                }
+                AssetEnvelopeValidationRules.RequirePublicationReady(
+                    MapAsset(assetEntity),
+                    validationEntity is null ? null : MapEnvelopeValidation(validationEntity),
+                    manifest,
+                    spatialReference);
             }
         }
 

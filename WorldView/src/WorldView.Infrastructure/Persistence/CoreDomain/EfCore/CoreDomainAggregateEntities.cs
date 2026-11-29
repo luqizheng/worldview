@@ -196,6 +196,27 @@ internal sealed class CoreMapInitialStateRevisionAssetEntity
     public long created_at_utc_ms { get; set; }
 }
 
+/// <summary>
+/// FOUNDATION-01C-R2 immutable envelope validation evidence: one row per Core Asset, bound to the
+/// exact content hash / byte length the trusted validator read. Integrity state lives on
+/// core_asset; this row only records the semantic envelope facts.
+/// </summary>
+internal sealed class CoreAssetEnvelopeValidationEntity
+{
+    public Guid project_id { get; set; }
+    public Guid asset_id { get; set; }
+    public string content_hash { get; set; } = "";
+    public long byte_length { get; set; }
+    public string envelope_schema_id { get; set; } = "";
+    public long envelope_schema_version { get; set; }
+    public string geometry_family { get; set; } = "";
+    public int dimension { get; set; }
+    public string coordinate_precision_profile_id { get; set; } = "";
+    public string spatial_reference_id { get; set; } = "";
+    public string validator_version { get; set; } = "";
+    public long validated_at_utc_ms { get; set; }
+}
+
 internal sealed class CoreMapInitialStateCursorEntity
 {
     public Guid project_id { get; set; }

@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json;
 using WorldView.Domain.Assets;
+using WorldView.Domain.Geometry;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
 using WorldView.Domain.Persistence;
@@ -34,8 +36,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
         FakeCoreDomainDatabase Db,
         ProjectRecord Project,
         Guid MapId,
-        AssetRecord Asset,
-        byte[] Bytes);
+        Dictionary<string, AssetRecord> Assets);
 
     private static Fixture Seed()
     {
@@ -49,18 +50,77 @@ public sealed class FirstSliceGeometryInsertionGateTests
         _ = MapSpatialReferenceService.BindInitial(
             db, project.ProjectId, mapPlan.Map.MapId, SpatialReferenceId, Now + 2);
 
-        var bytes = Encoding.UTF8.GetBytes("first-slice-r1-test-bytes");
+        return new Fixture(db, project, mapPlan.Map.MapId, new Dictionary<string, AssetRecord>(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Valid envelope bytes for one family, with integrity AND envelope validation evidence.
+    /// R2: a Verified Asset without evidence is not publishable, so success paths must use this.
+    /// </summary>
+    private static AssetRecord AssetFor(Fixture fixture, string family)
+    {
+        if (fixture.Assets.TryGetValue(family, out var cached))
+        {
+            return cached;
+        }
+
+        var bytes = EnvelopeBytes(family);
+        var asset = RegisterVerified(fixture, bytes);
+        fixture.Db.RecordAssetEnvelopeValidation(
+            fixture.Project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
+        fixture.Assets[family] = asset;
+        return asset;
+    }
+
+    /// <summary>Verified bytes with no envelope evidence (R2 negative fixture).</summary>
+    private static AssetRecord IntegrityOnlyAsset(Fixture fixture, byte[] bytes)
+    {
+        var asset = RegisterVerified(fixture, bytes);
+        fixture.Assets[Guid.NewGuid().ToString("N")] = asset;
+        return asset;
+    }
+
+    private static AssetRecord RegisterVerified(Fixture fixture, byte[] bytes)
+    {
         var hash = AssetRules.Sha256Hex(bytes);
         var asset = AssetService.RegisterAsset(
-            db, project.ProjectId, Guid.NewGuid(), hash, bytes.LongLength,
+            fixture.Db, fixture.Project.ProjectId, Guid.NewGuid(), hash, bytes.LongLength,
             "application/json", "1", Now + 3);
-        db.MarkAssetVerified(
-            project.ProjectId,
+        fixture.Db.MarkAssetVerified(
+            fixture.Project.ProjectId,
             asset.AssetId,
             AssetByteDigest.MeasureAsync(new MemoryStream(bytes)).GetAwaiter().GetResult(),
             Now + 4);
+        return asset;
+    }
 
-        return new Fixture(db, project, mapPlan.Map.MapId, asset, bytes);
+    private static byte[] EnvelopeBytes(
+        string family,
+        string profileId = ProfileId,
+        long formatVersion = 1,
+        string? spatialReferenceId = null,
+        int dimension = 2)
+    {
+        object body = family switch
+        {
+            "point" => new double[] { 1, 2 },
+            "polygon" => new[] { new double[][] { [0, 0], [4, 0], [4, 4], [0, 0] } },
+            "multi_line_string" => new[] { new double[][] { [1, 2], [3, 4] } },
+            _ => new double[][] { [1, 2], [3, 4] },
+        };
+
+        return Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+        {
+            format_id = GeometryAssetEnvelope.FormatId,
+            format_version = formatVersion,
+            spatial_reference_id = spatialReferenceId ?? SpatialReferenceId,
+            axis_order = "XY",
+            unit = "m",
+            coordinate_precision_profile_id = profileId,
+            geometry_family = family,
+            dimension,
+            body,
+        }));
     }
 
     private static SpatialReferenceDefinitionRecord TestSpatialReference(Guid projectId) => new()
@@ -178,7 +238,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
     {
         var fixture = Seed();
         var (reservationId, identityId) = Bound(fixture, typeKey);
-        _ = (role, family, fixture.Asset);
+        _ = (role, family);
 
         Assert.Throws<CoreDomainConflictException>(() =>
             ObjectCreationService.InsertObject(
@@ -201,7 +261,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
             ObjectCreationService.InsertObject(
                 fixture.Db, fixture.Project.ProjectId, reservationId,
                 DefinitionRecord(fixture, identityId, Definition(typeKey)),
-                null, Membership(fixture.Asset, role, family), Now + 7));
+                null, Membership(AssetFor(fixture, family), role, family), Now + 7));
 
         AssertStillBound(fixture, reservationId, identityId);
     }
@@ -234,7 +294,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
             ObjectCreationService.InsertObject(
                 fixture.Db, fixture.Project.ProjectId, reservationId,
                 DefinitionRecord(fixture, identityId, Definition("river")),
-                Registration(fixture), Membership(fixture.Asset, "reach", "line_string"), Now + 7));
+                Registration(fixture), Membership(AssetFor(fixture, "line_string"), "reach", "line_string"), Now + 7));
 
         AssertStillBound(fixture, reservationId, identityId);
     }
@@ -250,7 +310,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
         ObjectCreationService.InsertObject(
             fixture.Db, fixture.Project.ProjectId, reservationId,
             DefinitionRecord(fixture, identityId, Definition(typeKey)),
-            Registration(fixture), Membership(fixture.Asset, role, family), Now + 7);
+            Registration(fixture), Membership(AssetFor(fixture, family), role, family), Now + 7);
 
         Assert.Equal(
             ReservationState.Inserted,
@@ -285,6 +345,97 @@ public sealed class FirstSliceGeometryInsertionGateTests
             0,
             MapInitialStateService.ListRevisions(fixture.Db, fixture.Project.ProjectId, fixture.MapId)
                 .Single(r => r.RevisionNumber == 0).RevisionNumber);
+    }
+
+    [Theory]
+    [MemberData(nameof(FirstSliceTypeCases))]
+    public void InsertObject_VerifiedAssetWithoutEnvelopeEvidence_Rejected(
+        string typeKey, string role, string family)
+    {
+        var fixture = Seed();
+        var (reservationId, identityId) = Bound(fixture, typeKey);
+        var integrityOnly = IntegrityOnlyAsset(fixture, EnvelopeBytes(family));
+
+        var error = Assert.Throws<CoreDomainConflictException>(() =>
+            ObjectCreationService.InsertObject(
+                fixture.Db, fixture.Project.ProjectId, reservationId,
+                DefinitionRecord(fixture, identityId, Definition(typeKey)),
+                Registration(fixture), Membership(integrityOnly, role, family), Now + 7));
+
+        Assert.Contains("envelope", error.Message, StringComparison.OrdinalIgnoreCase);
+        AssertStillBound(fixture, reservationId, identityId);
+    }
+
+    [Fact]
+    public void InsertObject_EvidencePrecisionProfileMismatch_Rejected()
+    {
+        var fixture = Seed();
+        var (reservationId, identityId) = Bound(fixture, "point_of_interest");
+        var bytes = EnvelopeBytes("point", profileId: "other-precision-profile");
+        var asset = RegisterVerified(fixture, bytes);
+        fixture.Db.RecordAssetEnvelopeValidation(
+            fixture.Project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
+
+        var error = Assert.Throws<CoreDomainConflictException>(() =>
+            ObjectCreationService.InsertObject(
+                fixture.Db, fixture.Project.ProjectId, reservationId,
+                DefinitionRecord(fixture, identityId, Definition("point_of_interest")),
+                Registration(fixture), Membership(asset, "location", "point"), Now + 7));
+
+        Assert.Contains("precision profile", error.Message);
+        AssertStillBound(fixture, reservationId, identityId);
+    }
+
+    [Fact]
+    public void InsertObject_EvidenceFamilyMismatch_Rejected()
+    {
+        var fixture = Seed();
+        var (reservationId, identityId) = Bound(fixture, "river");
+        // The envelope truthfully describes a multi_line_string; the manifest claims line_string.
+        var multiLine = AssetFor(fixture, "multi_line_string");
+
+        var error = Assert.Throws<CoreDomainConflictException>(() =>
+            ObjectCreationService.InsertObject(
+                fixture.Db, fixture.Project.ProjectId, reservationId,
+                DefinitionRecord(fixture, identityId, Definition("river")),
+                Registration(fixture), Membership(multiLine, "centerline", "line_string"), Now + 7));
+
+        Assert.Contains("geometry_family", error.Message);
+        AssertStillBound(fixture, reservationId, identityId);
+    }
+
+    [Fact]
+    public void InsertObject_EvidenceBoundToOtherContentHash_Rejected()
+    {
+        var fixture = Seed();
+        var (reservationId, identityId) = Bound(fixture, "point_of_interest");
+        var asset = AssetFor(fixture, "point");
+        // Simulate a persisted evidence row that was produced for different bytes.
+        fixture.Db.AssetEnvelopeValidations.RemoveAll(x => x.AssetId == asset.AssetId);
+        fixture.Db.AssetEnvelopeValidations.Add(new AssetEnvelopeValidationRecord
+        {
+            ProjectId = fixture.Project.ProjectId,
+            AssetId = asset.AssetId,
+            ContentHash = new string('b', 64),
+            ByteLength = asset.ByteLength,
+            EnvelopeSchemaId = GeometryAssetEnvelope.FormatId,
+            EnvelopeSchemaVersion = 1,
+            GeometryFamily = "point",
+            Dimension = 2,
+            CoordinatePrecisionProfileId = ProfileId,
+            SpatialReferenceId = SpatialReferenceId,
+            ValidatorVersion = AssetEnvelopeValidationRules.ValidatorVersion,
+            ValidatedAtUtcMs = Now + 4,
+        });
+
+        var error = Assert.Throws<CoreDomainConflictException>(() =>
+            ObjectCreationService.InsertObject(
+                fixture.Db, fixture.Project.ProjectId, reservationId,
+                DefinitionRecord(fixture, identityId, Definition("point_of_interest")),
+                Registration(fixture), Membership(asset, "location", "point"), Now + 7));
+
+        Assert.Contains("content_hash", error.Message);
+        AssertStillBound(fixture, reservationId, identityId);
     }
 
     public static TheoryData<string, string, string> FirstSliceTypeCases()

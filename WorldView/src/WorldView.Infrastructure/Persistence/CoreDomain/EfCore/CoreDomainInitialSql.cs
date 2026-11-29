@@ -500,6 +500,40 @@ internal static class CoreDomainInitialSql
         """;
 
     /// <summary>
+    /// FOUNDATION-01C-R2 §4.2/§4.4: immutable Asset geometry envelope validation evidence.
+    /// One row per Core Asset, bound to the exact content hash / byte length the trusted
+    /// validator read. Integrity state remains on core_asset; this table only records what the
+    /// bytes mean (schema, family, dimension, precision profile, Spatial Reference). The
+    /// UPDATE/DELETE triggers implement §4.4: evidence can never be edited to follow a changed
+    /// hash, and a content change requires a new Asset row plus a new validation pass.
+    /// </summary>
+    public const string CoreAssetGeometryValidationTableSql = """
+        CREATE TABLE core_asset_geometry_validation (
+            project_id                      TEXT    NOT NULL,
+            asset_id                        TEXT    NOT NULL,
+            content_hash                    TEXT    NOT NULL CHECK (length(content_hash) = 64 AND content_hash NOT GLOB '*[^0-9a-f]*'),
+            byte_length                     INTEGER NOT NULL CHECK (byte_length >= 0),
+            envelope_schema_id              TEXT    NOT NULL CHECK (envelope_schema_id = 'worldview.geometry-json'),
+            envelope_schema_version         INTEGER NOT NULL CHECK (envelope_schema_version IN (1)),
+            geometry_family                 TEXT    NOT NULL CHECK (geometry_family IN ('point', 'line_string', 'polygon', 'multi_point', 'multi_line_string', 'multi_polygon', 'curve')),
+            dimension                       INTEGER NOT NULL CHECK (dimension = 2),
+            coordinate_precision_profile_id TEXT    NOT NULL CHECK (length(coordinate_precision_profile_id) > 0),
+            spatial_reference_id            TEXT    NOT NULL CHECK (length(spatial_reference_id) > 0),
+            validator_version               TEXT    NOT NULL CHECK (length(validator_version) > 0),
+            validated_at_utc_ms             INTEGER NOT NULL,
+            PRIMARY KEY (project_id, asset_id),
+            FOREIGN KEY (project_id, asset_id) REFERENCES core_asset (project_id, asset_id)
+        );
+        CREATE INDEX IX_core_asset_geometry_validation_project_id_content_hash
+            ON core_asset_geometry_validation (project_id, content_hash);
+
+        CREATE TRIGGER trg_core_asset_geometry_validation_no_update BEFORE UPDATE ON core_asset_geometry_validation
+        BEGIN SELECT RAISE(ABORT, 'asset envelope validation evidence is immutable'); END;
+        CREATE TRIGGER trg_core_asset_geometry_validation_no_delete BEFORE DELETE ON core_asset_geometry_validation
+        BEGIN SELECT RAISE(ABORT, 'asset envelope validation evidence is immutable'); END;
+        """;
+
+    /// <summary>
     /// FOUNDATION-01B §9 convergence: retires the mutable baseline/member storage and
     /// converts existing development data into the revision/cursor model.
     ///

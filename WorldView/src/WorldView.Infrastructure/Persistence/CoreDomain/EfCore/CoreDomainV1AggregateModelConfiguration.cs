@@ -287,6 +287,37 @@ internal static class CoreDomainV1AggregateModelConfiguration
             e.HasIndex(x => new { x.project_id, x.asset_id });
         });
 
+        modelBuilder.Entity<CoreAssetEnvelopeValidationEntity>(e =>
+        {
+            ConfigureGuidText(e);
+            e.ToTable("core_asset_geometry_validation", t =>
+            {
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_hash",
+                    "length(content_hash) = 64 AND content_hash NOT GLOB '*[^0-9a-f]*'");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_byte_length", "byte_length >= 0");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_schema_id",
+                    "envelope_schema_id = 'worldview.geometry-json'");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_schema_version",
+                    "envelope_schema_version IN (1)");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_family",
+                    "geometry_family IN ('point', 'line_string', 'polygon', 'multi_point', 'multi_line_string', 'multi_polygon', 'curve')");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_dimension", "dimension = 2");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_profile",
+                    "length(coordinate_precision_profile_id) > 0");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_spatial_reference",
+                    "length(spatial_reference_id) > 0");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_validator",
+                    "length(validator_version) > 0");
+            });
+            // One immutable evidence row per Asset; the Asset identity is (project_id, asset_id).
+            e.HasKey(x => new { x.project_id, x.asset_id });
+            e.HasOne<CoreAssetEntity>().WithMany()
+                .HasForeignKey(x => new { x.project_id, x.asset_id })
+                .HasPrincipalKey(x => new { x.ProjectId, x.AssetId })
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.project_id, x.content_hash });
+        });
+
         modelBuilder.Entity<CoreMapInitialStateCursorEntity>(e =>
         {
             ConfigureGuidText(e);

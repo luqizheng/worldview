@@ -200,6 +200,8 @@ public sealed class Foundation01CLineageIntegrationTests : IDisposable
             asset.AssetId,
             AssetByteDigest.MeasureAsync(new MemoryStream(bytes)).GetAwaiter().GetResult(),
             Now + 3);
+        _core.RecordAssetEnvelopeValidation(
+            projectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 3);
 
         var componentId = GeometryRules.NewComponentId();
         var membershipJson = CanonicalJson.Canonicalize(JsonSerializer.Serialize(new

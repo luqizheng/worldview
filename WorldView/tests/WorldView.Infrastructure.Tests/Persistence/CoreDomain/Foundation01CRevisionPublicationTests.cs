@@ -137,11 +137,39 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
             asset.AssetId,
             AssetByteDigest.MeasureAsync(new MemoryStream(bytes)).GetAwaiter().GetResult(),
             Now + 4);
+        // FOUNDATION-01C-R2: integrity alone is not publication authorization; the bytes must
+        // also carry persisted envelope validation evidence bound to this content hash.
+        _core.RecordAssetEnvelopeValidation(
+            projectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
         return asset;
     }
 
-    private static byte[] EnvelopeBytes(string family, string profile = ProfileId) =>
-        Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+    /// <summary>Verified bytes with no envelope evidence (R2: must stay closed to publication).</summary>
+    private AssetRecord CreateIntegrityOnlyAsset(Guid projectId, byte[] bytes)
+    {
+        var hash = AssetRules.Sha256Hex(bytes);
+        var asset = AssetService.RegisterAsset(
+            _core, projectId, Guid.NewGuid(), hash, bytes.LongLength,
+            "application/json", "1", Now + 3);
+        _core.MarkAssetVerified(
+            projectId,
+            asset.AssetId,
+            AssetByteDigest.MeasureAsync(new MemoryStream(bytes)).GetAwaiter().GetResult(),
+            Now + 4);
+        return asset;
+    }
+
+    private static byte[] EnvelopeBytes(string family, string profile = ProfileId)
+    {
+        object body = family switch
+        {
+            "point" => new double[] { 1, 2 },
+            "polygon" => new[] { new double[][] { [0, 0], [4, 0], [4, 4], [0, 0] } },
+            "multi_line_string" => new[] { new double[][] { [1, 2], [3, 4] } },
+            _ => new double[][] { [1, 2], [3, 4] },
+        };
+
+        return Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
         {
             format_id = GeometryAssetEnvelope.FormatId,
             format_version = 1,
@@ -151,8 +179,9 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
             coordinate_precision_profile_id = profile,
             geometry_family = family,
             dimension = 2,
-            body = family == "point" ? (object)new double[] { 1, 2 } : new double[][] { [1, 2], [3, 4] },
+            body,
         }));
+    }
 
     private static string Manifest(
         Guid componentId,

@@ -159,7 +159,7 @@ public sealed class CoreDomainInitialMigrationTests : IDisposable
         }
 
         var migrationIds = session.Execute(db => db.Database.GetAppliedMigrations().ToArray());
-        Assert.Equal(9, migrationIds.Length);
+        Assert.Equal(10, migrationIds.Length);
         Assert.Contains("20261122090235_CoreDomainInitial", migrationIds);
         Assert.Contains("20261122140144_MapSpatialReferenceOwnership", migrationIds);
         Assert.Contains(migrationIds, id => id.EndsWith("_FieldRevisionTypedMetadata", StringComparison.Ordinal));
@@ -168,6 +168,7 @@ public sealed class CoreDomainInitialMigrationTests : IDisposable
         Assert.Contains(migrationIds, id => id.EndsWith("_CoreMapInitialStateRevisions", StringComparison.Ordinal));
         Assert.Contains(migrationIds, id => id.EndsWith("_CoreMapInitialStateConvergence", StringComparison.Ordinal));
         Assert.Contains(migrationIds, id => id.EndsWith("_CoreMapInitialStateRevisionAssets", StringComparison.Ordinal));
+        Assert.Contains(migrationIds, id => id.EndsWith("_CoreAssetGeometryValidation", StringComparison.Ordinal));
 
         var triggerCount = ((ISqliteConnectionProvider)_database).GetAccess().Execute(connection =>
         {
@@ -185,11 +186,13 @@ public sealed class CoreDomainInitialMigrationTests : IDisposable
                     'trg_core_map_initial_state_revision_member_no_update',
                     'trg_core_map_initial_state_revision_member_no_delete',
                     'trg_core_map_initial_state_revision_asset_no_update',
-                    'trg_core_map_initial_state_revision_asset_no_delete'
+                    'trg_core_map_initial_state_revision_asset_no_delete',
+                    'trg_core_asset_geometry_validation_no_update',
+                    'trg_core_asset_geometry_validation_no_delete'
                 );
                 """;
             return Convert.ToInt32(command.ExecuteScalar());
         });
-        Assert.Equal(11, triggerCount);
+        Assert.Equal(13, triggerCount);
     }
 }

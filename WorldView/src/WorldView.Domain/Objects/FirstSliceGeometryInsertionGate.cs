@@ -8,12 +8,14 @@ using WorldView.Domain.Registry;
 namespace WorldView.Domain.Objects;
 
 /// <summary>
-/// FOUNDATION-01C-R1 — the Core Domain formal-insertion gate for first-slice authoring types.
+/// FOUNDATION-01C-R1/R2 — the Core Domain formal-insertion gate for first-slice authoring types.
 /// POI/River/Landmass may not enter formal Object state without a Map registration, a complete
-/// required-geometry Initial Membership, a Map Spatial Reference with a precision profile, and a
-/// verified same-Project Core Asset matching every manifest hash. This is enforced at
-/// <see cref="ObjectCreationService.InsertObject"/>; the SQLite adapter independently re-reads
-/// and re-validates the same facts inside the committing transaction.
+/// required-geometry Initial Membership, a Map Spatial Reference with a precision profile, a
+/// verified same-Project Core Asset matching every manifest hash, and persisted envelope
+/// validation evidence bound to that Asset's content hash, family, dimension and precision
+/// profile. This is enforced at <see cref="ObjectCreationService.InsertObject"/>; the SQLite
+/// adapter independently re-reads and re-validates the same facts inside the committing
+/// transaction.
 /// </summary>
 public static class FirstSliceGeometryInsertionGate
 {
@@ -78,30 +80,13 @@ public static class FirstSliceGeometryInsertionGate
                 ?? throw new CoreDomainConflictException(
                     $"Asset {manifest.AssetId:D} 不存在或不属于 Project {projectId}，拒绝 first-slice geometry publication。");
 
-            if (asset.IntegrityState != AssetIntegrityState.Verified)
-            {
-                throw new CoreDomainConflictException(
-                    $"Asset {manifest.AssetId:D} integrity_state 为 {asset.IntegrityState}；只有 Verified Core Asset 可进入 first-slice 正式插入。");
-            }
-
-            string assetContentHash;
-            try
-            {
-                assetContentHash = AssetRules.NormalizeContentHash(asset.ContentHash);
-            }
-            catch (ArgumentException ex)
-            {
-                throw new CoreDomainDataException(
-                    $"Asset {manifest.AssetId:D} 的 content_hash 格式非法（数据损坏）。", ex);
-            }
-
-            var manifestContentHash = AssetRules.NormalizeContentHash(manifest.ContentHash);
-            if (!string.Equals(assetContentHash, manifestContentHash, StringComparison.Ordinal))
-            {
-                throw new CoreDomainConflictException(
-                    $"Asset {manifest.AssetId:D} 的 content_hash 与 Geometry Component "
-                    + $"{manifest.GeometryComponentId:D} 不一致，拒绝 first-slice geometry publication。");
-            }
+            // FOUNDATION-01C-R2 §5: Verified integrity is necessary but not sufficient. The
+            // bytes must also carry persisted envelope semantic validation evidence bound to the
+            // current content hash, the manifest geometry and the Map Spatial Reference policy.
+            // The evidence is read from the database — never accepted from the caller.
+            var validation = database.FindAssetEnvelopeValidation(projectId, manifest.AssetId);
+            AssetEnvelopeValidationRules.RequirePublicationReady(
+                asset, validation, manifest, spatialReference);
         }
     }
 }

@@ -6,6 +6,7 @@ using WorldView.Domain.Aggregates;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Registry;
 using WorldView.Domain.Fields;
+using WorldView.Domain.Geometry;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
 using WorldView.Domain.Persistence;
@@ -48,6 +49,8 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
     public List<MapObjectRefRecord> MapObjectRefs { get; } = new();
 
     public List<AssetRecord> Assets { get; } = new();
+
+    public List<AssetEnvelopeValidationRecord> AssetEnvelopeValidations { get; } = new();
 
     public List<ObjectDefinitionAssetLinkRecord> DefinitionAssetLinks { get; } = new();
 
@@ -852,6 +855,53 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
             .Select(l => l.AssetId).ToHashSet();
         return Assets.Where(a => a.ProjectId == projectId && !linked.Contains(a.AssetId))
             .Select(a => a.AssetId).OrderBy(g => g).ToArray();
+    }
+
+    public AssetEnvelopeValidationRecord? FindAssetEnvelopeValidation(Guid projectId, Guid assetId) =>
+        AssetEnvelopeValidations.FirstOrDefault(x => x.ProjectId == projectId && x.AssetId == assetId);
+
+    public void RecordAssetEnvelopeValidation(
+        Guid projectId,
+        Guid assetId,
+        EnvelopeValidationProof proof,
+        long nowUtcMs)
+    {
+        ArgumentNullException.ThrowIfNull(proof);
+
+        var asset = FindAsset(projectId, assetId)
+            ?? throw new CoreDomainConflictException("Asset 不存在。");
+        if (asset.IntegrityState != AssetIntegrityState.Verified)
+        {
+            throw new CoreDomainConflictException("只有 Verified Asset 可记录 envelope 验证证据。");
+        }
+
+        if (!string.Equals(asset.ContentHash, proof.ContentHash, StringComparison.Ordinal)
+            || asset.ByteLength != proof.ByteLength)
+        {
+            throw new CoreDomainConflictException("envelope 验证凭证与当前 Asset 元数据不匹配。");
+        }
+
+        var existing = FindAssetEnvelopeValidation(projectId, assetId);
+        if (existing is not null)
+        {
+            throw new CoreDomainConflictException("Asset 已存在 envelope 验证证据；证据不可改写。");
+        }
+
+        AssetEnvelopeValidations.Add(new AssetEnvelopeValidationRecord
+        {
+            ProjectId = projectId,
+            AssetId = assetId,
+            ContentHash = proof.ContentHash,
+            ByteLength = proof.ByteLength,
+            EnvelopeSchemaId = proof.EnvelopeSchemaId,
+            EnvelopeSchemaVersion = proof.EnvelopeSchemaVersion,
+            GeometryFamily = proof.GeometryFamily,
+            Dimension = proof.Dimension,
+            CoordinatePrecisionProfileId = proof.CoordinatePrecisionProfileId,
+            SpatialReferenceId = proof.SpatialReferenceId,
+            ValidatorVersion = proof.ValidatorVersion,
+            ValidatedAtUtcMs = nowUtcMs,
+        });
     }
 
     public FieldDatasetRecord? FindFieldDataset(Guid projectId, Guid mapId, string fieldKey) =>

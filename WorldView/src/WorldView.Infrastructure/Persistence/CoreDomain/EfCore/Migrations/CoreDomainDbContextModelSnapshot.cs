@@ -14,7 +14,7 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128172603_CoreMapInitialStateRevisionAssets";
+    public override string LastMigrationId => "20261129012212_CoreAssetGeometryValidation";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -90,6 +90,76 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_core_asset_integrity_state", "integrity_state IN ('verified', 'unverified', 'corrupt', 'missing')");
 
                         t.HasCheckConstraint("CK_core_asset_publication_state", "publication_state IN ('published')");
+                    });
+            });
+
+        modelBuilder.Entity("WorldView.Infrastructure.Persistence.CoreDomain.EfCore.CoreAssetEnvelopeValidationEntity", b =>
+            {
+                b.Property<string>("project_id")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("asset_id")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("byte_length")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("content_hash")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("coordinate_precision_profile_id")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("dimension")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("envelope_schema_id")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("envelope_schema_version")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("geometry_family")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("spatial_reference_id")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("validated_at_utc_ms")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("validator_version")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("project_id", "asset_id");
+
+                b.HasIndex("project_id", "content_hash");
+
+                b.ToTable("core_asset_geometry_validation", t =>
+                    {
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_byte_length", "byte_length >= 0");
+
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_dimension", "dimension = 2");
+
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_family", "geometry_family IN ('point', 'line_string', 'polygon', 'multi_point', 'multi_line_string', 'multi_polygon', 'curve')");
+
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_hash", "length(content_hash) = 64 AND content_hash NOT GLOB '*[^0-9a-f]*'");
+
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_profile", "length(coordinate_precision_profile_id) > 0");
+
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_schema_id", "envelope_schema_id = 'worldview.geometry-json'");
+
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_schema_version", "envelope_schema_version IN (1)");
+
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_spatial_reference", "length(spatial_reference_id) > 0");
+
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_validator", "length(validator_version) > 0");
                     });
             });
 
@@ -1698,6 +1768,16 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("FK_core_asset_core_project_project_id");
+            });
+
+        modelBuilder.Entity("WorldView.Infrastructure.Persistence.CoreDomain.EfCore.CoreAssetEnvelopeValidationEntity", b =>
+            {
+                b.HasOne("WorldView.Infrastructure.Persistence.CoreDomain.EfCore.CoreAssetEntity", null)
+                    .WithMany()
+                    .HasForeignKey("project_id", "asset_id")
+                    .HasPrincipalKey("ProjectId", "AssetId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("WorldView.Infrastructure.Persistence.CoreDomain.EfCore.CoreBranchEntity", b =>

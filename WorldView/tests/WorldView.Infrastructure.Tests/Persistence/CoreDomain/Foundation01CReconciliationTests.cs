@@ -148,6 +148,15 @@ public sealed class Foundation01CReconciliationTests : IDisposable
 
     private AssetRecord RegisterVerifiedAsset(Guid projectId, byte[] bytes, long nowUtcMs)
     {
+        var asset = RegisterVerifiedBinaryAsset(projectId, bytes, nowUtcMs);
+        _core.RecordAssetEnvelopeValidation(
+            projectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), nowUtcMs + 1);
+        return asset;
+    }
+
+    /// <summary>Verified bytes without envelope semantics (ordinary binary Asset).</summary>
+    private AssetRecord RegisterVerifiedBinaryAsset(Guid projectId, byte[] bytes, long nowUtcMs)
+    {
         var hash = AssetRules.Sha256Hex(bytes);
         var asset = AssetService.RegisterAsset(
             _core, projectId, Guid.NewGuid(), hash, bytes.LongLength,
@@ -253,9 +262,10 @@ public sealed class Foundation01CReconciliationTests : IDisposable
             WHERE project_id = '{project.ProjectId:D}' AND map_id = '{closedMapId:D}';
             """);
 
-        // Definition-only references remain protected.
+        // Definition-only references remain protected. This is an ordinary binary Asset, not a
+        // geometry envelope: integrity verification alone is the right fact for definition links.
         var definitionBytes = Encoding.UTF8.GetBytes($"definition-only-{Guid.NewGuid():N}");
-        var definitionAsset = RegisterVerifiedAsset(project.ProjectId, definitionBytes, Now + 21);
+        var definitionAsset = RegisterVerifiedBinaryAsset(project.ProjectId, definitionBytes, Now + 21);
         AssetService.LinkDefinitionAsset(
             _core, project.ProjectId, oldRevision.ObjectIdentityId,
             definitionAsset.AssetId, "location", Now + 22);
