@@ -45,6 +45,29 @@ public sealed class ViewportTransformTests
         Assert.Equal(7, cameraAfter.Zoom);
     }
 
+    [Fact]
+    public void Pan_RejectsNonFiniteDeltaAndOverflowedCamera()
+    {
+        var transform = new ViewportTransform(new ViewportCamera(0, 0, 1), 100, 100);
+
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => transform.Pan(new Point(double.NaN, 0)));
+
+        var nearLimit = new ViewportTransform(
+            new ViewportCamera(double.MaxValue, 0, 1), 100, 100);
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => nearLimit.Pan(new Point(-double.MaxValue, 0)));
+    }
+
+    [Fact]
+    public void ScreenToWorld_RejectsNonFiniteScreenCoordinates()
+    {
+        var transform = new ViewportTransform(new ViewportCamera(0, 0, 1), 100, 100);
+
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => transform.ScreenToWorld(new Point(0, double.PositiveInfinity)));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
