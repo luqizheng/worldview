@@ -306,7 +306,7 @@ Audit: `docs/architecture/ARCH-01-cross-domain-dependency-and-reconciliation-v0.
 - PRA-01: IMPLEMENTED and connected to the production workspace path (PR #40); snapshot/publication/lifecycle tests exist.
 - PRA-02 / WP-30B: Avalonia custom viewport host, immutable frame capture, Skia draw-operation entry and attach/detach/close lifecycle are implemented and integrated.
 - PRA-02 / WP-30C: implementation in PR #58 adds pure world/logical-pixel camera transforms, middle-button drag pan, pointer-anchored wheel zoom, camera values in immutable frame capture, generation advancement, and pointer-capture cleanup on detach/close. Mathematical and binding-capture tests are included. Windows/macOS CI and manual GUI acceptance remain gates; renderer still draws only the neutral background, so camera motion is not yet visually demonstrable with map geometry.
-- PRA-03: NOT READY / NOT IMPLEMENTED as a complete capability. Coordinate transform mathematics, spatial index, geometry hit testing and snapping are absent.
+- PRA-03: NOT READY / NOT IMPLEMENTED as a complete capability. Projection integration, spatial index, geometry hit testing and snapping are absent; the base world/logical-pixel viewport transform is implemented in WP-30C.
 - PRA-04: NOT STARTED. Text shaping, glyph drawing and viewport-wide label layout are absent.
 - PRA-05: DESIGN INPUT READY (Spatial Chunk & LOD Contract V0.1 merged in PR #41); IMPLEMENTATION BLOCKED until PRA-02/03 correctness and representative map fixtures are demonstrated. PRA-04 label-shaping outputs must be integrated where labels participate in chunk/LOD presentation.
 
