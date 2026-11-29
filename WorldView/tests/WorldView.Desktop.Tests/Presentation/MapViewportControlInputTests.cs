@@ -20,7 +20,9 @@ namespace WorldView.Desktop.Tests.Presentation;
 /// 事件经真实输入管线（headless 指针设备 → 直接路由）进入
 /// <see cref="MapViewportControl"/>，相机状态经 <see cref="MapViewportBinding.Camera"/>
 /// 观察——覆盖人工验收清单的可自动化部分：
-/// 1. 右键拖动 → 视口相机随鼠标移动（Pan 语义）。
+/// 1. 右键拖动 → 视口相机随鼠标移动（Pan 语义）；移动距离达到 5 DIP 才激活
+///    （WP-30C-INPUT-PAN-RIGHT-02 拖动阈值），死区内移动与右键单击不改相机，
+///    激活点起算连续平移、无坐标跳变。
 /// 2. 滚轮缩放 → 鼠标指向的世界位置保持不动（ZoomAt 锚点语义）。
 /// 3. 窗口尺寸 / 显示缩放（RenderScaling）变化 → 坐标变换仍正确。
 /// 4. 焦点切换 / Detach → 拖动取消、指针捕获释放（OS 级"切换工作区"的控件侧
@@ -28,8 +30,13 @@ namespace WorldView.Desktop.Tests.Presentation;
 /// 5. 松开右键 → 拖动立即结束。
 /// 6. 中键 / 左键拖动不改变相机（WP-30C-INPUT-PAN-RIGHT-01：平移键=右键，中键
 ///    不再触发平移）。
-/// 7. 右键平移全程不触发 <c>ContextRequested</c>（不弹上下文菜单；Avalonia 以
-///    右键释放的未处理事件合成该请求）。
+/// 7. 右键单击与拖动全程不触发 <c>ContextRequested</c>（不弹上下文菜单；Avalonia
+///    以右键释放的未处理事件合成该请求）。
+/// 8. 混合按键（WP-30C-INPUT-PAN-RIGHT-02 P2-02）：右键平移中按住左键、释放右键
+///    ——Avalonia 12.1.6 管线在仍有按键按住时<b>不产生</b> PointerReleased
+///    （MouseDevice 按 ButtonCount 分流），平移持续到全部按键释放，结束唯一释放
+///    事件被 Handled，不弹上下文菜单。测试用显式 RawInputModifiers 复现真实
+///    平台的多键 modifiers 语义（headless 缺省 modifiers=None 时各键独立）。
 ///
 /// 实现说明：不经 <c>Avalonia.Headless.XUnit</c> 集成包（其当前版本仅兼容
 /// xunit.v3.extensibility.core 3.x，与本测试项目 xunit.v3 4.0.3 的
@@ -58,7 +65,8 @@ public class MapViewportControlInputTests
             LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>
-    /// 验收 1 + 5：右键拖动移动相机（位移 = 像素差 / 缩放，方向相反），
+    /// 验收 1 + 5：右键拖动移动相机（位移 = 像素差 / 缩放，方向相反）；
+    /// 越过 5 DIP 阈值才激活，激活瞬间相机不变（死区位移被丢弃、无跳变）；
     /// 松开右键后拖动立即结束（后续移动不再改变相机）。
     /// </summary>
     [Fact]
@@ -68,22 +76,131 @@ public class MapViewportControlInputTests
         host.Show();
         Dispatcher.UIThread.RunJobs();
 
-        // 右键按下 + 连续移动：相机反向移动 delta / zoom（初始 zoom = 1）。
+        // 右键按下：先死区内小位移（2 DIP），相机不得变化。
         host.MouseDown(new Point(400, 300), MouseButton.Right);
-        host.MouseMove(new Point(430, 320));
-        Assert.Equal(-30, host.Binding.Camera.CenterX, _precision);
-        Assert.Equal(-20, host.Binding.Camera.CenterY, _precision);
+        host.MouseMove(new Point(402, 300));
+        Assert.Equal(0, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(0, host.Binding.Camera.CenterY, _precision);
 
+        // 大位移越过阈值（距离 ≈36 DIP）→ 正式激活；激活这一步不改相机。
+        host.MouseMove(new Point(430, 320));
+        Assert.Equal(0, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(0, host.Binding.Camera.CenterY, _precision);
+
+        // 激活后连续平移：增量从激活点起算（delta = (30,30)），相机反向移动。
         host.MouseMove(new Point(460, 350));
-        Assert.Equal(-60, host.Binding.Camera.CenterX, _precision);
-        Assert.Equal(-50, host.Binding.Camera.CenterY, _precision);
+        Assert.Equal(-30, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(-30, host.Binding.Camera.CenterY, _precision);
         Assert.Equal(1, host.Binding.Camera.Zoom, _precision);
 
         // 验收 5：松开右键后移动立即不再生效。
         host.MouseUp(new Point(460, 350), MouseButton.Right);
         host.MouseMove(new Point(520, 410));
-        Assert.Equal(-60, host.Binding.Camera.CenterX, _precision);
-        Assert.Equal(-50, host.Binding.Camera.CenterY, _precision);
+        Assert.Equal(-30, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(-30, host.Binding.Camera.CenterY, _precision);
+    });
+
+    /// <summary>
+    /// 验收 1（WP-30C-INPUT-PAN-RIGHT-02 P2-01）：移动恰好 5 DIP 即激活平移；
+    /// 激活那一步相机不变（无跳变），后续移动连续（每步全量 delta 生效）；
+    /// 释放后停止。
+    /// </summary>
+    [Fact]
+    public Task RightDrag_AtExactThreshold_ActivatesWithoutJump_ThenContinues() =>
+        RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        // 距离恰好 5 DIP（欧氏）：达到阈值 → 激活；此步不应用位移。
+        host.MouseDown(new Point(400, 300), MouseButton.Right);
+        host.MouseMove(new Point(405, 300));
+        Assert.Equal(0, host.Binding.Camera.CenterX, _precision);
+
+        // 激活后第一步：delta = (2,0) → 相机 -2（从激活点连续起算，无跳变补差）。
+        host.MouseMove(new Point(407, 300));
+        Assert.Equal(-2, host.Binding.Camera.CenterX, _precision);
+
+        host.MouseMove(new Point(412, 300));
+        Assert.Equal(-7, host.Binding.Camera.CenterX, _precision);
+
+        host.MouseUp(new Point(412, 300), MouseButton.Right);
+        host.MouseMove(new Point(430, 300));
+        Assert.Equal(-7, host.Binding.Camera.CenterX, _precision);
+    });
+
+    /// <summary>
+    /// 验收 1（P2-01）：死区内移动（2 DIP）+ 释放 = 右键单击/微动，相机完全不变化。
+    /// </summary>
+    [Fact]
+    public Task RightClick_BelowThreshold_DoesNotChangeCamera() => RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        host.MouseDown(new Point(400, 300), MouseButton.Right);
+        host.MouseMove(new Point(402, 300)); // 2 DIP < 5 DIP 阈值
+        host.MouseUp(new Point(402, 300), MouseButton.Right);
+        host.MouseMove(new Point(500, 400));
+
+        Assert.Equal(0, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(0, host.Binding.Camera.CenterY, _precision);
+        Assert.Equal(1, host.Binding.Camera.Zoom, _precision);
+    });
+
+    /// <summary>
+    /// 验收 8（WP-30C-INPUT-PAN-RIGHT-02 P2-02，混合按键）：右键平移中按下左键、
+    /// 再释放右键（左键仍按住）——Avalonia 12.1.6 管线在仍有按键按住时不产生
+    /// PointerPressed/PointerReleased（MouseDevice 按 ButtonCount 分流，已核实），
+    /// 因此平移持续到最后一枚键释放才结束，全程不触发 ContextRequested。
+    /// 用显式 RawInputModifiers 复现真实平台的多键 modifiers（headless 缺省
+    /// modifiers=None 会把各键当作独立按下/释放）。
+    /// </summary>
+    [Fact]
+    public Task RightDrag_MixedButtons_PanContinuesUntilAllButtonsReleased() =>
+        RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var contextRequested = false;
+        host.AddHandler(
+            Control.ContextRequestedEvent,
+            (_, _) => contextRequested = true,
+            RoutingStrategies.Bubble);
+
+        // 右键按下 + 越过阈值 + 平移两步：Center = (-4, 0)。
+        host.MouseDown(new Point(400, 300), MouseButton.Right);
+        host.MouseMove(new Point(406, 300)); // 6 DIP ≥ 5 → 激活，相机不变
+        host.MouseMove(new Point(408, 300)); // delta 2 → -2
+        host.MouseMove(new Point(410, 300)); // delta 2 → -4
+        Assert.Equal(-4, host.Binding.Camera.CenterX, _precision);
+
+        // 右键按住时按下左键（modifiers 带两键 → 管线 ButtonCount=2 → 只发 Move，
+        // 不产生 PointerPressed）：控件不受影响，手势保持。
+        host.MouseDown(new Point(410, 300), MouseButton.Left,
+            RawInputModifiers.LeftMouseButton | RawInputModifiers.RightMouseButton);
+        Assert.Equal(-4, host.Binding.Camera.CenterX, _precision);
+
+        // 移动仍连续平移。
+        host.MouseMove(new Point(412, 300));
+        Assert.Equal(-6, host.Binding.Camera.CenterX, _precision);
+
+        // 释放右键（左键仍按住 → ButtonCount=1 → 只发 Move，不产生 PointerReleased）：
+        // 平移状态必须继续。
+        host.MouseUp(new Point(412, 300), MouseButton.Right,
+            RawInputModifiers.LeftMouseButton);
+        host.MouseMove(new Point(414, 300));
+        Assert.Equal(-8, host.Binding.Camera.CenterX, _precision);
+
+        // 释放最后一枚键（左键）→ ButtonCount=0 → 唯一的 PointerReleased → 手势结束。
+        host.MouseUp(new Point(414, 300), MouseButton.Left);
+        host.MouseMove(new Point(430, 300));
+        Assert.Equal(-8, host.Binding.Camera.CenterX, _precision);
+        Assert.False(contextRequested, "混合按键手势全程不得触发 ContextRequested");
     });
 
     /// <summary>
@@ -146,11 +263,13 @@ public class MapViewportControlInputTests
         host.Show();
         Dispatcher.UIThread.RunJobs();
 
-        // 先拖出非零相机（Center = (-100, -60)）。
+        // 先拖出非零相机（Center = (-90, -60)）：第一步越过 5 DIP 阈值（仅激活，
+        // 相机不变），第二步从激活点起算 delta (90,60)。
         host.MouseDown(new Point(400, 300), MouseButton.Right);
+        host.MouseMove(new Point(410, 300));
         host.MouseMove(new Point(500, 360));
         host.MouseUp(new Point(500, 360), MouseButton.Right);
-        Assert.Equal(-100, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(-90, host.Binding.Camera.CenterX, _precision);
         Assert.Equal(-60, host.Binding.Camera.CenterY, _precision);
 
         var width = host.Viewport.Bounds.Width;
@@ -255,7 +374,8 @@ public class MapViewportControlInputTests
         Dispatcher.UIThread.RunJobs();
 
         host.MouseDown(new Point(400, 300), MouseButton.Right);
-        host.MouseMove(new Point(420, 320));
+        host.MouseMove(new Point(420, 320)); // 越过 5 DIP 阈值：激活，相机不变
+        host.MouseMove(new Point(440, 340)); // delta (20,20)
         Assert.Equal(-20, host.Binding.Camera.CenterX, _precision);
         Assert.Equal(-20, host.Binding.Camera.CenterY, _precision);
 
@@ -282,7 +402,8 @@ public class MapViewportControlInputTests
         Dispatcher.UIThread.RunJobs();
 
         host.MouseDown(new Point(400, 300), MouseButton.Right);
-        host.MouseMove(new Point(420, 320));
+        host.MouseMove(new Point(420, 320)); // 越过 5 DIP 阈值：激活，相机不变
+        host.MouseMove(new Point(440, 340)); // delta (20,20) → 相机 -20
         Assert.Equal(-20, host.Binding.Camera.CenterX, _precision);
 
         host.Content = null;
@@ -315,10 +436,11 @@ public class MapViewportControlInputTests
     });
 
     /// <summary>
-    /// 验收 7（WP-30C-INPUT-PAN-RIGHT-01）：右键平移全程（按下/移动/释放）与视口
-    /// 上无移动的右键单击都不得触发 <c>ContextRequested</c>——Avalonia 由
-    /// <c>Control.OnPointerReleased</c> 在右键释放未被处理时合成该请求（上下文菜单
-    /// 入口），控件在按下与释放两侧置 Handled 后请求不会被合成，也不会冒泡到宿主。
+    /// 验收 7（WP-30C-INPUT-PAN-RIGHT-01/02）：右键拖动全程（按下/移动/释放）、
+    /// 视口上无移动的右键单击、以及未越过 5 DIP 阈值的微动单击都不得触发
+    /// <c>ContextRequested</c>——Avalonia 由 <c>Control.OnPointerReleased</c> 在
+    /// 右键释放未被处理时合成该请求（上下文菜单入口），控件在按下与释放两侧置
+    /// Handled 后请求不会被合成，也不会冒泡到宿主。
     /// 阴性对照：对不处理右键的宿主按钮做同样右键单击，窗口级监听必须收到请求
     /// （证明监听位置有效，断言不是恒 false）。
     /// </summary>
@@ -336,18 +458,27 @@ public class MapViewportControlInputTests
             (_, _) => contextRequested = true,
             RoutingStrategies.Bubble);
 
-        // 右键拖动：按下 → 移动 → 释放，全程不得产生上下文菜单请求。
+        // 右键拖动：按下 → 越过阈值（激活步相机不变）→ 连续平移 → 释放，
+        // 全程不得产生上下文菜单请求。
         host.MouseDown(new Point(400, 300), MouseButton.Right);
-        host.MouseMove(new Point(430, 320));
-        Assert.Equal(-30, host.Binding.Camera.CenterX, _precision); // 拖动确实生效
-        host.MouseUp(new Point(430, 320), MouseButton.Right);
+        host.MouseMove(new Point(430, 320)); // 激活（死区位移丢弃，相机不变）
+        host.MouseMove(new Point(440, 330)); // delta (10,10) → 相机 -10
+        Assert.Equal(-10, host.Binding.Camera.CenterX, _precision); // 拖动确实生效
+        host.MouseUp(new Point(440, 330), MouseButton.Right);
         Assert.False(contextRequested, "右键平移期间不得触发 ContextRequested");
 
-        // 视口上的无移动右键单击（平移开始又立即结束）同样不得产生请求。
+        // 视口上的无移动右键单击（死区内按下+立即释放）同样不得产生请求。
         host.MouseDown(new Point(400, 300), MouseButton.Right);
         host.MouseUp(new Point(400, 300), MouseButton.Right);
-        Assert.Equal(-30, host.Binding.Camera.CenterX, _precision); // 相机不变
+        Assert.Equal(-10, host.Binding.Camera.CenterX, _precision); // 相机不变
         Assert.False(contextRequested, "视口右键单击不得触发 ContextRequested");
+
+        // 未越过阈值的微动单击（按下 → 移动 2 DIP → 释放）相机不变、不弹菜单。
+        host.MouseDown(new Point(400, 300), MouseButton.Right);
+        host.MouseMove(new Point(402, 300));
+        host.MouseUp(new Point(402, 300), MouseButton.Right);
+        Assert.Equal(-10, host.Binding.Camera.CenterX, _precision);
+        Assert.False(contextRequested, "死区内右键微动不得触发 ContextRequested");
 
         // 阴性对照：宿主按钮上的右键单击（无人处理）→ 窗口级监听收到请求。
         var buttonPoint = host.FocusTarget.TranslatePoint(new Point(30, 15), host)

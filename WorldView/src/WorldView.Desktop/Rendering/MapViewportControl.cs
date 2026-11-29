@@ -21,9 +21,26 @@ namespace WorldView.Desktop.Rendering;
 /// </summary>
 internal sealed class MapViewportControl : Control
 {
+    /// <summary>
+    /// 右键平移激活阈值（WP-30C-INPUT-PAN-RIGHT-02，P2-01）：按下后移动距离
+    /// <b>达到</b>该值（DIP，欧氏距离）才正式进入平移；死区内移动不改相机，
+    /// 右键单击（死区内按下+释放）不改相机。
+    /// </summary>
+    private const double PanActivationThresholdDips = 5;
+
     private MapViewportBinding? _binding;
     private TopLevel? _topLevel;
+
+    /// <summary>右键手势指针：按下即登记（含死区阶段），捕获保证释放事件可达。</summary>
     private IPointer? _panPointer;
+
+    /// <summary>按下起始屏幕坐标（死区距离判定的基准点）。</summary>
+    private Point _panOriginPoint;
+
+    /// <summary>是否已越过阈值进入正式平移（true 后移动才改相机）。</summary>
+    private bool _panActive;
+
+    /// <summary>上次增量基准点；激活瞬间重置为当前点（丢弃死区位移，无跳变）。</summary>
     private Point _lastPanPoint;
 
     /// <summary>
@@ -147,7 +164,7 @@ internal sealed class MapViewportControl : Control
             _topLevel = null;
         }
 
-        ReleasePanCapture();
+        EndPanGesture();
         _binding?.Detach();
         base.OnDetachedFromVisualTree(e);
     }
@@ -183,12 +200,15 @@ internal sealed class MapViewportControl : Control
     }
 
     /// <summary>
-    /// 右键按下 → 开始平移拖动（WP-30C-INPUT-PAN-RIGHT-01，由中键平移改右键平移；
-    /// 中键不再是平移键）。按下即置 <c>Handled</c>：Avalonia 的
+    /// 右键按下 → 开始右键手势（WP-30C-INPUT-PAN-RIGHT-01，由中键平移改右键平移；
+    /// 中键不再是平移键）。按下只<b>登记</b>手势（记录起始点、捕获指针），尚未平移——
+    /// 移动距离达到 <see cref="PanActivationThresholdDips"/> 才正式进入平移
+    /// （WP-30C-INPUT-PAN-RIGHT-02 P2-01 拖动阈值，右键单击/微动不改相机）。
+    /// 按下即置 <c>Handled</c>：Avalonia 的
     /// <see cref="Avalonia.Controls.Control.OnPointerReleased"/> 仅在右键释放未被
     /// 处理时合成 <c>ContextRequested</c>（上下文菜单入口），按下与释放两侧都拦截，
-    /// 右键平移期间不会意外弹出上下文菜单。中键 / 左键按下不进入平移分支，
-    /// 照常向上冒泡。
+    /// 整个手势期间（含死区与单击）不会意外弹出上下文菜单。中键 / 左键按下不进入
+    /// 平移分支，照常向上冒泡。
     /// </summary>
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
@@ -200,7 +220,9 @@ internal sealed class MapViewportControl : Control
 
         Focus();
         _panPointer = e.Pointer;
-        _lastPanPoint = e.GetPosition(this);
+        _panOriginPoint = e.GetPosition(this);
+        _panActive = false;
+        _lastPanPoint = _panOriginPoint;
         e.Pointer.Capture(this);
         e.Handled = true;
     }
@@ -227,11 +249,32 @@ internal sealed class MapViewportControl : Control
 
         if (_binding is null || _binding.IsClosed)
         {
-            ReleasePanCapture();
+            EndPanGesture();
             return;
         }
 
         var current = e.GetPosition(this);
+
+        // 死区阶段（P2-01）：未越过阈值前不改相机；距离达到阈值才激活平移。
+        // 激活瞬间把增量基准点重置为当前点——死区内的位移被丢弃而不是一次性
+        // 应用，正式平移从激活点连续起算，不出现首次触发的坐标跳变。
+        if (!_panActive)
+        {
+            var dx = current.X - _panOriginPoint.X;
+            var dy = current.Y - _panOriginPoint.Y;
+            if (dx * dx + dy * dy < PanActivationThresholdDips * PanActivationThresholdDips)
+            {
+                e.Handled = true;
+                return;
+            }
+
+            _panActive = true;
+            _lastPanPoint = current;
+            e.Handled = true;
+            return;
+        }
+
+        // 已激活：连续平移。
         var delta = current - _lastPanPoint;
         _lastPanPoint = current;
         if (delta.X == 0 && delta.Y == 0)
@@ -247,19 +290,21 @@ internal sealed class MapViewportControl : Control
     }
 
     /// <summary>
-    /// 释放即结束拖动：Avalonia 输入管线保证鼠标 <c>PointerReleased</c> 仅在
-    /// <b>最后一枚</b>按键释放时发出（其余按键仍在按下态时走 Move 路径），因此
-    /// 捕获指针的任何释放事件都意味着右键已松开——结束平移并释放捕获。置
-    /// <c>Handled</c> 同时阻断 <c>Control.OnPointerReleased</c> 的
-    /// <c>ContextRequested</c> 合成（右键释放不弹上下文菜单）。注意不能用
-    /// <c>InitialPressMouseButton == Right</c> 判定：多键序列下它记录的是
-    /// <b>最后一次</b>按下的键，中途混按会破坏右键释放的结束判定。
+    /// 释放即结束手势（含未激活的死区/单击）：Avalonia 输入管线保证鼠标
+    /// <c>PointerReleased</c> 仅在<b>最后一枚</b>按键释放时发出——仍有按键按住的
+    /// 释放走 Move 路径、不产生释放事件（MouseDevice 按 <c>ButtonCount(props)</c>
+    /// 分流，12.1.6 已核实），因此混合按键时平移会一直持续到全部按键释放，由这
+    /// 唯一的释放事件结束手势；任何"其他按键的释放"都不会错误触发本逻辑或上下文
+    /// 菜单。置 <c>Handled</c> 同时阻断 <c>Control.OnPointerReleased</c> 的
+    /// <c>ContextRequested</c> 合成（右键单击与拖动释放均不弹上下文菜单）。注意
+    /// 不能用 <c>InitialPressMouseButton == Right</c> 判定：多键序列下它记录的是
+    /// 最后一次<b>单独按下</b>的键，不可靠。
     /// </summary>
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         if (_panPointer is not null && ReferenceEquals(_panPointer, e.Pointer))
         {
-            ReleasePanCapture();
+            EndPanGesture();
             e.Handled = true;
         }
 
@@ -275,13 +320,13 @@ internal sealed class MapViewportControl : Control
 
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
-        ReleasePanCapture();
+        EndPanGesture();
         base.OnLostFocus(e);
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
-        _panPointer = null;
+        ClearPanGestureState();
         base.OnPointerCaptureLost(e);
     }
 
@@ -301,11 +346,19 @@ internal sealed class MapViewportControl : Control
         e.Handled = true;
     }
 
-    private void ReleasePanCapture()
+    /// <summary>结束右键手势：释放捕获并清除全部手势状态（含阈值激活标志）。</summary>
+    private void EndPanGesture()
     {
         var pointer = _panPointer;
-        _panPointer = null;
+        ClearPanGestureState();
         pointer?.Capture(null);
+    }
+
+    /// <summary>仅清除手势状态（捕获已被系统夺回时使用，不再重复释放捕获）。</summary>
+    private void ClearPanGestureState()
+    {
+        _panPointer = null;
+        _panActive = false;
     }
 
     private void OnSizeChanged(object? sender, SizeChangedEventArgs e)
