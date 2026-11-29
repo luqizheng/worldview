@@ -77,7 +77,7 @@ internal sealed class MapViewportControl : Control
             _topLevel = null;
         }
 
-        _panPointer = null;
+        ReleasePanCapture();
         _binding?.Detach();
         base.OnDetachedFromVisualTree(e);
     }
@@ -123,8 +123,14 @@ internal sealed class MapViewportControl : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_panPointer is null || !ReferenceEquals(_panPointer, e.Pointer) || _binding is null || _binding.IsClosed)
+        if (_panPointer is null || !ReferenceEquals(_panPointer, e.Pointer))
         {
+            return;
+        }
+
+        if (_binding is null || _binding.IsClosed)
+        {
+            ReleasePanCapture();
             return;
         }
 
@@ -146,8 +152,7 @@ internal sealed class MapViewportControl : Control
     {
         if (_panPointer is not null && ReferenceEquals(_panPointer, e.Pointer))
         {
-            _panPointer = null;
-            e.Pointer.Capture(null);
+            ReleasePanCapture();
             e.Handled = true;
         }
 
@@ -173,6 +178,13 @@ internal sealed class MapViewportControl : Control
         _binding.SetCamera(transform.ZoomAt(e.GetPosition(this), factor));
         InvalidateVisual();
         e.Handled = true;
+    }
+
+    private void ReleasePanCapture()
+    {
+        var pointer = _panPointer;
+        _panPointer = null;
+        pointer?.Capture(null);
     }
 
     private void OnSizeChanged(object? sender, SizeChangedEventArgs e)
