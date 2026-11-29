@@ -2,6 +2,7 @@ using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 
 namespace WorldView.Desktop.Rendering;
@@ -27,6 +28,7 @@ internal sealed class MapViewportControl : Control
 
     public MapViewportControl()
     {
+        Focusable = true;
         SizeChanged += OnSizeChanged;
     }
 
@@ -114,6 +116,7 @@ internal sealed class MapViewportControl : Control
             return;
         }
 
+        Focus();
         _panPointer = e.Pointer;
         _lastPanPoint = e.GetPosition(this);
         e.Pointer.Capture(this);
@@ -157,6 +160,12 @@ internal sealed class MapViewportControl : Control
         }
 
         base.OnPointerReleased(e);
+    }
+
+    protected override void OnLostFocus(RoutedEventArgs e)
+    {
+        ReleasePanCapture();
+        base.OnLostFocus(e);
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
