@@ -3,6 +3,7 @@ using System.Collections.Frozen;
 using System.Linq;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using WorldView.Domain.Geometry;
 using WorldView.Domain.Maps;
@@ -27,14 +28,20 @@ public sealed class GeometryEnvelopeVocabularySchemaConsistencyTests
     }
 
     [Fact]
-    public void EfRuntimeModel_CheckConstraints_AreProjectedFromTheValidatorVocabulary()
+    public void EfModel_CheckConstraints_AreProjectedFromTheValidatorVocabulary()
     {
         var options = new DbContextOptionsBuilder<CoreDomainDbContext>()
             .UseSqlite("Data Source=:memory:")
             .Options;
 
         using var context = new CoreDomainDbContext(options);
-        var entity = context.Model.GetEntityTypes()
+        // EF Core's read-optimized runtime model deliberately omits check constraints: they only
+        // exist in the design-time model that migrations and CREATE TABLE generation read. Asking
+        // context.Model for them throws InvalidOperationException, so the design-time model is the
+        // correct authority for the persisted schema shape (same pattern as
+        // CoreDomainModelSnapshotDiagnosticsTests).
+        var designTimeModel = context.GetService<IDesignTimeModel>().Model;
+        var entity = designTimeModel.GetEntityTypes()
             .Single(type => type.GetTableName() == "core_asset_geometry_validation");
         var checks = entity.GetCheckConstraints().ToDictionary(check => check.Name, check => check.Sql);
 

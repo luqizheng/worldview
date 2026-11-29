@@ -548,16 +548,63 @@ GeometryEnvelopeVocabularySchemaConsistencyTests covers:
 
 1. vocabulary instances are FrozenSet<T>;
 2. supported axis orders exactly mirror SpatialAxisOrder;
-3. EF runtime model CHECK expressions equal the shared vocabulary projection;
+3. the EF design-time model's CHECK expressions equal the shared vocabulary projection;
 4. real SQLite executes the migration DDL and accepts every validator-supported axis/unit value;
 5. real SQLite rejects values the validator rejects (xy, ZYX, meters, World-Unit).
 
 No migration was added. The existing R2/R2.1 evidence migration remains the sole schema migration for this table.
 
-### 20.5 Verification status
+### 20.5 CI failure and correction (R2.2-FIX)
 
-R2.2 source changes are committed on foundation-01c-geometry-asset-publication. The exact branch HEAD, full Debug/Release test results and Windows/macOS CI results are recorded in the delivery response after the new CI run completes.
+The first R2.2 CI run (`46215025105`, head `34b31be`) failed on all four jobs — Windows/macOS ×
+Debug/Release — with **no compile error** and exactly **one** failing test in each:
 
-Status: R2.2 IMPLEMENTED / AWAITING FULL VERIFICATION.
+```
+GeometryEnvelopeVocabularySchemaConsistencyTests
+    .EfRuntimeModel_CheckConstraints_AreProjectedFromTheValidatorVocabulary
+
+System.InvalidOperationException : The requested configuration is not stored in the read-optimized
+model, please use 'DbContext.GetService<IDesignTimeModel>().Model'.
+```
+
+Totals were Debug 1165 (1 failed) and Release 1161 (1 failed); everything else passed, so the
+failure was isolated to this single assertion.
+
+**Root cause.** EF Core compiles a read-optimized runtime model. Check constraints are DDL-only
+metadata, so they are deliberately **not** stored there and `context.Model` (the runtime model)
+cannot report them. The test asked the runtime model for `GetCheckConstraints()`, which throws
+before any assertion runs. This is a test-side modelling error, not a vocabulary, EF configuration
+or DDL defect: the shipped CHECK SQL was already correct and the real-SQLite test in the same class
+passed on every job.
+
+**Correction.** The test now reads `context.GetService<IDesignTimeModel>().Model` — the model that
+migrations and `CREATE TABLE` generation actually consume, and the same access pattern already used
+by `CoreDomainModelSnapshotDiagnosticsTests`. Every assertion was kept: the axis-order and unit
+CHECK SQL must still equal `GeometryEnvelopeVocabularySql.AxisOrderCheck("axis_order")` and
+`.UnitCheck("unit")`, so the EF model and the executable DDL are still proven to share one
+vocabulary source. The test was renamed `EfModel_CheckConstraints_AreProjectedFromTheValidatorVocabulary`
+because the design-time model, not the runtime model, is the authority for persisted schema shape.
+No test was deleted, skipped, weakened or replaced with a fake.
+
+The remaining checks in the class needed no change and continued to pass on all four jobs:
+`FrozenSet` immutability plus enum mirroring, and the real-SQLite DDL test that accepts every
+validator-supported axis order and unit and rejects `xy`, `ZYX`, `meters` and `World-Unit`.
+
+### 20.6 Verification status
+
+| Check | Result |
+|---|---|
+| `GeometryEnvelopeVocabularySchemaConsistencyTests` | 3/3 |
+| Full Debug (Windows, local) | 1165/1165, 0 failed, 0 skipped |
+| Full Release (Windows, local) | 1161/1161, 0 failed, 0 skipped |
+| Migrations | 10 (unchanged) |
+| Triggers | 13 (unchanged) |
+| Schema | unchanged — the helper emits exactly `axis_order IN ('XY', 'YX')` and `unit = 'world-unit'`, the same text already stored in the migration snapshot |
+
+Windows/macOS × Debug/Release CI results for the exact R2.2-FIX head are recorded in the delivery
+response and in PR #56.
+
+Status: `IMPLEMENTATION COMPLETE / R2.2 IMPLEMENTED / READY FOR INDEPENDENT RE-REVIEW`, conditional
+on the four CI jobs for this exact head passing.
 
 FOUNDATION-01C remains unverified and unmerged pending final independent review.
