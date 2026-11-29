@@ -40,22 +40,37 @@ internal readonly struct ViewportTransform
     }
 
     public Point WorldToScreen(Point world)
-        => new(
+    {
+        EnsureFinite(world, nameof(world));
+        var screen = new Point(
             (_width / 2) + (world.X - _camera.CenterX) * _camera.Zoom,
             (_height / 2) + (world.Y - _camera.CenterY) * _camera.Zoom);
+        EnsureFinite(screen, nameof(world));
+        return screen;
+    }
 
     public Point ScreenToWorld(Point screen)
-        => new(
+    {
+        EnsureFinite(screen, nameof(screen));
+        var world = new Point(
             _camera.CenterX + (screen.X - _width / 2) / _camera.Zoom,
             _camera.CenterY + (screen.Y - _height / 2) / _camera.Zoom);
+        EnsureFinite(world, nameof(screen));
+        return world;
+    }
 
     /// <summary>Move the camera by a pointer delta expressed in logical pixels.</summary>
     public ViewportCamera Pan(Point screenDelta)
-        => _camera with
+    {
+        EnsureFinite(screenDelta, nameof(screenDelta));
+        var camera = _camera with
         {
             CenterX = _camera.CenterX - screenDelta.X / _camera.Zoom,
             CenterY = _camera.CenterY - screenDelta.Y / _camera.Zoom
         };
+        EnsureFinite(camera);
+        return camera;
+    }
 
     /// <summary>Change zoom while keeping the world point under the pointer stationary.</summary>
     public ViewportCamera ZoomAt(Point screenAnchor, double zoomFactor)
@@ -68,9 +83,28 @@ internal readonly struct ViewportTransform
         if (!double.IsFinite(nextZoom) || nextZoom <= 0)
             throw new ArgumentOutOfRangeException(nameof(zoomFactor), "Resulting zoom must be finite and positive.");
 
-        return new ViewportCamera(
+        var camera = new ViewportCamera(
             anchorWorld.X - (screenAnchor.X - _width / 2) / nextZoom,
             anchorWorld.Y - (screenAnchor.Y - _height / 2) / nextZoom,
             nextZoom);
+        EnsureFinite(camera);
+        return camera;
+    }
+
+    private static void EnsureFinite(Point point, string parameterName)
+    {
+        if (!double.IsFinite(point.X) || !double.IsFinite(point.Y))
+        {
+            throw new ArgumentOutOfRangeException(parameterName, "Coordinates must be finite.");
+        }
+    }
+
+    private static void EnsureFinite(ViewportCamera camera)
+    {
+        if (!double.IsFinite(camera.CenterX) || !double.IsFinite(camera.CenterY)
+            || !double.IsFinite(camera.Zoom) || camera.Zoom <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(camera), "Camera values must remain finite and zoom must be positive.");
+        }
     }
 }
