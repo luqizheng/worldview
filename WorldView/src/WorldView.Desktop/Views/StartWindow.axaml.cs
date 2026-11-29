@@ -87,6 +87,22 @@ public partial class StartWindow : Window
         Hide();
     }
 
+    /// <summary>双击最近项目条目直接打开（与"打开所选项目"按钮走同一命令编排；
+    /// Loading 在途时双击被入口守卫与命令自身的权威守卫双重拒绝）。</summary>
+    private async void OnRecentItemDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        e.Handled = true;
+        if (DataContext is not StartViewModel vm || vm.IsOpeningProject)
+        {
+            return;
+        }
+
+        if (sender is Border { DataContext: RecentProjectEntry entry })
+        {
+            await vm.OpenRecentCommand.ExecuteAsync(entry);
+        }
+    }
+
     /// <summary>选择目标父目录（创建项目包）。打开项目期间禁止改变输入（Loading 冻结）。</summary>
     private async void OnChooseCreateLocationClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {

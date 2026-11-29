@@ -130,7 +130,8 @@
                                          IsVisible="{Binding HasRecentProjects}">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="app:RecentProjectEntry">
-                                            <Border CornerRadius="7" Padding="10">
+                                            <Border CornerRadius="7" Padding="10"
+                                                    DoubleTapped="OnRecentItemDoubleTapped">
                                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                                                     <Border Width="38" Height="38" CornerRadius="8"
                                                             Background="{DynamicResource AccentSoftBrush}"
