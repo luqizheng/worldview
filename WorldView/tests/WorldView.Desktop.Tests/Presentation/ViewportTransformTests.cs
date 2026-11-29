@@ -48,11 +48,18 @@ public sealed class ViewportTransformTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    [InlineData(double.NaN)]
-    [InlineData(double.PositiveInfinity)]
-    public void Constructor_RejectsInvalidZoom(double zoom)
+    public void Constructor_RejectsNonPositiveZoom(double zoom)
     {
         Assert.Throws<System.ArgumentOutOfRangeException>(
             () => new ViewportTransform(new ViewportCamera(0, 0, zoom), 100, 100));
+    }
+
+    [Fact]
+    public void Constructor_RejectsNonFiniteZoom()
+    {
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => new ViewportTransform(new ViewportCamera(0, 0, double.NaN), 100, 100));
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => new ViewportTransform(new ViewportCamera(0, 0, double.PositiveInfinity), 100, 100));
     }
 }
