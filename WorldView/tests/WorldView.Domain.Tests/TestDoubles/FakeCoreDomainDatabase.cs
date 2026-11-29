@@ -897,6 +897,8 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
             EnvelopeSchemaVersion = proof.EnvelopeSchemaVersion,
             GeometryFamily = proof.GeometryFamily,
             Dimension = proof.Dimension,
+            AxisOrder = proof.AxisOrder,
+            Unit = proof.Unit,
             CoordinatePrecisionProfileId = proof.CoordinatePrecisionProfileId,
             SpatialReferenceId = proof.SpatialReferenceId,
             ValidatorVersion = proof.ValidatorVersion,

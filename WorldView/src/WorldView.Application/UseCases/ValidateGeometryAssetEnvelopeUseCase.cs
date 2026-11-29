@@ -19,6 +19,8 @@ public sealed record ValidateGeometryAssetEnvelopeResult
     public required long EnvelopeSchemaVersion { get; init; }
     public required string GeometryFamily { get; init; }
     public required int Dimension { get; init; }
+    public required string AxisOrder { get; init; }
+    public required string Unit { get; init; }
     public required string CoordinatePrecisionProfileId { get; init; }
     public required string SpatialReferenceId { get; init; }
 }
@@ -115,6 +117,8 @@ public sealed class ValidateGeometryAssetEnvelopeUseCase
             EnvelopeSchemaVersion = proof.EnvelopeSchemaVersion,
             GeometryFamily = proof.GeometryFamily,
             Dimension = proof.Dimension,
+            AxisOrder = proof.AxisOrder,
+            Unit = proof.Unit,
             CoordinatePrecisionProfileId = proof.CoordinatePrecisionProfileId,
             SpatialReferenceId = proof.SpatialReferenceId,
         };

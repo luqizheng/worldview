@@ -38,7 +38,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
         Guid MapId,
         Dictionary<string, AssetRecord> Assets);
 
-    private static Fixture Seed()
+    private static Fixture Seed(string coordinateUnit = "world-unit")
     {
         var db = new FakeCoreDomainDatabase();
         var project = ProjectRules.CreateProject("R1", Now);
@@ -46,7 +46,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
         var mapPlan = MapRules.CreateMap(project, "R1 Map", Now + 1);
         db.CreateMapStructure(mapPlan);
 
-        _ = SpatialReferenceService.RegisterDefinition(db, TestSpatialReference(project.ProjectId));
+        _ = SpatialReferenceService.RegisterDefinition(db, TestSpatialReference(project.ProjectId, coordinateUnit));
         _ = MapSpatialReferenceService.BindInitial(
             db, project.ProjectId, mapPlan.Map.MapId, SpatialReferenceId, Now + 2);
 
@@ -99,7 +99,9 @@ public sealed class FirstSliceGeometryInsertionGateTests
         string profileId = ProfileId,
         long formatVersion = 1,
         string? spatialReferenceId = null,
-        int dimension = 2)
+        int dimension = 2,
+        string axisOrder = "XY",
+        string unit = "world-unit")
     {
         object body = family switch
         {
@@ -114,8 +116,8 @@ public sealed class FirstSliceGeometryInsertionGateTests
             format_id = GeometryAssetEnvelope.FormatId,
             format_version = formatVersion,
             spatial_reference_id = spatialReferenceId ?? SpatialReferenceId,
-            axis_order = "XY",
-            unit = "m",
+            axis_order = axisOrder,
+            unit = unit,
             coordinate_precision_profile_id = profileId,
             geometry_family = family,
             dimension,
@@ -123,13 +125,14 @@ public sealed class FirstSliceGeometryInsertionGateTests
         }));
     }
 
-    private static SpatialReferenceDefinitionRecord TestSpatialReference(Guid projectId) => new()
+    private static SpatialReferenceDefinitionRecord TestSpatialReference(
+        Guid projectId, string coordinateUnit = "world-unit") => new()
     {
         ProjectId = projectId,
         SpatialReferenceId = SpatialReferenceId,
         DefinitionVersion = 1,
         Kind = SpatialReferenceKind.LocalCartesian,
-        CoordinateUnit = "m",
+        CoordinateUnit = coordinateUnit,
         AxisOrder = SpatialAxisOrder.XY,
         Dimension = 2,
         ValidDomainJson = """{"max_x":"1000000","max_y":"1000000","min_x":"-1000000","min_y":"-1000000"}""",
@@ -139,7 +142,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
         {
             ProfileId = ProfileId,
             Version = 1,
-            CoordinateUnit = "m",
+            CoordinateUnit = coordinateUnit,
             AxisOrder = SpatialAxisOrder.XY,
             NumericRepresentation = "decimal",
             MaximumAbsoluteQuantizationError = 0.000001m,
@@ -405,8 +408,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
     }
 
     [Fact]
-    public void InsertObject_EvidenceBoundToOtherContentHash_Rejected()
-    {
+    public void InsertObject_EvidenceBoundToOtherContentHash_Rejected()    {
         var fixture = Seed();
         var (reservationId, identityId) = Bound(fixture, "point_of_interest");
         var asset = AssetFor(fixture, "point");
@@ -422,6 +424,8 @@ public sealed class FirstSliceGeometryInsertionGateTests
             EnvelopeSchemaVersion = 1,
             GeometryFamily = "point",
             Dimension = 2,
+            AxisOrder = "XY",
+            Unit = "m",
             CoordinatePrecisionProfileId = ProfileId,
             SpatialReferenceId = SpatialReferenceId,
             ValidatorVersion = AssetEnvelopeValidationRules.ValidatorVersion,
@@ -435,6 +439,48 @@ public sealed class FirstSliceGeometryInsertionGateTests
                 Registration(fixture), Membership(asset, "location", "point"), Now + 7));
 
         Assert.Contains("content_hash", error.Message);
+        AssertStillBound(fixture, reservationId, identityId);
+    }
+
+    // ---- R2.1: axis order and unit are evidence facts that authorization must compare ----
+
+    [Fact]
+    public void InsertObject_EvidenceAxisOrderMismatch_Rejected()
+    {
+        var fixture = Seed();
+        var (reservationId, identityId) = Bound(fixture, "point_of_interest");
+        // Structurally valid envelope, but its tuples are YX while the Map frame is XY.
+        var bytes = EnvelopeBytes("point", axisOrder: "YX");
+        var asset = RegisterVerified(fixture, bytes);
+        fixture.Db.RecordAssetEnvelopeValidation(
+            fixture.Project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
+
+        var error = Assert.Throws<CoreDomainConflictException>(() =>
+            ObjectCreationService.InsertObject(
+                fixture.Db, fixture.Project.ProjectId, reservationId,
+                DefinitionRecord(fixture, identityId, Definition("point_of_interest")),
+                Registration(fixture), Membership(asset, "location", "point"), Now + 7));
+
+        Assert.Contains("axis_order", error.Message);
+        AssertStillBound(fixture, reservationId, identityId);
+    }
+
+    [Fact]
+    public void InsertObject_EvidenceUnitMismatch_Rejected()
+    {
+        // The Map Spatial Reference declares a physical unit; the envelope is genuinely world-unit.
+        // V1 has no unit conversion, so the pair cannot be published.
+        var fixture = Seed(coordinateUnit: "m");
+        var (reservationId, identityId) = Bound(fixture, "point_of_interest");
+        var asset = AssetFor(fixture, "point");
+
+        var error = Assert.Throws<CoreDomainConflictException>(() =>
+            ObjectCreationService.InsertObject(
+                fixture.Db, fixture.Project.ProjectId, reservationId,
+                DefinitionRecord(fixture, identityId, Definition("point_of_interest")),
+                Registration(fixture), Membership(asset, "location", "point"), Now + 7));
+
+        Assert.Contains("unit", error.Message);
         AssertStillBound(fixture, reservationId, identityId);
     }
 

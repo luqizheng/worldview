@@ -113,7 +113,7 @@ public sealed class Cd02MapEditorIntegrationTests : IDisposable
 
         // 5) 几何 Asset：字节发布 → 权威登记 → Definition + 完整 geometry_component link set 原子发布。
         var envelope = """
-            {"format_id":"worldview.geometry-json","format_version":1,"spatial_reference_id":"sr-local-1","axis_order":"x_y","unit":"m","coordinate_precision_profile_id":"p1","dimension":2,"geometry_family":"polygon","body":[[[0,0],[8,0],[8,6],[0,6],[0,0]]]}
+            {"format_id":"worldview.geometry-json","format_version":1,"spatial_reference_id":"sr-local-1","axis_order":"XY","unit":"world-unit","coordinate_precision_profile_id":"p1","dimension":2,"geometry_family":"polygon","body":[[[0,0],[8,0],[8,6],[0,6],[0,0]]]}
             """;
         var bytes = Encoding.UTF8.GetBytes(envelope);
         var hash = AssetRules.Sha256Hex(bytes);

@@ -1,7 +1,7 @@
 # FOUNDATION-01C Geometry Asset Publication — Implementation Report v0.1
 
-- Date: 2026-11-29 (FOUNDATION-01C-R1 and R2 inserted after independent review)
-- Status: implementation complete; R1 and R2 remediation complete; awaiting independent re-review
+- Date: 2026-11-29 (FOUNDATION-01C-R1, R2 and R2.1 inserted after independent review)
+- Status: implementation complete; R1, R2 and R2.1 remediation complete; awaiting independent re-review
 - Scope: FOUNDATION-01C only
 - Contract: `docs/architecture/FOUNDATION-01C-geometry-asset-publication-design-v0.1.md`
 - Design source: PR #55, merge commit `2b80132ed4129e2165d4ade21ecfedabda4a7cf6`
@@ -30,9 +30,9 @@ Draft PR created from the implementation branch into `master`; exact URL and cur
 
 ## 6. plan.md version and status
 
-- Version: 2.2
-- Phase 3 status: `FOUNDATION-01A COMPLETE; FOUNDATION-01B COMPLETE; FOUNDATION-01C IMPLEMENTATION COMPLETE / R2 IMPLEMENTED / READY FOR INDEPENDENT RE-REVIEW`
-- Neither R1 nor R2 marks FOUNDATION-01C `VERIFIED`, `ACCEPTED` or `COMPLETE`; the ledger still requires independent re-review and final PR head CI.
+- Version: 2.3
+- Phase 3 status: `FOUNDATION-01A COMPLETE; FOUNDATION-01B COMPLETE; FOUNDATION-01C IMPLEMENTATION COMPLETE / R2.1 IMPLEMENTED / READY FOR INDEPENDENT RE-REVIEW`
+- None of R1, R2 or R2.1 marks FOUNDATION-01C `VERIFIED`, `ACCEPTED` or `COMPLETE`; the ledger still requires independent re-review and final PR head CI.
 
 ## 7. Modified files and purpose
 
@@ -41,9 +41,9 @@ Draft PR created from the implementation branch into `master`; exact URL and cur
 | File | Purpose |
 |---|---|
 | `WorldView/src/WorldView.Domain/Geometry/GeometryPublicationRules.cs` | New authority for required-roles-only projection, typed manifest parsing, precision gate, link projection, component no-reuse and fingerprint V2. |
-| `WorldView/src/WorldView.Domain/Geometry/GeometryAssetEnvelope.cs` | Typed read of `coordinate_precision_profile_id`; R2: `ValidateAndDescribe` returns the facts the bytes actually declare, and only supported schema versions are accepted. |
-| `WorldView/src/WorldView.Domain/Geometry/AssetEnvelopeValidation.cs` | R2: immutable evidence record, opaque `EnvelopeValidationProof`, the trusted `GeometryEnvelopeValidator` byte→facts generator, and `AssetEnvelopeValidationRules` publication authorization shared by Domain and SQLite. |
-| `WorldView/src/WorldView.Domain/Objects/FirstSliceGeometryInsertionGate.cs` | R1: formal insertion boundary gate for POI/River/Landmass — Map registration, complete required geometry, SR precision profile, verified same-Project Asset and hash. R2: additionally requires persisted envelope evidence bound to the Asset content hash, family, dimension and precision profile. |
+| `WorldView/src/WorldView.Domain/Geometry/GeometryAssetEnvelope.cs` | Typed read of `coordinate_precision_profile_id`; R2: `ValidateAndDescribe` returns the facts the bytes actually declare, and only supported schema versions are accepted. R2.1: closed `axis_order` (`XY`/`YX`) and `unit` (`world-unit`) vocabularies are enforced and reported. |
+| `WorldView/src/WorldView.Domain/Geometry/AssetEnvelopeValidation.cs` | R2: immutable evidence record, opaque `EnvelopeValidationProof`, the trusted `GeometryEnvelopeValidator` byte→facts generator, and `AssetEnvelopeValidationRules` publication authorization shared by Domain and SQLite. R2.1: `AxisOrder` and `Unit` are part of the record, the proof and the authorization rules. |
+| `WorldView/src/WorldView.Domain/Objects/FirstSliceGeometryInsertionGate.cs` | R1: formal insertion boundary gate for POI/River/Landmass — Map registration, complete required geometry, SR precision profile, verified same-Project Asset and hash. R2: additionally requires persisted envelope evidence bound to the Asset content hash, family, dimension and precision profile. R2.1: the evidence's axis order and unit must equal the Map Spatial Reference's. |
 | `WorldView/src/WorldView.Domain/Objects/ObjectCreationService.cs` | R1: calls the first-slice gate before any formal insertion plan is built. |
 | `WorldView/src/WorldView.Domain/Objects/CanonicalJson.cs` | Explicit V1/V2 dispatch by persisted baseline schema version; V1 algorithm preserved. |
 | `WorldView/src/WorldView.Domain/Objects/MapInitialStateService.cs` | New revision threshold V2, V2 empty snapshot, V2 child composition. |
@@ -54,22 +54,22 @@ Draft PR created from the implementation branch into `master`; exact URL and cur
 
 | File | Purpose |
 |---|---|
-| `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/EfCore/CoreDomainAggregateEntities.cs` | New `CoreMapInitialStateRevisionAssetEntity`; R2: `CoreAssetEnvelopeValidationEntity`. |
+| `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/EfCore/CoreDomainAggregateEntities.cs` | New `CoreMapInitialStateRevisionAssetEntity`; R2: `CoreAssetEnvelopeValidationEntity`; R2.1: `axis_order` / `unit` columns. |
 | `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/EfCore/CoreDomainDbContext.cs` | New `MapInitialStateRevisionAssets` DbSet; R2: `AssetEnvelopeValidations` DbSet. |
-| `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/EfCore/CoreDomainV1AggregateModelConfiguration.cs` | Exact alternate key, table, role check, composite FKs, uniqueness and indexes for revision Asset links; R2: evidence table PK/FK/CHECKs/index. |
-| `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/EfCore/CoreDomainInitialSql.cs` | Raw SQLite DDL for the new table, indexes and immutability triggers; R2: evidence DDL with CHECKs and UPDATE/DELETE triggers. |
+| `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/EfCore/CoreDomainV1AggregateModelConfiguration.cs` | Exact alternate key, table, role check, composite FKs, uniqueness and indexes for revision Asset links; R2: evidence table PK/FK/CHECKs/index; R2.1: `axis_order IN ('XY','YX')` and `unit = 'world-unit'` CHECKs. |
+| `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/EfCore/CoreDomainInitialSql.cs` | Raw SQLite DDL for the new table, indexes and immutability triggers; R2/R2.1: evidence DDL with axis-order/unit CHECKs and UPDATE/DELETE triggers. |
 | `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/EfCore/Migrations/20261128172603_CoreMapInitialStateRevisionAssets.cs` | Additive forward-only migration. |
-| `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/EfCore/Migrations/20261129012212_CoreAssetGeometryValidation.cs` | R2 additive forward-only evidence migration (no backfill). |
+| `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/EfCore/Migrations/20261129014816_CoreAssetGeometryValidation.cs` | R2/R2.1 additive forward-only evidence migration (no backfill); the R2.1 columns are folded into it because the PR is unmerged. |
 | `...Designer.cs` / `CoreDomainDbContextModelSnapshot.cs` | EF migration metadata updated. |
 | `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/SqliteCoreDomainDatabase.Objects.cs` | Transaction-time link derivation, no-reuse, revalidation, stored-set verification, read-path fail-closed projection; R2: in-transaction evidence re-read and the same publication rules. |
-| `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/SqliteCoreDomainDatabase.Assets.cs` | Revision-link-aware orphan scan; R2: evidence read, write-once recording with Asset re-read, and mapping/validation of persisted evidence. |
+| `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/SqliteCoreDomainDatabase.Assets.cs` | Revision-link-aware orphan scan; R2: evidence read, write-once recording with Asset re-read, and mapping/validation of persisted evidence. R2.1: axis order / unit are written, replayed-identically and validated on read. |
 
 ### Application
 
 | File | Purpose |
 |---|---|
 | `WorldView/src/WorldView.Application/UseCases/AuthorFirstSliceGeometryUseCase.cs` | New one-step orchestration: validate Map/SR/precision/roles, validate the envelope before publishing, publish bytes, measure digest, register/resolve Core Asset, mark Verified, record envelope evidence, call Domain insertion. No direct SQL/Core table write. |
-| `WorldView/src/WorldView.Application/UseCases/ValidateGeometryAssetEnvelopeUseCase.cs` | R2: the formal evidence generation flow for already-published Assets — read real bytes outside any transaction, verify hash/length, mark Verified, validate the envelope, persist evidence. |
+| `WorldView/src/WorldView.Application/UseCases/ValidateGeometryAssetEnvelopeUseCase.cs` | R2: the formal evidence generation flow for already-published Assets — read real bytes outside any transaction, verify hash/length, mark Verified, validate the envelope, persist evidence. R2.1: the result also reports the axis order and unit read from the bytes. |
 
 ### Tests and ledger
 
@@ -77,8 +77,8 @@ Draft PR created from the implementation branch into `master`; exact URL and cur
 |---|---|
 | `WorldView/tests/WorldView.Domain.Tests/Geometry/Foundation01CPublicationRulesTests.cs` | Pure Domain rules: roles, manifest reader, precision, no-reuse, projection, V1/V2. |
 | `WorldView/tests/WorldView.Domain.Tests/Objects/FirstSliceGeometryInsertionGateTests.cs` | R1 Domain matrix: three first-slice types reject missing membership/registration/empty manifest; River `reach` rejection; correct geometry accepted; non-first-slice no-membership preserved. R2: verified-but-not-envelope-validated, precision mismatch, family mismatch and hash-bound evidence rejection. |
-| `WorldView/tests/WorldView.Domain.Tests/Geometry/AssetEnvelopeValidationTests.cs` | R2 pure Domain: byte→facts generator (non-JSON, invalid UTF-8, unsupported version, unsupported dimension, family/body mismatch) and every publication-authorization rule. |
-| `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CEnvelopeIntegrityTests.cs` | R2 real SQLite: R2-NEG-01…10 through the low-level `InsertObject`, success matrix for all three types, reopen without re-parsing bytes, evidence immutability and replay rules, and the Application evidence generation flow. |
+| `WorldView/tests/WorldView.Domain.Tests/Geometry/AssetEnvelopeValidationTests.cs` | R2 pure Domain: byte→facts generator (non-JSON, invalid UTF-8, unsupported version, unsupported dimension, family/body mismatch) and every publication-authorization rule. R2.1: axis-order/unit vocabulary, non-coercion, and the four new authorization rejections. |
+| `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CEnvelopeIntegrityTests.cs` | R2 real SQLite: R2-NEG-01…10 through the low-level `InsertObject`, success matrix for all three types, reopen without re-parsing bytes, evidence immutability and replay rules, and the Application evidence generation flow. R2.1: R2.1-NEG-01…04 plus axis-order/unit assertions after reopen. |
 | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CRevisionAssetMigrationTests.cs` | Real SQLite schema/migration invariants and V1 preservation. |
 | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CRevisionPublicationTests.cs` | Real SQLite one-step POI/River/Landmass writes, rejections, no-reuse and failure injection. |
 | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CReadIntegrityTests.cs` | SQL tamper negative tests for fail-closed reads. |
@@ -87,7 +87,7 @@ Draft PR created from the implementation branch into `master`; exact URL and cur
 | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CLineageIntegrationTests.cs` | V1→V2, Undo/Redo, branch selection and reopen. |
 | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CInsertionBoundaryTests.cs` | R1 real SQLite direct low-level `InsertObject` negatives; proves no active object, registration, definition, revision, member, link or cursor advance and preserves Bound reservation. |
 | Existing Domain/Infrastructure tests updated | Generic non-first-slice fixtures migrated from `river` to `road`, `settlement` or `lake`; Definition Asset link fixtures use settlement roles; migration count and trigger assertions updated. |
-| `plan.md` | Version 2.2; 01C status remains implementation complete / R2 implemented / ready for independent re-review. |
+| `plan.md` | Version 2.3; 01C status remains implementation complete / R2.1 implemented / ready for independent re-review. |
 | This report | Implementation evidence summary. |
 
 ## 8. Migration content
@@ -106,12 +106,13 @@ Draft PR created from the implementation branch into `master`; exact URL and cur
 
 No existing V1 revision, member, fingerprint, operation payload, Asset row or definition link is rewritten.
 
-`20261129012212_CoreAssetGeometryValidation` (R2):
+`20261129014816_CoreAssetGeometryValidation` (R2 / R2.1):
 
 - creates `core_asset_geometry_validation` with primary key `(project_id, asset_id)`;
 - composite FK to `core_asset(project_id, asset_id)`, so evidence can never cross Projects or point at a non-existent Asset;
 - binds `content_hash` (64 lowercase hex CHECK) and `byte_length`, so evidence is inseparable from the exact immutable bytes it was produced from;
 - constrains `envelope_schema_id = 'worldview.geometry-json'`, `envelope_schema_version IN (1)`, the V1 family vocabulary, `dimension = 2`, and non-empty precision profile / Spatial Reference / validator version;
+- (R2.1) carries `axis_order` (CHECK `IN ('XY','YX')`) and `unit` (CHECK `= 'world-unit'`), so the coordinate interpretation is part of the persisted fact set rather than something derived later;
 - index `(project_id, content_hash)` for lookup and audit;
 - `BEFORE UPDATE` / `BEFORE DELETE` triggers: evidence is write-once and cannot be edited to follow a changed hash;
 - no backfill: an Asset published before R2 simply has no evidence and stays closed to geometry publication until re-validated;
@@ -121,7 +122,7 @@ No existing V1 revision, member, fingerprint, operation payload, Asset row or de
 
 | Layer | Status | Evidence |
 |---|---|---|
-| Domain | ✅ | required-roles-only, typed manifest parsing, precision gate, V1/V2 dispatch, V2 composition, complete link projection, no-reuse, first-slice enforcement at the formal `InsertObject` boundary, and R2 envelope evidence authorization. |
+| Domain | ✅ | required-roles-only, typed manifest parsing, precision gate, V1/V2 dispatch, V2 composition, complete link projection, no-reuse, first-slice enforcement at the formal `InsertObject` boundary, R2 envelope evidence authorization, and R2.1 axis-order/unit binding to the Map Spatial Reference. |
 | Persistence | ✅ | additive migrations, composite FKs, transaction-time revalidation (including persisted envelope evidence), atomic revision/member/link/cursor commit, fail-closed reads. |
 | Application | ✅ | `AuthorFirstSliceGeometryUseCase` performs byte publication, hash confirmation, envelope validation/evidence, Core Asset registration/verification and Domain publication; `ValidateGeometryAssetEnvelopeUseCase` is the standalone evidence generation flow. No direct Core table writes. |
 
@@ -138,8 +139,8 @@ Final local results:
 
 | Configuration | Result |
 |---|---|
-| Debug | 1132/1132 passed, 0 failed |
-| Release | 1128/1128 passed, 0 failed |
+| Debug | 1162/1162 passed, 0 failed |
+| Release | 1158/1158 passed, 0 failed |
 
 Release has four fewer tests than Debug because existing configuration-gated Desktop tests do not run in Release. No tests were skipped or removed to obtain a green run.
 
@@ -182,13 +183,16 @@ Only the true orphan is returned. Repeated scans are read-only and stable.
 |---|---|---|
 | ✅ P1 resolved | R1 independent review found that low-level `ObjectCreationService.InsertObject` still permitted geometry-less POI/River/Landmass. The Domain gate now enforces registration, complete required manifest, SR precision profile, verified same-Project Asset and hash; all generic fixtures were migrated off River. | ✅ Resolved by FOUNDATION-01C-R1; see §17. |
 | ✅ P1 resolved | R2 independent review found that `Verified` only proved byte/hash agreement: arbitrary bytes, a malformed envelope, or an envelope whose family/dimension/precision profile disagreed with the manifest and Map Spatial Reference could still be published. Envelope semantic validation is now a separate persisted fact bound to the content hash and enforced both in the Domain gate and inside the SQLite transaction. | ✅ Resolved by FOUNDATION-01C-R2; see §18. |
+| ✅ P1 resolved | R2.1 independent review found that `axis_order` and `unit` were parsed but never entered the proof, the persisted evidence or the publication rules, so a structurally valid envelope could be published with a coordinate interpretation that disagreed with the Map Spatial Reference. Both facts are now evidence fields and authorization inputs. | ✅ Resolved by FOUNDATION-01C-R2.1; see §19. |
 | 🟡 P2 | No production precision profile exists by design. Formal publication fails closed until DESIGN-EXTENT / PRA-03 adopts one; tests use test-local DB fixtures only. | ✅ Expected design behavior. |
 | 🟡 P2 | Application use case is not yet wired to a UI command; this package does not implement UI authoring. | ✅ In scope boundary; UI integration follows separately. |
 | 🟡 P2 | Core Asset orphan identification is implemented, but no byte-deletion/collector command was added in this work package. | ✅ Safe boundary: referenced bytes are never collected. |
+| 🟡 P2 | The V1 envelope unit vocabulary is exactly `world-unit`. A Map whose Spatial Reference declares a physical unit (`m`, `meters`, `feet`) can therefore not publish geometry in V1, because no unit-conversion contract exists. | ✅ Deliberate fail-closed behavior; widening the set requires a new envelope schema version plus an evidence-table migration. |
+| 🟡 P2 | Evidence produced before R2.1 has no `axis_order` / `unit` and cannot exist in the new schema; the table was folded into the unmerged R2 migration instead of being backfilled. | ✅ No production data exists; pre-R2.1 Assets are re-validated through `ValidateGeometryAssetEnvelopeUseCase`. |
 
 ## 16. READY FOR INDEPENDENT REVIEW
 
-READY FOR INDEPENDENT RE-REVIEW, conditional on the final PR head passing Windows/macOS Debug/Release CI. All FOUNDATION-01C contract paths are implemented and locally verified; the residual risks above are disclosed rather than hidden. No independent sign-off is claimed by this report.
+READY FOR INDEPENDENT RE-REVIEW, conditional on the final PR head passing Windows/macOS Debug/Release CI. All FOUNDATION-01C contract paths (through R2.1) are implemented and locally verified; the residual risks above are disclosed rather than hidden. No independent sign-off is claimed by this report.
 
 ## 17. FOUNDATION-01C-R1 remediation
 
@@ -361,3 +365,145 @@ bytes, unsupported version, unsupported dimension, family/body mismatch, foreign
 The R2 commit SHA and the Windows/macOS Debug/Release workflow results for that exact head are
 reported in the delivery response and PR #56 metadata. CI from the pre-R2 head is not treated as
 R2 evidence.
+
+## 19. FOUNDATION-01C-R2.1 remediation — axis order and unit bound to the Spatial Reference
+
+### 19.1 Problem exposed by R2 review
+
+R2 made envelope semantic validation a persisted fact, but that fact set stopped at
+schema/family/dimension/precision profile/Spatial Reference identity. `ValidateAndDescribe` already
+read `axis_order` and `unit` — and then dropped them at the `GeometryEnvelopeFacts` →
+`EnvelopeValidationProof` boundary. The consequence:
+
+- the proof carried no coordinate interpretation;
+- `core_asset_geometry_validation` carried no coordinate interpretation;
+- `AssetEnvelopeValidationRules.RequirePublicationReady` therefore could not compare either value
+  with the Map Spatial Reference.
+
+A structurally valid envelope declaring `YX`, or a unit the Map frame does not use, could reach
+`ObjectCreationService.InsertObject` and be published.
+
+### 19.2 Why these two values are envelope semantic facts
+
+They decide what a coordinate tuple *means*, not how it is displayed:
+
+- `(1, 2)` under `XY` and under `YX` are two different points;
+- `(1, 2)` in `world-unit` and in `m` are two different geometries.
+
+Both are declared by the immutable bytes, so they belong to the evidence — the record of "what
+these bytes actually describe" — and they must be compared before authorization, not defaulted,
+normalized or inferred from the manifest.
+
+### 19.3 Supported vocabulary
+
+| Fact | Closed set | Rationale |
+|---|---|---|
+| `axis_order` | `XY`, `YX` | Mirrors `SpatialAxisOrder` exactly; the envelope cannot express an axis order the Spatial Reference model cannot. |
+| `unit` | `world-unit` | V1 geometry is authored in the Map-local abstract unit only. No unit-conversion contract exists, so physical units are rejected instead of compared. |
+
+Both sets live in `GeometryAssetEnvelope` (`SupportedAxisOrders`, `SupportedUnits`, `WorldUnit`) and
+are mirrored by the evidence-table CHECKs. Widening either requires a new envelope schema version
+plus a migration — they advance together, exactly like `SupportedFormatVersions`.
+
+Comparison is ordinal (case-sensitive): `xy`, `XY `, `World-Unit` and `meters` are all unsupported,
+never repaired. Missing, blank or non-string values are rejected by the existing required-string
+reader before the vocabulary check runs.
+
+### 19.4 Evidence binding
+
+`axis_order` and `unit` now travel the full chain without loss:
+
+| Stage | Carrier |
+|---|---|
+| Parse | `GeometryEnvelopeFacts.AxisOrder` / `.Unit` |
+| Trusted generator | `EnvelopeValidationProof` private constructor parameters (no public setter, no default) |
+| Persistence | `core_asset_geometry_validation.axis_order` / `.unit` |
+| Read model | `AssetEnvelopeValidationRecord.AxisOrder` / `.Unit` |
+| Authorization | `AssetEnvelopeValidationRules.RequirePublicationReady` |
+| Replay check | `EnvelopeEvidenceMatches` compares both, so a re-recorded proof differing only in axis order or unit is a conflict, not an idempotent replay |
+
+The values are read from the bytes. The authoring caller never supplies them, and the Application
+flow re-derives them from the read-back published bytes rather than from its input buffer.
+
+### 19.5 Domain boundary
+
+`RequirePublicationReady` gained two ordered steps (13 → 15 checks):
+
+1. evidence `axis_order` parses to a defined `SpatialAxisOrder` **and** is in the supported
+   vocabulary — otherwise `CoreDomainDataException` ("data corruption / stale validator");
+2. evidence `axis_order` equals `spatialReference.AxisOrder`;
+3. evidence `unit` is in the supported vocabulary — otherwise `CoreDomainDataException`;
+4. evidence `unit` equals `spatialReference.CoordinateUnit`.
+
+Step 1 runs before step 2 so a stored value like `ZYX` is reported as damaged evidence rather than
+as a Map mismatch. The gate still runs inside `ObjectCreationService.InsertObject`; the Application
+layer additionally fails early with a friendly message before publishing bytes whose interpretation
+disagrees with the Map, but that early check is not the authority.
+
+### 19.6 SQLite transaction revalidation
+
+`ValidateAndStageGeometryLinksInDbContext` already re-read the Map Spatial Reference and the evidence
+row and called the same rules function, so R2.1 needed no new plumbing — it inherited the two new
+comparisons. The I/O boundary is unchanged: no Asset file read, no JSON parse and no SHA-256 inside
+the transaction; only persisted-record comparison. `MapEnvelopeValidation` additionally refuses to
+materialize a record whose `axis_order` is outside the vocabulary.
+
+### 19.7 Migration and constraints
+
+`20261129014816_CoreAssetGeometryValidation` (regenerated; the PR is unmerged, so the R2.1 columns
+are folded into the existing migration rather than stacked behind a second one):
+
+- `axis_order TEXT NOT NULL CHECK (axis_order IN ('XY','YX'))`
+- `unit TEXT NOT NULL CHECK (unit = 'world-unit')`
+- primary key `(project_id, asset_id)`, composite FK to `core_asset`, and both immutability triggers
+  are unchanged;
+- migration count stays 10; trigger count stays 13;
+- `Designer.cs` and `CoreDomainDbContextModelSnapshot.cs` were regenerated so the runtime model and
+  the snapshot agree (verified by `CoreDomainModelSnapshotDiagnosticsTests`).
+
+### 19.8 R2.1 test matrix
+
+Real SQLite, direct low-level `ObjectCreationService.InsertObject`
+(`Foundation01CEnvelopeIntegrityTests`, 23/23 in the class):
+
+| Case | Scenario | Result |
+|---|---|---|
+| R2.1-NEG-01 | Envelope declares `axis_order = YX` (validator accepts the vocabulary), Map frame is `XY`, every other field legal and matching | rejected by authorization with an `axis_order` conflict |
+| R2.1-NEG-02 | Envelope declares `unit = meters` | validator refuses; raw forged `unit = 'meters'` blocked by CHECK; zero evidence rows; insertion rejected |
+| R2.1-NEG-03 | Genuine evidence (`XY`) produced by the validator, Map Spatial Reference declares `YX` | rejected by authorization with an `axis_order` conflict |
+| R2.1-NEG-04 | Genuine evidence (`world-unit`), Map Spatial Reference declares `m` | rejected by authorization with a `unit` conflict |
+| Success | POI `location`, River `centerline`, Landmass `extent` with `XY` / `world-unit` | atomic revision/member/link/cursor commit |
+| Reopen | Close and reopen the package | evidence readable with its axis order and unit; no Asset bytes re-parsed |
+
+Each negative asserts the full atomicity set: reservation still `Bound`, identity still `Draft`, no
+definition, no map registration, no revision, no member, no link, cursor not advanced, and — for
+NEG-02 — no evidence row either.
+
+Domain-level additions (`AssetEnvelopeValidationTests`, `FirstSliceGeometryInsertionGateTests`):
+unsupported axis orders and units, missing facts, non-coercion of `YX`, acceptance when the Map frame
+itself is `YX`, rejection of evidence whose axis order or unit disagrees with the frame, and
+rejection of tampered evidence values outside the vocabulary.
+
+### 19.9 Verification results
+
+| Check | Result |
+|---|---|
+| Domain tests | 375/375 |
+| `Foundation01CEnvelopeIntegrityTests` | 23/23 |
+| Full Debug | 1162/1162, 0 failed |
+| Full Release | 1158/1158, 0 failed |
+| Migration/trigger invariants | 10 migrations, 13 triggers, model snapshot matches runtime model |
+
+No test was skipped, removed or relaxed. Fixtures that previously used placeholder `axis_order` /
+`unit` values were migrated to the supported vocabulary; the Spatial Reference fixtures now take the
+coordinate unit and axis order as parameters so the two mismatch cases can be constructed without a
+test-only bypass.
+
+The R2.1 commit SHA and the Windows/macOS Debug/Release workflow results for that exact head are
+reported in the delivery response and PR #56 metadata.
+
+### 19.10 Status
+
+`IMPLEMENTATION COMPLETE / R2.1 IMPLEMENTED / READY FOR INDEPENDENT RE-REVIEW`.
+
+FOUNDATION-01C is not marked `VERIFIED`, `ACCEPTED` or `COMPLETE` by this report.

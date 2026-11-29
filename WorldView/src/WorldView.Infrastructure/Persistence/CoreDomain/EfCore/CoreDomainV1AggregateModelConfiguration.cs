@@ -302,6 +302,13 @@ internal static class CoreDomainV1AggregateModelConfiguration
                 t.HasCheckConstraint("CK_core_asset_geometry_validation_family",
                     "geometry_family IN ('point', 'line_string', 'polygon', 'multi_point', 'multi_line_string', 'multi_polygon', 'curve')");
                 t.HasCheckConstraint("CK_core_asset_geometry_validation_dimension", "dimension = 2");
+                // FOUNDATION-01C-R2.1: the axis order and the unit are closed vocabularies. They
+                // mirror the validator's supported sets exactly; widening either requires a new
+                // envelope schema version plus this constraint (they advance together).
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_axis_order",
+                    "axis_order IN ('XY', 'YX')");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_unit",
+                    "unit = 'world-unit'");
                 t.HasCheckConstraint("CK_core_asset_geometry_validation_profile",
                     "length(coordinate_precision_profile_id) > 0");
                 t.HasCheckConstraint("CK_core_asset_geometry_validation_spatial_reference",

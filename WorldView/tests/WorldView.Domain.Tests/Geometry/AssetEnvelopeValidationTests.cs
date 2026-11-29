@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
 using WorldView.Domain.Assets;
@@ -33,6 +34,8 @@ public sealed class AssetEnvelopeValidationTests
         Assert.Equal(1, proof.EnvelopeSchemaVersion);
         Assert.Equal("polygon", proof.GeometryFamily);
         Assert.Equal(2, proof.Dimension);
+        Assert.Equal("XY", proof.AxisOrder);
+        Assert.Equal("world-unit", proof.Unit);
         Assert.Equal(ProfileId, proof.CoordinatePrecisionProfileId);
         Assert.Equal(SpatialReferenceId, proof.SpatialReferenceId);
         Assert.Equal(AssetRules.Sha256Hex(bytes), proof.ContentHash);
@@ -92,7 +95,7 @@ public sealed class AssetEnvelopeValidationTests
             format_version = 1,
             spatial_reference_id = SpatialReferenceId,
             axis_order = "XY",
-            unit = "m",
+            unit = "world-unit",
             coordinate_precision_profile_id = ProfileId,
             geometry_family = "polygon",
             dimension = 2,
@@ -106,20 +109,93 @@ public sealed class AssetEnvelopeValidationTests
     public void Validator_RejectsForeignFormatId()
     {
         var bytes = Encoding.UTF8.GetBytes(
-            """{"format_id":"other.format","format_version":1,"spatial_reference_id":"s","axis_order":"XY","unit":"m","coordinate_precision_profile_id":"p","geometry_family":"point","dimension":2,"body":[1,2]}""");
+            """{"format_id":"other.format","format_version":1,"spatial_reference_id":"s","axis_order":"XY","unit":"world-unit","coordinate_precision_profile_id":"p","geometry_family":"point","dimension":2,"body":[1,2]}""");
 
         Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
     }
 
     [Fact]
-    public void Proof_IsBoundToExactBytes()
-    {
+    public void Proof_IsBoundToExactBytes()    {
         var first = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point"));
         var second = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point", coordinates: [9, 9]));
 
         Assert.NotEqual(first.ContentHash, second.ContentHash);
         Assert.Equal("point", first.GeometryFamily);
         Assert.Equal("point", second.GeometryFamily);
+    }
+
+    // ---- R2.1: axis order and unit are envelope facts, not formatting noise ----
+
+    [Fact]
+    public void Validator_ReportsAxisOrderAndUnitDeclaredByTheBytes()
+    {
+        var proof = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point", axisOrder: "YX", unit: "world-unit"));
+
+        Assert.Equal("YX", proof.AxisOrder);
+        Assert.Equal("world-unit", proof.Unit);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("ZYX")]
+    [InlineData("xy")]
+    [InlineData("XY ")]
+    [InlineData("X")]
+    public void Validator_RejectsUnsupportedAxisOrder(string axisOrder)
+    {
+        var bytes = EnvelopeBytes("point", axisOrder: axisOrder);
+
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        Assert.Contains("axis_order", error.Message);
+    }
+
+    [Fact]
+    public void Validator_RejectsMissingAxisOrder()
+    {
+        var bytes = EnvelopeWithout("axis_order");
+
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        Assert.Contains("axis_order", error.Message);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(" m")]
+    [InlineData("m ")]
+    [InlineData("m")]
+    [InlineData("meters")]
+    [InlineData("feet")]
+    [InlineData("World-Unit")]
+    public void Validator_RejectsUnsupportedUnit(string unit)
+    {
+        var bytes = EnvelopeBytes("point", unit: unit);
+
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        Assert.Contains("unit", error.Message);
+    }
+
+    [Fact]
+    public void Validator_RejectsMissingUnit()
+    {
+        var bytes = EnvelopeWithout("unit");
+
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        Assert.Contains("unit", error.Message);
+    }
+
+
+    [Fact]
+    public void Validator_DoesNotCoerceAxisOrder()
+    {
+        // A YX envelope keeps YX: it is not normalized to XY, and its content hash therefore
+        // differs from the XY envelope built from the same numbers.
+        var xy = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point", axisOrder: "XY"));
+        var yx = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point", axisOrder: "YX"));
+
+        Assert.Equal("XY", xy.AxisOrder);
+        Assert.Equal("YX", yx.AxisOrder);
+        Assert.NotEqual(xy.ContentHash, yx.ContentHash);
     }
 
     // ---- Publication authorization: persisted evidence vs manifest vs Map SR ----
@@ -287,12 +363,83 @@ public sealed class AssetEnvelopeValidationTests
         Assert.Contains("precision policy is not defined", error.Message);
     }
 
+    [Fact]
+    public void Rules_RejectEvidenceAxisOrderMismatch()
+    {
+        // The bytes really do declare YX, so the evidence is honest; the Map frame is XY.
+        var (asset, evidence, manifest) = Matching(EnvelopeBytes("point", axisOrder: "YX"));
+
+        var error = Assert.Throws<CoreDomainConflictException>(() =>
+            AssetEnvelopeValidationRules.RequirePublicationReady(
+                asset, evidence, manifest, SpatialReference()));
+        Assert.Contains("axis_order", error.Message);
+    }
+
+    [Fact]
+    public void Rules_RejectEvidenceUnitMismatch()
+    {
+        // The evidence is genuine (world-unit). This Spatial Reference declares a physical unit,
+        // which V1 cannot interpret without a conversion contract, so publication stays closed.
+        var (asset, evidence, manifest) = Matching();
+        var metricFrame = SpatialReference() with
+        {
+            CoordinateUnit = "m",
+            PrecisionProfile = SpatialReference().PrecisionProfile! with { CoordinateUnit = "m" },
+        };
+
+        var error = Assert.Throws<CoreDomainConflictException>(() =>
+            AssetEnvelopeValidationRules.RequirePublicationReady(
+                asset, evidence, manifest, metricFrame));
+        Assert.Contains("unit", error.Message);
+    }
+
+    [Fact]
+    public void Rules_AcceptEvidenceWhenMapFrameItselfIsYX()
+    {
+        // The rule compares against the Map frame; it is not hard-wired to XY.
+        var (asset, evidence, manifest) = Matching(EnvelopeBytes("point", axisOrder: "YX"));
+        var spatialReference = SpatialReference() with { AxisOrder = SpatialAxisOrder.YX };
+        spatialReference = spatialReference with
+        {
+            PrecisionProfile = spatialReference.PrecisionProfile! with { AxisOrder = SpatialAxisOrder.YX },
+        };
+
+        AssetEnvelopeValidationRules.RequirePublicationReady(asset, evidence, manifest, spatialReference);
+    }
+
+    [Fact]
+    public void Rules_RejectEvidenceWithUnknownAxisOrder()
+    {
+        var (asset, evidence, manifest) = Matching();
+        var unknown = evidence with { AxisOrder = "ZYX" };
+
+        var error = Assert.Throws<CoreDomainDataException>(() =>
+            AssetEnvelopeValidationRules.RequirePublicationReady(
+                asset, unknown, manifest, SpatialReference()));
+        Assert.Contains("axis_order", error.Message);
+    }
+
+    [Theory]
+    [InlineData(" m ")]
+    [InlineData("meters")]
+    [InlineData("")]
+    public void Rules_RejectEvidenceWithUnsupportedUnit(string unit)
+    {
+        var (asset, evidence, manifest) = Matching();
+        var forged = evidence with { Unit = unit };
+
+        var error = Assert.Throws<CoreDomainDataException>(() =>
+            AssetEnvelopeValidationRules.RequirePublicationReady(
+                asset, forged, manifest, SpatialReference()));
+        Assert.Contains("unit", error.Message);
+    }
+
     // ---- fixtures ----
 
     private static (AssetRecord Asset, AssetEnvelopeValidationRecord Evidence, GeometryComponentManifest Manifest)
-        Matching()
+        Matching(byte[]? envelopeBytes = null)
     {
-        var bytes = EnvelopeBytes("point");
+        var bytes = envelopeBytes ?? EnvelopeBytes("point");
         var proof = GeometryEnvelopeValidator.Validate(bytes);
         var assetId = Guid.NewGuid();
         var projectId = Guid.NewGuid();
@@ -322,6 +469,8 @@ public sealed class AssetEnvelopeValidationTests
             EnvelopeSchemaVersion = proof.EnvelopeSchemaVersion,
             GeometryFamily = proof.GeometryFamily,
             Dimension = proof.Dimension,
+            AxisOrder = proof.AxisOrder,
+            Unit = proof.Unit,
             CoordinatePrecisionProfileId = proof.CoordinatePrecisionProfileId,
             SpatialReferenceId = proof.SpatialReferenceId,
             ValidatorVersion = proof.ValidatorVersion,
@@ -349,7 +498,7 @@ public sealed class AssetEnvelopeValidationTests
         SpatialReferenceId = SpatialReferenceId,
         DefinitionVersion = 1,
         Kind = SpatialReferenceKind.LocalCartesian,
-        CoordinateUnit = "m",
+        CoordinateUnit = "world-unit",
         AxisOrder = SpatialAxisOrder.XY,
         Dimension = 2,
         ValidDomainJson = """{"max_x":"1000000","max_y":"1000000","min_x":"-1000000","min_y":"-1000000"}""",
@@ -359,7 +508,7 @@ public sealed class AssetEnvelopeValidationTests
         {
             ProfileId = ProfileId,
             Version = 1,
-            CoordinateUnit = "m",
+            CoordinateUnit = "world-unit",
             AxisOrder = SpatialAxisOrder.XY,
             NumericRepresentation = "decimal",
             MaximumAbsoluteQuantizationError = 0.000001m,
@@ -378,7 +527,9 @@ public sealed class AssetEnvelopeValidationTests
         string family,
         long formatVersion = 1,
         int dimension = 2,
-        double[]? coordinates = null)
+        double[]? coordinates = null,
+        string axisOrder = "XY",
+        string unit = "world-unit")
     {
         object body = family switch
         {
@@ -393,12 +544,31 @@ public sealed class AssetEnvelopeValidationTests
             format_id = GeometryAssetEnvelope.FormatId,
             format_version = formatVersion,
             spatial_reference_id = SpatialReferenceId,
-            axis_order = "XY",
-            unit = "m",
+            axis_order = axisOrder,
+            unit,
             coordinate_precision_profile_id = ProfileId,
             geometry_family = family,
             dimension,
             body,
         }));
+    }
+
+    /// <summary>An otherwise valid envelope with one required property removed.</summary>
+    private static byte[] EnvelopeWithout(string property)
+    {
+        var elements = new List<string>
+        {
+            $"\"format_id\":\"{GeometryAssetEnvelope.FormatId}\"",
+            "\"format_version\":1",
+            $"\"spatial_reference_id\":\"{SpatialReferenceId}\"",
+            "\"axis_order\":\"XY\"",
+            "\"unit\":\"world-unit\"",
+            $"\"coordinate_precision_profile_id\":\"{ProfileId}\"",
+            "\"geometry_family\":\"point\"",
+            "\"dimension\":2",
+            "\"body\":[1,2]",
+        };
+        elements.RemoveAll(x => x.StartsWith($"\"{property}\":", StringComparison.Ordinal));
+        return Encoding.UTF8.GetBytes("{" + string.Join(",", elements) + "}");
     }
 }

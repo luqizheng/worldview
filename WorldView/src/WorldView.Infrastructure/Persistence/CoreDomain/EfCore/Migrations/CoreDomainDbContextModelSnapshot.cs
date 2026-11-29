@@ -14,7 +14,7 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129012212_CoreAssetGeometryValidation";
+    public override string LastMigrationId => "20261129014816_CoreAssetGeometryValidation";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -101,6 +101,10 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("asset_id")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("axis_order")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<long>("byte_length")
                     .HasColumnType("INTEGER");
 
@@ -130,6 +134,10 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<string>("unit")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<long>("validated_at_utc_ms")
                     .HasColumnType("INTEGER");
 
@@ -143,6 +151,8 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("core_asset_geometry_validation", t =>
                     {
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_axis_order", "axis_order IN ('XY', 'YX')");
+
                         t.HasCheckConstraint("CK_core_asset_geometry_validation_byte_length", "byte_length >= 0");
 
                         t.HasCheckConstraint("CK_core_asset_geometry_validation_dimension", "dimension = 2");
@@ -158,6 +168,8 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_core_asset_geometry_validation_schema_version", "envelope_schema_version IN (1)");
 
                         t.HasCheckConstraint("CK_core_asset_geometry_validation_spatial_reference", "length(spatial_reference_id) > 0");
+
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_unit", "unit = 'world-unit'");
 
                         t.HasCheckConstraint("CK_core_asset_geometry_validation_validator", "length(validator_version) > 0");
                     });

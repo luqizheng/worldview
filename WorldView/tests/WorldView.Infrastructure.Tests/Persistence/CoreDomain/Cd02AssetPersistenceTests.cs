@@ -220,7 +220,7 @@ public sealed class Cd02AssetPersistenceTests : IDisposable
 
         // 发布字节 → 登记元数据 → link → 三方一致性校验。
         var envelopeJson = """
-            {"format_id":"worldview.geometry-json","format_version":1,"spatial_reference_id":"sr-local-1","axis_order":"x_y","unit":"meter","coordinate_precision_profile_id":"p1","dimension":2,"geometry_family":"point","body":[0,0]}
+            {"format_id":"worldview.geometry-json","format_version":1,"spatial_reference_id":"sr-local-1","axis_order":"XY","unit":"world-unit","coordinate_precision_profile_id":"p1","dimension":2,"geometry_family":"point","body":[0,0]}
             """;
         var bytes = System.Text.Encoding.UTF8.GetBytes(envelopeJson);
         var hash = AssetRules.Sha256Hex(bytes);

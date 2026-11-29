@@ -211,6 +211,8 @@ internal sealed class CoreAssetEnvelopeValidationEntity
     public long envelope_schema_version { get; set; }
     public string geometry_family { get; set; } = "";
     public int dimension { get; set; }
+    public string axis_order { get; set; } = "";
+    public string unit { get; set; } = "";
     public string coordinate_precision_profile_id { get; set; } = "";
     public string spatial_reference_id { get; set; } = "";
     public string validator_version { get; set; } = "";

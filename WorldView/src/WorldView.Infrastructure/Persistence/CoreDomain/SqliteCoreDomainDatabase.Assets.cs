@@ -394,6 +394,8 @@ public sealed partial class SqliteCoreDomainDatabase
                     envelope_schema_version = proof.EnvelopeSchemaVersion,
                     geometry_family = proof.GeometryFamily,
                     dimension = proof.Dimension,
+                    axis_order = proof.AxisOrder,
+                    unit = proof.Unit,
                     coordinate_precision_profile_id = proof.CoordinatePrecisionProfileId,
                     spatial_reference_id = proof.SpatialReferenceId,
                     validator_version = proof.ValidatorVersion,
@@ -433,6 +435,8 @@ public sealed partial class SqliteCoreDomainDatabase
         && entity.envelope_schema_version == proof.EnvelopeSchemaVersion
         && string.Equals(entity.geometry_family, proof.GeometryFamily, StringComparison.Ordinal)
         && entity.dimension == proof.Dimension
+        && string.Equals(entity.axis_order, proof.AxisOrder, StringComparison.Ordinal)
+        && string.Equals(entity.unit, proof.Unit, StringComparison.Ordinal)
         && string.Equals(
             entity.coordinate_precision_profile_id, proof.CoordinatePrecisionProfileId, StringComparison.Ordinal)
         && string.Equals(entity.spatial_reference_id, proof.SpatialReferenceId, StringComparison.Ordinal)
@@ -465,6 +469,20 @@ public sealed partial class SqliteCoreDomainDatabase
                 $"envelope validation evidence 的 geometry_family \"{entity.geometry_family}\" 不在 V1 词汇内（数据损坏）。");
         }
 
+        // FOUNDATION-01C-R2.1: axis order and unit are semantic facts. A row that carries an
+        // unsupported axis order or a malformed unit cannot be read as authorization evidence.
+        if (!GeometryAssetEnvelope.IsSupportedAxisOrder(entity.axis_order))
+        {
+            throw new CoreDomainDataException(
+                $"envelope validation evidence 的 axis_order \"{entity.axis_order}\" 不在受支持词汇内（数据损坏）。");
+        }
+
+        if (!GeometryAssetEnvelope.IsSupportedUnit(entity.unit))
+        {
+            throw new CoreDomainDataException(
+                $"envelope validation evidence 的 unit \"{entity.unit}\" 不在受支持词汇内（数据损坏）。");
+        }
+
         return new AssetEnvelopeValidationRecord
         {
             ProjectId = entity.project_id,
@@ -475,6 +493,8 @@ public sealed partial class SqliteCoreDomainDatabase
             EnvelopeSchemaVersion = entity.envelope_schema_version,
             GeometryFamily = entity.geometry_family,
             Dimension = entity.dimension,
+            AxisOrder = entity.axis_order,
+            Unit = entity.unit,
             CoordinatePrecisionProfileId = entity.coordinate_precision_profile_id,
             SpatialReferenceId = entity.spatial_reference_id,
             ValidatorVersion = entity.validator_version,

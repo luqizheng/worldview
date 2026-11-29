@@ -14,8 +14,8 @@ namespace WorldView.Domain.Geometry;
 ///    to the declared content hash. It says nothing about what those bytes mean.
 /// 2. <b>Envelope semantic validation</b> (this record): the bytes were read by the trusted
 ///    validator, parsed as <c>worldview.geometry-json</c>, structurally validated, and found to
-///    describe a specific family/dimension/precision profile. The record is bound to the exact
-///    immutable content hash and byte length it was produced from.
+///    describe a specific family/dimension/axis-order/unit/precision profile. The record is bound
+///    to the exact immutable content hash and byte length it was produced from.
 /// 3. <b>Publication authorization</b> (<see cref="AssetEnvelopeValidationRules"/>): the evidence
 ///    matches the manifest and the Map's immutable Spatial Reference at formal insertion time.
 ///
@@ -47,6 +47,21 @@ public sealed record AssetEnvelopeValidationRecord
     /// <summary>Coordinate dimension declared by the validated envelope.</summary>
     public required int Dimension { get; init; }
 
+    /// <summary>
+    /// Axis order declared by the validated envelope (<c>XY</c> / <c>YX</c>). FOUNDATION-01C-R2.1:
+    /// this is an envelope semantic fact, not a formatting detail — the same coordinate pair means
+    /// different points under <c>XY</c> and <c>YX</c>, so it participates in publication
+    /// authorization.
+    /// </summary>
+    public required string AxisOrder { get; init; }
+
+    /// <summary>
+    /// Coordinate unit declared by the validated envelope. FOUNDATION-01C-R2.1: two envelopes whose
+    /// numbers agree but whose units differ describe different geometry, so the unit is an
+    /// evidence fact and must equal the Map Spatial Reference's coordinate unit.
+    /// </summary>
+    public required string Unit { get; init; }
+
     /// <summary>Coordinate precision profile declared by the validated envelope.</summary>
     public required string CoordinatePrecisionProfileId { get; init; }
 
@@ -76,6 +91,8 @@ public sealed class EnvelopeValidationProof
         long envelopeSchemaVersion,
         string geometryFamily,
         int dimension,
+        string axisOrder,
+        string unit,
         string coordinatePrecisionProfileId,
         string spatialReferenceId)
     {
@@ -85,6 +102,8 @@ public sealed class EnvelopeValidationProof
         EnvelopeSchemaVersion = envelopeSchemaVersion;
         GeometryFamily = geometryFamily;
         Dimension = dimension;
+        AxisOrder = axisOrder;
+        Unit = unit;
         CoordinatePrecisionProfileId = coordinatePrecisionProfileId;
         SpatialReferenceId = spatialReferenceId;
     }
@@ -100,6 +119,10 @@ public sealed class EnvelopeValidationProof
     public string GeometryFamily { get; }
 
     public int Dimension { get; }
+
+    public string AxisOrder { get; }
+
+    public string Unit { get; }
 
     public string CoordinatePrecisionProfileId { get; }
 
@@ -117,6 +140,8 @@ public sealed class EnvelopeValidationProof
             facts.FormatVersion,
             facts.GeometryFamily,
             facts.Dimension,
+            facts.AxisOrder,
+            facts.Unit,
             facts.CoordinatePrecisionProfileId,
             facts.SpatialReferenceId);
 }
@@ -181,8 +206,9 @@ public static class AssetEnvelopeValidationRules
 
     /// <summary>
     /// Prove that one manifest component may be published: Verified Asset, matching immutable
-    /// content hash, valid evidence bound to that hash, and evidence fields matching both the
-    /// manifest and the Map Spatial Reference precision policy.
+    /// content hash, valid evidence bound to that hash, and evidence fields matching the manifest
+    /// (family, dimension) plus the Map Spatial Reference (spatial reference identity, axis order,
+    /// coordinate unit and precision policy).
     /// </summary>
     public static void RequirePublicationReady(
         AssetRecord asset,
@@ -278,6 +304,43 @@ public static class AssetEnvelopeValidationRules
                 $"Asset {asset.AssetId:D} 的 envelope dimension {validation.Dimension} "
                 + $"与 manifest dimension {manifest.Dimension} / V1 supported dimension "
                 + $"{GeometryRules.SupportedDimension} 不一致，拒绝正式插入。");
+        }
+
+        // FOUNDATION-01C-R2.1 §4: coordinate interpretation is part of publication authorization.
+        // The axis order and the unit decide what a coordinate pair *means*, so an envelope that
+        // is internally valid but interprets its own tuples differently from the Map Spatial
+        // Reference must not enter formal state. Neither value is defaulted, coerced or ignored
+        // when missing.
+        if (!Enum.TryParse<SpatialAxisOrder>(validation.AxisOrder, ignoreCase: false, out var evidenceAxisOrder)
+            || !Enum.IsDefined(evidenceAxisOrder)
+            || !GeometryAssetEnvelope.IsSupportedAxisOrder(validation.AxisOrder))
+        {
+            throw new CoreDomainDataException(
+                $"Asset {asset.AssetId:D} 的 envelope validation evidence axis_order "
+                + $"\"{validation.AxisOrder}\" 不是受支持的坐标轴顺序（数据损坏）。");
+        }
+
+        if (evidenceAxisOrder != spatialReference.AxisOrder)
+        {
+            throw new CoreDomainConflictException(
+                $"Asset {asset.AssetId:D} 的 envelope axis_order \"{validation.AxisOrder}\" "
+                + $"与 Map Spatial Reference \"{spatialReference.SpatialReferenceId}\" 的 axis_order "
+                + $"\"{spatialReference.AxisOrder}\" 不一致；坐标系解释不同，拒绝正式插入。");
+        }
+
+        if (!GeometryAssetEnvelope.IsSupportedUnit(validation.Unit))
+        {
+            throw new CoreDomainDataException(
+                $"Asset {asset.AssetId:D} 的 envelope validation evidence unit "
+                + $"\"{validation.Unit}\" 不在受支持词汇内（数据损坏或旧验证器产物）。");
+        }
+
+        if (!string.Equals(validation.Unit, spatialReference.CoordinateUnit, StringComparison.Ordinal))
+        {
+            throw new CoreDomainConflictException(
+                $"Asset {asset.AssetId:D} 的 envelope unit \"{validation.Unit}\" "
+                + $"与 Map Spatial Reference \"{spatialReference.SpatialReferenceId}\" 的 coordinate_unit "
+                + $"\"{spatialReference.CoordinateUnit}\" 不一致；本包不提供单位换算，拒绝正式插入。");
         }
 
         // Spatial Reference binding: evidence precision policy and SR must equal the Map's.

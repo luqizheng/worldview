@@ -253,6 +253,23 @@ public sealed class AuthorFirstSliceGeometryUseCase(
                 + $"\"{mapSpatialReferenceId}\" 不一致，拒绝 geometry publication。");
         }
 
+        // FOUNDATION-01C-R2.1: fail before publishing bytes whose coordinate interpretation differs
+        // from the Map Spatial Reference. This is an early, friendly rejection — the Core Domain
+        // gate and the SQLite transaction re-apply the same rule from persisted evidence.
+        if (!string.Equals(proof.AxisOrder, spatialReference.AxisOrder.ToString(), StringComparison.Ordinal))
+        {
+            throw new CoreDomainConflictException(
+                $"envelope axis_order \"{proof.AxisOrder}\" 与 Map Spatial Reference "
+                + $"\"{spatialReference.AxisOrder}\" 不一致，拒绝 geometry publication。");
+        }
+
+        if (!string.Equals(proof.Unit, spatialReference.CoordinateUnit, StringComparison.Ordinal))
+        {
+            throw new CoreDomainConflictException(
+                $"envelope unit \"{proof.Unit}\" 与 Map Spatial Reference coordinate_unit "
+                + $"\"{spatialReference.CoordinateUnit}\" 不一致；本包不提供单位换算，拒绝 geometry publication。");
+        }
+
         var profile = spatialReference.PrecisionProfile
             ?? throw new CoreDomainConflictException(GeometryPublicationPrecisionGate.MissingProfileMessage);
         if (!string.Equals(proof.CoordinatePrecisionProfileId, profile.ProfileId, StringComparison.Ordinal))

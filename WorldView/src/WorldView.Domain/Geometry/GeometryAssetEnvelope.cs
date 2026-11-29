@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
+using WorldView.Domain.Maps;
 using WorldView.Domain.Persistence;
 
 namespace WorldView.Domain.Geometry;
@@ -29,6 +30,36 @@ public static class GeometryAssetEnvelope
     /// <summary>True when the envelope schema version is in the supported (closed) set.</summary>
     public static bool IsSupportedFormatVersion(long formatVersion) =>
         SupportedFormatVersions.Contains(formatVersion);
+
+    /// <summary>
+    /// FOUNDATION-01C-R2.1 §3: the closed axis-order vocabulary of the V1 envelope. It mirrors
+    /// <see cref="SpatialAxisOrder"/> exactly — the envelope may not declare an axis order the
+    /// Spatial Reference model cannot express, and an unknown value is rejected at parse time
+    /// rather than silently read as <c>XY</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<string> SupportedAxisOrders =
+        [nameof(SpatialAxisOrder.XY), nameof(SpatialAxisOrder.YX)];
+
+    /// <summary>True when the declared axis order is in the closed V1 vocabulary.</summary>
+    public static bool IsSupportedAxisOrder(string axisOrder) =>
+        axisOrder is not null && SupportedAxisOrders.Contains(axisOrder, StringComparer.Ordinal);
+
+    /// <summary>
+    /// FOUNDATION-01C-R2.1 §3: the closed coordinate-unit vocabulary of the V1 envelope. V1
+    /// geometry is authored in the Map-local abstract unit only. Physical units (<c>m</c>,
+    /// <c>meters</c>, <c>feet</c>, ...) have no unit-conversion contract in this package, so they
+    /// are rejected at parse time rather than compared and silently reinterpreted as the abstract
+    /// unit. Widening this set requires a new envelope schema version plus a matching migration of
+    /// the evidence CHECK — the validator and the database advance together.
+    /// </summary>
+    public const string WorldUnit = "world-unit";
+
+    /// <summary>Supported coordinate units (closed set).</summary>
+    public static readonly IReadOnlyList<string> SupportedUnits = [WorldUnit];
+
+    /// <summary>True when the declared coordinate unit is in the closed V1 vocabulary.</summary>
+    public static bool IsSupportedUnit(string unit) =>
+        unit is not null && SupportedUnits.Contains(unit, StringComparer.Ordinal);
 
     /// <summary>校验 envelope JSON 文本（通常为已发布 Asset 字节的 UTF-8 文本）。</summary>
     public static void Validate(string envelopeJson, string expectedFamily, int expectedDimension)
@@ -92,7 +123,23 @@ public static class GeometryAssetEnvelope
 
             var spatialReferenceId = RequireString(root, "spatial_reference_id");
             var axisOrder = RequireString(root, "axis_order");
-            var unit = RequireString(root, "unit");
+
+            // FOUNDATION-01C-R2.1 §3.1: the axis order is a closed vocabulary that mirrors the
+            // Spatial Reference model. A blank, missing or foreign value is rejected here — it is
+            // never coerced to XY, and it never reaches publication authorization as a fact that
+            // looks normal.
+            if (!IsSupportedAxisOrder(axisOrder))
+            {
+                throw new CoreDomainDataException(
+                    $"geometry envelope axis_order \"{axisOrder}\" 不在受支持词汇 "
+                    + $"[{string.Join(", ", SupportedAxisOrders)}] 内，拒绝 envelope 语义验证。");
+            }
+
+            // FOUNDATION-01C-R2.1 §3.2: the unit must be one of the explicitly supported envelope
+            // semantics. Physical units are not supported by V1 and are never coerced to the
+            // abstract unit; whether the supported unit is acceptable for this Map is decided by
+            // publication authorization against the Map Spatial Reference.
+            var unit = RequireUnit(root);
             var precisionProfileId = RequireString(root, "coordinate_precision_profile_id");
             var family = RequireString(root, "geometry_family");
 
@@ -357,6 +404,26 @@ public static class GeometryAssetEnvelope
         }
 
         throw new CoreDomainDataException($"geometry envelope 缺少合法字符串属性 \"{property}\"。");
+    }
+
+    /// <summary>
+    /// FOUNDATION-01C-R2.1 §3.2: require <c>unit</c> to be an explicit member of the closed V1
+    /// vocabulary. A missing, blank, empty or foreign unit is rejected here — it is never read as
+    /// the abstract world unit, and <c>m</c> / <c>meters</c> / <c>feet</c> stay unsupported
+    /// semantics rather than becoming aliases of <c>world-unit</c>. The value is returned verbatim
+    /// so evidence records exactly what the bytes declare.
+    /// </summary>
+    private static string RequireUnit(JsonElement root)
+    {
+        var unit = RequireString(root, "unit");
+        if (!IsSupportedUnit(unit))
+        {
+            throw new CoreDomainDataException(
+                $"geometry envelope unit \"{unit}\" 不在受支持词汇 "
+                + $"[{string.Join(", ", SupportedUnits)}] 内（本包不提供物理单位或单位换算），拒绝 envelope 语义验证。");
+        }
+
+        return unit;
     }
 
     private static long RequireInt64(JsonElement root, string property)

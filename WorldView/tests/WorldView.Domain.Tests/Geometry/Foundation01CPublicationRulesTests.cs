@@ -305,7 +305,7 @@ public sealed class Foundation01CPublicationRulesTests
 
     private static string Envelope(string profileId) =>
         "{\"format_id\":\"worldview.geometry-json\",\"format_version\":1,"
-        + "\"spatial_reference_id\":\"sr-1\",\"axis_order\":\"x_y\",\"unit\":\"m\","
+        + "\"spatial_reference_id\":\"sr-1\",\"axis_order\":\"XY\",\"unit\":\"world-unit\","
         + "\"coordinate_precision_profile_id\":\"" + profileId + "\",\"dimension\":2,"
         + "\"geometry_family\":\"point\",\"body\":[0,0]}";
 
@@ -315,7 +315,7 @@ public sealed class Foundation01CPublicationRulesTests
         SpatialReferenceId = "sr-1",
         DefinitionVersion = 1,
         Kind = SpatialReferenceKind.LocalCartesian,
-        CoordinateUnit = "m",
+        CoordinateUnit = "world-unit",
         AxisOrder = SpatialAxisOrder.XY,
         Dimension = 2,
         ValidDomainJson = "{}",
@@ -324,7 +324,7 @@ public sealed class Foundation01CPublicationRulesTests
         {
             ProfileId = profileId,
             Version = 1,
-            CoordinateUnit = "m",
+            CoordinateUnit = "world-unit",
             AxisOrder = SpatialAxisOrder.XY,
             NumericRepresentation = "decimal",
             MaximumAbsoluteQuantizationError = 0.01m,

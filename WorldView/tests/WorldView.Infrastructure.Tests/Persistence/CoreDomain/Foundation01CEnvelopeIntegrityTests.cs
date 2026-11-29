@@ -83,7 +83,9 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
 
     private (ProjectRecord Project, Guid MapId) SeedMap(
         string? profileId = ProfileId,
-        string spatialReferenceId = SpatialReferenceId)
+        string spatialReferenceId = SpatialReferenceId,
+        string coordinateUnit = GeometryAssetEnvelope.WorldUnit,
+        SpatialAxisOrder axisOrder = SpatialAxisOrder.XY)
     {
         var project = ProjectRules.CreateProject("R2 envelope", Now);
         _core.InsertProject(ProjectCreationPlan.Create(project));
@@ -97,7 +99,7 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
         if (profileId is not null)
         {
             _ = SpatialReferenceService.RegisterDefinition(
-                _core, TestSpatialReference(project.ProjectId, spatialReferenceId, profileId));
+                _core, TestSpatialReference(project.ProjectId, spatialReferenceId, profileId, coordinateUnit, axisOrder));
             _ = MapSpatialReferenceService.BindInitial(
                 _core, project.ProjectId, mapPlan.Map.MapId, spatialReferenceId, Now + 2);
         }
@@ -106,14 +108,18 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
     }
 
     private static SpatialReferenceDefinitionRecord TestSpatialReference(
-        Guid projectId, string spatialReferenceId, string profileId) => new()
+        Guid projectId,
+        string spatialReferenceId,
+        string profileId,
+        string coordinateUnit = GeometryAssetEnvelope.WorldUnit,
+        SpatialAxisOrder axisOrder = SpatialAxisOrder.XY) => new()
     {
         ProjectId = projectId,
         SpatialReferenceId = spatialReferenceId,
         DefinitionVersion = 1,
         Kind = SpatialReferenceKind.LocalCartesian,
-        CoordinateUnit = "m",
-        AxisOrder = SpatialAxisOrder.XY,
+        CoordinateUnit = coordinateUnit,
+        AxisOrder = axisOrder,
         Dimension = 2,
         ValidDomainJson = """{"max_x":"1000000","max_y":"1000000","min_x":"-1000000","min_y":"-1000000"}""",
         WrapBehavior = SpatialWrapBehavior.None,
@@ -122,8 +128,8 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
         {
             ProfileId = profileId,
             Version = 1,
-            CoordinateUnit = "m",
-            AxisOrder = SpatialAxisOrder.XY,
+            CoordinateUnit = coordinateUnit,
+            AxisOrder = axisOrder,
             NumericRepresentation = "decimal",
             MaximumAbsoluteQuantizationError = 0.000001m,
             RoundingMode = MidpointRounding.ToEven,
@@ -142,7 +148,9 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
         string profileId = ProfileId,
         string spatialReferenceId = SpatialReferenceId,
         long formatVersion = 1,
-        int dimension = 2)
+        int dimension = 2,
+        string axisOrder = "XY",
+        string unit = GeometryAssetEnvelope.WorldUnit)
     {
         object body = family switch
         {
@@ -157,8 +165,8 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
             format_id = GeometryAssetEnvelope.FormatId,
             format_version = formatVersion,
             spatial_reference_id = spatialReferenceId,
-            axis_order = "XY",
-            unit = "m",
+            axis_order = axisOrder,
+            unit,
             coordinate_precision_profile_id = profileId,
             geometry_family = family,
             dimension,
@@ -398,10 +406,10 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
         var checkViolation = ExecuteRawExpectingFailure($"""
             INSERT INTO core_asset_geometry_validation
                 (project_id, asset_id, content_hash, byte_length, envelope_schema_id,
-                 envelope_schema_version, geometry_family, dimension,
+                 envelope_schema_version, geometry_family, dimension, axis_order, unit,
                  coordinate_precision_profile_id, spatial_reference_id, validator_version, validated_at_utc_ms)
             VALUES ('{project.ProjectId:D}', '{asset.AssetId:D}', '{asset.ContentHash}', {asset.ByteLength},
-                'worldview.geometry-json', 1, 'point', 3, '{ProfileId}', '{SpatialReferenceId}',
+                'worldview.geometry-json', 1, 'point', 3, 'XY', 'world-unit', '{ProfileId}', '{SpatialReferenceId}',
                 '{AssetEnvelopeValidationRules.ValidatorVersion}', {Now});
             """);
         Assert.Contains("CHECK", checkViolation.Message, StringComparison.OrdinalIgnoreCase);
@@ -425,10 +433,10 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
         ExecuteRaw($"""
             INSERT INTO core_asset_geometry_validation
                 (project_id, asset_id, content_hash, byte_length, envelope_schema_id,
-                 envelope_schema_version, geometry_family, dimension,
+                 envelope_schema_version, geometry_family, dimension, axis_order, unit,
                  coordinate_precision_profile_id, spatial_reference_id, validator_version, validated_at_utc_ms)
             VALUES ('{project.ProjectId:D}', '{asset.AssetId:D}', '{new string('c', 64)}', {asset.ByteLength},
-                'worldview.geometry-json', 1, 'point', 2, '{ProfileId}', '{SpatialReferenceId}',
+                'worldview.geometry-json', 1, 'point', 2, 'XY', 'world-unit', '{ProfileId}', '{SpatialReferenceId}',
                 '{AssetEnvelopeValidationRules.ValidatorVersion}', {Now});
             """);
 
@@ -472,10 +480,10 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
         var foreignKeyViolation = ExecuteRawExpectingFailure($"""
             INSERT INTO core_asset_geometry_validation
                 (project_id, asset_id, content_hash, byte_length, envelope_schema_id,
-                 envelope_schema_version, geometry_family, dimension,
+                 envelope_schema_version, geometry_family, dimension, axis_order, unit,
                  coordinate_precision_profile_id, spatial_reference_id, validator_version, validated_at_utc_ms)
             VALUES ('{otherProjectId:D}', '{otherAsset.AssetId:D}', '{otherAsset.ContentHash}', {otherAsset.ByteLength},
-                'worldview.geometry-json', 1, 'point', 2, '{ProfileId}', '{SpatialReferenceId}',
+                'worldview.geometry-json', 1, 'point', 2, 'XY', 'world-unit', '{ProfileId}', '{SpatialReferenceId}',
                 '{AssetEnvelopeValidationRules.ValidatorVersion}', {Now});
             """);
         Assert.Contains("FOREIGN KEY", foreignKeyViolation.Message, StringComparison.OrdinalIgnoreCase);
@@ -494,10 +502,10 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
         var checkViolation = ExecuteRawExpectingFailure($"""
             INSERT INTO core_asset_geometry_validation
                 (project_id, asset_id, content_hash, byte_length, envelope_schema_id,
-                 envelope_schema_version, geometry_family, dimension,
+                 envelope_schema_version, geometry_family, dimension, axis_order, unit,
                  coordinate_precision_profile_id, spatial_reference_id, validator_version, validated_at_utc_ms)
             VALUES ('{project.ProjectId:D}', '{asset.AssetId:D}', '{asset.ContentHash}', {asset.ByteLength},
-                'worldview.geometry-json', 2, 'point', 2, '{ProfileId}', '{SpatialReferenceId}',
+                'worldview.geometry-json', 2, 'point', 2, 'XY', 'world-unit', '{ProfileId}', '{SpatialReferenceId}',
                 '{AssetEnvelopeValidationRules.ValidatorVersion}', {Now});
             """);
         Assert.Contains("CHECK", checkViolation.Message, StringComparison.OrdinalIgnoreCase);
@@ -602,6 +610,111 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
         Assert.Equal(1, CountRows("core_map_initial_state_revision_asset"));
     }
 
+    // ---- R2.1-NEG-01: envelope axis order differs from the Map Spatial Reference ----
+
+    [Fact]
+    public void R21Neg01_EnvelopeAxisOrderMismatch_Rejected()
+    {
+        var (project, mapId) = SeedMap();
+        // Everything is legal and matching except the coordinate interpretation: the bytes are YX
+        // while the Map frame is XY. The validator accepts YX as a known axis order, so this is
+        // purely an authorization decision, not a parse failure.
+        var bytes = EnvelopeBytes("point", axisOrder: "YX");
+        var asset = RegisterValidated(project.ProjectId, bytes);
+        var evidence = _core.FindAssetEnvelopeValidation(project.ProjectId, asset.AssetId)!;
+        Assert.Equal("YX", evidence.AxisOrder);
+
+        var (reservationId, identityId) = Bind(project.ProjectId, "point_of_interest");
+        var before = ReadFormalState(project.ProjectId, mapId);
+
+        var error = Assert.Throws<CoreDomainConflictException>(() =>
+            InsertDirectly(project.ProjectId, reservationId, identityId, "point_of_interest", mapId,
+                Membership(asset, "location", "point")));
+
+        Assert.Contains("axis_order", error.Message);
+        AssertNoFormalInsertion(project.ProjectId, mapId, reservationId, identityId, before);
+    }
+
+    // ---- R2.1-NEG-02: physical unit cannot produce evidence at all ----
+
+    [Fact]
+    public void R21Neg02_EnvelopeUnitMeters_ProducesNoEvidenceAndIsRejected()
+    {
+        var (project, mapId) = SeedMap();
+
+        // (a) The validator refuses a physical unit: V1 has no unit-conversion contract, so
+        // "meters" is not silently read as the abstract world unit.
+        var metricBytes = EnvelopeBytes("point", unit: "meters");
+        var validationError = Assert.Throws<CoreDomainDataException>(
+            () => GeometryEnvelopeValidator.Validate(metricBytes));
+        Assert.Contains("unit", validationError.Message);
+
+        // (b) The evidence schema refuses it too, even via raw SQL.
+        var asset = RegisterVerified(project.ProjectId, metricBytes);
+        var checkViolation = ExecuteRawExpectingFailure($"""
+            INSERT INTO core_asset_geometry_validation
+                (project_id, asset_id, content_hash, byte_length, envelope_schema_id,
+                 envelope_schema_version, geometry_family, dimension, axis_order, unit,
+                 coordinate_precision_profile_id, spatial_reference_id, validator_version, validated_at_utc_ms)
+            VALUES ('{project.ProjectId:D}', '{asset.AssetId:D}', '{asset.ContentHash}', {asset.ByteLength},
+                'worldview.geometry-json', 1, 'point', 2, 'XY', 'meters', '{ProfileId}', '{SpatialReferenceId}',
+                '{AssetEnvelopeValidationRules.ValidatorVersion}', {Now});
+            """);
+        Assert.Contains("CHECK", checkViolation.Message, StringComparison.OrdinalIgnoreCase);
+
+        // (c) No evidence was fabricated, so formal insertion stays closed.
+        var (reservationId, identityId) = Bind(project.ProjectId, "point_of_interest");
+        var before = ReadFormalState(project.ProjectId, mapId);
+        AssertRejectedWithoutFormalState(project.ProjectId, mapId, reservationId, identityId, before, () =>
+            InsertDirectly(project.ProjectId, reservationId, identityId, "point_of_interest", mapId,
+                Membership(asset, "location", "point")));
+        Assert.Equal(0, CountRows(
+            "core_asset_geometry_validation", $"WHERE project_id = '{project.ProjectId:D}'"));
+    }
+
+    // ---- R2.1-NEG-03: genuine evidence, Map frame declares a different axis order ----
+
+    [Fact]
+    public void R21Neg03_EvidenceAxisOrderDiffersFromMapSpatialReference_Rejected()
+    {
+        // The Map's own Spatial Reference is YX; the envelope (and therefore the evidence) is XY.
+        var (project, mapId) = SeedMap(axisOrder: SpatialAxisOrder.YX);
+        var asset = RegisterValidated(project.ProjectId, EnvelopeBytes("point", axisOrder: "XY"));
+
+        var (reservationId, identityId) = Bind(project.ProjectId, "point_of_interest");
+        var before = ReadFormalState(project.ProjectId, mapId);
+
+        var error = Assert.Throws<CoreDomainConflictException>(() =>
+            InsertDirectly(project.ProjectId, reservationId, identityId, "point_of_interest", mapId,
+                Membership(asset, "location", "point")));
+
+        Assert.Contains("axis_order", error.Message);
+        AssertNoFormalInsertion(project.ProjectId, mapId, reservationId, identityId, before);
+    }
+
+    // ---- R2.1-NEG-04: genuine evidence, Map frame declares a physical unit ----
+
+    [Fact]
+    public void R21Neg04_EvidenceUnitDiffersFromMapSpatialReference_Rejected()
+    {
+        // The Map's Spatial Reference declares a physical unit. The evidence is genuine
+        // world-unit, but V1 cannot convert between the two, so publication is refused.
+        var (project, mapId) = SeedMap(coordinateUnit: "m");
+        var asset = RegisterValidated(project.ProjectId, EnvelopeBytes("point"));
+        var evidence = _core.FindAssetEnvelopeValidation(project.ProjectId, asset.AssetId)!;
+        Assert.Equal(GeometryAssetEnvelope.WorldUnit, evidence.Unit);
+
+        var (reservationId, identityId) = Bind(project.ProjectId, "point_of_interest");
+        var before = ReadFormalState(project.ProjectId, mapId);
+
+        var error = Assert.Throws<CoreDomainConflictException>(() =>
+            InsertDirectly(project.ProjectId, reservationId, identityId, "point_of_interest", mapId,
+                Membership(asset, "location", "point")));
+
+        Assert.Contains("unit", error.Message);
+        AssertNoFormalInsertion(project.ProjectId, mapId, reservationId, identityId, before);
+    }
+
     // ---- success matrix ----
 
     [Theory]
@@ -649,6 +762,8 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
         Assert.Equal(asset.ContentHash, evidence.ContentHash);
         Assert.Equal(GeometryAssetEnvelope.FormatId, evidence.EnvelopeSchemaId);
         Assert.Equal("point", evidence.GeometryFamily);
+        Assert.Equal("XY", evidence.AxisOrder);
+        Assert.Equal(GeometryAssetEnvelope.WorldUnit, evidence.Unit);
         Assert.Equal(ProfileId, evidence.CoordinatePrecisionProfileId);
         Assert.Equal(SpatialReferenceId, evidence.SpatialReferenceId);
         Assert.Equal(AssetEnvelopeValidationRules.ValidatorVersion, evidence.ValidatorVersion);

@@ -10,8 +10,8 @@ using WorldView.Infrastructure.Persistence.CoreDomain.EfCore;
 namespace WorldView.Infrastructure.Persistence.CoreDomain.EfCore.Migrations;
 
 [DbContext(typeof(CoreDomainDbContext))]
-[Migration("20261129012212_CoreAssetGeometryValidation")]
-partial class _20261129012212_CoreAssetGeometryValidation
+[Migration("20261129014816_CoreAssetGeometryValidation")]
+partial class _20261129014816_CoreAssetGeometryValidation
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -99,6 +99,10 @@ partial class _20261129012212_CoreAssetGeometryValidation
                 b.Property<string>("asset_id")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("axis_order")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<long>("byte_length")
                     .HasColumnType("INTEGER");
 
@@ -128,6 +132,10 @@ partial class _20261129012212_CoreAssetGeometryValidation
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<string>("unit")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<long>("validated_at_utc_ms")
                     .HasColumnType("INTEGER");
 
@@ -141,6 +149,8 @@ partial class _20261129012212_CoreAssetGeometryValidation
 
                 b.ToTable("core_asset_geometry_validation", t =>
                     {
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_axis_order", "axis_order IN ('XY', 'YX')");
+
                         t.HasCheckConstraint("CK_core_asset_geometry_validation_byte_length", "byte_length >= 0");
 
                         t.HasCheckConstraint("CK_core_asset_geometry_validation_dimension", "dimension = 2");
@@ -156,6 +166,8 @@ partial class _20261129012212_CoreAssetGeometryValidation
                         t.HasCheckConstraint("CK_core_asset_geometry_validation_schema_version", "envelope_schema_version IN (1)");
 
                         t.HasCheckConstraint("CK_core_asset_geometry_validation_spatial_reference", "length(spatial_reference_id) > 0");
+
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_unit", "unit = 'world-unit'");
 
                         t.HasCheckConstraint("CK_core_asset_geometry_validation_validator", "length(validator_version) > 0");
                     });

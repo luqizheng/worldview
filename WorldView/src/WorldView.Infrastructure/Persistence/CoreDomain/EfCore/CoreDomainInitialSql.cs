@@ -517,6 +517,8 @@ internal static class CoreDomainInitialSql
             envelope_schema_version         INTEGER NOT NULL CHECK (envelope_schema_version IN (1)),
             geometry_family                 TEXT    NOT NULL CHECK (geometry_family IN ('point', 'line_string', 'polygon', 'multi_point', 'multi_line_string', 'multi_polygon', 'curve')),
             dimension                       INTEGER NOT NULL CHECK (dimension = 2),
+            axis_order                      TEXT    NOT NULL CHECK (axis_order IN ('XY', 'YX')),
+            unit                            TEXT    NOT NULL CHECK (unit = 'world-unit'),
             coordinate_precision_profile_id TEXT    NOT NULL CHECK (length(coordinate_precision_profile_id) > 0),
             spatial_reference_id            TEXT    NOT NULL CHECK (length(spatial_reference_id) > 0),
             validator_version               TEXT    NOT NULL CHECK (length(validator_version) > 0),
