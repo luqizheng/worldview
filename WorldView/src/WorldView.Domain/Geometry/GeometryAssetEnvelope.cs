@@ -26,7 +26,7 @@ public static class GeometryAssetEnvelope
     /// An unsupported version cannot produce validation evidence, so publication stays closed
     /// until the validator and the evidence schema are advanced together.
     /// </summary>
-    public static FrozenSet<long> SupportedFormatVersions { get; } = [CurrentFormatVersion].ToFrozenSet();
+    public static FrozenSet<long> SupportedFormatVersions { get; } = new[] { CurrentFormatVersion }.ToFrozenSet();
 
     /// <summary>True when the envelope schema version is in the supported (closed) set.</summary>
     public static bool IsSupportedFormatVersion(long formatVersion) =>
@@ -39,7 +39,7 @@ public static class GeometryAssetEnvelope
     /// rather than silently read as <c>XY</c>.
     /// </summary>
     public static FrozenSet<string> SupportedAxisOrders { get; } =
-        [nameof(SpatialAxisOrder.XY), nameof(SpatialAxisOrder.YX)].ToFrozenSet(StringComparer.Ordinal);
+        new[] { nameof(SpatialAxisOrder.XY), nameof(SpatialAxisOrder.YX) }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>True when the declared axis order is in the closed V1 vocabulary.</summary>
     public static bool IsSupportedAxisOrder(string axisOrder) =>
@@ -56,7 +56,7 @@ public static class GeometryAssetEnvelope
     public const string WorldUnit = "world-unit";
 
     /// <summary>Supported coordinate units (closed set).</summary>
-    public static FrozenSet<string> SupportedUnits { get; } = [WorldUnit].ToFrozenSet(StringComparer.Ordinal);
+    public static FrozenSet<string> SupportedUnits { get; } = new[] { WorldUnit }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>True when the declared coordinate unit is in the closed V1 vocabulary.</summary>
     public static bool IsSupportedUnit(string unit) =>
