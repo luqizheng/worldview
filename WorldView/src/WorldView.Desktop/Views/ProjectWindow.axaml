@@ -5,6 +5,7 @@
         xmlns:vm="using:WorldView.Desktop.ViewModels"
         xmlns:app="using:WorldView.Application.Abstractions"
         xmlns:session="using:WorldView.Application.Sessions"
+        xmlns:views="using:WorldView.Desktop.Views"
         mc:Ignorable="d" d:DesignWidth="1240" d:DesignHeight="800"
         x:Class="WorldView.Desktop.Views.ProjectWindow"
         x:DataType="vm:ProjectWorkspaceViewModel"
@@ -74,90 +75,118 @@
                 </Border>
             </Grid>
 
-            <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="14">
-                <Grid ColumnDefinitions="*,Auto">
+            <!-- WP-30C-UI-TABS-01：地图编辑区（Tab 工作区布局）。
+                 五行结构（全部声明显式，禁止子元素越界引用不存在的行）：
+                 0=编辑器标题行（EditorHeader：标题 + 打开按钮）
+                 1=Tab 栏（WorkspaceTabBar：横向排列全部打开的地图编辑会话；Auto 行，
+                   溢出时自身横向滚动，绝不压缩视口、不随视口滚动或缩放）
+                 2=Demo 诊断操作行（MapEditorToolbar/DemoActions）
+                 3=* =地图视口（MapViewport：主内容区，吃剩余全部可用空间）
+                 4=编辑器状态/操作行（EditorStatus/WorkspaceActions）。
+                 旧的纵向「已打开的工作区」列表布局已被 Tab 栏取代并删除。 -->
+            <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="10">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
                     <StackPanel Spacing="3">
                         <TextBlock Classes="eyebrow" Text="EDITOR WORKSPACES" />
                         <TextBlock Classes="page-title" Text="工作区" />
                         <TextBlock Foreground="{DynamicResource MutedTextBrush}"
                                    Text="打开地图工作区，开始构建和编辑你的世界。" />
                     </StackPanel>
-                    <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center"
-                            Content="打开地图工作区" Command="{Binding OpenWorkspaceCommand}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <Button Classes="primary" HorizontalAlignment="Right"
+                                Content="打开地图工作区" Command="{Binding OpenWorkspaceCommand}"
+                                IsEnabled="{Binding CanOpenWorkspace}" />
+                        <!-- WP-30C-UI-TABS-01：打开地图 Loading 指示器（按钮内/旁轻量呈现，
+                             非全窗口阻塞弹窗）。可见性由 Presentation 状态机
+                             （IsOpeningMap）驱动；防重复的权威判定在 OpenMapAsync 入口。 -->
+                        <StackPanel x:Name="OpenMapLoadingIndicator" Orientation="Horizontal"
+                                    HorizontalAlignment="Right" Spacing="6"
+                                    IsVisible="{Binding IsOpeningMap, FallbackValue=False}">
+                            <views:LoadingSpinner Width="14" Height="14" />
+                            <TextBlock FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MutedTextBrush}"
+                                       Text="正在打开地图……" />
+                        </StackPanel>
+                        <TextBlock HorizontalAlignment="Right" FontSize="12"
+                                   Foreground="{DynamicResource MutedTextBrush}"
+                                   Text="{Binding Workspaces.Count, StringFormat='已打开 {0} 个工作区'}" />
+                    </StackPanel>
                 </Grid>
 
-                <!-- WP-30C-UI-LAYOUT-FIX-01：工作区卡片纵向布局。
-                     五行结构（全部声明显式，禁止子元素越界引用不存在的行）：
-                     Auto=卡片标题 / Auto=已打开工作区列表（必要高度，多条目内部滚动）
-                     / Auto=Demo 诊断操作行 / * =地图视口（主内容区，吃剩余空间）
-                     / Auto=关闭操作行。视口必须用 * 行获得可用高度，
-                     操作按钮放在独立 Auto 行，不与视口共享行、不覆盖绘制区域。 -->
-                <Border Grid.Row="1" Classes="surface-card">
-                    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="12">
-                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="section-title" Text="已打开的工作区" />
-                            <TextBlock Grid.Column="1" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
-                                       Text="{Binding Workspaces.Count}" />
-                        </Grid>
-                        <!-- OpenWorkspaceList：单条目自然高度；多条目时 MaxHeight 封顶并内部滚动，
-                             不再占据本应属于地图视口的主内容空间。 -->
-                        <ListBox Grid.Row="1" x:Name="OpenWorkspaceList" MaxHeight="200"
-                                 ItemsSource="{Binding Workspaces}" SelectedItem="{Binding SelectedWorkspace}">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="session:MapWorkspaceSession">
-                                    <Border CornerRadius="8" Padding="12">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                            <Border Width="42" Height="42" CornerRadius="8"
-                                                    Background="{DynamicResource AccentSoftBrush}">
-                                                <TextBlock Text="▦" FontSize="21"
-                                                           Foreground="{DynamicResource AccentBrush}"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Border>
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                                <TextBlock Text="{Binding Context.MapId, StringFormat='地图 {0}'}"
-                                                           FontWeight="SemiBold" />
-                                                <TextBlock Text="地图编辑会话" FontSize="11"
-                                                           Foreground="{DynamicResource MutedTextBrush}" />
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="2" Text="打开" FontSize="12"
-                                                       Foreground="{DynamicResource AccentBrush}"
-                                                       VerticalAlignment="Center" />
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-
-                        <!-- WorkspaceActionsRow：Demo 地图操作独立成行；不随地图缩放/平移移动，
-                             不进入视口绘制区域。 -->
-                        <StackPanel Grid.Row="2" x:Name="WorkspaceActionsRow" Orientation="Horizontal"
-                                    HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="10">
-                            <TextBlock VerticalAlignment="Center" FontSize="11"
-                                       Foreground="{DynamicResource MutedTextBrush}"
-                                       Text="诊断地图仅驻留内存，不会写入项目数据。" />
-                            <Button Content="生成 Demo 地图" Click="OnGenerateDemoMapClick" />
-                        </StackPanel>
-
-                        <!-- WP-30C：视口诊断地图与正式地图内容隔离，仅用于交互验收。
-                             * 行占据剩余高度；MinHeight 只保证小窗口下的最低可用性；
-                             ClipToBounds 仅限定视口自身绘制边界（视口语义，非掩盖布局错误）。 -->
-                        <Border Grid.Row="3" x:Name="ViewportBorder" MinHeight="180" ClipToBounds="True"
-                                Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
-                                BorderBrush="{DynamicResource SystemControlForegroundBaseBrush}" BorderThickness="1"
-                                CornerRadius="4" Padding="2">
-                            <ContentControl x:Name="ViewportHost" HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                            VerticalContentAlignment="Stretch" />
-                        </Border>
-
-                        <!-- CloseActionsRow：关闭操作置于视口下方的独立操作区，永远不覆盖地图。 -->
-                        <StackPanel Grid.Row="4" x:Name="CloseActionsRow" Orientation="Horizontal"
-                                    HorizontalAlignment="Right" Spacing="8">
-                            <Button Content="关闭所选工作区" Command="{Binding CloseWorkspaceCommand}" />
-                            <Button Classes="primary" Content="关闭项目" Command="{Binding CloseProjectCommand}" />
-                        </StackPanel>
-                    </Grid>
+                <!-- WorkspaceTabBar：横向 ListBox 复用既有选中语义（活动 Tab 身份由桌面
+                     Presentation 层管理，不进 Core Domain）。溢出时经自身横向滚动条处理，
+                     高度恒为自然行高；Tab 显示 MapName（非 UUID），超长省略号截断并以
+                     ToolTip 提供完整名称的可访问提示。 -->
+                <Border Grid.Row="1" x:Name="WorkspaceTabBar" Classes="surface-card" Padding="4">
+                    <ListBox x:Name="WorkspaceTabList" ItemsSource="{Binding Workspaces}"
+                             SelectedItem="{Binding SelectedWorkspace}"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                             Background="Transparent" BorderThickness="0">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="session:MapWorkspaceSession">
+                                <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="8" Margin="2,0">
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="7">
+                                        <TextBlock Text="▦" FontSize="14"
+                                                   Foreground="{DynamicResource AccentBrush}"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding MapName}" FontWeight="SemiBold"
+                                                   MaxWidth="180" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip.Tip="{Binding MapName}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="✕" FontSize="11"
+                                            Padding="6,2" VerticalAlignment="Center"
+                                            ToolTip.Tip="关闭此工作区"
+                                            Click="OnTabCloseClick" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </Border>
+
+                <!-- WorkspaceActionsRow：Demo 地图操作独立成行；不随地图缩放/平移移动，
+                     不进入视口绘制区域。 -->
+                <StackPanel Grid.Row="2" x:Name="WorkspaceActionsRow" Orientation="Horizontal"
+                            HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="10">
+                    <TextBlock VerticalAlignment="Center" FontSize="11"
+                               Foreground="{DynamicResource MutedTextBrush}"
+                               Text="诊断地图仅驻留内存，不会写入项目数据。" />
+                    <Button Content="生成 Demo 地图" Click="OnGenerateDemoMapClick" />
+                </StackPanel>
+
+                <!-- WP-30C：视口诊断地图与正式地图内容隔离，仅用于交互验收。
+                     * 行占据剩余高度；MinHeight 只保证小窗口下的最低可用性；
+                     ClipToBounds 仅限定视口自身绘制边界（视口语义，非掩盖布局错误）。
+                     EmptyWorkspaceState：最后一个 Tab 关闭后的空工作区提示
+                     （HasOpenWorkspaces 由桌面 ViewModel 提供，不进 Core Domain）。 -->
+                <Border Grid.Row="3" x:Name="ViewportBorder" MinHeight="180" ClipToBounds="True"
+                        Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+                        BorderBrush="{DynamicResource SystemControlForegroundBaseBrush}" BorderThickness="1"
+                        CornerRadius="4" Padding="2">
+                    <Panel>
+                        <ContentControl x:Name="ViewportHost" HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                        VerticalContentAlignment="Stretch" />
+                        <TextBlock x:Name="EmptyWorkspaceState" HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource MutedTextBrush}"
+                                   Text="没有打开的地图工作区。&#x0a;在左侧地图列表中选择地图，再点击「打开地图工作区」。"
+                                   IsVisible="{Binding !HasOpenWorkspaces, FallbackValue=False}" />
+                    </Panel>
+                </Border>
+
+                <!-- CloseActionsRow：关闭操作置于视口下方的独立操作区，永远不覆盖地图。 -->
+                <StackPanel Grid.Row="4" x:Name="CloseActionsRow" Orientation="Horizontal"
+                            HorizontalAlignment="Right" Spacing="8">
+                    <Button Content="关闭所选工作区" Command="{Binding CloseWorkspaceCommand}" />
+                    <Button Classes="primary" Content="关闭项目" Command="{Binding CloseProjectCommand}" />
+                </StackPanel>
             </Grid>
         </Grid>
 

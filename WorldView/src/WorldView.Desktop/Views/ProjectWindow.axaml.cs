@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 #endif
 using Avalonia.Interactivity;
+using WorldView.Application.Sessions;
 using WorldView.Desktop.Rendering;
 using WorldView.Desktop.ViewModels;
 
@@ -199,6 +200,29 @@ public partial class ProjectWindow : Window
         ViewportHost.Content = control;
     }
 
+
+    /// <summary>
+    /// Tab 关闭按钮（WP-30C-UI-TABS-01）：只关闭对应 MapWorkspaceSession（经
+    /// ViewModel 唯一核心路径，先关 Binding 再关会话，最后邻位激活）；不删除地图
+    /// 数据、不关闭项目会话。异常不吞掉：呈现诊断并保留重试能力。
+    /// </summary>
+    private async void OnTabCloseClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: MapWorkspaceSession workspace }
+            || DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        try
+        {
+            await vm.CloseTabAsync(workspace).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            vm.WorkspaceStatusText = $"关闭工作区失败：{ex.Message}";
+        }
+    }
 
     /// <summary>生成仅驻留内存的诊断地图，用真实视口相机路径验收平移、缩放与 DPI。</summary>
     private void OnGenerateDemoMapClick(object? sender, RoutedEventArgs e)

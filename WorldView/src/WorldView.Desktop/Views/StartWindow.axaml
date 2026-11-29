@@ -4,6 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:WorldView.Desktop.ViewModels"
         xmlns:app="using:WorldView.Application.Abstractions"
+        xmlns:views="using:WorldView.Desktop.Views"
         mc:Ignorable="d" d:DesignWidth="1040" d:DesignHeight="720"
         x:Class="WorldView.Desktop.Views.StartWindow"
         x:DataType="vm:StartViewModel"
@@ -67,10 +68,11 @@
                                            TextWrapping="Wrap" />
                                 <TextBox Text="{Binding NewProjectName}" PlaceholderText="输入项目名称" />
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <Button x:Name="ChooseCreateLocationButton" Content="选择保存位置…" Click="OnChooseCreateLocationClick" />
+                                    <Button x:Name="ChooseCreateLocationButton" Content="选择保存位置…" Click="OnChooseCreateLocationClick"
+                                            IsEnabled="{Binding CanBrowsePaths}" />
                                     <Button Grid.Column="1" Classes="primary" Content="创建项目"
                                             Command="{Binding CreateProjectCommand}"
-                                            IsEnabled="{Binding CreateParentDirectory, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                            IsEnabled="{Binding CanCreateProject}" />
                                 </Grid>
                                 <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
                                            Text="{Binding CreateParentDirectory, TargetNullValue='尚未选择保存位置'}"
@@ -90,11 +92,23 @@
                                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </Border>
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <Button x:Name="ChoosePackageButton" Content="浏览项目包…" Click="OnChoosePackageClick" />
+                                    <Button x:Name="ChoosePackageButton" Content="浏览项目包…" Click="OnChoosePackageClick"
+                                            IsEnabled="{Binding CanBrowsePaths}" />
                                     <Button Grid.Column="1" Classes="primary" Content="打开项目"
                                             Command="{Binding OpenProjectCommand}"
-                                            IsEnabled="{Binding SelectedPackagePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                            IsEnabled="{Binding CanOpenProject}" />
                                 </Grid>
+                                <!-- WP-30C-UI-TABS-01：打开项目 Loading 指示器（轻量、非阻塞）。
+                                     可见性由 Presentation 状态机（IsOpeningProject）驱动；
+                                     防重复的权威判定在 OpenProjectPackageAsync 入口处。 -->
+                                <StackPanel x:Name="OpenProjectLoadingIndicator" Orientation="Horizontal"
+                                            HorizontalAlignment="Right" Spacing="6"
+                                            IsVisible="{Binding IsOpeningProject, FallbackValue=False}">
+                                    <views:LoadingSpinner Width="14" Height="14" />
+                                    <TextBlock FontSize="12" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource MutedTextBrush}"
+                                               Text="正在打开项目……" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -154,7 +168,8 @@
                             <Button Grid.Row="2" HorizontalAlignment="Right"
                                     Content="打开所选项目"
                                     Command="{Binding OpenRecentCommand}"
-                                    CommandParameter="{Binding SelectedRecentItem}" />
+                                    CommandParameter="{Binding SelectedRecentItem}"
+                                    IsEnabled="{Binding CanOpenRecent}" />
                         </Grid>
                     </Border>
                     <Border Classes="subtle-panel">

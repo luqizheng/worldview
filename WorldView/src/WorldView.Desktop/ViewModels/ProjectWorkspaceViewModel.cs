@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -91,6 +92,9 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         CreateMap = createMap;
         _log = log;
         _uiDispatcher = uiDispatcher ?? AvaloniaUiDispatcher.Instance;
+
+        // WP-30C-UI-TABS-01：集合增删 → 派生布尔属性的可见性通知（空工作区状态）。
+        Workspaces.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasOpenWorkspaces));
     }
 
     /// <summary>项目会话关闭事件（窗口层据此返回启动面）。C2 编排全程只触发一次。</summary>
@@ -113,8 +117,14 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     /// <summary>地图摘要列表（Core Domain 读投影）。</summary>
     public ObservableCollection<MapSummary> Maps { get; } = new();
 
-    /// <summary>已打开的工作区。</summary>
+    /// <summary>已打开的工作区（每个 Tab 对应一个 MapWorkspaceSession；活动 Tab 身份由本层管理，不进 Core Domain）。</summary>
     public ObservableCollection<MapWorkspaceSession> Workspaces { get; } = new();
+
+    /// <summary>
+    /// 是否存在打开的工作区（WP-30C-UI-TABS-01 空工作区状态的可见性输入）：
+    /// 最后一个 Tab 关闭后为 false，编辑区显示空工作区提示。
+    /// </summary>
+    public bool HasOpenWorkspaces => Workspaces.Count > 0;
 
     /// <summary>最近一次 C2 编排是否已结束（成功或失败）。按次复位：重试启动新编排时置回 false。</summary>
     public bool IsProjectCloseLifetimeFinished => _projectCloseLifetimeFinished;
@@ -137,8 +147,32 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     [ObservableProperty]
     private string _workspaceStatusText = string.Empty;
 
+    /// <summary>打开地图的加载状态（WP-30C-UI-TABS-01，语义见 <see cref="OpenLoadingState"/>）。</summary>
+    [ObservableProperty]
+    private OpenLoadingState _openLoadingState = OpenLoadingState.Idle;
+
+    /// <summary>是否正在打开地图（Loading 指示器的可见性输入）。</summary>
+    public bool IsOpeningMap => OpenLoadingState is OpenLoadingState.OpeningMap;
+
+    /// <summary>
+    /// 打开地图工作区按钮可用性：已选地图、无在途打开、项目未进入不可逆关闭状态。
+    /// 仅承担可见性呈现；防重复的权威判定在 <see cref="OpenMapAsync"/> 入口处。
+    /// </summary>
+    public bool CanOpenWorkspace
+        => SelectedMap is not null
+            && OpenLoadingState is not OpenLoadingState.OpeningMap
+            && !IsProjectCloseLifetimeStarted;
+
     [ObservableProperty]
     private MapSummary? _selectedMap;
+
+    partial void OnSelectedMapChanged(MapSummary? value) => OnPropertyChanged(nameof(CanOpenWorkspace));
+
+    partial void OnOpenLoadingStateChanged(OpenLoadingState value)
+    {
+        OnPropertyChanged(nameof(IsOpeningMap));
+        OnPropertyChanged(nameof(CanOpenWorkspace));
+    }
 
     /// <summary>经 Core Domain 查询服务加载地图列表。</summary>
     public async Task LoadMapsAsync()
@@ -167,15 +201,37 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// 为选定地图打开独立工作区会话（同时创建该工作区唯一的视口 Binding）。
-    /// P1-01：C2 已启动后一律拒绝（关闭不可逆）；C2 启动前已开始、尚未完成的打开，
-    /// 在注册前复查关闭状态——已启动则就地关闭该次打开的工作区，不登记、不展示，
-    /// 防止"会话已收尾、工作区仍存活"的泄漏。
-    /// </summary>
+    /// <summary>打开地图工作区命令（命令入口，编辑器标题行）。</summary>
     [RelayCommand]
-    private async Task OpenWorkspaceAsync(CancellationToken cancellationToken)
+    private Task OpenWorkspaceAsync(CancellationToken cancellationToken)
+        => OpenMapAsync(cancellationToken);
+
+    /// <summary>
+    /// 打开选定地图工作区的唯一编排入口（WP-30C-UI-TABS-01；命令与测试共用）。
+    ///
+    /// Loading 契约：
+    /// - 权威入口守卫（非仅按钮禁用）：<see cref="OpenLoadingState.OpeningMap"/> 期间的
+    ///   任何新请求（同一地图或不同地图）直接拒绝——单一在途打开策略，连续点击不可能
+    ///   产生重复会话或重复 Tab；
+    /// - 快速激活路径：目标地图已有存活且已镜像到 UI 的工作区时直接激活对应 Tab，
+    ///   不进入 Loading、不做会话往返（验收项：正常打开与切换已有 Tab 不产生多余
+    ///   Loading）；会话层同图去重仍是权威（本路径只是"UI 已镜像该会话"这一子集的
+    ///   呈现优化，不创建、不销毁任何会话）；
+    /// - Loading 立即置位（首个 await 之前），退出为方法级 try/catch/finally：
+    ///   成功 → Idle（创建或激活 Tab）、取消 → Idle、异常 → Failed（错误可见、
+    ///   入口恢复、可立即重试）；任何路径不得停留在 Loading；
+    /// - 在途打开期间项目进入 C2 关闭编排时，注册前复查（P1-01）就地回收该次打开的
+    ///   工作区，不产生半初始化会话；Loading 状态经 finally 正常退出。
+    /// </summary>
+    public async Task OpenMapAsync(CancellationToken cancellationToken = default)
     {
+        // 权威入口守卫：Loading 期间一律拒绝（含同一地图重复点击与不同地图连点）。
+        if (OpenLoadingState is OpenLoadingState.OpeningMap)
+        {
+            WorkspaceStatusText = "正在打开地图，请等待当前打开完成。";
+            return;
+        }
+
         if (SelectedMap is null)
         {
             WorkspaceStatusText = "请先选择一个地图。";
@@ -189,10 +245,20 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             return;
         }
 
+        // 捕获目标身份：打开在途期间用户可能改变地图列表选择，登记仍归属本次请求。
+        var targetMapId = SelectedMap.MapId;
+
+        // 快速激活路径（见方法文档）：不进入 Loading，直接切换活动 Tab。
+        if (TryActivateExistingWorkspaceTab(targetMapId))
+        {
+            return;
+        }
+
+        OpenLoadingState = OpenLoadingState.OpeningMap;
         try
         {
             var workspace = await Session.OpenWorkspaceAsync(
-                SelectedMap.MapId,
+                targetMapId,
                 branchId: null,
                 historicalTimeInput: null,
                 mapQueryService: _mapQuery ?? throw new InvalidOperationException(
@@ -229,6 +295,10 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
                 return;
             }
 
+            // WP-30C-UI-TABS-01：打开（新建或复用既有会话）即激活对应 Tab——
+            // 活动身份是桌面 Presentation 状态（SelectedWorkspace），不进 Core Domain。
+            SelectedWorkspace = workspace;
+
             if (newBinding is not null)
             {
                 // 初始场景请求（WP-RA-02-A 验收链路）：等待 Prepare 完成；结果可观察，
@@ -260,12 +330,55 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
                     ? $"地图「{workspace.MapName}」已有打开的工作区（{workspace.WorkspaceId:N}），复用现有工作区。"
                     : $"工作区「{workspace.MapName}」({workspace.WorkspaceId:N}) 已打开。";
             }
+
+            OpenLoadingState = OpenLoadingState.Idle;
+        }
+        catch (OperationCanceledException)
+        {
+            // 取消不是失败：回到空闲态（可立即重试）。取消发生在会话创建前时无任何
+            // 副作用；会话侧创建与晚到达保护保证不产生半初始化工作区。
+            WorkspaceStatusText = "已取消打开地图。";
+            OpenLoadingState = OpenLoadingState.Idle;
         }
         catch (Exception ex)
         {
-            _log?.Warn("ProjectWorkspace", "打开工作区失败。", ex);
-            WorkspaceStatusText = $"打开工作区失败：{ex.Message}";
+            // 异常后按钮绝不永久禁用（Failed 态不禁用任何入口），错误可见、可立即重试。
+            _log?.Warn("ProjectWorkspace", "打开地图失败。", ex);
+            WorkspaceStatusText = $"打开地图失败：{ex.Message}";
+            OpenLoadingState = OpenLoadingState.Failed;
         }
+        finally
+        {
+            // 兜底（生命周期契约）：任何路径都不得停留在 Loading——
+            // 若上面某分支遗漏收尾，在此强制退出 Loading 态。
+            if (OpenLoadingState is OpenLoadingState.OpeningMap)
+            {
+                OpenLoadingState = OpenLoadingState.Idle;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 快速激活路径（WP-30C-UI-TABS-01）：目标地图已有存活（Ready、未关闭）且已镜像
+    /// 到 UI 集合的工作区时，直接把活动 Tab 切换过去，返回 true。此路径只改变
+    /// Presentation 的活动身份，不调用会话、不创建/销毁任何会话；会话层同图去重
+    /// （WP-UI-04B B3）仍是权威——关闭失败待重试（CloseFailed）或未镜像的工作区
+    /// 不走本路径，由完整打开路径按会话语义处理。
+    /// </summary>
+    private bool TryActivateExistingWorkspaceTab(Guid mapId)
+    {
+        var existing = Workspaces.FirstOrDefault(w =>
+            !w.IsClosed
+            && w.LifecycleState == MapWorkspaceState.Ready
+            && w.Context.MapId == mapId);
+        if (existing is null)
+        {
+            return false;
+        }
+
+        SelectedWorkspace = existing;
+        WorkspaceStatusText = $"地图「{existing.MapName}」已有打开的工作区，已切换到对应 Tab。";
+        return true;
     }
 
     /// <summary>
@@ -305,20 +418,36 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 关闭选定工作区（不影响兄弟工作区与项目会话；C1 先关 Binding，ADR-10 §7.1）。
-    /// 生命周期责任唯一归属 ProjectSession（Close → Dispose → 双成功才移除）：
-    /// 仅在关闭结果为成功时才从 UI 集合移除（B4.9/B4.10）；失败保留集合项与诊断，可重试。
-    /// ViewModel 不调用 DisposeAsync（释放不是 UI 的责任）。
+    /// 关闭选定工作区（命令入口，编辑器操作行）。
+    /// 生命周期责任唯一归属 ProjectSession（Close → Dispose → 双成功才移除）；
+    /// 释放与编排细节见 <see cref="CloseTabCoreAsync"/>。
     /// </summary>
     [RelayCommand]
-    private async Task CloseWorkspaceAsync(CancellationToken cancellationToken)
+    private Task CloseWorkspaceAsync(CancellationToken cancellationToken)
+        => CloseTabCoreAsync(SelectedWorkspace, cancellationToken);
+
+    /// <summary>
+    /// Tab 关闭按钮入口（WP-30C-UI-TABS-01）：只关闭对应的 MapWorkspaceSession——
+    /// 不删除地图数据、不关闭 ProjectSession；其余语义与命令入口完全一致（同一核心），
+    /// 不存在第二套工作区生命周期管理。
+    /// </summary>
+    public Task CloseTabAsync(MapWorkspaceSession workspace, CancellationToken cancellationToken = default)
+        => CloseTabCoreAsync(workspace, cancellationToken);
+
+    /// <summary>
+    /// 关闭工作区核心（C1，ADR-10 §7.1）：先关目标 Binding → 关工作区 → 移除集合 → Dispose
+    /// 责任归 Session。仅成功才移除 UI 集合项；失败保留集合项与诊断，可重试。
+    /// WP-30C-UI-TABS-01 邻位激活：关闭的是当前 Tab 时，优先激活右侧相邻 Tab；
+    /// 无右侧（关闭的是最后一个 Tab）则激活左侧；最后一个 Tab 关闭后 SelectedWorkspace
+    /// 归空，编辑区显示空工作区状态。关闭非当前 Tab 不改变活动 Tab。
+    /// </summary>
+    private async Task CloseTabCoreAsync(MapWorkspaceSession? workspace, CancellationToken cancellationToken)
     {
-        if (SelectedWorkspace is null)
+        if (workspace is null)
         {
             return;
         }
 
-        var workspace = SelectedWorkspace;
         // 步骤 1：先关闭该工作区对应的视口 Binding（presentation 先于 Application，ADR-10 §7.1）。
         WorkspaceViewportEntry? entry;
         lock (_lifecycleGate)
@@ -343,6 +472,9 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             return;
         }
 
+        // 移除集合项并做邻位激活（见方法文档）。removedIndex 在移除前取：
+        // 移除后同一 index 处的元素即右侧相邻 Tab；关闭最后一个 Tab 时 index 收敛到新末尾（左侧）。
+        var removedIndex = Workspaces.IndexOf(workspace);
         Workspaces.Remove(workspace);
         lock (_lifecycleGate)
         {
@@ -351,6 +483,13 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
 
         // 关闭成功后退订语义切换事件（WP-RA-02-A：防止重复打开/关闭路径上的订阅泄漏）。
         UnsubscribeContextSwitched(workspace);
+
+        if (SelectedWorkspace == workspace)
+        {
+            SelectedWorkspace = Workspaces.Count == 0
+                ? null
+                : Workspaces[Math.Min(removedIndex, Workspaces.Count - 1)];
+        }
 
         WorkspaceStatusText = $"工作区「{workspace.MapName}」已关闭。";
     }

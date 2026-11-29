@@ -6,26 +6,26 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using WorldView.Application.Abstractions;
+using WorldView.Application.Sessions;
+using WorldView.Application.UseCases;
+using WorldView.Desktop.Tests.Testing;
+using WorldView.Desktop.ViewModels;
 using WorldView.Desktop.Views;
 using Xunit;
 
 namespace WorldView.Desktop.Tests.Presentation;
 
 /// <summary>
-/// WP-30C-UI-LAYOUT-FIX-01：项目工作区窗口纵向布局的结构与实测验收。
+/// WP-30C-UI-TABS-01：项目工作区窗口 Tab 工作区布局的结构与实测验收。
 ///
-/// 修复前的缺陷（结构层，非渲染层）：
-/// 1. 工作区卡片 Grid 只声明 4 行（Auto,*,Auto,Auto），但"关闭所选工作区/关闭项目"
-///    操作行引用 Grid.Row=4 —— 越界子元素与地图视口行挤在同一绘制区域；
-/// 2. "已打开的工作区"列表占据 * 行，地图视口被压进 Auto 行（仅 MinHeight=220），
-///    1446×958 窗口下地图只剩底部一小条。
-///
-/// 修复后契约（这些测试同时是回归防线）：
-/// - 卡片五行显式声明，任何子元素的 Grid.Row 都不得越界（守卫原缺陷）；
-/// - 视口行必须是 * 行（吃剩余空间），工作区列表 Auto 行以 MaxHeight 封顶；
-/// - 任何窗口尺寸下操作行与视口矩形不相交（按钮永不覆盖地图）；
-/// - 视口高度随窗口高度线性跟随（Auto 行集合不变时 Δ视口 = Δ窗口）；
-/// - 窗口底部状态栏与视口矩形不相交。
+/// 布局契约（取代 WP-30C-UI-LAYOUT-FIX-01 的纵向列表布局）：
+/// - 编辑区五显式行：0=编辑器标题 / 1=Tab 栏 / 2=Demo 操作行 / 3=* =地图视口
+///   / 4=关闭操作行；任何子元素 Grid.Row 不得越界（守卫 LAYOUT-FIX-01 原缺陷）；
+/// - 旧的纵向「已打开的工作区」列表（OpenWorkspaceList / MaxHeight=200）已删除，
+///   由横向 Tab 栏取代；Tab 栏在 Auto 行，横向滚动处理溢出，绝不压缩视口；
+/// - 视口行必须是 * 行；任何窗口尺寸下操作行与视口矩形不相交；
+/// - 多 Tab 与超长地图名下视口仍保持合理宽高；窗口尺寸变化后布局正确。
 ///
 /// ProjectWindow 构造不依赖 DI 组合根（DataContext 允许为空，生命周期与布局
 /// 逻辑均空值安全），可在 headless 会话中直接实例化做真实布局测量。
@@ -48,21 +48,21 @@ public class ProjectWindowLayoutTests
     };
 
     /// <summary>
-    /// 结构守卫（原缺陷根因）：卡片 Grid 显式声明 5 行；视口行是 * 行；
-    /// 关闭操作行 Grid.Row=4 在声明范围内；工作区列表 MaxHeight 封顶。
+    /// 结构守卫：编辑区 Grid 显式声明 5 行；Tab 栏在第 1 行、视口在第 3 行（* 行）；
+    /// Demo 操作行第 2 行、关闭操作行第 4 行；旧纵向列表不存在。
     /// </summary>
     [Fact]
-    public Task XamlStructure_WorkspaceCardGrid_DeclaredRowsMatchChildrenAndViewportIsStarRow() =>
+    public Task XamlStructure_EditorGrid_DeclaredRowsMatchChildrenAndViewportIsStarRow() =>
         _session.Value.Dispatch(() =>
         {
             var window = new ProjectWindow();
             var viewportBorder = window.ViewportBorder;
             var closeActions = window.CloseActionsRow;
             var demoActions = window.WorkspaceActionsRow;
-            var workspaceList = window.OpenWorkspaceList;
+            var tabBar = window.WorkspaceTabBar;
 
             var grid = viewportBorder.Parent as Grid
-                ?? throw new InvalidOperationException("ViewportBorder 的父级应为工作区卡片 Grid。");
+                ?? throw new InvalidOperationException("ViewportBorder 的父级应为编辑区 Grid。");
 
             Assert.Equal(5, grid.RowDefinitions.Count);
 
@@ -79,10 +79,13 @@ public class ProjectWindowLayoutTests
                     $"{child.GetType().Name} Grid.Row={Grid.GetRow(child)} 越界（仅声明 {grid.RowDefinitions.Count} 行）");
             }
 
-            Assert.Equal(4, Grid.GetRow(closeActions));
+            Assert.Equal(1, Grid.GetRow(tabBar));
             Assert.Equal(2, Grid.GetRow(demoActions));
-            Assert.Equal(1, Grid.GetRow(workspaceList));
-            Assert.Equal(200, workspaceList.MaxHeight);
+            Assert.Equal(4, Grid.GetRow(closeActions));
+
+            // 旧纵向列表已被 Tab 栏取代：编辑区 Grid 内不得再出现旧名控件
+            // （名称未删除会被视作保留了冗余布局结构）。
+            Assert.Null(window.FindControl<ListBox>("OpenWorkspaceList"));
         }, CancellationToken.None);
 
     [Theory]
@@ -105,9 +108,9 @@ public class ProjectWindowLayoutTests
                 var closeActions = window.CloseActionsRow;
                 var demoActions = window.WorkspaceActionsRow;
                 var statusBar = window.StatusBarRow;
-                var workspaceList = window.OpenWorkspaceList;
+                var tabBar = window.WorkspaceTabBar;
                 Assert.All(
-                    new Control[] { viewport, closeActions, demoActions, statusBar, workspaceList },
+                    new Control[] { viewport, closeActions, demoActions, statusBar, tabBar },
                     e => Assert.True(e.IsArrangeValid, $"{e.Name} 未完成布局"));
 
                 // 1. 视口获得合理可用高度（* 行生效，不再是 Auto 行小条）。
@@ -134,15 +137,15 @@ public class ProjectWindowLayoutTests
                 Assert.True(statusBarTop >= viewportBottom - 0.5,
                     $"状态栏(top={statusBarTop:F0}) 覆盖视口(bottom={viewportBottom:F0})");
 
-                // 4. 视口是卡片内的主内容区：高于工作区列表与任一操作行。
-                Assert.True(viewport.Bounds.Height >= workspaceList.Bounds.Height,
-                    "视口高度应不小于已打开工作区列表高度");
+                // 4. Tab 栏在视口上方（Auto 行），高度受限（单行 Tab），不侵占主内容空间。
+                var tabBarBottom = tabBar.TranslatePoint(
+                    new Point(0, tabBar.Bounds.Height), window)?.Y ?? -1;
+                Assert.True(tabBarBottom <= viewportTop + 0.5,
+                    $"Tab 栏(bottom={tabBarBottom:F0}) 与视口(top={viewportTop:F0}) 重叠");
+                Assert.True(tabBar.Bounds.Height <= 80,
+                    $"Tab 栏高度 {tabBar.Bounds.Height:F0} 应为单行自然高度（≤80）");
                 Assert.True(viewport.Bounds.Height > closeActions.Bounds.Height,
                     "视口高度应显著大于操作行高度");
-
-                // 5. 工作区列表以必要高度呈现（MaxHeight=200 封顶，不侵占主内容空间）。
-                Assert.True(workspaceList.Bounds.Height <= 200.5,
-                    $"工作区列表高度 {workspaceList.Bounds.Height:F0} 应被 MaxHeight=200 封顶");
             }
             finally
             {
@@ -178,6 +181,75 @@ public class ProjectWindowLayoutTests
                 Assert.True(Math.Abs(deltaWindow - deltaViewport) <= 1,
                     $"视口高度变化 {deltaViewport:F1} 应等于窗口高度变化 {deltaWindow}");
                 Assert.True(atSmall >= 180, $"缩小后视口高度 {atSmall:F0} 不得低于 MinHeight=180");
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, CancellationToken.None);
+
+    /// <summary>
+    /// 多 Tab + 超长地图名（WP-30C-UI-TABS-01 验收项）：真实打开 6 张地图（含超长名），
+    /// Tab 栏保持单行高度（溢出走自身横向滚动）、Tab 条目宽度有界（长名截断不撑破布局）、
+    /// 地图视口仍保持合理宽高。
+    /// </summary>
+    [Fact]
+    public Task Layout_ManyTabsAndLongNames_TabBarStaysSingleRow_ViewportKeepsSpace() =>
+        _session.Value.Dispatch(async () =>
+        {
+            var session = TestSessions.CreateReadySession();
+            var mapQuery = new FakeMapQueryService();
+            var vm = new ProjectWorkspaceViewModel(
+                session,
+                mapQuery: mapQuery,
+                contextResolver: new StubContextResolver(),
+                createMap: new CreateMapUseCase(session, new FakeMapCreationService(mapQuery)));
+
+            for (var i = 1; i <= 6; i++)
+            {
+                var name = i % 2 == 0
+                    ? $"超长地图名称测试第{i}号——这是一个非常非常长的地图显示名用于验收 Tab 栏截断行为"
+                    : $"地图 {i}";
+                mapQuery.Maps.Add(new MapSummary { MapId = Guid.NewGuid(), DisplayName = name });
+                vm.SelectedMap = mapQuery.Maps[^1];
+                await vm.OpenWorkspaceCommand.ExecuteAsync(CancellationToken.None);
+            }
+
+            Assert.Equal(6, vm.Workspaces.Count);
+
+            var window = new ProjectWindow();
+            try
+            {
+                window.DataContext = vm;
+                window.Width = 1280;
+                window.Height = 800;
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                Dispatcher.UIThread.RunJobs();
+
+                var viewport = window.ViewportBorder;
+                var tabBar = window.WorkspaceTabBar;
+                Assert.All(
+                    new Control[] { viewport, tabBar },
+                    e => Assert.True(e.IsArrangeValid, $"{e.Name} 未完成布局"));
+
+                // Tab 栏保持单行自然高度（不随 Tab 数量纵向增长），溢出走横向滚动。
+                Assert.True(tabBar.Bounds.Height <= 80,
+                    $"6 个 Tab 时 Tab 栏高度 {tabBar.Bounds.Height:F0} 应保持单行（≤80）");
+
+                // Tab 条目宽度有界：超长名称被截断，不把 Tab 撑出无限宽。
+                var tabList = window.WorkspaceTabList;
+                Assert.True(tabList.Items.Count == 6, "Tab 栏应承载全部 6 个打开的会话");
+                var wideTabs = tabList.GetRealizedContainers()
+                    .OfType<ListBoxItem>()
+                    .Where(item => item.Bounds.Width > 280)
+                    .ToList();
+                Assert.Empty(wideTabs);
+
+                // 视口仍占据主内容空间（该窗口尺寸下的既有下限 280）。
+                Assert.True(viewport.Bounds.Height >= 280,
+                    $"多 Tab + 长名下视口高度 {viewport.Bounds.Height:F0} 应 ≥ 280");
             }
             finally
             {
