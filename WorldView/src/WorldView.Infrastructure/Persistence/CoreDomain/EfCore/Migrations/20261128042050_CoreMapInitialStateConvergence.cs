@@ -14,8 +14,11 @@ namespace WorldView.Infrastructure.Persistence.CoreDomain.EfCore.Migrations;
 /// (<see cref="CoreDomainInitialSql.CoreMapInitialStateRevisionTablesSql"/>, identical
 /// DDL to the interim migration so fresh and existing databases converge on one shape),
 /// and backfill (<see cref="CoreDomainInitialSql.CoreMapInitialStateConvergenceBackfillSql"/>).
-/// The empty revision-zero fingerprint constant is owned by Domain
-/// (<see cref="MapInitialStateService.EmptySnapshotFingerprint"/>).
+/// The backfill fingerprint for a Map without a preserved baseline must match the SQL's
+/// default <c>baseline_schema_version = 1</c>: the empty revision-zero constant is computed
+/// with the v1 composition (FOUNDATION-01C-CLOSURE — since the read path re-derives the
+/// fingerprint from the row's own stored version, a v2-constant/v1-version combination
+/// would be rejected as data corruption).
 /// </summary>
 public partial class _20261128042050_CoreMapInitialStateConvergence : Migration
 {
@@ -27,7 +30,7 @@ public partial class _20261128042050_CoreMapInitialStateConvergence : Migration
         migrationBuilder.Sql(string.Format(
             System.Globalization.CultureInfo.InvariantCulture,
             CoreDomainInitialSql.CoreMapInitialStateConvergenceBackfillSql,
-            MapInitialStateService.EmptySnapshotFingerprint));
+            InitialStateFingerprint.Compute(MapInitialStateService.LegacyV1BaselineSchemaVersion, [])));
     }
 
     /// <inheritdoc />

@@ -152,13 +152,20 @@ public static class InitialStateFingerprint
     /// Version dispatch is a function of the persisted revision's baseline schema version,
     /// never of global configuration. Existing v1 fixtures compute with the original v1
     /// algorithm; geometry-bearing snapshots write with schema version 2 and use v2.
+    /// FOUNDATION-01C-CLOSURE read-path contract: any other stored version (0, negative, or a
+    /// future composition this build does not know) fails closed instead of silently hashing
+    /// with the wrong algorithm.
     /// </summary>
     public static string Compute(long baselineSchemaVersion, IReadOnlyList<IInitialObjectContent> members)
     {
         ArgumentNullException.ThrowIfNull(members);
-        return baselineSchemaVersion >= BaselineSchemaVersionV2
-            ? InitialStateFingerprintV2.Compute(baselineSchemaVersion, members)
-            : ComputeV1(baselineSchemaVersion, members);
+        return baselineSchemaVersion switch
+        {
+            1 => ComputeV1(baselineSchemaVersion, members),
+            BaselineSchemaVersionV2 => InitialStateFingerprintV2.Compute(baselineSchemaVersion, members),
+            _ => throw new CoreDomainDataException(
+                $"baseline schema version {baselineSchemaVersion} 没有对应的 fingerprint composition（数据损坏或不受支持，fail-closed）。"),
+        };
     }
 
     /// <summary>Original v1 composition (kept intact for immutable committed revisions).</summary>

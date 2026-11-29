@@ -114,6 +114,46 @@ public sealed class AssetEnvelopeValidationTests
         Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
     }
 
+    // ---- Closure remediation: empty Multi geometry is not a geometry ----
+
+    [Theory]
+    [InlineData("multi_point")]
+    [InlineData("multi_line_string")]
+    [InlineData("multi_polygon")]
+    public void Validator_RejectsEmptyMultiGeometryBody(string family)
+    {
+        // An empty top-level array would otherwise satisfy River.centerline / Landmass.extent
+        // manifest cardinality while the actual geometry body is empty.
+        var bytes = Encoding.UTF8.GetBytes(
+            "{\"format_id\":\"" + GeometryAssetEnvelope.FormatId + "\",\"format_version\":1,"
+            + "\"spatial_reference_id\":\"" + SpatialReferenceId + "\",\"axis_order\":\"XY\","
+            + "\"unit\":\"world-unit\",\"coordinate_precision_profile_id\":\"" + ProfileId + "\","
+            + "\"geometry_family\":\"" + family + "\",\"dimension\":2,\"body\":[]}");
+
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        Assert.Contains("空数组", error.Message);
+    }
+
+    [Fact]
+    public void Validator_AcceptsNonEmptyMultiGeometryBodies()
+    {
+        var multiLine = Encoding.UTF8.GetBytes(
+            "{\"format_id\":\"" + GeometryAssetEnvelope.FormatId + "\",\"format_version\":1,"
+            + "\"spatial_reference_id\":\"" + SpatialReferenceId + "\",\"axis_order\":\"XY\","
+            + "\"unit\":\"world-unit\",\"coordinate_precision_profile_id\":\"" + ProfileId + "\","
+            + "\"geometry_family\":\"multi_line_string\",\"dimension\":2,"
+            + "\"body\":[[[1,2],[3,4]],[[5,6],[7,8]]]}");
+        var multiPolygon = Encoding.UTF8.GetBytes(
+            "{\"format_id\":\"" + GeometryAssetEnvelope.FormatId + "\",\"format_version\":1,"
+            + "\"spatial_reference_id\":\"" + SpatialReferenceId + "\",\"axis_order\":\"XY\","
+            + "\"unit\":\"world-unit\",\"coordinate_precision_profile_id\":\"" + ProfileId + "\","
+            + "\"geometry_family\":\"multi_polygon\",\"dimension\":2,"
+            + "\"body\":[[[[0,0],[4,0],[4,4],[0,0]]]]}");
+
+        Assert.Equal("multi_line_string", GeometryEnvelopeValidator.Validate(multiLine).GeometryFamily);
+        Assert.Equal("multi_polygon", GeometryEnvelopeValidator.Validate(multiPolygon).GeometryFamily);
+    }
+
     [Fact]
     public void Proof_IsBoundToExactBytes()    {
         var first = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point"));

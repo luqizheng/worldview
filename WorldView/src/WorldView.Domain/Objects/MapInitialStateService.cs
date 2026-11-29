@@ -246,6 +246,9 @@ public static class MapInitialStateService
     /// <summary>
     /// 读取活动 revision 快照 + cursor + 活动 revision 的直接子 revision（redo 分支候选）。
     /// baseline/cursor 缺失是数据损坏（Map 创建事务内建立，无 lazy 建立）。
+    /// 读取 fail-closed：活动 revision 的 content_fingerprint 按其自身持久化
+    /// baseline_schema_version 重算比对，Geometry link 集合与 manifest 精确比对
+    /// （FOUNDATION-01C §3.3/§3.6）；任何不一致抛 CoreDomainDataException。
     /// </summary>
     public static MapInitialStateRevisionState ReadActiveState(ICoreDomainDatabase database, Guid projectId, Guid mapId)
     {
@@ -255,7 +258,12 @@ public static class MapInitialStateService
                 $"Map {mapId} 缺少 Initial State baseline/revision zero/cursor（数据损坏；Map 创建必须同事务建立）。");
     }
 
-    /// <summary>按 revision 身份读取任意不可变快照（历史展示/校验用；只读，无 cursor 语义）。</summary>
+    /// <summary>
+    /// 按 revision 身份读取任意不可变快照（历史展示/校验用；只读，无 cursor 语义）。
+    /// 读取 fail-closed：该 revision 的 content_fingerprint 按其自身持久化
+    /// baseline_schema_version 重算比对，Geometry link 集合与 manifest 精确比对
+    /// （FOUNDATION-01C §3.3/§3.6）；任何不一致抛 CoreDomainDataException。
+    /// </summary>
     public static MapInitialStateRevisionSnapshot ReadRevisionSnapshot(
         ICoreDomainDatabase database,
         Guid projectId,

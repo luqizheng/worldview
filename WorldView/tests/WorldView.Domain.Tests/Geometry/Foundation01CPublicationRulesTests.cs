@@ -188,6 +188,45 @@ public sealed class Foundation01CPublicationRulesTests
     }
 
     [Fact]
+    public void NoReuse_RejectsRepointingRetainedComponentToDifferentFamily()
+    {
+        // §3.5 (authoritative): a retained component may get a NEW immutable Asset/hash, but role
+        // AND geometry family are the stable semantic identity — re-pointing a retained component
+        // to a different family is a semantic re-pointing and is rejected.
+        var objectId = Guid.NewGuid();
+        var parent = Rows(Member.Payload(objectId, (newComponent, "centerline", "line_string", ValidHash, AssetId)));
+        var child = Rows(Member.Payload(objectId, (newComponent, "centerline", "multi_line_string", OtherHash, AssetId)));
+        var ex = Assert.Throws<CoreDomainConflictException>(() =>
+            GeometryLinkProjection.ValidateComponentIdentityNoReuse(child, parent, [parent]));
+        Assert.Contains("role/family", ex.Message);
+    }
+
+    [Fact]
+    public void NoReuse_AcceptsRetainedComponentWithNewHashSameRoleAndFamily()
+    {
+        // §3.5: geometry change is a new immutable Asset under the same component ID — the hash
+        // is explicitly NOT part of the retained-identity stability rule.
+        var objectId = Guid.NewGuid();
+        var parent = Rows(Member.Payload(objectId, (newComponent, "centerline", "multi_line_string", ValidHash, AssetId)));
+        var child = Rows(Member.Payload(objectId, (newComponent, "centerline", "multi_line_string", OtherHash, AssetId)));
+        GeometryLinkProjection.ValidateComponentIdentityNoReuse(child, parent, [parent]);
+    }
+
+    [Fact]
+    public void NoReuse_RejectsReintroducedRemovedComponentAcrossBranches()
+    {
+        // §3.3 item 7: the no-reuse union spans ALL committed revisions of the baseline,
+        // including abandoned branches. A component consumed by an abandoned sibling branch is
+        // just as removed-and-protected as one consumed on the active line.
+        var objectId = Guid.NewGuid();
+        var parent = Rows(Member.Write(objectId, Guid.NewGuid())); // component absent from the parent
+        var abandonedBranch = Rows(Member.Write(objectId, newComponent));
+        var childOfOtherBranch = Rows(Member.Write(objectId, newComponent));
+        Assert.Throws<CoreDomainConflictException>(() =>
+            GeometryLinkProjection.ValidateComponentIdentityNoReuse(childOfOtherBranch, parent, [abandonedBranch, parent]));
+    }
+
+    [Fact]
     public void NoReuse_ComponentIdentityIsScopedToOwningObject()
     {
         var objectA = Guid.NewGuid();
@@ -250,6 +289,165 @@ public sealed class Foundation01CPublicationRulesTests
     }
 
     [Fact]
+    public void Fingerprint_V2ComponentArrayOrderDoesNotChangeFingerprint()
+    {
+        // Closure remediation (array-order semantics): geometry_components is a SET of uniquely
+        // identified manifests. The same component set in a different array order must hash
+        // identically — the normalization runs inside the production fingerprint computation,
+        // not in the test.
+        var objectId = Guid.NewGuid();
+        var componentA = Guid.NewGuid();
+        var componentB = Guid.NewGuid();
+        var assetA = Guid.NewGuid();
+        var assetB = Guid.NewGuid();
+
+        var first = Member.Payload(objectId,
+            (componentA, "centerline", "line_string", ValidHash, assetA),
+            (componentB, "centerline", "multi_line_string", AltHash, assetB));
+        var reordered = Member.Payload(objectId,
+            (componentB, "centerline", "multi_line_string", AltHash, assetB),
+            (componentA, "centerline", "line_string", ValidHash, assetA));
+
+        Assert.Equal(
+            InitialStateFingerprint.Compute(2, Rows(first)),
+            InitialStateFingerprint.Compute(2, Rows(reordered)));
+        Assert.NotEqual(first.MembershipPayloadJson, reordered.MembershipPayloadJson);
+    }
+
+    [Fact]
+    public void Fingerprint_V2ChangesWhenComponentIdentityOrContentChanges()
+    {
+        var objectId = Guid.NewGuid();
+        var component = Guid.NewGuid();
+        var otherIdentity = Guid.NewGuid();
+        var asset = Guid.NewGuid();
+
+        var baseline = Member.Payload(objectId, (component, "centerline", "line_string", ValidHash, asset));
+        var differentIdentity = Member.Payload(objectId, (otherIdentity, "centerline", "line_string", ValidHash, asset));
+        var differentHash = Member.Payload(objectId, (component, "centerline", "line_string", AltHash, asset));
+        var differentFamily = Member.Payload(objectId, (component, "centerline", "multi_line_string", ValidHash, asset));
+        var differentRole = Member.Payload(objectId, (component, "extent", "multi_polygon", ValidHash, asset));
+
+        var fingerprint = InitialStateFingerprint.Compute(2, Rows(baseline));
+        Assert.NotEqual(fingerprint, InitialStateFingerprint.Compute(2, Rows(differentIdentity)));
+        Assert.NotEqual(fingerprint, InitialStateFingerprint.Compute(2, Rows(differentHash)));
+        Assert.NotEqual(fingerprint, InitialStateFingerprint.Compute(2, Rows(differentFamily)));
+        Assert.NotEqual(fingerprint, InitialStateFingerprint.Compute(2, Rows(differentRole)));
+    }
+
+    [Fact]
+    public void Fingerprint_V2KeepsOrderSemanticsOfBusinessArrays()
+    {
+        // Only geometry_components is a set. Another payload array (waypoints) carries business
+        // order and MUST keep influencing the fingerprint; reordering it changes the hash while
+        // reordering the component array does not.
+        var objectId = Guid.NewGuid();
+        var componentGuidA = Guid.NewGuid();
+        var componentGuidB = Guid.NewGuid();
+
+        var componentA =
+            "{\"geometry_component_id\":\"" + componentGuidA.ToString("D") + "\",\"geometry_role\":\"centerline\","
+            + "\"geometry_family\":\"line_string\",\"dimension\":2,\"spatial_reference_id\":\"sr-1\","
+            + "\"geometry_schema_version\":1,\"asset_id\":\"" + AssetId.ToString("D") + "\","
+            + "\"content_hash\":\"" + ValidHash + "\"}";
+        var componentB =
+            "{\"geometry_component_id\":\"" + componentGuidB.ToString("D") + "\",\"geometry_role\":\"centerline\","
+            + "\"geometry_family\":\"multi_line_string\",\"dimension\":2,\"spatial_reference_id\":\"sr-1\","
+            + "\"geometry_schema_version\":1,\"asset_id\":\"" + AssetId.ToString("D") + "\","
+            + "\"content_hash\":\"" + AltHash + "\"}";
+
+        string Build(string waypointArray, string first, string second) => CanonicalJson.Canonicalize(
+            "{\"waypoints\":" + waypointArray + ",\"geometry_components\":[" + first + "," + second + "]}");
+
+        // Same component set; only the array position of the two components differs.
+        var canonicalA = Build("[[3,1],[1,2]]", componentA, componentB);
+        var canonicalB = Build("[[3,1],[1,2]]", componentB, componentA);
+        // Business-ordered array reordered → different content.
+        var waypointsReordered = Build("[[1,2],[3,1]]", componentA, componentB);
+
+        // Component array reordered, business array unchanged → same fingerprint.
+        Assert.Equal(
+            InitialStateFingerprint.Compute(2, Rows(Member.Raw(objectId, canonicalA))),
+            InitialStateFingerprint.Compute(2, Rows(Member.Raw(objectId, canonicalB))));
+        // Business array reordered → different fingerprint (order semantics preserved).
+        Assert.NotEqual(
+            InitialStateFingerprint.Compute(2, Rows(Member.Raw(objectId, canonicalA))),
+            InitialStateFingerprint.Compute(2, Rows(Member.Raw(objectId, waypointsReordered))));
+    }
+
+    [Fact]
+    public void Fingerprint_V2MultiComponentMixedInputOrderIsDeterministicAcrossRepeats()
+    {
+        var objectId = Guid.NewGuid();
+        var components = Enumerable.Range(0, 6)
+            .Select(_ => (Id: Guid.NewGuid(), Hash: Guid.NewGuid().ToString("N") + new string('a', 32)))
+            .ToArray();
+
+        // Same component set, rotated input order per round, repeated computations.
+        var expected = InitialStateFingerprint.Compute(
+            2, Rows(Member.Payload(objectId,
+                components.Select(c => (c.Id, "centerline", "line_string", c.Hash, AssetId)).ToArray())));
+        for (var round = 1; round <= 5; round++)
+        {
+            var rotated = components.Skip(round).Concat(components.Take(round))
+                .Select(c => (c.Id, "centerline", "line_string", c.Hash, AssetId)).ToArray();
+            Assert.Equal(expected, InitialStateFingerprint.Compute(2, Rows(Member.Payload(objectId, rotated))));
+        }
+
+        // Empty component array is also a deterministic set encoding.
+        Assert.Equal(
+            InitialStateFingerprint.Compute(2, Rows(Member.Raw(objectId, """{"geometry_components":[]}"""))),
+            InitialStateFingerprint.Compute(2, Rows(Member.Raw(objectId, """{ "geometry_components" : [ ] }"""))));
+    }
+
+    [Fact]
+    public void ComponentCanonicalization_MatchesCanonicalJson_WithoutComponentsField()
+    {
+        // The fingerprint canonicalization must be byte-identical to CanonicalJson.Canonicalize
+        // for payloads without a geometry_components array (and for a null/empty one), so the
+        // two writers cannot drift.
+        Assert.Equal(
+            CanonicalJson.Canonicalize("""{"a":[2,1],"b":{"z":1,"y":[3.5,"x",true,null]}}"""),
+            GeometryComponentCollectionCanonicalization.CanonicalizeMembershipPayload(
+                """{ "b" : { "y" : [3.5, "x", true, null], "z" : 1 }, "a" : [2, 1] }"""));
+        Assert.Equal(
+            CanonicalJson.Canonicalize("""{"geometry_components":null}"""),
+            GeometryComponentCollectionCanonicalization.CanonicalizeMembershipPayload(
+                """{ "geometry_components" : null }"""));
+        Assert.Equal(
+            CanonicalJson.Canonicalize("""{"geometry_components":[]}"""),
+            GeometryComponentCollectionCanonicalization.CanonicalizeMembershipPayload(
+                """{ "geometry_components" : [ ] }"""));
+    }
+
+    [Fact]
+    public void ComponentCanonicalization_FailsClosedOnUnidentifiableComponent()
+    {
+        Assert.Throws<CoreDomainDataException>(() =>
+            GeometryComponentCollectionCanonicalization.CanonicalizeMembershipPayload(
+                """{"geometry_components":[{"geometry_role":"location"}]}"""));
+        Assert.Throws<CoreDomainDataException>(() =>
+            GeometryComponentCollectionCanonicalization.CanonicalizeMembershipPayload(
+                """{"geometry_components":["not-an-object"]}"""));
+        Assert.Throws<CoreDomainDataException>(() =>
+            GeometryComponentCollectionCanonicalization.CanonicalizeMembershipPayload(
+                """{"geometry_components":{}}"""));
+        Assert.Throws<CoreDomainDataException>(() =>
+            GeometryComponentCollectionCanonicalization.CanonicalizeMembershipPayload("{invalid"));
+    }
+
+    [Fact]
+    public void Fingerprint_UnsupportedBaselineSchemaVersionFailsClosed()
+    {
+        var members = Rows(Member.Write(Guid.NewGuid(), newComponent));
+        foreach (var version in new long[] { 0, -1, 3, 99 })
+        {
+            Assert.Throws<CoreDomainDataException>(() =>
+                InitialStateFingerprint.Compute(version, members));
+        }
+    }
+
+    [Fact]
     public void Fingerprint_V2IncludesComponentProjection()
     {
         var objectId = Guid.NewGuid();
@@ -281,6 +479,9 @@ public sealed class Foundation01CPublicationRulesTests
     // ---------- fixtures ----------
 
     private static readonly Guid newComponent = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+    /// <summary>A second valid 64-char lowercase-hex hash distinct from <see cref="ValidHash"/>.</summary>
+    private static readonly string AltHash = new string('e', 64);
     private static readonly Guid otherComponent = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid AssetId = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
@@ -358,6 +559,24 @@ public sealed class Foundation01CPublicationRulesTests
                         + "\"spatial_reference_id\":\"sr-1\",\"geometry_schema_version\":1,"
                         + "\"asset_id\":\"" + AssetId.ToString("D") + "\",\"content_hash\":\"" + hash + "\"}]}",
             };
+
+        public static InitialObjectWrite Raw(Guid objectId, string membershipPayloadJson) => new()
+        {
+            ObjectIdentityId = objectId,
+            MembershipPayloadJson = membershipPayloadJson,
+        };
+
+        public static InitialObjectWrite Payload(
+            Guid objectId,
+            params (Guid ComponentId, string Role, string Family, string Hash, Guid AssetId)[] components) => new()
+        {
+            ObjectIdentityId = objectId,
+            MembershipPayloadJson = "{\"geometry_components\":[" + string.Join(",", components.Select(c =>
+                "{\"geometry_component_id\":\"" + c.ComponentId.ToString("D") + "\","
+                + "\"geometry_role\":\"" + c.Role + "\",\"geometry_family\":\"" + c.Family + "\","
+                + "\"dimension\":2,\"spatial_reference_id\":\"sr-1\",\"geometry_schema_version\":1,"
+                + "\"asset_id\":\"" + c.AssetId.ToString("D") + "\",\"content_hash\":\"" + c.Hash + "\"}")) + "]}",
+        };
 
         public static IReadOnlyList<IInitialObjectContent> Rows(params InitialObjectWrite[] writes) => writes;
     }

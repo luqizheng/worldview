@@ -258,8 +258,7 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
 
     [Fact]
     public async Task RiverReach_RejectedBeforeAssetPublicationOrCoreWrites()
-    {
-        var (project, mapId) = SeedMap(withPrecisionProfile: true);
+    {        var (project, mapId) = SeedMap(withPrecisionProfile: true);
         var bytes = EnvelopeBytes("line_string");
         var store = new StubAssetStore(_root, AssetPutResult.Ok(new string('a', 64)));
         await using (store)
@@ -379,6 +378,80 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
 
         Assert.Equal(0, CountRows("core_asset"));
         Assert.Equal(0, CountRows("core_map_initial_state_revision", "WHERE revision_number > 0"));
+    }
+
+    // ---- closure remediation: empty Multi geometry rejected before any publication ----
+
+    [Theory]
+    [InlineData("river", "centerline", "multi_line_string")]
+    [InlineData("landmass", "extent", "multi_polygon")]
+    public async Task EmptyMultiGeometry_RejectedBeforeAssetPublicationOrCoreWrites(
+        string typeKey, string role, string family)
+    {
+        var (project, mapId) = SeedMap(withPrecisionProfile: true);
+        var bytes = Encoding.UTF8.GetBytes(
+            "{\"format_id\":\"" + GeometryAssetEnvelope.FormatId + "\",\"format_version\":1,"
+            + "\"spatial_reference_id\":\"" + SpatialReferenceId + "\",\"axis_order\":\"XY\","
+            + "\"unit\":\"world-unit\",\"coordinate_precision_profile_id\":\"" + ProfileId + "\","
+            + "\"geometry_family\":\"" + family + "\",\"dimension\":2,\"body\":[]}");
+        var store = new StubAssetStore(_root, AssetPutResult.Ok(new string('a', 64)));
+        await using (store)
+        {
+            var useCase = new AuthorFirstSliceGeometryUseCase(_core, store);
+            var error = await Assert.ThrowsAsync<CoreDomainDataException>(() => useCase.ExecuteAsync(
+                Request(project.ProjectId, mapId, typeKey, role, family,
+                    typeKey == "river"
+                        ? """{"canonical_name":"River","river_class":"perennial"}"""
+                        : """{"canonical_name":"Island","landform_class":"island"}""",
+                    bytes)));
+            Assert.Contains("空数组", error.Message);
+            // Envelope validation runs before any byte publication or Core write.
+            Assert.Equal(0, store.PutCalls);
+        }
+
+        Assert.Equal(0, CountRows("core_asset"));
+        Assert.Equal(0, CountRows("core_asset_geometry_validation"));
+        Assert.Equal(0, CountRows("core_map_initial_state_revision", "WHERE revision_number > 0"));
+        Assert.Equal(0, CountRows("core_map_initial_state_revision_asset"));
+    }
+
+    [Theory]
+    [InlineData("river", "centerline", "multi_line_string")]
+    [InlineData("landmass", "extent", "multi_polygon")]
+    public async Task NonEmptyMultiGeometry_PublishesBytesAndCommitsV2Revision(
+        string typeKey, string role, string family)
+    {
+        var (project, mapId) = SeedMap(withPrecisionProfile: true);
+        var bytes = Encoding.UTF8.GetBytes(
+            "{\"format_id\":\"" + GeometryAssetEnvelope.FormatId + "\",\"format_version\":1,"
+            + "\"spatial_reference_id\":\"" + SpatialReferenceId + "\",\"axis_order\":\"XY\","
+            + "\"unit\":\"world-unit\",\"coordinate_precision_profile_id\":\"" + ProfileId + "\","
+            + "\"geometry_family\":\"" + family + "\",\"dimension\":2,"
+            + "\"body\":" + (family == "multi_line_string"
+                ? "[[[1,2],[3,4]]]"
+                : "[[[[0,0],[4,0],[4,4],[0,0]]]]") + "}");
+        var componentId = GeometryRules.NewComponentId();
+        await using var store = new FileAssetStore(_root);
+        var useCase = new AuthorFirstSliceGeometryUseCase(_core, store);
+
+        var result = await useCase.ExecuteAsync(
+            Request(project.ProjectId, mapId, typeKey, role, family,
+                typeKey == "river"
+                    ? """{"canonical_name":"River","river_class":"perennial"}"""
+                    : """{"canonical_name":"Island","landform_class":"island"}""",
+                bytes, componentId));
+
+        var asset = _core.FindAssetByContentHash(project.ProjectId, "sha-256", AssetRules.Sha256Hex(bytes));
+        Assert.NotNull(asset);
+        Assert.Equal(AssetIntegrityState.Verified, asset.IntegrityState);
+        Assert.Contains(asset.AssetId, result.AssetIds);
+
+        var state = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        Assert.Equal(result.RevisionId, state.Cursor.ActiveRevisionId);
+        Assert.Equal(2, state.Snapshot.Revision.BaselineSchemaVersion);
+        Assert.Equal(
+            new[] { $"{result.ObjectIdentityId:D}|{componentId:D}|{role}|{asset.AssetId:D}" },
+            ReadLinks(result.RevisionId));
     }
 
     private sealed class StubAssetStore(string rootPath, AssetPutResult putResult) : IAssetStore

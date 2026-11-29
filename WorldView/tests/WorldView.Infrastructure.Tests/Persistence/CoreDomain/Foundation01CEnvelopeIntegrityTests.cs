@@ -773,6 +773,76 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
         Assert.Single(snapshot.Members);
     }
 
+    // ---- closure remediation: empty Multi geometry at every insertion boundary ----
+
+    private static byte[] MultiEnvelopeBytes(string family) => Encoding.UTF8.GetBytes(
+        "{\"format_id\":\"" + GeometryAssetEnvelope.FormatId + "\",\"format_version\":1,"
+        + "\"spatial_reference_id\":\"" + SpatialReferenceId + "\",\"axis_order\":\"XY\","
+        + "\"unit\":\"" + GeometryAssetEnvelope.WorldUnit + "\","
+        + "\"coordinate_precision_profile_id\":\"" + ProfileId + "\","
+        + "\"geometry_family\":\"" + family + "\",\"dimension\":2,"
+        + "\"body\":" + (family == "multi_line_string"
+            ? "[[[1,2],[3,4]],[[5,6],[7,8]]]"
+            : "[[[[0,0],[4,0],[4,4],[0,0]]],[[[5,5],[9,5],[9,9],[5,5]]]]") + "}");
+
+    [Theory]
+    [InlineData("river", "centerline", "multi_line_string")]
+    [InlineData("landmass", "extent", "multi_polygon")]
+    public void Closure_EmptyMultiGeometry_ValidatorRefusesAndPublicationStaysClosed(
+        string typeKey, string role, string family)
+    {
+        var (project, mapId) = SeedMap();
+        var emptyBody = Encoding.UTF8.GetBytes(
+            "{\"format_id\":\"" + GeometryAssetEnvelope.FormatId + "\",\"format_version\":1,"
+            + "\"spatial_reference_id\":\"" + SpatialReferenceId + "\",\"axis_order\":\"XY\","
+            + "\"unit\":\"" + GeometryAssetEnvelope.WorldUnit + "\","
+            + "\"coordinate_precision_profile_id\":\"" + ProfileId + "\","
+            + "\"geometry_family\":\"" + family + "\",\"dimension\":2,\"body\":[]}");
+
+        // (a) The real Core Domain validator refuses the empty body at the geometry-body
+        //     validation stage, so no envelope evidence can ever exist for these bytes.
+        var validatorError = Assert.Throws<CoreDomainDataException>(
+            () => GeometryEnvelopeValidator.Validate(emptyBody));
+        Assert.Contains("空数组", validatorError.Message);
+
+        // (b) An Asset holding exactly those bytes stays closed to publication: the Domain gate
+        //     and the SQLite transaction both require evidence, so the formal insertion rejects
+        //     with no revision, member, link, cursor advance or reservation transition.
+        var asset = RegisterVerified(project.ProjectId, emptyBody);
+        var (reservationId, identityId) = Bind(project.ProjectId, typeKey);
+        var before = ReadFormalState(project.ProjectId, mapId);
+
+        AssertRejectedWithoutFormalState(project.ProjectId, mapId, reservationId, identityId, before, () =>
+            InsertDirectly(project.ProjectId, reservationId, identityId, typeKey, mapId,
+                Membership(asset, role, family)));
+
+        Assert.Equal(0, CountRows(
+            "core_asset_geometry_validation", $"WHERE project_id = '{project.ProjectId:D}'"));
+        Assert.Equal(0, CountRows("core_map_initial_state_revision_asset"));
+    }
+
+    [Theory]
+    [InlineData("river", "centerline", "multi_line_string")]
+    [InlineData("landmass", "extent", "multi_polygon")]
+    public void Closure_NonEmptyMultiGeometry_IsSuccessfullyPublished(
+        string typeKey, string role, string family)
+    {
+        var (project, mapId) = SeedMap();
+        var componentId = Guid.NewGuid();
+        var asset = RegisterValidated(project.ProjectId, MultiEnvelopeBytes(family));
+        var (reservationId, identityId) = Bind(project.ProjectId, typeKey);
+
+        InsertDirectly(project.ProjectId, reservationId, identityId, typeKey, mapId,
+            Membership(asset, role, family, componentId));
+
+        var state = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        Assert.Equal(1, state.Snapshot.Revision.RevisionNumber);
+        Assert.Equal(ReservationState.Inserted, _core.FindReservation(project.ProjectId, reservationId)!.State);
+        Assert.Equal(
+            new[] { $"{identityId:D}|{componentId:D}|{role}|{asset.AssetId:D}" },
+            ReadLinks(state.Cursor.ActiveRevisionId));
+    }
+
     // ---- evidence immutability and replay rules ----
 
     [Fact]

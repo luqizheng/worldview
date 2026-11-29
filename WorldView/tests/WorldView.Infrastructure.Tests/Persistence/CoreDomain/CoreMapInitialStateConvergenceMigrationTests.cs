@@ -21,6 +21,9 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
 {
     private const long Now = 1_000L;
 
+    /// <summary>The legacy baseline row is seeded as a committed v1 revision (schema version 1).</summary>
+    private const long LegacyRowBaselineSchemaVersion = 1;
+
     private readonly string _root;
     private readonly SqlitePackageDatabaseFactory _factory = new();
     private readonly SqlitePackageDatabase _database;
@@ -92,9 +95,12 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
             """);
 
         // 旧 baseline 行 + 一条成员行；指纹按 Domain 组成契约计算（迁移必须原样携带）。
+        // 该行声明 baseline_schema_version = 1（历史 v1 composition），因此指纹必须用
+        // v1 算法计算——FOUNDATION-01C-CLOSURE 起读取路径会按行自身的版本重算比对，
+        // 版本与算法不匹配的夹具会被判为数据损坏。
         var membershipPayload = """{"side":"north"}""";
         var carriedFingerprint = InitialStateFingerprint.Compute(
-            MapInitialStateService.StructuralBaselineSchemaVersion,
+            LegacyRowBaselineSchemaVersion,
             new[] { MakeMemberRecord(projectId, mapWithBaselineId, initialStateId, objectId, membershipPayload) });
         ExecuteRaw($"""
             INSERT INTO core_map_initial_state (initial_state_id, project_id, map_id, baseline_schema_version, content_fingerprint, created_at_utc_ms, updated_at_utc_ms)
@@ -131,12 +137,16 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
         Assert.Equal(state.Snapshot.Revision.RevisionId, state.Cursor.ActiveRevisionId);
         Assert.Null(state.Cursor.SelectedRedoChildRevisionId);
 
-        // 6) 无 baseline 的 Map：获得空 revision zero（Domain 空快照指纹）+ cursor。
+        // 6) 无 baseline 的 Map：获得空 revision zero（默认 v1 组成的空快照指纹，与迁移
+        //    SQL 默认 baseline_schema_version=1 一致）+ cursor。
         var filled = core.FindMapInitialStateRevisionState(projectId, mapWithoutBaselineId);
         Assert.NotNull(filled);
         Assert.Equal(0, filled!.Snapshot.Revision.RevisionNumber);
         Assert.Empty(filled.Snapshot.Members);
-        Assert.Equal(MapInitialStateService.EmptySnapshotFingerprint, filled.Snapshot.Revision.ContentFingerprint);
+        Assert.Equal(1, filled.Snapshot.Revision.BaselineSchemaVersion);
+        Assert.Equal(
+            InitialStateFingerprint.Compute(LegacyRowBaselineSchemaVersion, []),
+            filled.Snapshot.Revision.ContentFingerprint);
         Assert.Equal(0, filled.Cursor.CursorVersion);
 
         // 7) 收敛后的数据库可用完整 Domain 修订流（append → undo；成员 payload 更新型追加）。

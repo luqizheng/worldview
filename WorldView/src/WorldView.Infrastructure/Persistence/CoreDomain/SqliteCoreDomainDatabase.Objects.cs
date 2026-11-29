@@ -852,6 +852,7 @@ public sealed partial class SqliteCoreDomainDatabase
             }
 
             var members = ListRevisionMembersInDbContext(db, projectId, mapId, revisionId);
+            ValidateRevisionContentFingerprintInDbContext(revision, members);
             ValidateRevisionGeometryLinksInDbContext(
                 db, projectId, mapId, revision.initial_state_id, revisionId, members);
             return new MapInitialStateRevisionSnapshot
@@ -903,6 +904,7 @@ public sealed partial class SqliteCoreDomainDatabase
                 .ToArray();
 
             var activeMembers = ListRevisionMembersInDbContext(db, projectId, mapId, cursor.active_revision_id);
+            ValidateRevisionContentFingerprintInDbContext(activeRevision, activeMembers);
             ValidateRevisionGeometryLinksInDbContext(
                 db, projectId, mapId, cursor.initial_state_id, cursor.active_revision_id, activeMembers);
 
@@ -1631,6 +1633,46 @@ public sealed partial class SqliteCoreDomainDatabase
             .AsEnumerable()
             .Select(MapInitialRevisionMember)
             .ToArray();
+
+    /// <summary>
+    /// FOUNDATION-01C §3.6 read-path fingerprint contract (closure remediation): every revision
+    /// snapshot or active-state resolution recomputes the content fingerprint from the committed
+    /// member rows and compares it with the persisted <c>content_fingerprint</c>. The algorithm is
+    /// selected by the revision's <b>own persisted</b> <c>baseline_schema_version</c> (v1 revision
+    /// → v1 composition, v2 revision → v2 composition; mixed v1→v2 chains verify each revision
+    /// independently — never the parent's version, the global configuration or any other
+    /// revision's version). A mismatch, an unsupported schema version, or a member payload that
+    /// cannot be canonicalized is committed-data corruption
+    /// (<see cref="CoreDomainDataException"/>) — fail closed, never silently repaired and never
+    /// returned as an unverified snapshot. The single helper is shared by both public read paths
+    /// (<c>FindMapInitialStateRevisionSnapshot</c> and <c>FindMapInitialStateRevisionState</c>),
+    /// so the Domain read methods (<c>ReadRevisionSnapshot</c> / <c>ReadActiveState</c>) inherit
+    /// the same rule without a second implementation.
+    /// </summary>
+    private static void ValidateRevisionContentFingerprintInDbContext(
+        CoreMapInitialStateRevisionEntity revision,
+        IReadOnlyList<InitialObjectRecord> members)
+    {
+        string computed;
+        try
+        {
+            computed = InitialStateFingerprint.Compute(revision.baseline_schema_version, members);
+        }
+        catch (CoreDomainDataException ex)
+        {
+            throw new CoreDomainDataException(
+                $"revision {revision.revision_id:D} 的成员 payload 无法按其持久化 baseline schema version "
+                + $"{revision.baseline_schema_version} 规范化（数据损坏，fail-closed）：{ex.Message}", ex);
+        }
+
+        if (!string.Equals(computed, revision.content_fingerprint, StringComparison.Ordinal))
+        {
+            throw new CoreDomainDataException(
+                $"revision {revision.revision_id:D} 的 content_fingerprint 与按 baseline schema version "
+                + $"{revision.baseline_schema_version} 重算的成员内容不一致（数据损坏，fail-closed）："
+                + $"stored={revision.content_fingerprint}, computed={computed}。");
+        }
+    }
 
     /// <summary>
     /// FOUNDATION-01C §3.3 read-path contract: every snapshot/active-state resolution

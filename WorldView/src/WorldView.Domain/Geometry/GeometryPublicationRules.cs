@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -344,13 +345,15 @@ public static class GeometryLinkProjection
     }
 
     /// <summary>
-    /// FOUNDATION-01C §3.3 item 7: in-transaction component-identity no-reuse across all
-    /// committed revisions of one baseline (including abandoned branches). Rules:
+    /// FOUNDATION-01C §3.3 item 7 (as amended by §3.5 and the closure remediation): in-transaction
+    /// component-identity lifecycle enforcement across all committed revisions of one baseline
+    /// (including abandoned branches). Rules, scoped to the owning Object:
     /// - a component ID absent from the child but present in any earlier revision of the same
     ///   Object is a removed-then-reintroduced identity and is rejected;
-    /// - a component ID retained from the parent must keep role/family/hash (re-pointing to
-    ///   different geometry is rejected).
-    /// Component identity is scoped to its owning Object.
+    /// - a component ID retained from the parent must keep its semantic identity (role AND
+    ///   geometry family). The content hash is explicitly NOT part of the stable identity:
+    ///   §3.5 defines geometry change as a new immutable Asset under the same component ID,
+    ///   so a retained component legitimately re-points to a new hash/Asset.
     /// </summary>
     public static void ValidateComponentIdentityNoReuse(
         IReadOnlyList<IInitialObjectContent> childMembers,
@@ -513,7 +516,9 @@ public static class InitialStateFingerprintV2
 
             builder.Append(member.ObjectIdentityId.ToString("D"))
                 .Append('\t')
-                .Append(CanonicalJson.Canonicalize(member.MembershipPayloadJson))
+                // Closure remediation (array-order semantics): the geometry_components array is a
+                // set; canonicalization sorts it by stable component identity before hashing.
+                .Append(GeometryComponentCollectionCanonicalization.CanonicalizeMembershipPayload(member.MembershipPayloadJson))
                 .Append('\t')
                 .Append(member.PlacementPayloadJson is null ? "-" : CanonicalJson.Canonicalize(member.PlacementPayloadJson))
                 .Append('\t')
@@ -563,5 +568,200 @@ public static class InitialStateFingerprintV2
         });
 
         return CanonicalJson.Canonicalize(JsonSerializer.Serialize(elements));
+    }
+}
+
+/// <summary>
+/// FOUNDATION-01C §3.6 (closure remediation — component array order semantics). The
+/// <c>geometry_components</c> array of a membership payload is a <b>set</b> of uniquely
+/// identified component manifests, not an ordered business sequence: §3.2 gives every component
+/// a stable identity (unique per owning Object per revision), §3.3 item 3 validates the
+/// manifests as a set with exact-set link projection, and nothing in the contract assigns
+/// business meaning to array position. The v2 fingerprint composition therefore canonicalizes
+/// the membership payload with that one array sorted by stable component identity, so the same
+/// component set produces the same fingerprint regardless of input order. Every other field —
+/// including every other array — keeps ordinary canonical JSON semantics (object keys sorted,
+/// arrays preserved), so business-ordered arrays are never reordered.
+///
+/// This is production fingerprint logic (not test-only): both the write path and the read-path
+/// integrity validation go through <see cref="InitialStateFingerprintV2.Compute"/>, which calls
+/// this canonicalization. Fail-closed: a payload that cannot be parsed, is not an object, or
+/// whose <c>geometry_components</c> array contains a non-object element or an element without a
+/// well-formed component identity throws <see cref="CoreDomainDataException"/> — the same
+/// payload would equally fail <see cref="GeometryComponentManifestReader.Read"/> downstream.
+/// </summary>
+public static class GeometryComponentCollectionCanonicalization
+{
+    private const string ComponentsField = GeometryComponentManifestReader.FieldName;
+
+    /// <summary>
+    /// Canonicalize a membership payload for fingerprint composition: identical to
+    /// <see cref="CanonicalJson.Canonicalize"/> except that the top-level
+    /// <c>geometry_components</c> array is written in stable component-identity order
+    /// (ordinal GUID text of <c>geometry_component_id</c>, full canonical element text as the
+    /// deterministic tie-break for malformed duplicates).
+    /// </summary>
+    public static string CanonicalizeMembershipPayload(string membershipPayloadJson)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(membershipPayloadJson);
+
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(membershipPayloadJson);
+        }
+        catch (JsonException ex)
+        {
+            throw new CoreDomainDataException($"Initial State membership payload 不可解析：{ex.Message}", ex);
+        }
+
+        using (document)
+        using (var buffer = new MemoryStream())
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new CoreDomainDataException("Initial State membership payload 必须为 JSON object。");
+            }
+
+            using (var writer = new Utf8JsonWriter(buffer))
+            {
+                var properties = new List<(string Name, JsonElement Value)>();
+                foreach (var property in root.EnumerateObject())
+                {
+                    properties.Add((property.Name, property.Value));
+                }
+
+                properties.Sort(static (a, b) => string.CompareOrdinal(a.Name, b.Name));
+                writer.WriteStartObject();
+                foreach (var (name, propertyValue) in properties)
+                {
+                    writer.WritePropertyName(name);
+                    if (string.Equals(name, ComponentsField, StringComparison.Ordinal))
+                    {
+                        WriteComponentCollection(writer, propertyValue);
+                    }
+                    else
+                    {
+                        WriteCanonicalValue(writer, propertyValue);
+                    }
+                }
+
+                writer.WriteEndObject();
+            }
+
+            return Encoding.UTF8.GetString(buffer.ToArray());
+        }
+    }
+
+    private static void WriteComponentCollection(Utf8JsonWriter writer, JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Null)
+        {
+            writer.WriteNullValue();
+            return;
+        }
+
+        if (value.ValueKind != JsonValueKind.Array)
+        {
+            throw new CoreDomainDataException($"{ComponentsField} 必须为 JSON array。");
+        }
+
+        var elements = new List<(Guid ComponentId, string CanonicalText, JsonElement Element)>();
+        foreach (var element in value.EnumerateArray())
+        {
+            elements.Add((RequireComponentIdentity(element), CanonicalJson.Canonicalize(element.GetRawText()), element));
+        }
+
+        elements.Sort(static (a, b) =>
+        {
+            var byId = string.CompareOrdinal(a.ComponentId.ToString("D"), b.ComponentId.ToString("D"));
+            return byId != 0 ? byId : string.CompareOrdinal(a.CanonicalText, b.CanonicalText);
+        });
+
+        writer.WriteStartArray();
+        foreach (var element in elements)
+        {
+            WriteCanonicalValue(writer, element.Element);
+        }
+
+        writer.WriteEndArray();
+    }
+
+    private static Guid RequireComponentIdentity(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object
+            || !element.TryGetProperty("geometry_component_id", out var id)
+            || id.ValueKind != JsonValueKind.String
+            || !Guid.TryParseExact(id.GetString(), "D", out var parsed))
+        {
+            throw new CoreDomainDataException(
+                $"{ComponentsField} 元素缺少规范小写 D 格式的 geometry_component_id，无法进行集合规范化（fail-closed）。");
+        }
+
+        return parsed;
+    }
+
+    /// <summary>
+    /// Mirrors the private canonical writer in <see cref="CanonicalJson"/> exactly. A consistency
+    /// test pins this writer to <see cref="CanonicalJson.Canonicalize"/> for payloads without
+    /// <c>geometry_components</c>, so the two cannot drift.
+    /// </summary>
+    private static void WriteCanonicalValue(Utf8JsonWriter writer, JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                var properties = new List<(string Name, JsonElement Value)>();
+                foreach (var property in value.EnumerateObject())
+                {
+                    properties.Add((property.Name, property.Value));
+                }
+
+                properties.Sort(static (a, b) => string.CompareOrdinal(a.Name, b.Name));
+                writer.WriteStartObject();
+                foreach (var (name, propertyValue) in properties)
+                {
+                    writer.WritePropertyName(name);
+                    WriteCanonicalValue(writer, propertyValue);
+                }
+
+                writer.WriteEndObject();
+                break;
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (var item in value.EnumerateArray())
+                {
+                    WriteCanonicalValue(writer, item);
+                }
+
+                writer.WriteEndArray();
+                break;
+            case JsonValueKind.Number:
+                if (value.TryGetInt64(out var integer))
+                {
+                    writer.WriteNumberValue(integer);
+                }
+                else
+                {
+                    writer.WriteNumberValue(value.GetDouble());
+                }
+
+                break;
+            case JsonValueKind.String:
+                writer.WriteStringValue(value.GetString());
+                break;
+            case JsonValueKind.True:
+                writer.WriteBooleanValue(true);
+                break;
+            case JsonValueKind.False:
+                writer.WriteBooleanValue(false);
+                break;
+            case JsonValueKind.Null:
+                writer.WriteNullValue();
+                break;
+            default:
+                throw new CoreDomainDataException($"JSON 值种类 {value.ValueKind} 不在 canonical 化支持范围内。");
+        }
     }
 }

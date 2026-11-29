@@ -1,7 +1,7 @@
 # FOUNDATION-01C Geometry Asset Publication — Implementation Report v0.1
 
-- Date: 2026-11-29 (FOUNDATION-01C-R1, R2 and R2.1 inserted after independent review)
-- Status: implementation complete; R1, R2 and R2.1 remediation complete; awaiting independent re-review
+- Date: 2026-11-29 (FOUNDATION-01C-R1, R2, R2.1 inserted after independent review; §20 records R2.2; §21 records CLOSURE-R1)
+- Status: implementation complete; R1, R2, R2.1, R2.2 and CLOSURE-R1 remediation complete; awaiting independent re-review
 - Scope: FOUNDATION-01C only
 - Contract: `docs/architecture/FOUNDATION-01C-geometry-asset-publication-design-v0.1.md`
 - Design source: PR #55, merge commit `2b80132ed4129e2165d4ade21ecfedabda4a7cf6`
@@ -627,3 +627,92 @@ model. No production code, migration, table shape, trigger, or accepted vocabula
 
 R2.2-FIX2 is implementation-only until the updated Windows/macOS Debug/Release CI run for its exact
 head is green. The PR remains Draft/Open/unmerged, and FOUNDATION-01C remains unverified.
+
+
+---
+
+## 21. FOUNDATION-01C-CLOSURE-R1 remediation — read fingerprint verification, array-set semantics, empty Multi geometry, component identity lifecycle
+
+### 21.1 Scope
+
+The full independent acceptance of PR #56 after R2.2-FIX2 confirmed the architecture and raised one P1 and three P2 findings. Task `FOUNDATION-01C-CLOSURE-R1` remediates all four, adds the mandated test evidence, updates the authoritative contract (§11 of the design document), and records one latent migration-tooling defect that the P1 fix exposed.
+
+### 21.2 P1 (CLOSURE-01) — read paths now verify the content fingerprint
+
+Root cause: `FindMapInitialStateRevisionSnapshot` and `FindMapInitialStateRevisionState` re-projected the Geometry link set (§3.3 read contract, 01C-REVIEW-04) but never recomputed `content_fingerprint`; the Domain `ReadRevisionSnapshot`/`ReadActiveState` delegate to those adapter methods and inherited the same gap. A tampered member row, a drifted fingerprint, or a fingerprint stored under a different composition version than the row's declared `baseline_schema_version` was returned as a verified snapshot.
+
+Fix (one shared implementation, both read paths, no per-path rules):
+
+- `SqliteCoreDomainDatabase.ValidateRevisionContentFingerprintInDbContext` recomputes the fingerprint from the committed member rows with `InitialStateFingerprint.Compute` and compares ordinal with the persisted value. `CoreDomainDataException` on mismatch, unsupported version, or un-normalizable payload — fail closed, never repaired.
+- `InitialStateFingerprint.Compute` dispatch is now strict: stored version 1 → v1 composition, version 2 → v2 composition, anything else (0, negative, or a future unknown composition) throws `CoreDomainDataException` instead of silently hashing with the wrong algorithm.
+- Mixed v1→v2 chains verify each revision independently by its own stored version; the parent's version, global configuration and sibling revisions are never substituted.
+- Write-path fingerprint semantics are unchanged.
+
+### 21.3 P2 (CLOSURE-02) — `geometry_components` is a set in the v2 composition
+
+Root cause: `InitialStateFingerprintV2.Compute` hashed the plain canonical membership payload; `CanonicalJson` sorts object keys only, so the same component set in a different array order produced a different fingerprint. The existing order-independence test only re-sorted Object members, never the component array.
+
+Fix: new Domain authority `GeometryComponentCollectionCanonicalization.CanonicalizeMembershipPayload` — identical to `CanonicalJson.Canonicalize` except that the top-level `geometry_components` array is written in stable component-identity order (ordinal GUID text of `geometry_component_id`, full canonical element text as deterministic tie-break). `InitialStateFingerprintV2.Compute` now uses it for the membership section. The normalization runs in production code on the write path and in the new read-path verification alike — not in tests. Fail-closed: non-object payloads, non-array components, or elements without a well-formed component identity throw `CoreDomainDataException`, matching the manifest reader. Every other array keeps order semantics. The v1 composition is byte-for-byte untouched. A consistency test pins the new writer to `CanonicalJson.Canonicalize` for payloads without `geometry_components` so the two cannot drift.
+
+### 21.4 P2 (CLOSURE-03) — empty Multi geometry rejected at the body-validation stage
+
+Root cause: `GeometryAssetEnvelope.ValidateBody` accepted `[]` for `multi_line_string`/`multi_polygon`, so River `centerline` and Landmass `extent` could be satisfied by manifest cardinality while the Asset bytes were an empty geometry.
+
+Fix: `RequireMultiMembers` rejects an empty top-level array for every `multi_*` family — `multi_point` included, uniformly (an empty Multi collection is not a geometry, cannot satisfy a required role, and cannot be rendered; the family-level rule is stated in the contract, §6/§11). Consequence chain at every formal boundary: the trusted validator refuses → no envelope evidence row can exist → `AssetEnvelopeValidationRules.RequirePublicationReady` rejects in the Domain gate and again inside the SQLite transaction. Nothing is intercepted only in the UI or only via manifest cardinality.
+
+### 21.5 P2 (CLOSURE-04) — one component identity lifecycle across contract, code comments and tests
+
+Root cause: §3.3 item 7 wording ("different role/family/hash") contradicted §3.5 (retained components legitimately bind new immutable Assets); `GeometryLinkProjection.ValidateComponentIdentityNoReuse`'s XML summary echoed the stale hash-retention rule while the implementation already followed §3.5.
+
+Fix: the contract (§3.3 item 7, §3.5 lifecycle paragraph, §11 CLOSURE-04) and the XML summary now state one rule — retained components keep role and geometry family and may bind a new immutable Asset/hash; removed component IDs are never reused on any branch. Runtime behavior was already correct and is unchanged. Added tests prove the family-change rejection, the new-hash acceptance, and cross-branch no-reuse.
+
+### 21.6 Latent defect exposed and fixed (convergence migration)
+
+The new read-path verification exposed that the FOUNDATION-01B convergence migration backfilled baseline-less Maps with revision zero rows pairing `baseline_schema_version = 1` (SQL default) with the Domain empty-snapshot constant — which after 01C is the **v2** composition. Version and algorithm disagreed; the migration test fixture additionally computed a legacy row's fingerprint with the current structural version instead of the version its row declares. Neither was observable before because no read path re-derived fingerprints.
+
+Fix: the migration backfill argument is now the **v1-composed** empty fingerprint (`InitialStateFingerprint.Compute(LegacyV1BaselineSchemaVersion, [])`), consistent with the SQL default; the convergence test fixture computes the carried legacy fingerprint with `Compute(1, …)` and asserts the backfilled revision zero is version 1 with the matching v1 fingerprint. No committed revision content changed; the pairing is now provable by the read path. The migration is code-level only (no schema change, no new migration; migration count stays 10, trigger count stays 13).
+
+### 21.7 Files changed
+
+| Layer | File | Change |
+|---|---|---|
+| Domain | `WorldView/src/WorldView.Domain/Objects/CanonicalJson.cs` | Strict v1/v2/unsupported version dispatch in `InitialStateFingerprint.Compute`. |
+| Domain | `WorldView/src/WorldView.Domain/Geometry/GeometryPublicationRules.cs` | New `GeometryComponentCollectionCanonicalization`; `InitialStateFingerprintV2.Compute` canonicalizes the component array by identity; `ValidateComponentIdentityNoReuse` XML summary aligned with §3.5. |
+| Domain | `WorldView/src/WorldView.Domain/Geometry/GeometryAssetEnvelope.cs` | `RequireMultiMembers`: empty top-level body rejected for `multi_point`/`multi_line_string`/`multi_polygon`. |
+| Domain | `WorldView/src/WorldView.Domain/Objects/MapInitialStateService.cs` | `ReadActiveState`/`ReadRevisionSnapshot` XML summaries document the fail-closed read contract. |
+| Persistence | `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/SqliteCoreDomainDatabase.Objects.cs` | `ValidateRevisionContentFingerprintInDbContext` wired into both public read paths. |
+| Persistence | `.../Migrations/20261128042050_CoreMapInitialStateConvergence.cs` | Backfill fingerprint argument now the v1-composed empty constant, matching the SQL default version. |
+| Tests | `WorldView/tests/WorldView.Domain.Tests/Geometry/Foundation01CPublicationRulesTests.cs` | +9: component-array order independence, identity/content sensitivity, business-array order preservation, multi-component determinism, canonicalization↔CanonicalJson consistency pin, canonicalization fail-closed, unsupported version fail-closed, family-change rejection, new-hash acceptance, cross-branch no-reuse. |
+| Tests | `WorldView/tests/WorldView.Domain.Tests/Geometry/AssetEnvelopeValidationTests.cs` | +4: empty `multi_point`/`multi_line_string`/`multi_polygon` rejected; non-empty Multi bodies accepted. |
+| Tests | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CFingerprintReadIntegrityTests.cs` | New class, 8 tests: mixed v1→v2 both ends readable (Domain + adapter entry points), v1 membership tamper, v2 membership tamper, v2 placement tamper, active-state tamper, fingerprint-only mismatch with intact links, unsupported stored version, corruption visible after reopen. |
+| Tests | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CEnvelopeIntegrityTests.cs` | +4: empty-Multi validator refusal + closed publication with full atomicity (River/Landmass); non-empty Multi publication success (River/Landmass). |
+| Tests | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CApplicationOrchestrationTests.cs` | +4: empty Multi rejected before any byte publication or Core write; non-empty Multi publishes and commits a v2 revision. |
+| Tests | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/Foundation01CRevisionPublicationTests.cs` | +2: retained-component family change rejected without partial state; removed component reuse from another branch rejected. |
+| Tests | `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain/CoreMapInitialStateConvergenceMigrationTests.cs` | Fixture computes the legacy fingerprint with the version the row declares; backfilled revision zero asserted v1-consistent. |
+| Docs | `docs/architecture/FOUNDATION-01C-geometry-asset-publication-design-v0.1.md` | §3.3 item 7 / §3.5 / §3.6 amended; §6 verification list extended; new §11 closure amendments. |
+| Docs | `plan.md` | §12 immediate-next-action updated for CLOSURE-R1. |
+| Docs | This report | §21 added. |
+
+### 21.8 Verification results
+
+| Check | Result |
+|---|---|
+| Full Debug (Windows, local) | 1197/1197 passed, 0 failed (was 1165; +32 new tests) |
+| `Foundation01CFingerprintReadIntegrityTests` | 8/8 |
+| `Foundation01CPublicationRulesTests` | 25/25 (incl. all new array/identity/version tests) |
+| `Foundation01CEnvelopeIntegrityTests` (incl. 4 new empty/non-empty Multi cases) | all passed |
+| `Foundation01CApplicationOrchestrationTests` (incl. 4 new cases) | all passed |
+| `Foundation01CRevisionPublicationTests` (incl. 2 new identity cases) | all passed |
+| `AssetEnvelopeValidationTests` (incl. 4 new cases) | all passed |
+| Convergence migration tests | all passed |
+| Migrations / triggers | 10 / 13 (unchanged; no schema change) |
+
+No test was skipped, removed, weakened or replaced with a fake; existing assertions were preserved. The one fixture change (`CoreMapInitialStateConvergenceMigrationTests`) strengthens the seed to be internally consistent with the version its row declares — the migration's carried-fingerprint guarantee is now additionally proven by the read path.
+
+Full Release and the Windows/macOS Debug/Release CI runs for the exact final head are recorded in the delivery response and PR #56 metadata.
+
+### 21.9 Status
+
+`IMPLEMENTATION COMPLETE / CLOSURE-R1 IMPLEMENTED / READY FOR INDEPENDENT RE-REVIEW`, conditional on the four CI jobs for the exact final head passing.
+
+FOUNDATION-01C remains unverified and unmerged pending final independent review. PR #56 stays Open / Draft.

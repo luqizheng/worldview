@@ -214,7 +214,7 @@ public static class GeometryAssetEnvelope
                 ValidatePolygon(body);
                 break;
             case "multi_point":
-                RequireArray(body, "multi_point body");
+                RequireMultiMembers(body, "multi_point");
                 foreach (var position in body.EnumerateArray())
                 {
                     ValidatePosition(position);
@@ -222,7 +222,7 @@ public static class GeometryAssetEnvelope
 
                 break;
             case "multi_line_string":
-                RequireArray(body, "multi_line_string body");
+                RequireMultiMembers(body, "multi_line_string");
                 foreach (var line in body.EnumerateArray())
                 {
                     ValidateLineString(line);
@@ -230,7 +230,7 @@ public static class GeometryAssetEnvelope
 
                 break;
             case "multi_polygon":
-                RequireArray(body, "multi_polygon body");
+                RequireMultiMembers(body, "multi_polygon");
                 foreach (var polygon in body.EnumerateArray())
                 {
                     ValidatePolygon(polygon);
@@ -392,6 +392,27 @@ public static class GeometryAssetEnvelope
         if (value.ValueKind != JsonValueKind.Array)
         {
             throw new CoreDomainDataException($"{what} 必须为数组。");
+        }
+    }
+
+    /// <summary>
+    /// FOUNDATION-01C closure remediation (empty Multi geometry): a Multi geometry is a collection
+    /// of member geometries, and an empty collection is not a geometry at all — it carries no
+    /// content, cannot satisfy a required role, and cannot be rendered. The rule is family-level
+    /// and applies uniformly to every <c>multi_*</c> family, including <c>multi_point</c>, so a
+    /// required first-slice role (River <c>centerline</c> → <c>multi_line_string</c>, Landmass
+    /// <c>extent</c> → <c>multi_polygon</c>) cannot be satisfied by a manifest whose Asset bytes
+    /// are an empty top-level array. Cardinality of roles is a separate, additional check — this
+    /// validation runs on the actual geometry body at every envelope validation boundary (Domain
+    /// validator → evidence → Domain gate → SQLite transaction re-read), never only in the UI.
+    /// </summary>
+    private static void RequireMultiMembers(JsonElement body, string family)
+    {
+        RequireArray(body, $"{family} body");
+        if (body.GetArrayLength() == 0)
+        {
+            throw new CoreDomainDataException(
+                $"{family} 不允许空数组：Multi geometry 必须至少包含一个成员几何（空集合不是几何）。");
         }
     }
 

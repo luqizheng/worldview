@@ -541,4 +541,113 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
         Assert.Equal(refined.Cursor.ActiveRevisionId,
             _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!.Cursor.ActiveRevisionId);
     }
+
+    [Fact]
+    public void RetainedComponentFamilyChange_RejectedWithoutPartialState()
+    {
+        // Closure remediation (component identity lifecycle): a retained component keeps role AND
+        // geometry family; the content hash may change through a new immutable Asset, but a
+        // line_string → multi_line_string switch is a semantic re-pointing and is rejected.
+        var (project, mapId) = SeedMap(withPrecisionProfile: true);
+        var lineAsset = CreateVerifiedAsset(project.ProjectId, EnvelopeBytes("line_string"));
+        var multiAsset = CreateVerifiedAsset(project.ProjectId, EnvelopeBytes("multi_line_string"));
+        var retained = Guid.NewGuid();
+
+        var identityId = InsertFirstSlice(
+            project.ProjectId, mapId, "river",
+            """{"canonical_name":"River","river_class":"perennial"}""",
+            Membership(Manifest(retained, lineAsset.AssetId, lineAsset.ContentHash, "centerline", "line_string")));
+
+        var current = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        Assert.Throws<CoreDomainConflictException>(() =>
+            MapInitialStateService.AppendRevision(
+                _core, project.ProjectId, mapId,
+                current.Cursor.ActiveRevisionId, current.Cursor.CursorVersion,
+                [new InitialObjectWrite
+                {
+                    ObjectIdentityId = identityId,
+                    MembershipPayloadJson = Membership(
+                        Manifest(retained, multiAsset.AssetId, multiAsset.ContentHash, "centerline", "multi_line_string"))
+                        .MembershipPayloadJson,
+                }],
+                Now + 20));
+
+        // No half-written revision, member, link or cursor advance survived the rejection.
+        var after = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        Assert.Equal(current.Cursor.ActiveRevisionId, after.Cursor.ActiveRevisionId);
+        Assert.Equal(current.Cursor.CursorVersion, after.Cursor.CursorVersion);
+        // Revision zero + the one committed R1 revision; the rejected append left no trace.
+        Assert.Equal(2, CountRows("core_map_initial_state_revision", $"WHERE map_id = '{mapId:D}'"));
+        Assert.Equal(1, CountRows("core_map_initial_state_revision_asset", $"WHERE map_id = '{mapId:D}'"));
+    }
+
+    [Fact]
+    public void RemovedComponentReuse_FromAnotherBranch_Rejected()
+    {
+        // §3.3 item 7 (closure remediation): the identity union spans ALL committed revisions of
+        // the baseline, so a component removed on one branch cannot be reintroduced under another
+        // branch of the same Object.
+        var (project, mapId) = SeedMap(withPrecisionProfile: true);
+        var assetA = CreateVerifiedAsset(project.ProjectId, EnvelopeBytes("line_string"));
+        var componentX = Guid.NewGuid();
+        var componentY = Guid.NewGuid();
+        var componentZ = Guid.NewGuid();
+
+        // R1: river with centerline X.
+        var identityId = InsertFirstSlice(
+            project.ProjectId, mapId, "river",
+            """{"canonical_name":"River","river_class":"perennial"}""",
+            Membership(Manifest(componentX, assetA.AssetId, assetA.ContentHash, "centerline", "line_string")));
+        var r1 = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+
+        // R2 (child of R1): X removed, Y published.
+        var r2 = MapInitialStateService.AppendRevision(
+            _core, project.ProjectId, mapId,
+            r1.Cursor.ActiveRevisionId, r1.Cursor.CursorVersion,
+            [new InitialObjectWrite
+            {
+                ObjectIdentityId = identityId,
+                MembershipPayloadJson = Membership(
+                    Manifest(componentY, assetA.AssetId, assetA.ContentHash, "centerline", "line_string"))
+                    .MembershipPayloadJson,
+            }],
+            Now + 20);
+
+        // Undo to R1, then publish an abandoned sibling branch R3 that also removes X.
+        var undone = MapInitialStateService.Undo(
+            _core, project.ProjectId, mapId,
+            r2.Cursor.ActiveRevisionId, r2.Cursor.CursorVersion, Now + 21);
+        Assert.Equal(r1.Cursor.ActiveRevisionId, undone.Cursor.ActiveRevisionId);
+        var r3 = MapInitialStateService.AppendRevision(
+            _core, project.ProjectId, mapId,
+            undone.Cursor.ActiveRevisionId, undone.Cursor.CursorVersion,
+            [new InitialObjectWrite
+            {
+                ObjectIdentityId = identityId,
+                MembershipPayloadJson = Membership(
+                    Manifest(componentZ, assetA.AssetId, assetA.ContentHash, "centerline", "line_string"))
+                    .MembershipPayloadJson,
+            }],
+            Now + 22);
+        Assert.NotEqual(r2.Cursor.ActiveRevisionId, r3.Cursor.ActiveRevisionId);
+
+        // R4 (child of R3, the other branch): reintroducing X is rejected even though X never
+        // existed in R3 — it was consumed by the committed R2 branch.
+        var reintroduced = Assert.Throws<CoreDomainConflictException>(() =>
+            MapInitialStateService.AppendRevision(
+                _core, project.ProjectId, mapId,
+                r3.Cursor.ActiveRevisionId, r3.Cursor.CursorVersion,
+                [new InitialObjectWrite
+                {
+                    ObjectIdentityId = identityId,
+                    MembershipPayloadJson = Membership(
+                        Manifest(componentX, assetA.AssetId, assetA.ContentHash, "centerline", "line_string"))
+                        .MembershipPayloadJson,
+                }],
+                Now + 23));
+        Assert.Contains("不得重新分配", reintroduced.Message);
+
+        var after = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        Assert.Equal(r3.Cursor.ActiveRevisionId, after.Cursor.ActiveRevisionId);
+    }
 }
