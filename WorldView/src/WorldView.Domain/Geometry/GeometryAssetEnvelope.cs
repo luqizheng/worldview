@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
@@ -25,7 +26,7 @@ public static class GeometryAssetEnvelope
     /// An unsupported version cannot produce validation evidence, so publication stays closed
     /// until the validator and the evidence schema are advanced together.
     /// </summary>
-    public static readonly IReadOnlyList<long> SupportedFormatVersions = [CurrentFormatVersion];
+    public static FrozenSet<long> SupportedFormatVersions { get; } = [CurrentFormatVersion].ToFrozenSet();
 
     /// <summary>True when the envelope schema version is in the supported (closed) set.</summary>
     public static bool IsSupportedFormatVersion(long formatVersion) =>
@@ -37,12 +38,12 @@ public static class GeometryAssetEnvelope
     /// Spatial Reference model cannot express, and an unknown value is rejected at parse time
     /// rather than silently read as <c>XY</c>.
     /// </summary>
-    public static readonly IReadOnlyList<string> SupportedAxisOrders =
-        [nameof(SpatialAxisOrder.XY), nameof(SpatialAxisOrder.YX)];
+    public static FrozenSet<string> SupportedAxisOrders { get; } =
+        [nameof(SpatialAxisOrder.XY), nameof(SpatialAxisOrder.YX)].ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>True when the declared axis order is in the closed V1 vocabulary.</summary>
     public static bool IsSupportedAxisOrder(string axisOrder) =>
-        axisOrder is not null && SupportedAxisOrders.Contains(axisOrder, StringComparer.Ordinal);
+        axisOrder is not null && SupportedAxisOrders.Contains(axisOrder);
 
     /// <summary>
     /// FOUNDATION-01C-R2.1 §3: the closed coordinate-unit vocabulary of the V1 envelope. V1
@@ -55,11 +56,11 @@ public static class GeometryAssetEnvelope
     public const string WorldUnit = "world-unit";
 
     /// <summary>Supported coordinate units (closed set).</summary>
-    public static readonly IReadOnlyList<string> SupportedUnits = [WorldUnit];
+    public static FrozenSet<string> SupportedUnits { get; } = [WorldUnit].ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>True when the declared coordinate unit is in the closed V1 vocabulary.</summary>
     public static bool IsSupportedUnit(string unit) =>
-        unit is not null && SupportedUnits.Contains(unit, StringComparer.Ordinal);
+        unit is not null && SupportedUnits.Contains(unit);
 
     /// <summary>校验 envelope JSON 文本（通常为已发布 Asset 字节的 UTF-8 文本）。</summary>
     public static void Validate(string envelopeJson, string expectedFamily, int expectedDimension)
