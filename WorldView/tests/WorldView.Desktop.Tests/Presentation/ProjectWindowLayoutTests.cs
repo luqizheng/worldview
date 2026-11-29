@@ -18,20 +18,19 @@ using Xunit;
 namespace WorldView.Desktop.Tests.Presentation;
 
 /// <summary>
-/// WP-30C-UI-LAYOUT-02：项目工作区窗口「地图为核心」布局的结构与实测验收。
+/// WP-30C-UI-LAYOUT-03：项目工作区窗口「地图为核心」布局的结构与实测验收。
 ///
-/// 布局契约（取代 WP-30C-UI-TABS-01 的编辑区 5 行布局）：
-/// - 窗口根为两列：应用导航栏（AppNavRail，可折叠：默认仅图标 48px，展开 176px）+ 主区；
-/// - 主区四行：0=项目名称与状态 / 1=项目功能 Tabs（紧凑单行，Auto）
-///   / 2=* =页面区 / 3=底部状态栏（Auto，紧凑单行）；
-/// - Map Editor 页内三行：0=Map Session Tabs / 1=地图工具栏 / 2=* =地图画布
-///   （ViewportBorder）；任何子元素 Grid.Row 不得越界（守卫 LAYOUT-FIX-01 原缺陷）；
-/// - 旧的「左侧常驻 Project Content 面板」「编辑器标题行」「关闭操作行」已删除：
-///   Project Content 是独立功能页（双击地图条目打开），关闭操作在工具栏「更多操作」；
-/// - 画布在三种验收分辨率（1440×900 / 1920×1080 / 2560×1440）下占据主要可用
-///   高度（≥60% 客户区高度）且不被任何操作行/状态栏/导航覆盖；
-/// - 页面切换：活动页身份 = SelectedProjectTabIndex（Presentation 层），
-///   非活动页不参与布局（IsVisible=false）。
+/// 布局契约（取代 WP-30C-UI-LAYOUT-02 的左导航栏两列布局）：
+/// - 窗口根三行：0=项目栏（项目菜单 + 项目功能 Tabs + 快速打开，单行 ≤48px）
+///   / 1=* =页面区 / 2=底部状态栏（紧凑单行）。独立左导航栏已删除——它与此前的
+///   项目页签指向相同页面，属重复导航；应用级入口收进项目菜单。
+/// - Map Editor 页内三行：0=Map Session Tabs（含「+」快速打开）/ 1=单行工具栏
+///   / 2=* =画布（ViewportBorder，含加载/失败重试/空态三个覆盖层）；
+///   任何子元素 Grid.Row 不得越界（守卫 LAYOUT-FIX-01 原缺陷）。
+/// - 画布在验收分辨率（1440×900 / 1920×1080 / 2560×1440）下占据主要可用高度
+///   （≥60% 客户区）且不被任何装饰行覆盖。
+/// - 打开发起（engage）即聚焦编辑器页并显示画布加载覆盖层；失败显示诊断与
+///   「重试」；空态显示下一步动作按钮。
 ///
 /// ProjectWindow 构造不依赖 DI 组合根（DataContext 允许为空，生命周期与布局
 /// 逻辑均空值安全），可在 headless 会话中直接实例化做真实布局测量。
@@ -44,8 +43,7 @@ public class ProjectWindowLayoutTests
 
     /// <summary>
     /// 验收矩阵：任务规定的三种桌面分辨率 + 1280×800 + 窗口最小尺寸（680）边界场景。
-    /// 第三列为该尺寸下画布高度保守下限（总纵向装饰 ≈ 210px，再留余量避免
-    /// 字体/主题度量差异导致脆弱断言）。
+    /// 第三列为该尺寸下画布高度保守下限。
     /// </summary>
     public static TheoryData<double, double, double> Sizes => new()
     {
@@ -69,16 +67,17 @@ public class ProjectWindowLayoutTests
     }
 
     /// <summary>
-    /// 结构守卫：根两列（导航栏+主区）；主区四行（名称/项目Tabs/页面区*/状态栏）；
-    /// 编辑器页三行（Session Tabs/工具栏/画布*）；画布是 * 行且 MinHeight=180；
-    /// 任何子元素 Grid.Row 不越界；旧布局控件（常驻内容面板/关闭操作行）不存在。
+    /// 结构守卫：根三行（项目栏/页面区*/状态栏）；编辑器页三行（Session Tabs/
+    /// 工具栏/画布 *）；画布是 * 行且 MinHeight=180；画布 Panel 内含加载/失败/
+    /// 空态三个覆盖层；任何子元素 Grid.Row 不越界；旧结构（左导航栏/关闭操作行）
+    /// 不存在。
     /// </summary>
     [Fact]
     public Task XamlStructure_RowsAndColumns_MatchContract_AndViewportIsStarRow() =>
         _session.Value.Dispatch(() =>
         {
             var window = new ProjectWindow();
-            var rail = window.AppNavRail;
+            var projectBar = window.ProjectBar;
             var editorPage = window.EditorPage;
             var viewportBorder = window.ViewportBorder;
             var tabBar = window.WorkspaceTabBar;
@@ -86,19 +85,15 @@ public class ProjectWindowLayoutTests
             var statusBar = window.StatusBarRow;
             var projectTabs = window.ProjectTabList;
 
-            // 根：两列（应用导航 | 主区）。
-            var root = (Grid)rail.Parent;
-            Assert.Equal(2, root.ColumnDefinitions.Count);
-
-            // 主区：四行，页面区（index 2）是 * 行，状态栏最后（index 3）；
-            // 项目 Tabs 容器（Tab 条列表的父 Border）在第 1 行。
-            var main = (Grid)root.Children[1];
-            Assert.Equal(4, main.RowDefinitions.Count);
-            Assert.True(main.RowDefinitions[2].Height.GridUnitType == GridUnitType.Star,
-                "页面区（index 2）必须是 * 行");
-            var tabStrip = (Border)projectTabs.Parent;
-            Assert.Equal(1, Grid.GetRow(tabStrip));
-            Assert.Equal(3, Grid.GetRow(statusBar));
+            // 根：三行；页面区（index 1）是 * 行；状态栏最后（index 2）。
+            var root = (Grid)projectBar.Parent;
+            Assert.Equal(3, root.RowDefinitions.Count);
+            Assert.True(root.RowDefinitions[1].Height.GridUnitType == GridUnitType.Star,
+                "页面区（index 1）必须是 * 行");
+            Assert.Equal(0, Grid.GetRow(projectBar));
+            // 页签列表在项目栏三列 Grid 的中列（左=项目菜单，右=快速打开）。
+            Assert.Equal(1, Grid.GetColumn(projectTabs));
+            Assert.Equal(2, Grid.GetRow(statusBar));
 
             // 编辑器页：三行；画布（index 2）是 * 行且保持最低可用高度。
             var editorGrid = (Grid)viewportBorder.Parent;
@@ -117,10 +112,15 @@ public class ProjectWindowLayoutTests
                     $"{child.GetType().Name} Grid.Row={Grid.GetRow(child)} 越界（仅声明 {editorGrid.RowDefinitions.Count} 行）");
             }
 
-            // 旧布局结构已删除：常驻内容列与关闭操作行不再存在。
+            // 画布 Panel 内三态覆盖层齐备（加载 / 失败重试 / 空态引导）。
+            Assert.NotNull(window.FindControl<Control>("LoadingOverlay"));
+            Assert.NotNull(window.FindControl<Control>("ErrorOverlay"));
+            Assert.NotNull(window.FindControl<Control>("EmptyWorkspaceState"));
+
+            // 旧布局结构已删除：独立左导航栏与关闭操作行不再存在。
+            Assert.Null(window.FindControl<Control>("AppNavRail"));
             Assert.Null(window.FindControl<Control>("WorkspaceActionsRow"));
             Assert.Null(window.FindControl<Control>("CloseActionsRow"));
-            Assert.Null(window.FindControl<Control>("OpenWorkspaceList"));
         }, CancellationToken.None);
 
     [Theory]
@@ -143,9 +143,9 @@ public class ProjectWindowLayoutTests
                 var tabBar = window.WorkspaceTabBar;
                 var toolbar = window.MapToolbar;
                 var statusBar = window.StatusBarRow;
-                var rail = window.AppNavRail;
+                var projectBar = window.ProjectBar;
                 Assert.All(
-                    new Control[] { viewport, tabBar, toolbar, statusBar, rail },
+                    new Control[] { viewport, tabBar, toolbar, statusBar, projectBar },
                     e => Assert.True(e.IsArrangeValid, $"{e.Name} 未完成布局"));
 
                 // 1. 画布获得该尺寸下的主要可用高度（* 行生效）。
@@ -168,13 +168,9 @@ public class ProjectWindowLayoutTests
                 Assert.True(statusBarTop >= viewportBottom - 0.5,
                     $"状态栏(top={statusBarTop:F0}) 覆盖画布(bottom={viewportBottom:F0})");
 
-                // 3. 应用导航与画布水平不相交（独立列；折叠态宽度受限）。
-                var railRight = rail.TranslatePoint(new Point(rail.Bounds.Width, 0), window)?.X ?? -1;
-                var viewportLeft = viewport.TranslatePoint(new Point(0, 0), window)?.X ?? -1;
-                Assert.True(railRight <= viewportLeft + 0.5,
-                    $"导航栏(right={railRight:F0}) 与画布(left={viewportLeft:F0}) 重叠");
-                Assert.True(rail.Bounds.Width <= 60,
-                    $"默认折叠态导航栏宽度 {rail.Bounds.Width:F0} 应 ≤ 60（仅图标）");
+                // 3. 项目栏为单行紧凑高度（项目菜单+页签+快速打开同层，≤48px）。
+                Assert.True(projectBar.Bounds.Height <= 48,
+                    $"项目栏高度 {projectBar.Bounds.Height:F0} 应为单行紧凑（≤48）");
 
                 // 4. 工具栏/Session Tab 栏/状态栏均为单行紧凑高度（不换行挤压画布）。
                 Assert.True(tabBar.Bounds.Height <= 64,
@@ -184,7 +180,10 @@ public class ProjectWindowLayoutTests
                 Assert.True(statusBar.Bounds.Height <= 44,
                     $"状态栏高度 {statusBar.Bounds.Height:F0} 应为紧凑单行（≤44）");
 
-                // 5. 画布高度显著大于任何装饰行（画布是视觉中心）。
+                // 5. 画布宽度贯穿全部水平空间（无侧栏挤压）且高度显著大于装饰行。
+                var viewportLeft = viewport.TranslatePoint(new Point(0, 0), window)?.X ?? -1;
+                Assert.True(viewportLeft <= 30,
+                    $"画布左缘 {viewportLeft:F0} 应贴近窗口左缘（无侧栏）");
                 Assert.True(viewport.Bounds.Height > toolbar.Bounds.Height * 2,
                     "画布高度应显著大于工具栏高度");
             }
@@ -227,7 +226,6 @@ public class ProjectWindowLayoutTests
 
     /// <summary>
     /// 窗口尺寸变化 → 画布高度精确跟随：装饰行集合不变时，Δ画布高度 = Δ窗口高度。
-    /// 这是"窗口放大跟随扩展、缩小时合理压缩"的可量化契约。
     /// </summary>
     [Fact]
     public Task Layout_Resize_ViewportHeightTracksWindowHeightExactly() =>
@@ -253,59 +251,6 @@ public class ProjectWindowLayoutTests
                 Assert.True(Math.Abs(deltaWindow - deltaViewport) <= 1,
                     $"画布高度变化 {deltaViewport:F1} 应等于窗口高度变化 {deltaWindow}");
                 Assert.True(atSmall >= 180, $"缩小后画布高度 {atSmall:F0} 不得低于 MinHeight=180");
-            }
-            finally
-            {
-                window.Close();
-            }
-        }, CancellationToken.None);
-
-    /// <summary>
-    /// 应用导航折叠契约（验收项：左侧导航可以折叠）：默认折叠（仅图标，≤60px），
-    /// 展开后 ≤220px；展开/折叠都不与画布水平重叠；折叠态标签不可见、展开态可见。
-    /// </summary>
-    [Fact]
-    public Task AppNavRail_CollapseAndExpand_WidthBounded_LabelsToggle_NeverCoversViewport() =>
-        _session.Value.Dispatch(() =>
-        {
-            var vm = CreateViewModel();
-            var window = new ProjectWindow();
-            try
-            {
-                window.DataContext = vm;
-                window.Width = 1440;
-                window.Height = 900;
-                window.Show();
-                Dispatcher.UIThread.RunJobs();
-
-                var rail = window.AppNavRail;
-                var viewport = window.ViewportBorder;
-                Assert.True(rail.Bounds.Width <= 60,
-                    $"默认折叠宽度 {rail.Bounds.Width:F0} 应 ≤ 60");
-
-                // 折叠态：标签不可见。
-                var labels = rail.GetVisualDescendants().OfType<TextBlock>()
-                    .Where(t => t.Classes.Contains("nav-label")).ToList();
-                Assert.NotEmpty(labels);
-                Assert.All(labels, l => Assert.False(l.IsVisible, "折叠态导航标签必须隐藏"));
-
-                // 展开：图标+标签；宽度受限；画布仍在导航右侧。
-                vm.IsAppNavExpanded = true;
-                Dispatcher.UIThread.RunJobs();
-                Assert.True(rail.Bounds.Width <= 220,
-                    $"展开宽度 {rail.Bounds.Width:F0} 应 ≤ 220");
-                Assert.True(rail.Bounds.Width > 60, "展开宽度应大于折叠宽度");
-                Assert.All(labels, l => Assert.True(l.IsVisible, "展开态导航标签必须可见"));
-
-                var railRight = rail.TranslatePoint(new Point(rail.Bounds.Width, 0), window)?.X ?? -1;
-                var viewportLeft = viewport.TranslatePoint(new Point(0, 0), window)?.X ?? -1;
-                Assert.True(railRight <= viewportLeft + 0.5,
-                    "展开态导航栏仍不得与画布水平重叠");
-
-                // 折叠回去：宽度恢复。
-                vm.IsAppNavExpanded = false;
-                Dispatcher.UIThread.RunJobs();
-                Assert.True(rail.Bounds.Width <= 60);
             }
             finally
             {
@@ -366,9 +311,124 @@ public class ProjectWindowLayoutTests
         }, CancellationToken.None);
 
     /// <summary>
-    /// 多 Session Tab + 超长地图名（沿用 WP-30C-UI-TABS-01 验收项）：真实打开
-    /// 6 张地图（含超长名），Session Tab 栏保持单行高度（溢出走自身横向滚动）、
-    /// Tab 条目宽度有界（长名截断不撑破布局）、画布仍保持合理宽高。
+    /// 打开反馈三处可见（WP-30C-UI-LAYOUT-03，修复 LAYOUT-02 的隐形加载缺陷）：
+    /// 打开发起（gated 在途）即——活动页已切到 Map Editor、画布加载覆盖层可见
+    /// （含目标地图名）、工具栏整条禁用；放行后覆盖层消失、工具栏恢复。
+    /// </summary>
+    [Fact]
+    public Task LoadingOverlay_VisibleAtEngage_EditorPageFocused_ToolbarDisabled_UntilDone() =>
+        _session.Value.Dispatch(async () =>
+        {
+            var session = TestSessions.CreateReadySession();
+            var mapQuery = new FakeMapQueryService();
+            var resolver = new GatedWorkspaceContextResolver();
+            var vm = new ProjectWorkspaceViewModel(
+                session,
+                mapQuery: mapQuery,
+                contextResolver: resolver,
+                createMap: new CreateMapUseCase(session, new FakeMapCreationService(mapQuery)));
+            var map = new MapSummary { MapId = Guid.NewGuid(), DisplayName = "加载反馈验收" };
+            mapQuery.Maps.Add(map);
+            vm.SelectedProjectTabIndex = (int)ProjectWorkspaceTab.ProjectContent;
+
+            var window = new ProjectWindow();
+            try
+            {
+                window.DataContext = vm;
+                window.Width = 1440;
+                window.Height = 900;
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+
+                // 打开发起（不等待）：engage 即可见三处反馈。
+                var open = vm.OpenMapAsync(map, CancellationToken.None);
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.True(vm.IsOpeningMap);
+                Assert.Equal((int)ProjectWorkspaceTab.MapEditor, vm.SelectedProjectTabIndex);
+                Assert.True(window.EditorPage.IsVisible, "打开发起即须聚焦编辑器页");
+
+                var overlay = window.FindControl<Control>("LoadingOverlay");
+                Assert.NotNull(overlay);
+                Assert.True(overlay.IsVisible, "画布加载覆盖层必须在打开发起时可见");
+
+                var toolbar = window.MapToolbar;
+                Assert.False(toolbar.IsEffectivelyEnabled, "Loading 在途工具栏必须禁用");
+
+                // 放行：打开完成，覆盖层消失、工具栏恢复。
+                resolver.Release();
+                await open;
+                Dispatcher.UIThread.RunJobs();
+                Assert.False(vm.IsOpeningMap);
+                Assert.False(overlay.IsVisible);
+                Assert.True(toolbar.IsEffectivelyEnabled);
+                Assert.Equal(1, vm.Workspaces.Count);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, CancellationToken.None);
+
+    /// <summary>
+    /// 失败覆盖层（WP-30C-UI-LAYOUT-03）：打开失败 → 画布显示诊断与「重试」；
+    /// 修正依赖后重试成功 → 覆盖层消失、工作区打开。
+    /// </summary>
+    [Fact]
+    public Task ErrorOverlay_ShowsDiagnosticOnFailure_AndRetrySucceedsAfterDependencyFixed() =>
+        _session.Value.Dispatch(async () =>
+        {
+            var session = TestSessions.CreateReadySession();
+            var mapQuery = new FakeMapQueryService();
+            var resolver = new FakeWorkspaceContextResolver { Succeed = false };
+            var vm = new ProjectWorkspaceViewModel(
+                session,
+                mapQuery: mapQuery,
+                contextResolver: resolver,
+                createMap: new CreateMapUseCase(session, new FakeMapCreationService(mapQuery)));
+            var map = new MapSummary { MapId = Guid.NewGuid(), DisplayName = "失败重试验收" };
+            mapQuery.Maps.Add(map);
+
+            var window = new ProjectWindow();
+            try
+            {
+                window.DataContext = vm;
+                window.Width = 1440;
+                window.Height = 900;
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+
+                // 第一次打开：解析失败 → Failed 态 + 诊断可见。
+                await vm.OpenMapAsync(map, CancellationToken.None);
+                Assert.True(vm.IsOpenMapFailed);
+                Assert.NotNull(vm.OpenMapFailureText);
+                Assert.Contains("解析未通过", vm.OpenMapFailureText, StringComparison.Ordinal);
+                Assert.True(vm.ShowEmptyWorkspaceState == false);
+
+                var errorOverlay = window.FindControl<Control>("ErrorOverlay");
+                var loadingOverlay = window.FindControl<Control>("LoadingOverlay");
+                Assert.NotNull(errorOverlay);
+                Assert.True(errorOverlay.IsVisible, "失败后画布必须显示失败覆盖层");
+                Assert.False(loadingOverlay!.IsVisible, "失败态不得显示加载覆盖层");
+
+                // 修正依赖后重试：成功、覆盖层消失。
+                resolver.Succeed = true;
+                await vm.RetryLastOpenMapAsync(CancellationToken.None);
+                Dispatcher.UIThread.RunJobs();
+                Assert.False(vm.IsOpenMapFailed);
+                Assert.Null(vm.OpenMapFailureText);
+                Assert.False(errorOverlay.IsVisible);
+                Assert.Equal(1, vm.Workspaces.Count);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, CancellationToken.None);
+
+    /// <summary>
+    /// 多 Session Tab + 超长地图名（沿用 WP-30C-UI-TABS-01 验收项）：Session Tab 栏
+    /// 保持单行高度、Tab 条目宽度有界、画布仍保持合理宽高。
     /// </summary>
     [Fact]
     public Task Layout_ManyTabsAndLongNames_TabBarStaysSingleRow_ViewportKeepsSpace() =>
@@ -406,11 +466,9 @@ public class ProjectWindowLayoutTests
                     new Control[] { viewport, tabBar },
                     e => Assert.True(e.IsArrangeValid, $"{e.Name} 未完成布局"));
 
-                // Session Tab 栏保持单行自然高度（不随 Tab 数量纵向增长）。
                 Assert.True(tabBar.Bounds.Height <= 64,
                     $"6 个 Tab 时 Session Tab 栏高度 {tabBar.Bounds.Height:F0} 应保持单行（≤64）");
 
-                // Tab 条目宽度有界：超长名称被截断，不把 Tab 撑出无限宽。
                 var tabList = window.WorkspaceTabList;
                 Assert.True(tabList.Items.Count == 6, "Session Tab 栏应承载全部 6 个打开的会话");
                 var wideTabs = tabList.GetRealizedContainers()
@@ -419,7 +477,6 @@ public class ProjectWindowLayoutTests
                     .ToList();
                 Assert.Empty(wideTabs);
 
-                // 画布仍占据主内容空间（该窗口尺寸下的既有下限 460）。
                 Assert.True(viewport.Bounds.Height >= 460,
                     $"多 Tab + 长名下画布高度 {viewport.Bounds.Height:F0} 应 ≥ 460");
             }
@@ -430,7 +487,7 @@ public class ProjectWindowLayoutTests
         }, CancellationToken.None);
 
     /// <summary>
-    /// 窗口宽度最小值 1040 下画布与导航栏无横向溢出（不出现不必要的横向滚动）。
+    /// 窗口宽度最小值 1040 下画布无横向溢出（不出现不必要的横向滚动）。
     /// </summary>
     [Fact]
     public Task Layout_MinWidth_NoHorizontalOverflow() =>

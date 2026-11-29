@@ -12,11 +12,12 @@ using Xunit;
 namespace WorldView.Desktop.Tests.ViewModels;
 
 /// <summary>
-/// WP-30C-UI-LAYOUT-02：项目功能页签与应用导航折叠状态（桌面 Presentation 状态，
-/// 不进 Core Domain），以及「打开地图成功 → 聚焦 Map Editor 页」的统一收尾契约。
-/// Project Content 双击打开与工具栏打开共用 <see cref="ProjectWorkspaceViewModel
-/// .OpenMapAsync(MapSummary, CancellationToken)"/> 唯一编排——Loading 守卫、快速
-/// 激活、会话去重语义在既有打开测试中覆盖，这里验证页签切换与双击入口复用。
+/// WP-30C-UI-LAYOUT-03：项目功能页签（桌面 Presentation 状态，不进 Core Domain）、
+/// 打开发的即时反馈（engage 切页 + Loading 文案）、失败态与「重试」入口。
+/// Project Content 双击打开、快速打开对话框与工具栏共用
+/// <see cref="ProjectWorkspaceViewModel.OpenMapAsync(WorldView.Application.Abstractions.MapSummary,
+/// System.Threading.CancellationToken)"/> 唯一编排——Loading 守卫、快速激活、会话
+/// 去重语义在既有打开测试中覆盖，这里验证页签与打开状态面。
 /// </summary>
 public class ProjectWorkspaceViewModelProjectTabsTests
 {
@@ -41,7 +42,7 @@ public class ProjectWorkspaceViewModelProjectTabsTests
     }
 
     [Fact]
-    public void Defaults_EditorTabActive_OtherPagesInactive_AppNavCollapsed()
+    public void Defaults_EditorTabActive_OtherPagesInactive_NoFailureState()
     {
         var vm = CreateVm();
 
@@ -52,7 +53,9 @@ public class ProjectWorkspaceViewModelProjectTabsTests
         Assert.False(vm.IsTasksActive);
         Assert.False(vm.IsRisksActive);
         Assert.False(vm.IsSettingsActive);
-        Assert.False(vm.IsAppNavExpanded, "应用导航默认折叠（不挤压地图画布）");
+        Assert.True(vm.ShowEmptyWorkspaceState);
+        Assert.False(vm.IsOpenMapFailed);
+        Assert.Null(vm.OpenMapFailureText);
     }
 
     [Fact]
@@ -74,16 +77,6 @@ public class ProjectWorkspaceViewModelProjectTabsTests
     }
 
     [Fact]
-    public void AppNavExpanded_Toggles()
-    {
-        var vm = CreateVm();
-        vm.IsAppNavExpanded = true;
-        Assert.True(vm.IsAppNavExpanded);
-        vm.IsAppNavExpanded = false;
-        Assert.False(vm.IsAppNavExpanded);
-    }
-
-    [Fact]
     public async Task OpenMapAsync_Overload_Success_OpensWorkspaceAndSwitchesToEditorTab()
     {
         var mapQuery = new FakeMapQueryService();
@@ -99,6 +92,37 @@ public class ProjectWorkspaceViewModelProjectTabsTests
         Assert.Equal((int)ProjectWorkspaceTab.MapEditor, vm.SelectedProjectTabIndex);
         Assert.True(vm.IsMapEditorActive);
         Assert.Same(vm.Workspaces[0], vm.SelectedWorkspace);
+    }
+
+    /// <summary>
+    /// 打开发的即时反馈（WP-30C-UI-LAYOUT-03）：OpenMapAsync 在首个 await 之前
+    /// （gated 在途）即完成——活动页切到 Map Editor、OpeningMapName 落位（画布
+    /// 覆盖层文案）、状态栏出现「正在打开地图……」；完成后的状态改为完成文案。
+    /// </summary>
+    [Fact]
+    public async Task OpenMapAsync_AtEngage_SwitchesPageAndSetsLoadingFeedback()
+    {
+        var session = TestSessions.CreateReadySession();
+        var mapQuery = new FakeMapQueryService();
+        var resolver = new GatedWorkspaceContextResolver();
+        var vm = new ProjectWorkspaceViewModel(
+            session,
+            mapQuery: mapQuery,
+            contextResolver: resolver,
+            createMap: new CreateMapUseCase(session, new FakeMapCreationService(mapQuery)));
+        var map = AddMap(mapQuery, "即时反馈验收");
+        vm.SelectedProjectTabIndex = (int)ProjectWorkspaceTab.ProjectContent;
+
+        var open = vm.OpenMapAsync(map, CancellationToken.None);
+        Assert.True(vm.IsOpeningMap);
+        Assert.Equal((int)ProjectWorkspaceTab.MapEditor, vm.SelectedProjectTabIndex);
+        Assert.Equal("即时反馈验收", vm.OpeningMapName);
+        Assert.Contains("正在打开地图", vm.WorkspaceStatusText, StringComparison.Ordinal);
+
+        resolver.Release();
+        await open;
+        Assert.False(vm.IsOpeningMap);
+        Assert.Null(vm.OpeningMapName);
     }
 
     [Fact]
@@ -132,9 +156,45 @@ public class ProjectWorkspaceViewModelProjectTabsTests
     }
 
     /// <summary>
-    /// 双击入口与命令入口共享权威 Loading 守卫（验收项：加载期间不会重复触发打开）：
-    /// 在途打开期间第二次 OpenMapAsync(map) 直接被入口守卫拒绝——不进入用例、
-    /// 不产生第二个会话；放行后仅一个工作区，活动页聚焦编辑器。
+    /// 失败态与重试（WP-30C-UI-LAYOUT-03 画布失败覆盖层）：解析失败 → Failed 态 +
+    /// 诊断文案（含会话层注入的原因）→ 修正后 RetryLastOpenMapAsync 成功、失败态清除。
+    /// </summary>
+    [Fact]
+    public async Task OpenMapAsync_Failure_SetsDiagnosticText_AndRetrySucceeds()
+    {
+        var mapQuery = new FakeMapQueryService();
+        var resolver = new FakeWorkspaceContextResolver { Succeed = false };
+        var vm = CreateVm(mapQuery, resolver);
+        var map = AddMap(mapQuery, "失败重试验收");
+
+        await vm.OpenMapAsync(map, CancellationToken.None);
+
+        Assert.True(vm.IsOpenMapFailed);
+        Assert.False(vm.ShowEmptyWorkspaceState, "失败态优先于空态提示");
+        Assert.NotNull(vm.OpenMapFailureText);
+        Assert.Contains("解析未通过", vm.OpenMapFailureText, StringComparison.Ordinal);
+        Assert.Contains("打开地图失败", vm.WorkspaceStatusText, StringComparison.Ordinal);
+
+        resolver.Succeed = true;
+        await vm.RetryLastOpenMapAsync(CancellationToken.None);
+
+        Assert.Equal(1, vm.Workspaces.Count);
+        Assert.False(vm.IsOpenMapFailed);
+        Assert.Null(vm.OpenMapFailureText);
+        Assert.Equal((int)ProjectWorkspaceTab.MapEditor, vm.SelectedProjectTabIndex);
+    }
+
+    [Fact]
+    public async Task RetryLastOpenMapAsync_WithoutPriorAttempt_IsNoOp()
+    {
+        var vm = CreateVm();
+        await vm.RetryLastOpenMapAsync(CancellationToken.None);
+        Assert.Empty(vm.Workspaces);
+    }
+
+    /// <summary>
+    /// 双击入口与命令入口共享权威 Loading 守卫：在途打开期间第二次 OpenMapAsync(map)
+    /// 直接被入口守卫拒绝——不进入用例、不产生第二个会话；放行后仅一个工作区。
     /// </summary>
     [Fact]
     public async Task OpenMapAsync_Overload_DuringInFlightOpen_IsRejectedByAuthoritativeGuard()

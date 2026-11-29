@@ -36,6 +36,12 @@ internal sealed class MapViewportControl : Control
     /// <summary>当前缩放（逻辑像素/世界单位；1 = 100%）。无存活 Binding 时为 NaN。</summary>
     internal double CurrentZoom => _binding is { IsClosed: false } binding ? binding.Camera.Zoom : double.NaN;
 
+    /// <summary>
+    /// 指针世界坐标通知（WP-30C-UI-LAYOUT-03 状态栏读数）。参数为指针处的世界坐标；
+    /// null 表示指针已离开视口或无存活相机。仅 UI 线程触发。
+    /// </summary>
+    internal event Action<Point?>? PointerWorldPositionChanged;
+
     public MapViewportControl()
     {
         Focusable = true;
@@ -194,6 +200,18 @@ internal sealed class MapViewportControl : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+
+        // 指针世界坐标读数（状态栏）：无论是否在拖动中，只要相机存活就发布。
+        if (_binding is { IsClosed: false } bindingForReading && Bounds.Width > 0 && Bounds.Height > 0)
+        {
+            var readTransform = new ViewportTransform(bindingForReading.Camera, Bounds.Width, Bounds.Height);
+            PointerWorldPositionChanged?.Invoke(readTransform.ScreenToWorld(e.GetPosition(this)));
+        }
+        else
+        {
+            PointerWorldPositionChanged?.Invoke(null);
+        }
+
         if (_panPointer is null || !ReferenceEquals(_panPointer, e.Pointer))
         {
             return;
@@ -229,6 +247,13 @@ internal sealed class MapViewportControl : Control
         }
 
         base.OnPointerReleased(e);
+    }
+
+    /// <summary>指针离开视口：状态栏坐标读数回到 —（null 发布）。</summary>
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        PointerWorldPositionChanged?.Invoke(null);
     }
 
     protected override void OnLostFocus(FocusChangedEventArgs e)

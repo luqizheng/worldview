@@ -147,10 +147,6 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     [ObservableProperty]
     private int _selectedProjectTabIndex = (int)ProjectWorkspaceTab.MapEditor;
 
-    /// <summary>左侧应用导航是否展开（false=仅图标紧凑态）。默认折叠：不挤压地图画布。</summary>
-    [ObservableProperty]
-    private bool _isAppNavExpanded;
-
     public bool IsOverviewActive => SelectedProjectTabIndex == (int)ProjectWorkspaceTab.Overview;
 
     public bool IsProjectContentActive => SelectedProjectTabIndex == (int)ProjectWorkspaceTab.ProjectContent;
@@ -198,6 +194,27 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     /// <summary>是否正在打开地图（Loading 指示器的可见性输入）。</summary>
     public bool IsOpeningMap => OpenLoadingState is OpenLoadingState.OpeningMap;
 
+    /// <summary>正在打开的目标地图显示名（画布加载覆盖层文案；非 Loading 期为 null）。</summary>
+    [ObservableProperty]
+    private string? _openingMapName;
+
+    /// <summary>最近一次打开失败的诊断（画布失败覆盖层文案；失败态才有值，成功/取消即清空）。</summary>
+    [ObservableProperty]
+    private string? _openMapFailureText;
+
+    /// <summary>最近一次打开尝试的目标（「重试」按钮入口；null = 无可重试目标）。</summary>
+    private MapSummary? _lastOpenAttempt;
+
+    /// <summary>打开地图是否处于失败态（画布失败覆盖层可见性输入）。</summary>
+    public bool IsOpenMapFailed => OpenLoadingState is OpenLoadingState.Failed;
+
+    /// <summary>
+    /// 空工作区状态可见性（WP-30C-UI-LAYOUT-03）：无打开工作区且不在 Loading/失败态。
+    /// Loading 与失败覆盖层优先于空态提示（首次打开时显示加载而非"没有地图"）。
+    /// </summary>
+    public bool ShowEmptyWorkspaceState
+        => !HasOpenWorkspaces && !IsOpeningMap && !IsOpenMapFailed;
+
     /// <summary>
     /// 打开地图工作区按钮可用性：已选地图、无在途打开、项目未进入不可逆关闭状态。
     /// 仅承担可见性呈现；防重复的权威判定在 <see cref="OpenMapAsync"/> 入口处。
@@ -216,6 +233,8 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsOpeningMap));
         OnPropertyChanged(nameof(CanOpenWorkspace));
+        OnPropertyChanged(nameof(IsOpenMapFailed));
+        OnPropertyChanged(nameof(ShowEmptyWorkspaceState));
     }
 
     /// <summary>经 Core Domain 查询服务加载地图列表。</summary>
@@ -268,6 +287,22 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     }
 
     /// <summary>
+    /// 重试最近一次失败的地图打开（WP-30C-UI-LAYOUT-03 画布失败覆盖层「重试」入口）。
+    /// 无失败目标时为空操作；有目标时走唯一打开编排 <see cref="OpenMapAsync(MapSummary,
+    /// CancellationToken)"/>——Loading 守卫、快速激活、会话去重、防重复语义完全一致，
+    /// 不存在第二条重试路径。
+    /// </summary>
+    public Task RetryLastOpenMapAsync(CancellationToken cancellationToken = default)
+        => _lastOpenAttempt is null
+            ? Task.CompletedTask
+            : OpenMapAsync(_lastOpenAttempt, cancellationToken);
+
+    /// <summary>命令包装（画布失败覆盖层「重试」按钮绑定；见 <see cref="RetryLastOpenMapAsync"/>）。</summary>
+    [RelayCommand]
+    private Task RetryLastOpenMap(CancellationToken cancellationToken)
+        => RetryLastOpenMapAsync(cancellationToken);
+
+    /// <summary>
     /// 打开选定地图工作区的唯一编排入口（WP-30C-UI-TABS-01；命令与测试共用）。
     ///
     /// Loading 契约：
@@ -315,6 +350,18 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             return;
         }
 
+        // WP-30C-UI-LAYOUT-03：打开一开始（首个 await 之前）即给出三处可见反馈并
+        // 聚焦编辑器页——修复此前"从 Project Content 双击发起时，Loading 指示器在
+        // 编辑器页内而活动页仍是内容页，全程无可见 Loading"的缺陷：
+        // - 活动页切到 Map Editor（加载覆盖层/空态/失败态都在编辑器页呈现）；
+        // - OpeningMapName 驱动画布中央「正在打开「X」……」覆盖层；
+        // - 状态栏同步文案；上一次失败覆盖层被新尝试清除。
+        var targetName = SelectedMap.DisplayName;
+        _lastOpenAttempt = SelectedMap;
+        SelectedProjectTabIndex = (int)ProjectWorkspaceTab.MapEditor;
+        OpeningMapName = targetName;
+        OpenMapFailureText = null;
+        WorkspaceStatusText = $"正在打开地图「{targetName}」……";
         OpenLoadingState = OpenLoadingState.OpeningMap;
         try
         {
@@ -358,12 +405,9 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
 
             // WP-30C-UI-TABS-01：打开（新建或复用既有会话）即激活对应 Tab——
             // 活动身份是桌面 Presentation 状态（SelectedWorkspace），不进 Core Domain。
+            // （活动页已在打开发起时切到 Map Editor，此处无需再切。）
             SelectedWorkspace = workspace;
-
-            // WP-30C-UI-LAYOUT-02：打开成功即聚焦地图编辑器页（Project Content 双击
-            // 与工具栏打开的统一收尾；已在编辑器页时幂等）。失败/取消路径不切页——
-            // 用户留在发起页看到错误状态。
-            SelectedProjectTabIndex = (int)ProjectWorkspaceTab.MapEditor;
+            OpenMapFailureText = null;
 
             if (newBinding is not null)
             {
@@ -409,14 +453,17 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         catch (Exception ex)
         {
             // 异常后按钮绝不永久禁用（Failed 态不禁用任何入口），错误可见、可立即重试。
+            // 失败诊断同步落到画布失败覆盖层（WP-30C-UI-LAYOUT-03），带「重试」入口。
             _log?.Warn("ProjectWorkspace", "打开地图失败。", ex);
             WorkspaceStatusText = $"打开地图失败：{ex.Message}";
+            OpenMapFailureText = ex.Message;
             OpenLoadingState = OpenLoadingState.Failed;
         }
         finally
         {
             // 兜底（生命周期契约）：任何路径都不得停留在 Loading——
             // 若上面某分支遗漏收尾，在此强制退出 Loading 态。
+            OpeningMapName = null;
             if (OpenLoadingState is OpenLoadingState.OpeningMap)
             {
                 OpenLoadingState = OpenLoadingState.Idle;
@@ -444,6 +491,8 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
 
         SelectedWorkspace = existing;
         SelectedProjectTabIndex = (int)ProjectWorkspaceTab.MapEditor;
+        // 快速激活即切换到既有工作区画布：此前的打开失败覆盖层不再属于当前画面。
+        OpenMapFailureText = null;
         WorkspaceStatusText = $"地图「{existing.MapName}」已有打开的工作区，已切换到对应 Tab。";
         return true;
     }

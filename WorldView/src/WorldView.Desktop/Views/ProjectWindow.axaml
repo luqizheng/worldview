@@ -11,63 +11,27 @@
         x:DataType="vm:ProjectWorkspaceViewModel"
         Title="World View — 项目工作区" Width="1240" Height="800" MinWidth="1040" MinHeight="680">
 
-    <!-- WP-30C-UI-LAYOUT-02 布局契约（第二版线稿）：
-         应用导航（左，可折叠）
-         └ 项目名称与状态 → 项目功能 Tabs → 页面区（*/剩余全部）→ 底部状态栏
-         页面区按项目功能页切换：Map Editor 页内再分层
-         Map Session Tabs → 地图工具栏 → 最大化地图画布（* 行）。
-         旧的「左侧常驻 Project Content 面板 + 编辑器标题行 + 关闭操作行」布局
-         已删除：Project Content 成为独立功能页（双击地图条目打开），关闭操作
-         进入工具栏「更多操作」菜单，画布不再被面板挤压。 -->
+    <!-- WP-30C-UI-LAYOUT-03 布局契约（业界工具通行结构：QGIS/Figma/VS Code）：
+         三行纵向骨架，全部装饰行合计 ≈140px，画布吃掉其余全部空间——
+         0 = 项目栏（40px，单行）：项目菜单（应用级入口，取代独立左导航栏——
+             导航与项目页签此前指向相同页面，属重复导航）+ 项目功能 Tabs + 快速打开；
+         1 = 页面区（* 行）：Map Editor 页内 Map Session Tabs → 单行工具栏 → 画布三态
+             覆盖层（加载/失败重试/空态引导）；Project Content 为独立页（双击打开）；
+         2 = 底部状态栏（26px，紧凑单行）：状态点+消息、指针世界坐标、缩放、工作区数。
+         工具栏只呈现已存在的功能（缩放/适应窗口/Demo/关闭工作区）；选择/绘制/撤销等
+         待 Phase 7 真实能力落地后再显示，不为匹配设计稿虚构。 -->
     <Window.Styles>
-        <!-- 应用导航折叠宽度契约：默认仅图标 48px（不挤压地图画布）；展开 176px 图标+标签。 -->
-        <Style Selector="Border#AppNavRail">
-            <Setter Property="Width" Value="48" />
+        <!-- 状态点：ok=绿 / opening=琥珀 / failed=红（failed 优先）。 -->
+        <Style Selector="TextBlock#StatusDot">
+            <Setter Property="Foreground" Value="#3FB950" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <Style Selector="Border#AppNavRail.expanded">
-            <Setter Property="Width" Value="176" />
+        <Style Selector="TextBlock#StatusDot.opening">
+            <Setter Property="Foreground" Value="#D29922" />
         </Style>
-        <!-- 折叠态隐藏导航标签（纯样式驱动，无 DataContext 时同样安全）。 -->
-        <Style Selector="Border#AppNavRail TextBlock.nav-label">
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
-        <Style Selector="Border#AppNavRail.expanded TextBlock.nav-label">
-            <Setter Property="IsVisible" Value="True" />
-        </Style>
-        <!-- 折叠态图标居中；展开态左对齐（图标列宽固定，标签跟随）。 -->
-        <Style Selector="Border#AppNavRail Button.nav-item">
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-        </Style>
-        <Style Selector="Border#AppNavRail.expanded Button.nav-item">
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-        </Style>
-        <Style Selector="ToggleButton#AppNavToggle">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="Width" Value="36" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="CornerRadius" Value="7" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-        </Style>
-        <Style Selector="Button.nav-item">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Height" Value="34" />
-            <Setter Property="Margin" Value="6,2" />
-            <Setter Property="CornerRadius" Value="7" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="Normal" />
-        </Style>
-        <Style Selector="Button.nav-item:pointerover">
-            <Setter Property="Background" Value="{DynamicResource ControlHoverBrush}" />
-        </Style>
-        <Style Selector="Border.nav-separator">
-            <Setter Property="Height" Value="1" />
-            <Setter Property="Margin" Value="8,6" />
-            <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+        <Style Selector="TextBlock#StatusDot.failed">
+            <Setter Property="Foreground" Value="#F85149" />
         </Style>
         <Style Selector="Button.tool-button">
             <Setter Property="Padding" Value="6,4" />
@@ -76,101 +40,34 @@
         </Style>
     </Window.Styles>
 
-    <Grid ColumnDefinitions="Auto,*">
-        <!-- ================= 应用级导航（折叠后仅显示图标） ================= -->
-        <Border x:Name="AppNavRail" Grid.Column="0"
-                Classes.expanded="{Binding IsAppNavExpanded, FallbackValue=False}"
-                Background="{DynamicResource CardBrush}"
-                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
-            <DockPanel Margin="0,8">
-                <ToggleButton x:Name="AppNavToggle" DockPanel.Dock="Top"
-                              IsChecked="{Binding IsAppNavExpanded, Mode=TwoWay, FallbackValue=False}"
-                              ToolTip.Tip="展开 / 折叠导航（折叠后仅显示图标）"
-                              Content="☰" />
-                <StackPanel DockPanel.Dock="Top" Margin="0,10,0,0" Spacing="2">
-                    <!-- 项目中心 = 关闭项目并返回启动面（现有 CloseProjectCommand 编排）。 -->
-                    <Button Classes="nav-item" Command="{Binding CloseProjectCommand}"
-                            ToolTip.Tip="关闭项目并返回项目中心">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <TextBlock Width="26" TextAlignment="Center" Text="⌂" />
-                            <TextBlock Classes="nav-label" FontSize="12.5" VerticalAlignment="Center"
-                                       Text="项目中心" />
-                        </StackPanel>
-                    </Button>
-                    <Border Classes="nav-separator" />
-                    <!-- 功能页快捷跳转（与项目功能 Tabs 同一页身份，只是入口不同）。 -->
-                    <Button Classes="nav-item" Click="OnAppNavTabClick" Tag="Overview"
-                            ToolTip.Tip="Overview">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <TextBlock Width="26" TextAlignment="Center" Foreground="{DynamicResource AccentBrush}" Text="◎" />
-                            <TextBlock Classes="nav-label" FontSize="12.5" VerticalAlignment="Center" Text="Overview" />
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="nav-item" Click="OnAppNavTabClick" Tag="ProjectContent"
-                            ToolTip.Tip="Project Content">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <TextBlock Width="26" TextAlignment="Center" Foreground="{DynamicResource AccentBrush}" Text="▦" />
-                            <TextBlock Classes="nav-label" FontSize="12.5" VerticalAlignment="Center" Text="Project Content" />
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="nav-item" Click="OnAppNavTabClick" Tag="MapEditor"
-                            ToolTip.Tip="Map Editor">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <TextBlock Width="26" TextAlignment="Center" Foreground="{DynamicResource AccentBrush}" Text="⌖" />
-                            <TextBlock Classes="nav-label" FontSize="12.5" VerticalAlignment="Center" Text="Map Editor" />
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="nav-item" Click="OnAppNavTabClick" Tag="Tasks" ToolTip.Tip="Tasks">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <TextBlock Width="26" TextAlignment="Center" Foreground="{DynamicResource AccentBrush}" Text="☑" />
-                            <TextBlock Classes="nav-label" FontSize="12.5" VerticalAlignment="Center" Text="Tasks" />
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="nav-item" Click="OnAppNavTabClick" Tag="Risks" ToolTip.Tip="Risks">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <TextBlock Width="26" TextAlignment="Center" Foreground="{DynamicResource AccentBrush}" Text="⚠" />
-                            <TextBlock Classes="nav-label" FontSize="12.5" VerticalAlignment="Center" Text="Risks" />
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="nav-item" Click="OnAppNavTabClick" Tag="Settings" ToolTip.Tip="Settings">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <TextBlock Width="26" TextAlignment="Center" Foreground="{DynamicResource AccentBrush}" Text="⚙" />
-                            <TextBlock Classes="nav-label" FontSize="12.5" VerticalAlignment="Center" Text="Settings" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-            </DockPanel>
-        </Border>
+    <Grid RowDefinitions="Auto,*,Auto">
+        <!-- ================= Row 0：项目栏（项目菜单 + 功能 Tabs + 快速打开） ================= -->
+        <Border Grid.Row="0" x:Name="ProjectBar" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                Padding="10,4">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <!-- 项目菜单：应用级入口（项目中心=关闭项目并返回启动面）。 -->
+                <Menu VerticalAlignment="Center">
+                    <MenuItem Padding="4,3">
+                        <MenuItem.Header>
+                            <Panel>
+                                <TextBlock FontWeight="SemiBold" FontSize="13" MaxWidth="200"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{Binding ProjectDisplayName}" />
+                            </Panel>
+                        </MenuItem.Header>
+                        <MenuItem Header="项目中心（关闭项目）" Command="{Binding CloseProjectCommand}"
+                                  ToolTip.Tip="关闭项目会话并返回启动面" />
+                    </MenuItem>
+                </Menu>
 
-        <!-- ================= 主区：名称与状态 → 项目 Tabs → 页面 → 状态栏 ================= -->
-        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto">
-            <!-- 项目名称与状态（紧凑头部）。 -->
-            <Border Grid.Row="0" Background="{DynamicResource CardBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
-                    Padding="18,9,18,7">
-                <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                        <TextBlock FontSize="16" FontWeight="Bold" VerticalAlignment="Center"
-                                   Text="{Binding ProjectDisplayName}" />
-                        <TextBlock FontSize="11" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource MutedTextBrush}"
-                                   Text="{Binding ProjectId, StringFormat='项目 {0}'}" />
-                    </StackPanel>
-                    <Border Grid.Column="1" VerticalAlignment="Center" Classes="subtle-panel" Padding="10,4">
-                        <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
-                                   Text="离线优先 · 本地项目" />
-                    </Border>
-                </Grid>
-            </Border>
-
-            <!-- 项目功能 Tabs（紧凑单行；活动页身份 = SelectedProjectTabIndex，Presentation 层）。
-                 溢出走自身横向滚动，绝不压缩页面区。 -->
-            <Border Grid.Row="1" Background="{DynamicResource CardBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,3">
-                <ListBox x:Name="ProjectTabList" ItemsSource="{Binding ProjectTabs}"
+                <!-- 项目功能 Tabs（紧凑单行；活动页 = SelectedProjectTabIndex）。
+                     溢出走自身横向滚动，绝不压缩页面区。 -->
+                <ListBox Grid.Column="1" x:Name="ProjectTabList" ItemsSource="{Binding ProjectTabs}"
                          SelectedIndex="{Binding SelectedProjectTabIndex}"
                          ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                         ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                         Background="Transparent" BorderThickness="0">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Orientation="Horizontal" />
@@ -190,82 +87,91 @@
                         </Style>
                     </ListBox.Styles>
                 </ListBox>
+
+                <!-- 快速打开：与 Session Tab 栏「+」、空态按钮、Ctrl+P 同一对话框入口。 -->
+                <Button Grid.Column="2" Classes="tool-button" VerticalAlignment="Center"
+                        Content="⌕ 打开地图  ^P" Click="OnOpenMapDialogClick"
+                        ToolTip.Tip="在全部项目地图中搜索并打开（Ctrl+P）" />
+            </Grid>
+        </Border>
+
+        <!-- ================= Row 1：页面区（* 行） ================= -->
+        <Grid x:Name="PageHost" Grid.Row="1">
+            <!-- Overview：项目身份/列表数据的只读摘要（不模拟 KPI）。 -->
+            <Border Classes="surface-card" Margin="16,12,16,16" MaxWidth="720" VerticalAlignment="Top"
+                    HorizontalAlignment="Stretch"
+                    IsVisible="{Binding IsOverviewActive, FallbackValue=False}">
+                <StackPanel Spacing="9">
+                    <TextBlock Classes="eyebrow" Text="OVERVIEW" />
+                    <TextBlock Classes="section-title" Text="{Binding ProjectDisplayName}" />
+                    <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                               Text="{Binding ProjectId, StringFormat='项目 ID：{0}'}" />
+                    <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                               Text="{Binding SessionId, StringFormat='会话 ID（进程内临时）：{0}'}" />
+                    <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                               Text="{Binding Maps.Count, StringFormat='项目地图：{0} 个'}" />
+                    <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                               Text="{Binding Workspaces.Count, StringFormat='已打开工作区：{0} 个'}" />
+                    <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                               TextWrapping="Wrap"
+                               Text="本页为项目概要；概览能力将随后续里程碑扩展。" />
+                </StackPanel>
             </Border>
 
-            <!-- ================= 页面区（* 行 = 视口所在页吃掉剩余全部空间） ================= -->
-            <Grid x:Name="PageHost" Grid.Row="2">
-                <!-- Overview：项目身份/列表数据的只读摘要（不模拟 KPI）。 -->
-                <Border Classes="surface-card" Margin="16,12,16,16" MaxWidth="720" VerticalAlignment="Top"
-                        HorizontalAlignment="Stretch"
-                        IsVisible="{Binding IsOverviewActive, FallbackValue=False}">
-                    <StackPanel Spacing="9">
-                        <TextBlock Classes="eyebrow" Text="OVERVIEW" />
-                        <TextBlock Classes="section-title" Text="{Binding ProjectDisplayName}" />
-                        <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
-                                   Text="{Binding ProjectId, StringFormat='项目 ID：{0}'}" />
-                        <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
-                                   Text="{Binding SessionId, StringFormat='会话 ID（进程内临时）：{0}'}" />
-                        <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
-                                   Text="{Binding Maps.Count, StringFormat='项目地图：{0} 个'}" />
-                        <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
-                                   Text="{Binding Workspaces.Count, StringFormat='已打开工作区：{0} 个'}" />
-                        <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
-                                   TextWrapping="Wrap"
-                                   Text="本页为项目概要；概览能力将随后续里程碑扩展。" />
-                    </StackPanel>
-                </Border>
-
-                <!-- Project Content：地图列表（单击选中，双击打开/切换编辑器页签）。 -->
-                <Grid IsVisible="{Binding IsProjectContentActive, FallbackValue=False}"
-                      Margin="16,12,16,16">
-                    <Border Classes="surface-card" MaxWidth="820" HorizontalAlignment="Stretch"
-                            VerticalAlignment="Stretch">
-                        <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="12">
+            <!-- Project Content：地图列表（单击选中，双击打开/切换编辑器页签）。 -->
+            <Grid IsVisible="{Binding IsProjectContentActive, FallbackValue=False}"
+                  Margin="16,12,16,16">
+                <Border Classes="surface-card" MaxWidth="820" HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch">
+                    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Spacing="3">
                                 <TextBlock Classes="eyebrow" Text="PROJECT CONTENT" />
                                 <TextBlock Classes="section-title" Text="地图" />
-                                <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
-                                           Text="项目中的世界地图与区域。单击选中，双击打开。" />
                             </StackPanel>
-                            <ListBox Grid.Row="1" x:Name="ProjectContentMapList"
-                                     ItemsSource="{Binding Maps}" SelectedItem="{Binding SelectedMap}">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="app:MapSummary">
-                                        <Border CornerRadius="7" Padding="10"
-                                                DoubleTapped="OnMapListDoubleTapped">
-                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                                <Border Width="34" Height="34" CornerRadius="7"
-                                                        Background="{DynamicResource AccentSoftBrush}">
-                                                    <TextBlock Text="⌖" FontSize="20"
-                                                               Foreground="{DynamicResource AccentBrush}"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
-                                                    <TextBlock Text="世界地图" FontSize="11"
-                                                               Foreground="{DynamicResource MutedTextBrush}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                            <TextBlock Grid.Row="2" Text="{Binding MapsStatusText}" FontSize="12"
-                                       Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" />
-                            <Button Grid.Row="3" Classes="primary" HorizontalAlignment="Left"
-                                    Content="＋  创建地图" Click="OnCreateMapClick" />
+                            <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center"
+                                    Content="＋ 创建地图" Click="OnCreateMapClick" />
                         </Grid>
-                    </Border>
-                </Grid>
+                        <TextBlock Grid.Row="1" FontSize="12"
+                                   Foreground="{DynamicResource MutedTextBrush}"
+                                   Text="项目中的世界地图与区域。单击选中，双击打开。" />
+                        <ListBox Grid.Row="2" x:Name="ProjectContentMapList"
+                                 ItemsSource="{Binding Maps}" SelectedItem="{Binding SelectedMap}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="app:MapSummary">
+                                    <Border CornerRadius="7" Padding="10"
+                                            DoubleTapped="OnMapListDoubleTapped">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                            <Border Width="34" Height="34" CornerRadius="7"
+                                                    Background="{DynamicResource AccentSoftBrush}">
+                                                <TextBlock Text="⌖" FontSize="20"
+                                                           Foreground="{DynamicResource AccentBrush}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+                                                <TextBlock Text="世界地图" FontSize="11"
+                                                           Foreground="{DynamicResource MutedTextBrush}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Grid.Row="3" Text="{Binding MapsStatusText}" FontSize="12"
+                                   Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" />
+                    </Grid>
+                </Border>
+            </Grid>
 
-                <!-- Map Editor：Map Session Tabs → 地图工具栏 → 最大化画布。
-                     FallbackValue=True：无 DataContext（构造早期/设计态）时保持可见，
-                     画布布局契约不依赖 VM 存在。 -->
-                <Grid x:Name="EditorPage" IsVisible="{Binding IsMapEditorActive, FallbackValue=True}"
-                      Margin="10,6,10,10" RowDefinitions="Auto,Auto,*" RowSpacing="6">
-                    <!-- Map Session Tabs（WP-30C-UI-TABS-01 机制原样保留：单行横向、
-                         溢出自滚动、邻位激活、仅关会话；活动 Tab 身份 = SelectedWorkspace）。 -->
-                    <Border Grid.Row="0" x:Name="WorkspaceTabBar" Classes="surface-card" Padding="4">
+            <!-- Map Editor：Map Session Tabs → 单行工具栏 → 画布。
+                 FallbackValue=True：无 DataContext（构造早期/设计态）时保持可见，
+                 画布布局契约不依赖 VM 存在。 -->
+            <Grid x:Name="EditorPage" IsVisible="{Binding IsMapEditorActive, FallbackValue=True}"
+                  Margin="10,6,10,10" RowDefinitions="Auto,Auto,*" RowSpacing="6">
+                <!-- Map Session Tabs（WP-30C-UI-TABS-01 机制原样保留）+「+」快速打开。 -->
+                <Border Grid.Row="0" x:Name="WorkspaceTabBar" Classes="surface-card" Padding="4">
+                    <Grid ColumnDefinitions="*,Auto">
                         <ListBox x:Name="WorkspaceTabList" ItemsSource="{Binding Workspaces}"
                                  SelectedItem="{Binding SelectedWorkspace}"
                                  ScrollViewer.VerticalScrollBarVisibility="Disabled"
@@ -296,132 +202,169 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                    </Border>
+                        <Button x:Name="AddMapTabButton" Grid.Column="1" Classes="tool-button"
+                                Content="＋" MinWidth="30" Margin="4,0,0,0" VerticalAlignment="Center"
+                                Click="OnOpenMapDialogClick"
+                                ToolTip.Tip="打开地图（Ctrl+P）" />
+                    </Grid>
+                </Border>
 
-                    <!-- 地图工具栏：紧凑单行，Auto 行，绝不覆盖画布。仅呈现当前已有功能
-                         （打开地图 / 缩放读数 / 缩放与适应窗口 / 更多操作），不为匹配线稿
-                         虚构选择/编辑工具（工具类能力属 Phase 7）。 -->
-                    <Border Grid.Row="1" x:Name="MapToolbar" Classes="surface-card" Padding="8,5">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Classes="eyebrow" VerticalAlignment="Center" Text="地图" />
-                            <ComboBox x:Name="MapSelectorCombo" MinWidth="150" MaxWidth="260"
-                                      ItemsSource="{Binding Maps}" SelectedItem="{Binding SelectedMap}"
-                                      ToolTip.Tip="选择要打开的地图">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="app:MapSummary">
-                                        <TextBlock Text="{Binding DisplayName}" FontSize="12.5" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                            <Button Classes="primary" Content="打开" Padding="12,5"
-                                    Command="{Binding OpenWorkspaceCommand}"
-                                    IsEnabled="{Binding CanOpenWorkspace}"
-                                    ToolTip.Tip="打开所选地图工作区" />
-                            <StackPanel x:Name="OpenMapLoadingIndicator" Orientation="Horizontal"
-                                        Spacing="6" VerticalAlignment="Center"
-                                        IsVisible="{Binding IsOpeningMap, FallbackValue=False}">
-                                <views:LoadingSpinner Width="14" Height="14" />
-                                <TextBlock FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource MutedTextBrush}"
-                                           Text="正在打开地图……" />
-                            </StackPanel>
-                            <Border Width="1" Margin="2,3" Background="{DynamicResource BorderBrush}" />
-                            <Button Classes="tool-button" Content="−" Click="OnZoomOutClick"
-                                    ToolTip.Tip="缩小（以视口中心为锚点）" />
-                            <TextBlock x:Name="ToolbarZoomText" Width="48" TextAlignment="Center"
-                                       FontSize="12" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource MutedTextBrush}" Text="—" />
-                            <Button Classes="tool-button" Content="＋" Click="OnZoomInClick"
-                                    ToolTip.Tip="放大（以视口中心为锚点）" />
-                            <Button Classes="tool-button" Content="适应窗口" Click="OnZoomToFitClick"
-                                    ToolTip.Tip="适配当前视口中的 Demo 诊断地图范围（正式地图尚无权威显示范围）" />
-                            <Border Width="1" Margin="2,3" Background="{DynamicResource BorderBrush}" />
-                            <Menu VerticalAlignment="Center">
-                                <MenuItem Header="更多操作 ▾" FontSize="12" Padding="8,3">
-                                    <MenuItem Header="生成 Demo 地图（诊断，仅驻留内存）"
-                                              ToolTip.Tip="诊断地图仅驻留内存，不会写入项目数据。"
-                                              Click="OnGenerateDemoMapClick" />
-                                    <MenuItem Header="关闭所选工作区"
-                                              Command="{Binding CloseWorkspaceCommand}" />
-                                </MenuItem>
-                            </Menu>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 画布：* 行吃掉编辑器页剩余全部空间（画布是视觉中心）。
-                         MinHeight 只保证小窗口最低可用性；ClipToBounds 仅限定视口自身
-                         绘制边界。EmptyWorkspaceState：无会话时的空状态提示。 -->
-                    <Border Grid.Row="2" x:Name="ViewportBorder" MinHeight="180" ClipToBounds="True"
-                            Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
-                            BorderBrush="{DynamicResource SystemControlForegroundBaseBrush}" BorderThickness="1"
-                            CornerRadius="4" Padding="2">
-                        <Panel>
-                            <ContentControl x:Name="ViewportHost" HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                            VerticalContentAlignment="Stretch" />
-                            <TextBlock x:Name="EmptyWorkspaceState" HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                <!-- 工具栏（单行分组）：Loading 在途整条禁用（画布覆盖层承担反馈）。
+                     保留工具栏内的轻量 Loading 指示器作为第四处反馈（不与视口相交）。 -->
+                <Border Grid.Row="1" x:Name="MapToolbar" Classes="surface-card" Padding="8,5"
+                        IsEnabled="{Binding !IsOpeningMap, FallbackValue=True}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Classes="tool-button" Content="−" Click="OnZoomOutClick"
+                                ToolTip.Tip="缩小（以视口中心为锚点，Ctrl+-）" />
+                        <TextBlock x:Name="ToolbarZoomText" Width="48" TextAlignment="Center"
+                                   FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MutedTextBrush}" Text="—" />
+                        <Button Classes="tool-button" Content="＋" Click="OnZoomInClick"
+                                ToolTip.Tip="放大（以视口中心为锚点，Ctrl+=）" />
+                        <Button Classes="tool-button" Content="适应窗口" Click="OnZoomToFitClick"
+                                ToolTip.Tip="适配当前视口中的 Demo 诊断地图范围（正式地图尚无权威显示范围）" />
+                        <Border Width="1" Margin="2,3" Background="{DynamicResource BorderBrush}" />
+                        <StackPanel x:Name="OpenMapLoadingIndicator" Orientation="Horizontal"
+                                    Spacing="6" VerticalAlignment="Center"
+                                    IsVisible="{Binding IsOpeningMap, FallbackValue=False}">
+                            <views:LoadingSpinner Width="14" Height="14" />
+                            <TextBlock FontSize="12" VerticalAlignment="Center"
                                        Foreground="{DynamicResource MutedTextBrush}"
-                                       Text="没有打开的地图工作区。&#x0a;转到「Project Content」页双击地图，或使用上方工具栏的地图选择器打开。"
-                                       IsVisible="{Binding !HasOpenWorkspaces, FallbackValue=False}" />
-                        </Panel>
-                    </Border>
-                </Grid>
+                                       Text="正在打开地图……" />
+                        </StackPanel>
+                        <Border Width="1" Margin="2,3" Background="{DynamicResource BorderBrush}" />
+                        <Menu VerticalAlignment="Center">
+                            <MenuItem Header="更多操作 ▾" FontSize="12" Padding="8,3">
+                                <MenuItem Header="生成 Demo 地图（诊断，仅驻留内存）"
+                                          ToolTip.Tip="诊断地图仅驻留内存，不会写入项目数据。"
+                                          Click="OnGenerateDemoMapClick" />
+                                <MenuItem Header="关闭所选工作区（Ctrl+W）"
+                                          Command="{Binding CloseWorkspaceCommand}" />
+                            </MenuItem>
+                          </Menu>
+                    </StackPanel>
+                </Border>
 
-                <!-- Tasks / Risks / Settings：功能页占位（如实呈现"尚未实现"，不模拟数据）。 -->
-                <Border Classes="surface-card" Margin="16,12,16,16" MaxWidth="640" VerticalAlignment="Top"
-                        HorizontalAlignment="Stretch"
-                        IsVisible="{Binding IsTasksActive, FallbackValue=False}">
-                    <StackPanel Spacing="8">
-                        <TextBlock Classes="eyebrow" Text="TASKS" />
-                        <TextBlock Classes="section-title" Text="任务" />
-                        <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
-                                   TextWrapping="Wrap"
-                                   Text="任务管理尚未实现。当前版本不包含任务跟踪能力，此页为功能页占位，不模拟任何数据。" />
-                    </StackPanel>
-                </Border>
-                <Border Classes="surface-card" Margin="16,12,16,16" MaxWidth="640" VerticalAlignment="Top"
-                        HorizontalAlignment="Stretch"
-                        IsVisible="{Binding IsRisksActive, FallbackValue=False}">
-                    <StackPanel Spacing="8">
-                        <TextBlock Classes="eyebrow" Text="RISKS" />
-                        <TextBlock Classes="section-title" Text="风险" />
-                        <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
-                                   TextWrapping="Wrap"
-                                   Text="风险管理尚未实现。当前版本不包含风险跟踪能力，此页为功能页占位，不模拟任何数据。" />
-                    </StackPanel>
-                </Border>
-                <Border Classes="surface-card" Margin="16,12,16,16" MaxWidth="640" VerticalAlignment="Top"
-                        HorizontalAlignment="Stretch"
-                        IsVisible="{Binding IsSettingsActive, FallbackValue=False}">
-                    <StackPanel Spacing="8">
-                        <TextBlock Classes="eyebrow" Text="SETTINGS" />
-                        <TextBlock Classes="section-title" Text="设置" />
-                        <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
-                                   TextWrapping="Wrap"
-                                   Text="设置页尚未实现。当前版本没有需要用户配置的选项。" />
-                    </StackPanel>
+                <!-- 画布：* 行吃掉编辑器页剩余全部空间。Panel 内四层：
+                     视口宿主 / 加载覆盖层 / 失败覆盖层（含重试）/ 空态引导（含动作按钮）。 -->
+                <Border Grid.Row="2" x:Name="ViewportBorder" MinHeight="180" ClipToBounds="True"
+                        Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+                        BorderBrush="{DynamicResource SystemControlForegroundBaseBrush}" BorderThickness="1"
+                        CornerRadius="4" Padding="2">
+                    <Panel>
+                        <ContentControl x:Name="ViewportHost" HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                        VerticalContentAlignment="Stretch" />
+
+                        <!-- 加载覆盖层：打开发起即见（活动页已同步切到编辑器页）。 -->
+                        <StackPanel x:Name="LoadingOverlay" HorizontalAlignment="Center"
+                                    VerticalAlignment="Center" Spacing="8"
+                                    IsVisible="{Binding IsOpeningMap, FallbackValue=False}">
+                            <views:LoadingSpinner Width="22" Height="22"
+                                                  HorizontalAlignment="Center" />
+                            <TextBlock HorizontalAlignment="Center" TextAlignment="Center"
+                                       Foreground="{DynamicResource MutedTextBrush}"
+                                       Text="{Binding OpeningMapName, FallbackValue='', StringFormat='正在打开「{0}」……'}" />
+                        </StackPanel>
+
+                        <!-- 失败覆盖层：诊断 + 重试（唯一编排 RetryLastOpenMapAsync）。 -->
+                        <StackPanel x:Name="ErrorOverlay" HorizontalAlignment="Center"
+                                    VerticalAlignment="Center" MaxWidth="520" Spacing="10"
+                                    IsVisible="{Binding IsOpenMapFailed, FallbackValue=False}">
+                            <TextBlock HorizontalAlignment="Center" FontSize="22"
+                                       Foreground="#F85149" Text="⚠" />
+                            <TextBlock HorizontalAlignment="Center" TextAlignment="Center"
+                                       TextWrapping="Wrap" FontWeight="SemiBold"
+                                       Text="无法打开地图" />
+                            <TextBlock HorizontalAlignment="Center" TextAlignment="Center"
+                                       TextWrapping="Wrap" FontSize="12"
+                                       Foreground="{DynamicResource MutedTextBrush}"
+                                       Text="{Binding OpenMapFailureText, FallbackValue=''}" />
+                            <Button Classes="primary" HorizontalAlignment="Center"
+                                    Padding="16,6" Content="重试"
+                                    Command="{Binding RetryLastOpenMapCommand}" />
+                        </StackPanel>
+
+                        <!-- 空态引导：无工作区且不在加载/失败态时显示下一步动作。 -->
+                        <StackPanel x:Name="EmptyWorkspaceState" HorizontalAlignment="Center"
+                                    VerticalAlignment="Center" Spacing="8"
+                                    IsVisible="{Binding ShowEmptyWorkspaceState, FallbackValue=False}">
+                            <TextBlock HorizontalAlignment="Center" TextAlignment="Center"
+                                       FontWeight="SemiBold" FontSize="15" Text="尚未打开地图" />
+                            <TextBlock HorizontalAlignment="Center" TextAlignment="Center"
+                                       TextWrapping="Wrap" FontSize="12"
+                                       Foreground="{DynamicResource MutedTextBrush}"
+                                       Text="在 Project Content 页双击地图，或按 Ctrl+P 快速打开。" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+                                <Button Classes="primary" Content="打开地图  ^P"
+                                        Click="OnOpenMapDialogClick" />
+                                <Button Content="＋ 创建地图" Click="OnCreateMapClick" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Panel>
                 </Border>
             </Grid>
 
-            <!-- ================= 底部状态栏（紧凑单行） ================= -->
-            <Border Grid.Row="3" x:Name="StatusBarRow" Background="{DynamicResource SubtleSurfaceBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
-                    Padding="14,4">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-                    <TextBlock Text="{Binding WorkspaceStatusText}"
-                               Foreground="{DynamicResource MutedTextBrush}" FontSize="11.5"
-                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                               ToolTip.Tip="{Binding WorkspaceStatusText}" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12"
-                                VerticalAlignment="Center">
-                        <TextBlock x:Name="StatusBarZoomText" FontSize="11.5"
-                                   Foreground="{DynamicResource MutedTextBrush}" Text="缩放 —" />
-                        <TextBlock FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}"
-                                   Text="{Binding Workspaces.Count, StringFormat='已打开 {0} 个工作区'}" />
-                    </StackPanel>
-                </Grid>
+            <!-- Tasks / Risks / Settings：功能页占位（如实呈现"尚未实现"，不模拟数据）。 -->
+            <Border Classes="surface-card" Margin="16,12,16,16" MaxWidth="640" VerticalAlignment="Top"
+                    HorizontalAlignment="Stretch"
+                    IsVisible="{Binding IsTasksActive, FallbackValue=False}">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="eyebrow" Text="TASKS" />
+                    <TextBlock Classes="section-title" Text="任务" />
+                    <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                               TextWrapping="Wrap"
+                               Text="任务管理尚未实现。当前版本不包含任务跟踪能力，此页为功能页占位，不模拟任何数据。" />
+                </StackPanel>
+            </Border>
+            <Border Classes="surface-card" Margin="16,12,16,16" MaxWidth="640" VerticalAlignment="Top"
+                    HorizontalAlignment="Stretch"
+                    IsVisible="{Binding IsRisksActive, FallbackValue=False}">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="eyebrow" Text="RISKS" />
+                    <TextBlock Classes="section-title" Text="风险" />
+                    <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                               TextWrapping="Wrap"
+                               Text="风险管理尚未实现。当前版本不包含风险跟踪能力，此页为功能页占位，不模拟任何数据。" />
+                </StackPanel>
+            </Border>
+            <Border Classes="surface-card" Margin="16,12,16,16" MaxWidth="640" VerticalAlignment="Top"
+                    HorizontalAlignment="Stretch"
+                    IsVisible="{Binding IsSettingsActive, FallbackValue=False}">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="eyebrow" Text="SETTINGS" />
+                    <TextBlock Classes="section-title" Text="设置" />
+                    <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                               TextWrapping="Wrap"
+                               Text="设置页尚未实现。当前版本没有需要用户配置的选项。" />
+                </StackPanel>
             </Border>
         </Grid>
+
+        <!-- ================= Row 2：底部状态栏（紧凑单行） ================= -->
+        <Border Grid.Row="2" x:Name="StatusBarRow" Background="{DynamicResource SubtleSurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                Padding="14,4">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                    <TextBlock x:Name="StatusDot" Text="●"
+                               Classes.opening="{Binding IsOpeningMap, FallbackValue=False}"
+                               Classes.failed="{Binding IsOpenMapFailed, FallbackValue=False}" />
+                    <TextBlock Text="{Binding WorkspaceStatusText, FallbackValue=''}"
+                               Foreground="{DynamicResource MutedTextBrush}" FontSize="11.5"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding WorkspaceStatusText, FallbackValue=''}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12"
+                            VerticalAlignment="Center">
+                    <TextBlock x:Name="PointerPositionText" FontSize="11.5"
+                               Foreground="{DynamicResource MutedTextBrush}" Text="X —  Y —" />
+                    <TextBlock x:Name="StatusBarZoomText" FontSize="11.5"
+                               Foreground="{DynamicResource MutedTextBrush}" Text="缩放 —" />
+                    <TextBlock FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}"
+                               Text="{Binding Workspaces.Count, StringFormat='已打开 {0} 个工作区'}" />
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Window>
