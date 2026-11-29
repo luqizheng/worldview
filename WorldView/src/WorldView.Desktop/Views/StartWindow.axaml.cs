@@ -88,11 +88,11 @@ public partial class StartWindow : Window
     }
 
     /// <summary>双击最近项目条目直接打开（与"打开所选项目"按钮走同一命令编排；
-    /// Loading 在途时双击被入口守卫与命令自身的权威守卫双重拒绝）。</summary>
+    /// 任一在途操作（创建/打开，WP-30C-REVIEW-FIX-01）时双击被入口守卫与命令自身的权威守卫双重拒绝）。</summary>
     private async void OnRecentItemDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
     {
         e.Handled = true;
-        if (DataContext is not StartViewModel vm || vm.IsOpeningProject)
+        if (DataContext is not StartViewModel vm || vm.IsInFlightOperation)
         {
             return;
         }
@@ -103,10 +103,10 @@ public partial class StartWindow : Window
         }
     }
 
-    /// <summary>选择目标父目录（创建项目包）。打开项目期间禁止改变输入（Loading 冻结）。</summary>
+    /// <summary>选择目标父目录（创建项目包）。任一在途操作期间禁止改变输入（Loading 冻结，WP-30C-REVIEW-FIX-01）。</summary>
     private async void OnChooseCreateLocationClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (DataContext is not StartViewModel vm || vm.IsOpeningProject)
+        if (DataContext is not StartViewModel vm || vm.IsInFlightOperation)
         {
             return;
         }
@@ -123,10 +123,10 @@ public partial class StartWindow : Window
         }
     }
 
-    /// <summary>选择 .wvproject 包目录（打开项目）。打开期间禁止改变输入（Loading 冻结）。</summary>
+    /// <summary>选择 .wvproject 包目录（打开项目）。任一在途操作期间禁止改变输入（Loading 冻结，WP-30C-REVIEW-FIX-01）。</summary>
     private async void OnChoosePackageClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (DataContext is not StartViewModel vm || vm.IsOpeningProject)
+        if (DataContext is not StartViewModel vm || vm.IsInFlightOperation)
         {
             return;
         }

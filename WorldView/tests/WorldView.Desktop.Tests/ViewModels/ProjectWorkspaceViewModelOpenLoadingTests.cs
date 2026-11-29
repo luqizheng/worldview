@@ -210,4 +210,51 @@ public class ProjectWorkspaceViewModelOpenLoadingTests
         Assert.Single(session.Workspaces);
         Assert.Equal(1, resolver.ResolveCount); // 会话级早期拒绝：不触发第二次解析
     }
+
+    /// <summary>
+    /// WP-30C-REVIEW-FIX-01 测试 F：地图 A 打开在途时，经同一 OpenMapAsync(MapSummary)
+    /// 重载请求地图 B——请求必须在修改 SelectedMap 之前被拒绝：选择状态保持 A、
+    /// 不触发第二次 Context 解析、不产生第二个会话/Tab；A 正常完成后选中状态与
+    /// 实际活动工作区一致。另验证空地图参数保持原有空操作语义。
+    /// </summary>
+    [Fact]
+    public async Task OpenSecondMapViaSummaryOverloadWhileOpening_RejectedBeforeSelectionChange()
+    {
+        var (vm, session, mapQuery, resolver) = BuildGated();
+        var mapA = AddMap(mapQuery, "地图甲");
+        var mapB = AddMap(mapQuery, "地图乙");
+
+        // 空地图参数：保持原有空操作语义（不触碰选择状态、不进入 Loading）。
+        await vm.OpenMapAsync(null!);
+        Assert.Null(vm.SelectedMap);
+        Assert.Equal(OpenLoadingState.Idle, vm.OpenLoadingState);
+
+        // 通过 MapSummary 重载启动 A 的打开，并固定在途（解析层门控挂起）。
+        var first = vm.OpenMapAsync(mapA);
+        Assert.True(vm.IsOpeningMap);
+        Assert.Same(mapA, vm.SelectedMap);
+        Assert.Equal(1, resolver.ResolveCount);
+
+        // A 尚未完成时，经同一重载请求 B：准入判断先于选择状态修改——B 被拒绝，
+        // SelectedMap 保持指向实际在途的 A。
+        await vm.OpenMapAsync(mapB);
+
+        Assert.Same(mapA, vm.SelectedMap); // 选择状态未被 B 改写
+        Assert.Contains("请等待当前打开完成", vm.WorkspaceStatusText, StringComparison.Ordinal);
+        Assert.Equal(1, resolver.ResolveCount); // 不触发第二次 Context 解析
+        Assert.Equal(OpenLoadingState.OpeningMap, vm.OpenLoadingState); // A 仍在途
+
+        // 释放 A 的门控：A 正常打开完成；只有 A 的会话与 Tab，选中与实际活动一致。
+        resolver.Release();
+        await first;
+
+        Assert.Single(session.Workspaces); // Session 中只有地图 A
+        Assert.Single(vm.Workspaces); // Workspace/Tab 中只有地图 A
+        Assert.Equal("地图甲", vm.Workspaces.Single().MapName);
+        Assert.Same(vm.Workspaces.Single(), vm.SelectedWorkspace); // 选中 = 实际活动工作区
+        Assert.Same(mapA, vm.SelectedMap); // 选中 = 实际打开的地图
+        Assert.Equal(1, resolver.ResolveCount);
+        Assert.Equal(OpenLoadingState.Idle, vm.OpenLoadingState);
+        Assert.False(vm.IsOpeningMap);
+    }
 }

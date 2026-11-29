@@ -271,14 +271,27 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
 
     /// <summary>
     /// 打开指定地图（WP-30C-UI-LAYOUT-02：Project Content 地图条目双击入口与
-    /// 工具栏「打开」共用同一编排）。先把目标地图落到 <see cref="SelectedMap"/>
-    /// （列表单击选中时幂等），再进入唯一打开编排 <see cref="OpenMapAsync(CancellationToken)"/>——
+    /// 工具栏「打开」共用同一编排）。目标地图落到 <see cref="SelectedMap"/>
+    /// （列表单击选中时幂等）后进入唯一打开编排 <see cref="OpenMapAsync(CancellationToken)"/>——
     /// Loading 守卫、快速激活、会话去重、防重复语义全部复用，不存在第二条打开路径。
+    ///
+    /// WP-30C-REVIEW-FIX-01：准入判断先于选择状态修改——在途打开期间的新请求在修改
+    /// <see cref="SelectedMap"/> 之前被拒绝（同一权威守卫条件），选择状态保持指向
+    /// 实际在途的目标，杜绝"选中 B、实际打开的是 A"的选择/工作区错位。
     /// </summary>
     public Task OpenMapAsync(MapSummary map, CancellationToken cancellationToken = default)
     {
         if (map is null)
         {
+            return Task.CompletedTask;
+        }
+
+        // 权威准入前置（与唯一编排 OpenMapAsync(CancellationToken) 入口守卫同一条件）：
+        // 在途打开期间拒绝新请求，绝不触碰选择状态。同步代码段内无 await，
+        // 此检查与编排自身的守卫复查之间不存在交错窗口。
+        if (OpenLoadingState is OpenLoadingState.OpeningMap)
+        {
+            WorkspaceStatusText = "正在打开地图，请等待当前打开完成。";
             return Task.CompletedTask;
         }
 

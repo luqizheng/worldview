@@ -25,6 +25,16 @@ namespace WorldView.Desktop.ViewModels;
 ///   Failed（错误可见、入口恢复、可立即重试）；任何路径不得停留在 Opening*；
 /// - <see cref="OpenPackageCoreAsync"/> 是用例调用的唯一 seam（internal virtual），
 ///   Application 侧"失败/取消按逆序释放资源"的契约保证无半初始化会话泄漏。
+///
+/// WP-30C-REVIEW-FIX-01 创建项目统一在途契约：
+/// - "创建项目包 → 创建成功后打开该项目包"是一个完整的、不可重入的用户操作——
+///   创建入口一次性获取在途操作权（<see cref="OpenLoadingState.CreatingProject"/>），
+///   创建成功后在同一操作内切换到 OpeningProject 进入打开阶段，互斥权全程不释放，
+///   绝不经过公开打开入口守卫（否则会被自身的在途状态拒绝）；
+/// - 创建期间的再创建 / 打开已有项目 / 打开最近项目 / 浏览改路径入口统一被
+///   权威守卫拒绝（<see cref="IsInFlightOperation"/> 同一判定）；
+/// - 创建失败 / 取消 / 打开失败均正确退出在途状态，失败后可立即重试；
+///   不产生重复创建、重复会话或半初始化会话。
 /// </summary>
 public partial class StartViewModel : ObservableObject
 {
@@ -62,19 +72,29 @@ public partial class StartViewModel : ObservableObject
     /// <summary>是否正在打开项目（Loading 指示器的可见性输入）。</summary>
     public bool IsOpeningProject => OpenLoadingState is OpenLoadingState.OpeningProject;
 
-    /// <summary>打开项目按钮可用性：已选择包路径且当前没有在途打开。</summary>
+    /// <summary>是否正在创建项目包（WP-30C-REVIEW-FIX-01：UI 准确区分当前在途操作）。</summary>
+    public bool IsCreatingProject => OpenLoadingState is OpenLoadingState.CreatingProject;
+
+    /// <summary>
+    /// 是否有任一在途操作（创建或打开，WP-30C-REVIEW-FIX-01）：创建与打开共享同一
+    /// 权威互斥——所有入口守卫与可用性投影均以本判定为准。
+    /// </summary>
+    public bool IsInFlightOperation
+        => OpenLoadingState is OpenLoadingState.OpeningProject or OpenLoadingState.CreatingProject;
+
+    /// <summary>打开项目按钮可用性：已选择包路径且当前没有在途操作。</summary>
     public bool CanOpenProject
-        => !IsOpeningProject && !string.IsNullOrWhiteSpace(SelectedPackagePath);
+        => !IsInFlightOperation && !string.IsNullOrWhiteSpace(SelectedPackagePath);
 
-    /// <summary>打开所选最近项目按钮可用性：已选中条目且当前没有在途打开。</summary>
-    public bool CanOpenRecent => !IsOpeningProject && SelectedRecentItem is not null;
+    /// <summary>打开所选最近项目按钮可用性：已选中条目且当前没有在途操作。</summary>
+    public bool CanOpenRecent => !IsInFlightOperation && SelectedRecentItem is not null;
 
-    /// <summary>创建项目按钮可用性：已选择保存位置且当前没有在途打开。</summary>
+    /// <summary>创建项目按钮可用性：已选择保存位置且当前没有在途操作。</summary>
     public bool CanCreateProject
-        => !IsOpeningProject && !string.IsNullOrWhiteSpace(CreateParentDirectory);
+        => !IsInFlightOperation && !string.IsNullOrWhiteSpace(CreateParentDirectory);
 
-    /// <summary>浏览/选择路径按钮可用性（加载期间禁止改变输入）。</summary>
-    public bool CanBrowsePaths => !IsOpeningProject;
+    /// <summary>浏览/选择路径按钮可用性（任一在途操作期间禁止改变输入）。</summary>
+    public bool CanBrowsePaths => !IsInFlightOperation;
 
     /// <summary>新建项目名（不含后缀时可自动补 .wvproject）。</summary>
     [ObservableProperty]
@@ -116,6 +136,8 @@ public partial class StartViewModel : ObservableObject
     partial void OnOpenLoadingStateChanged(OpenLoadingState value)
     {
         OnPropertyChanged(nameof(IsOpeningProject));
+        OnPropertyChanged(nameof(IsCreatingProject));
+        OnPropertyChanged(nameof(IsInFlightOperation));
         OnPropertyChanged(nameof(CanOpenProject));
         OnPropertyChanged(nameof(CanOpenRecent));
         OnPropertyChanged(nameof(CanCreateProject));
@@ -162,14 +184,28 @@ public partial class StartViewModel : ObservableObject
         StatusText = RecentProjectsLoadDiagnostic;
     }
 
-    /// <summary>创建项目包（目标父目录由窗口层选择）。创建成功后走同一打开编排。</summary>
+    /// <summary>
+    /// 创建项目包命令入口（目标父目录由窗口层选择）。创建成功后走同一打开编排。
+    /// WP-30C-REVIEW-FIX-01：创建纳入统一在途操作——本入口一次性获取在途操作权
+    /// （<see cref="OpenLoadingState.CreatingProject"/>，首个 await 之前），创建→打开
+    /// 全程持有；期间的再创建 / 打开已有项目 / 打开最近项目 / 浏览改路径入口均被
+    /// 同一权威守卫（<see cref="IsInFlightOperation"/>）拒绝。
+    ///
+    /// 刻意不带 CancellationToken：带 token 的 [RelayCommand] 会生成"可取消"的
+    /// AsyncRelayCommand，其 ExecuteAsync 语义是"取消在途执行并重启"——在途创建期间
+    /// 再次点击会在本方法看到状态之前就把上一次创建静默取消，统一守卫失效。
+    /// 普通命令的重入回调会真正到达本守卫并被拒绝（连续点击只执行一次创建）。
+    /// 创建阶段的取消走窗口关闭通道 <see cref="CancelPendingOpenProject"/>。
+    /// </summary>
     [RelayCommand]
-    private Task CreateProjectAsync(CancellationToken cancellationToken)
+    private Task CreateProjectAsync()
     {
-        // 入口守卫：加载期间拒绝创建（创建成功会立即走打开编排，必须同样串行化）。
-        if (OpenLoadingState is OpenLoadingState.OpeningProject)
+        // 权威入口守卫（非仅按钮禁用）：任一在途操作期间的新请求直接拒绝，不进入用例。
+        if (IsInFlightOperation)
         {
-            StatusText = "正在打开项目，请等待当前打开完成。";
+            StatusText = OpenLoadingState is OpenLoadingState.CreatingProject
+                ? "正在创建项目，请等待当前操作完成。"
+                : "正在打开项目，请等待当前打开完成。";
             return Task.CompletedTask;
         }
 
@@ -179,32 +215,84 @@ public partial class StartViewModel : ObservableObject
             return Task.CompletedTask;
         }
 
-        return CreateProjectCoreAsync(CreateParentDirectory, NewProjectName.Trim(), cancellationToken);
+        // 在途操作权在此获取；创建与后续打开共享同一互斥，全程不释放。
+        OpenLoadingState = OpenLoadingState.CreatingProject;
+
+        // 创建阶段的取消通道（窗口关闭 → CancelPendingOpenProject 取消任一在途操作）；
+        // 创建成功进入打开阶段后，打开阶段会换成自己的链接 cts，此处只清理自己的。
+        var cts = new CancellationTokenSource();
+        _openProjectCts = cts;
+        return CreateProjectCoreAsync(CreateParentDirectory, NewProjectName.Trim(), cts);
     }
 
-    private async Task CreateProjectCoreAsync(string parentDirectory, string projectName, CancellationToken cancellationToken)
+    /// <summary>
+    /// 创建项目核心（已持有在途操作权，WP-30C-REVIEW-FIX-01）：在途权由命令入口获取，
+    /// 本方法全程不释放——创建成功后切换到 OpeningProject 并直接进入已持有在途权的
+    /// 打开阶段（<see cref="OpenOwnedProjectPackageAsync"/>），绝不经过公开打开入口守卫
+    /// （否则会被自身的在途状态拒绝，形成"包已创建但没有自动打开"的新缺陷）。
+    /// 创建失败 / 取消 / 异常在本方法内收尾（Failed / Idle），任何路径不得停留在
+    /// CreatingProject；失败后入口全部恢复，可立即重试。
+    /// </summary>
+    private async Task CreateProjectCoreAsync(string parentDirectory, string projectName, CancellationTokenSource createCts)
     {
+        var cancellationToken = createCts.Token;
         StatusText = "正在创建项目包…";
-        var result = await _createProjectUseCase.ExecuteAsync(
-            parentDirectory, projectName, projectName, cancellationToken)
-            .ConfigureAwait(true);
-
-        switch (result.Outcome)
+        try
         {
-            case CreateProjectOutcome.Succeeded:
-                StatusText = $"项目包已创建：{result.PackageRootPath}";
-                await OpenProjectPackageAsync(result.PackageRootPath!, cancellationToken).ConfigureAwait(true);
-                break;
-            case CreateProjectOutcome.CoreDomainProjectCreationUnavailable:
-                StatusText = "已停止在 bootstrap 边界（依赖门槛）：Core Domain 项目创建服务尚未实现，"
-                    + "未生成任何包文件，详见 AF-02 实施报告。";
-                break;
-            case CreateProjectOutcome.DestinationExists:
-                StatusText = result.Diagnostic ?? "目标路径已存在。";
-                break;
-            default:
-                StatusText = result.Diagnostic ?? "创建失败。";
-                break;
+            var result = await CreateProjectPackageCoreAsync(parentDirectory, projectName, cancellationToken)
+                .ConfigureAwait(true);
+
+            switch (result.Outcome)
+            {
+                case CreateProjectOutcome.Succeeded:
+                    StatusText = $"项目包已创建：{result.PackageRootPath}";
+                    // 创建→打开无缝衔接：同一在途操作内切换阶段（互斥权从不释放）。
+                    await OpenOwnedProjectPackageAsync(result.PackageRootPath!, cancellationToken).ConfigureAwait(true);
+                    break;
+                case CreateProjectOutcome.Cancelled:
+                    // 取消不是失败：回到空闲态（可立即重试）。
+                    StatusText = "已取消创建项目。";
+                    OpenLoadingState = OpenLoadingState.Idle;
+                    break;
+                case CreateProjectOutcome.CoreDomainProjectCreationUnavailable:
+                    StatusText = "已停止在 bootstrap 边界（依赖门槛）：Core Domain 项目创建服务尚未实现，"
+                        + "未生成任何包文件，详见 AF-02 实施报告。";
+                    OpenLoadingState = OpenLoadingState.Failed;
+                    break;
+                case CreateProjectOutcome.DestinationExists:
+                    StatusText = result.Diagnostic ?? "目标路径已存在。";
+                    OpenLoadingState = OpenLoadingState.Failed;
+                    break;
+                default:
+                    StatusText = result.Diagnostic ?? "创建失败。";
+                    OpenLoadingState = OpenLoadingState.Failed;
+                    break;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // 取消不是失败：回到空闲态（可立即重试）。
+            StatusText = "已取消创建项目。";
+            OpenLoadingState = OpenLoadingState.Idle;
+        }
+        catch (Exception ex)
+        {
+            // 异常后入口绝不永久禁用（Failed 态不禁用任何入口），错误可见、可立即重试。
+            _log?.Warn("StartWindow", "创建项目失败。", ex);
+            StatusText = $"创建项目失败：{ex.Message}（可重新尝试）。";
+            OpenLoadingState = OpenLoadingState.Failed;
+        }
+        finally
+        {
+            // 兜底（生命周期契约）：任何路径都不得停留在 CreatingProject。
+            // （创建成功进入打开阶段后，状态已切换为 OpeningProject，由打开阶段收尾。）
+            if (OpenLoadingState is OpenLoadingState.CreatingProject)
+            {
+                OpenLoadingState = OpenLoadingState.Idle;
+            }
+
+            // 只清理创建阶段自己的取消通道（打开阶段已换上自己的链接 cts 时不动）。
+            Interlocked.CompareExchange(ref _openProjectCts, null, createCts);
         }
     }
 
@@ -226,25 +314,39 @@ public partial class StartViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 打开项目包的唯一编排入口（命令与"创建后立即打开"共用；WP-30C-UI-TABS-01）：
-    /// 入口守卫拒绝在途打开期间的任何新请求（含同一项目与不同项目——单一在途打开策略），
+    /// 打开项目包的唯一公开编排入口（命令共用；WP-30C-UI-TABS-01 / WP-30C-REVIEW-FIX-01）：
+    /// 权威入口守卫拒绝任一在途操作（创建或打开）期间的新请求（含同一项目与不同项目），
+    /// 通过后交由已持有在途权的唯一编排体 <see cref="OpenOwnedProjectPackageAsync"/> 执行；
     /// 成功/取消/异常分别收尾，绝不把状态机留在 Loading。
     /// </summary>
-    public async Task OpenProjectPackageAsync(string packagePath, CancellationToken cancellationToken = default)
+    public Task OpenProjectPackageAsync(string packagePath, CancellationToken cancellationToken = default)
     {
-        // 权威入口守卫（非仅按钮禁用）：Loading 期间的新点击直接拒绝，不进入用例。
-        if (OpenLoadingState is OpenLoadingState.OpeningProject)
+        // 权威入口守卫（非仅按钮禁用）：任一在途操作期间的新点击直接拒绝，不进入用例。
+        if (IsInFlightOperation)
         {
-            StatusText = "正在打开项目，请等待当前打开完成。";
-            return;
+            StatusText = OpenLoadingState is OpenLoadingState.CreatingProject
+                ? "正在创建项目，请等待当前操作完成。"
+                : "正在打开项目，请等待当前打开完成。";
+            return Task.CompletedTask;
         }
 
         if (string.IsNullOrWhiteSpace(packagePath))
         {
             StatusText = "请先选择 .wvproject 包目录。";
-            return;
+            return Task.CompletedTask;
         }
 
+        return OpenOwnedProjectPackageAsync(packagePath, cancellationToken);
+    }
+
+    /// <summary>
+    /// 已持有在途操作权的唯一打开编排体（WP-30C-REVIEW-FIX-01）：公开入口（通过守卫后）
+    /// 与创建成功后的无缝衔接共用；本方法不再做入口守卫——调用方已通过权威守卫。
+    /// Loading 在首个 await 之前置位（创建衔接路径由此从 CreatingProject 切换），
+    /// 退出为方法级 try/catch/finally，任何路径不得停留在 Loading。
+    /// </summary>
+    private async Task OpenOwnedProjectPackageAsync(string packagePath, CancellationToken cancellationToken)
+    {
         // Loading 立即置位（首个 await 之前）：用户点击的下一刻 UI 即进入 Loading 态。
         OpenLoadingState = OpenLoadingState.OpeningProject;
         StatusText = "正在打开项目……";
@@ -321,9 +423,9 @@ public partial class StartViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 取消在途的项目打开（窗口关闭 / 应用退出时由窗口层调用；WP-30C-UI-TABS-01
-    /// 生命周期契约"窗口关闭时正确取消仍在进行的加载任务"）。用例按取消契约逆序
-    /// 释放已获取资源，不产生半初始化会话；无在途打开时为空操作。
+    /// 取消在途操作（打开或创建；窗口关闭 / 应用退出时由窗口层调用；WP-30C-UI-TABS-01
+    /// 生命周期契约"窗口关闭时正确取消仍在进行的加载任务"，WP-30C-REVIEW-FIX-01 扩展到
+    /// 创建阶段）。用例按取消契约逆序释放已获取资源，不产生半初始化会话；无在途操作时为空操作。
     /// </summary>
     public void CancelPendingOpenProject()
         => Interlocked.Exchange(ref _openProjectCts, null)?.Cancel();
@@ -335,4 +437,13 @@ public partial class StartViewModel : ObservableObject
     /// </summary>
     internal virtual Task<OpenProjectResult> OpenPackageCoreAsync(string packagePath, CancellationToken cancellationToken)
         => _openProjectUseCase.ExecuteAsync(packagePath, cancellationToken);
+
+    /// <summary>
+    /// 项目创建用例调用 seam（internal virtual，测试用；WP-30C-REVIEW-FIX-01）：
+    /// 与 <see cref="OpenPackageCoreAsync"/> 同模式——生产路径唯一，测试用子类覆写以
+    /// 注入在途门控、调用计数与失败注入，验证"连续点击只执行一次创建"。
+    /// </summary>
+    internal virtual Task<CreateProjectResult> CreateProjectPackageCoreAsync(
+        string parentDirectory, string projectName, CancellationToken cancellationToken)
+        => _createProjectUseCase.ExecuteAsync(parentDirectory, projectName, projectName, cancellationToken);
 }
