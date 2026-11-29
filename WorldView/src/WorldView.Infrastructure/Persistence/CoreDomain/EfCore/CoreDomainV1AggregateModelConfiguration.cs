@@ -306,9 +306,9 @@ internal static class CoreDomainV1AggregateModelConfiguration
                 // mirror the validator's supported sets exactly; widening either requires a new
                 // envelope schema version plus this constraint (they advance together).
                 t.HasCheckConstraint("CK_core_asset_geometry_validation_axis_order",
-                    "axis_order IN ('XY', 'YX')");
+                    GeometryEnvelopeVocabularySql.AxisOrderCheck("axis_order"));
                 t.HasCheckConstraint("CK_core_asset_geometry_validation_unit",
-                    "unit = 'world-unit'");
+                    GeometryEnvelopeVocabularySql.UnitCheck("unit"));
                 t.HasCheckConstraint("CK_core_asset_geometry_validation_profile",
                     "length(coordinate_precision_profile_id) > 0");
                 t.HasCheckConstraint("CK_core_asset_geometry_validation_spatial_reference",
