@@ -1,7 +1,14 @@
 using Avalonia;
 using Avalonia.Headless;
+using Xunit;
 
 [assembly: AvaloniaTestApplication(typeof(WorldView.Desktop.Tests.Testing.HeadlessTestAppBuilder))]
+
+// Headless 平台初始化（DefaultRenderLoop / Compositor 构造）非线程安全：
+// 并行测试并发进入 HeadlessUnitTestSession.EnsureIsolatedApplication 会抛
+// "The calling thread cannot access this object"（Windows Release CI 实测）。
+// 本程序集全部测试开销在亚秒级，禁用并行化没有可测的成本。
+[assembly: Xunit.v3.ParallelizationAttribute(Mode = Xunit.Sdk.ParallelMode.None)]
 
 namespace WorldView.Desktop.Tests.Testing;
 

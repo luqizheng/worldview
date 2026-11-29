@@ -43,9 +43,13 @@ public class MapViewportControlInputTests
     /// <summary>
     /// 程序集共享的 headless 测试会话（读 <see cref="AvaloniaTestApplicationAttribute"/>
     /// 指向的 <see cref="Testing.HeadlessTestAppBuilder"/> 装配 headless 平台）。
+    /// Lazy + ExecutionAndPublication：并发首访只初始化一次（配合程序集级
+    /// DisableTestParallelization 双重防护）。
     /// </summary>
-    private static readonly HeadlessUnitTestSession _session =
-        HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MapViewportControlInputTests).Assembly);
+    private static readonly Lazy<HeadlessUnitTestSession> _session =
+        new(
+            () => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MapViewportControlInputTests).Assembly),
+            LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>
     /// 验收 1 + 5：中键拖动移动相机（位移 = 像素差 / 缩放，方向相反），
@@ -300,7 +304,7 @@ public class MapViewportControlInputTests
 
     /// <summary>把测试体派发到 headless UI 线程（保持测试体全同步、断言在 UI 线程上）。</summary>
     private static Task RunOnHeadlessUiThread(Action testBody) =>
-        _session.Dispatch(testBody, CancellationToken.None);
+        _session.Value.Dispatch(testBody, CancellationToken.None);
 
     private static Point ScreenToWorld(ViewportCamera camera, Point screen, double width, double height)
         => new ViewportTransform(camera, width, height).ScreenToWorld(screen);
