@@ -13,6 +13,8 @@ public class CoreDomainDbContext(DbContextOptions<CoreDomainDbContext> options) 
     internal DbSet<CoreMapEntity> Maps => Set<CoreMapEntity>();
     internal DbSet<CoreSpatialReferenceEntity> SpatialReferences => Set<CoreSpatialReferenceEntity>();
     internal DbSet<CoreAssetEntity> Assets => Set<CoreAssetEntity>();
+    internal DbSet<CoreAssetEnvelopeValidationEntity> AssetEnvelopeValidations =>
+        Set<CoreAssetEnvelopeValidationEntity>();
     internal DbSet<CoreMapFieldDatasetEntity> FieldDatasets => Set<CoreMapFieldDatasetEntity>();
     internal DbSet<CoreMapFieldRevisionEntity> FieldRevisions => Set<CoreMapFieldRevisionEntity>();
     internal DbSet<CoreMapFieldRevisionPlaneEntity> FieldRevisionPlanes => Set<CoreMapFieldRevisionPlaneEntity>();
@@ -36,6 +38,7 @@ public class CoreDomainDbContext(DbContextOptions<CoreDomainDbContext> options) 
     internal DbSet<CoreMapInitialStateEntity> MapInitialStates => Set<CoreMapInitialStateEntity>();
     internal DbSet<CoreMapInitialStateRevisionEntity> MapInitialStateRevisions => Set<CoreMapInitialStateRevisionEntity>();
     internal DbSet<CoreMapInitialStateRevisionMemberEntity> MapInitialStateRevisionMembers => Set<CoreMapInitialStateRevisionMemberEntity>();
+    internal DbSet<CoreMapInitialStateRevisionAssetEntity> MapInitialStateRevisionAssets => Set<CoreMapInitialStateRevisionAssetEntity>();
     internal DbSet<CoreMapInitialStateCursorEntity> MapInitialStateCursors => Set<CoreMapInitialStateCursorEntity>();
     internal DbSet<CoreObjectDefinitionAssetEntity> ObjectDefinitionAssets => Set<CoreObjectDefinitionAssetEntity>();
 

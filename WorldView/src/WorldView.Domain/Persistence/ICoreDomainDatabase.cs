@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Fields;
+using WorldView.Domain.Geometry;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
 using WorldView.Domain.Projects;
@@ -233,6 +234,27 @@ public interface ICoreDomainDatabase
 
     /// <summary>列出未被任何 typed link 引用的 Asset ID（孤儿对账；只读，不自动删除）。</summary>
     IReadOnlyList<Guid> FindOrphanAssetIds(Guid projectId);
+
+    // ---- Asset geometry envelope validation evidence（FOUNDATION-01C-R2） ----
+
+    /// <summary>
+    /// 读取某个 Asset 的 envelope 语义验证证据；不存在返回 null。证据只由受信任的验证流程
+    /// 写入，绑定不可变 content hash 与 byte length，永不随 Asset 内容变化而改写。
+    /// </summary>
+    AssetEnvelopeValidationRecord? FindAssetEnvelopeValidation(Guid projectId, Guid assetId);
+
+    /// <summary>
+    /// 事务：写入 envelope 语义验证证据。仅接受由 <see cref="GeometryEnvelopeValidator"/>
+    /// 从真实字节产生的 <see cref="EnvelopeValidationProof"/>（不透明凭证，普通调用方无法
+    /// 凭空构造）。实现方必须在同一写事务内重读 Asset 元数据，要求 Asset 已 Verified 且
+    /// proof 的 content hash / byte length 与当前 Asset 完全一致；证据已存在时只接受完全
+    /// 相同的重放（幂等），任何字段差异抛冲突。证据行不可更新、不可删除。
+    /// </summary>
+    void RecordAssetEnvelopeValidation(
+        Guid projectId,
+        Guid assetId,
+        EnvelopeValidationProof proof,
+        long nowUtcMs);
 
     // ---- Definition Asset typed link（core_object_definition_asset；P2-09-19 §9） ----
 

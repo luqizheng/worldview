@@ -6,6 +6,7 @@ using WorldView.Domain.Aggregates;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Registry;
 using WorldView.Domain.Fields;
+using WorldView.Domain.Geometry;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
 using WorldView.Domain.Persistence;
@@ -48,6 +49,8 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
     public List<MapObjectRefRecord> MapObjectRefs { get; } = new();
 
     public List<AssetRecord> Assets { get; } = new();
+
+    public List<AssetEnvelopeValidationRecord> AssetEnvelopeValidations { get; } = new();
 
     public List<ObjectDefinitionAssetLinkRecord> DefinitionAssetLinks { get; } = new();
 
@@ -166,7 +169,9 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
 
         // FOUNDATION-01B §5：baseline identity + revision zero + cursor 同事务建立。
         var baseline = plan.InitialStateBaseline;
-        if (baseline.BaselineSchemaVersion != MapInitialStateService.StructuralBaselineSchemaVersion
+        if (baseline.BaselineSchemaVersion is not (
+                MapInitialStateService.StructuralBaselineSchemaVersion
+                or MapInitialStateService.LegacyV1BaselineSchemaVersion)
             || !string.Equals(
                 baseline.RevisionZeroFingerprint,
                 InitialStateFingerprint.Compute(baseline.BaselineSchemaVersion, []),
@@ -707,7 +712,7 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
 
         var parentMembers = ListRevisionMembers(plan.ProjectId, plan.MapId, parent.RevisionId);
         var childMembers = CanonicalizeMembers(plan.ProjectId, plan.MapId, plan.Members);
-        var childFingerprint = InitialStateFingerprint.Compute(parent.BaselineSchemaVersion, childMembers);
+        var childFingerprint = InitialStateFingerprint.Compute(plan.BaselineSchemaVersion, childMembers);
         if (!string.Equals(childFingerprint, plan.ContentFingerprint, StringComparison.Ordinal))
         {
             throw new CoreDomainDataException("fingerprint 与 Domain 计划不一致（fail-closed）。");
@@ -721,7 +726,7 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
         }
 
         InsertRevisionInMemory(plan.ProjectId, plan.MapId, cursor.InitialStateId, parent.RevisionId,
-            plan.RevisionId, parent.BaselineSchemaVersion, childFingerprint, operationPayload, childMembers, plan.NowUtcMs);
+            plan.RevisionId, plan.BaselineSchemaVersion, childFingerprint, operationPayload, childMembers, plan.NowUtcMs);
         SetCursor(cursor, plan.RevisionId, null, plan.ExpectedCursorVersion + 1, plan.NowUtcMs);
     }
 
@@ -850,6 +855,55 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
             .Select(l => l.AssetId).ToHashSet();
         return Assets.Where(a => a.ProjectId == projectId && !linked.Contains(a.AssetId))
             .Select(a => a.AssetId).OrderBy(g => g).ToArray();
+    }
+
+    public AssetEnvelopeValidationRecord? FindAssetEnvelopeValidation(Guid projectId, Guid assetId) =>
+        AssetEnvelopeValidations.FirstOrDefault(x => x.ProjectId == projectId && x.AssetId == assetId);
+
+    public void RecordAssetEnvelopeValidation(
+        Guid projectId,
+        Guid assetId,
+        EnvelopeValidationProof proof,
+        long nowUtcMs)
+    {
+        ArgumentNullException.ThrowIfNull(proof);
+
+        var asset = FindAsset(projectId, assetId)
+            ?? throw new CoreDomainConflictException("Asset 不存在。");
+        if (asset.IntegrityState != AssetIntegrityState.Verified)
+        {
+            throw new CoreDomainConflictException("只有 Verified Asset 可记录 envelope 验证证据。");
+        }
+
+        if (!string.Equals(asset.ContentHash, proof.ContentHash, StringComparison.Ordinal)
+            || asset.ByteLength != proof.ByteLength)
+        {
+            throw new CoreDomainConflictException("envelope 验证凭证与当前 Asset 元数据不匹配。");
+        }
+
+        var existing = FindAssetEnvelopeValidation(projectId, assetId);
+        if (existing is not null)
+        {
+            throw new CoreDomainConflictException("Asset 已存在 envelope 验证证据；证据不可改写。");
+        }
+
+        AssetEnvelopeValidations.Add(new AssetEnvelopeValidationRecord
+        {
+            ProjectId = projectId,
+            AssetId = assetId,
+            ContentHash = proof.ContentHash,
+            ByteLength = proof.ByteLength,
+            EnvelopeSchemaId = proof.EnvelopeSchemaId,
+            EnvelopeSchemaVersion = proof.EnvelopeSchemaVersion,
+            GeometryFamily = proof.GeometryFamily,
+            Dimension = proof.Dimension,
+            AxisOrder = proof.AxisOrder,
+            Unit = proof.Unit,
+            CoordinatePrecisionProfileId = proof.CoordinatePrecisionProfileId,
+            SpatialReferenceId = proof.SpatialReferenceId,
+            ValidatorVersion = proof.ValidatorVersion,
+            ValidatedAtUtcMs = nowUtcMs,
+        });
     }
 
     public FieldDatasetRecord? FindFieldDataset(Guid projectId, Guid mapId, string fieldKey) =>
@@ -1058,7 +1112,7 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
                 PlacementSchemaVersion = newMember.PlacementSchemaVersion,
             })
             .ToArray();
-        var childFingerprint = InitialStateFingerprint.Compute(parent.BaselineSchemaVersion, childMembers);
+        var childFingerprint = InitialStateFingerprint.Compute(append.BaselineSchemaVersion, childMembers);
         if (!string.Equals(childFingerprint, append.ContentFingerprint, StringComparison.Ordinal))
         {
             throw new CoreDomainDataException("fingerprint 与 Domain 计划不一致（fail-closed）。");
@@ -1072,7 +1126,7 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
         }
 
         InsertRevisionInMemory(plan.ProjectId, mapId, cursor.InitialStateId, parent.RevisionId,
-            append.NewRevisionId, parent.BaselineSchemaVersion, childFingerprint, operationPayload, childMembers, plan.NowUtcMs);
+            append.NewRevisionId, append.BaselineSchemaVersion, childFingerprint, operationPayload, childMembers, plan.NowUtcMs);
         SetCursor(cursor, append.NewRevisionId, null, append.ExpectedCursorVersion + 1, plan.NowUtcMs);
     }
 

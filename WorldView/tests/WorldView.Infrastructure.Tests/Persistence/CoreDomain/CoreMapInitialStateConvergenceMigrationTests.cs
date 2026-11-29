@@ -21,6 +21,9 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
 {
     private const long Now = 1_000L;
 
+    /// <summary>The legacy baseline row is seeded as a committed v1 revision (schema version 1).</summary>
+    private const long LegacyRowBaselineSchemaVersion = 1;
+
     private readonly string _root;
     private readonly SqlitePackageDatabaseFactory _factory = new();
     private readonly SqlitePackageDatabase _database;
@@ -84,17 +87,20 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
             INSERT INTO core_map (map_id, project_id, map_space_id, map_name, lifecycle_status, created_at_utc_ms, updated_at_utc_ms)
             VALUES ('{mapWithoutBaselineId:D}', '{projectId:D}', '{Guid.NewGuid():D}', 'Without Baseline', 'active', {Now}, {Now});
             INSERT INTO core_object_type (object_type_id, project_id, type_key, display_name, allocatable, allocation_format_json, allocation_format_version, created_at_utc_ms, updated_at_utc_ms)
-            VALUES ('{typeId:D}', '{projectId:D}', 'river', 'River', 1, 'fmt', 1, {Now}, {Now});
+            VALUES ('{typeId:D}', '{projectId:D}', 'road', 'Road', 1, 'fmt', 1, {Now}, {Now});
             INSERT INTO core_object (object_identity_id, project_id, object_type_id, object_type_schema_version, object_type_semantics_id, sharing_scope, owner_map_id, lifecycle_status, created_at_utc_ms, updated_at_utc_ms)
-            VALUES ('{objectId:D}', '{projectId:D}', '{typeId:D}', 2, 'world-view.object-type.river.v1', 'map_local', '{mapWithBaselineId:D}', 'active', {Now}, {Now});
+            VALUES ('{objectId:D}', '{projectId:D}', '{typeId:D}', 2, 'world-view.object-type.road.v1', 'map_local', '{mapWithBaselineId:D}', 'active', {Now}, {Now});
             INSERT INTO core_map_object_ref (map_object_ref_id, project_id, map_id, object_identity_id, created_at_utc_ms)
             VALUES ('{registrationId:D}', '{projectId:D}', '{mapWithBaselineId:D}', '{objectId:D}', {Now});
             """);
 
         // 旧 baseline 行 + 一条成员行；指纹按 Domain 组成契约计算（迁移必须原样携带）。
+        // 该行声明 baseline_schema_version = 1（历史 v1 composition），因此指纹必须用
+        // v1 算法计算——FOUNDATION-01C-CLOSURE 起读取路径会按行自身的版本重算比对，
+        // 版本与算法不匹配的夹具会被判为数据损坏。
         var membershipPayload = """{"side":"north"}""";
         var carriedFingerprint = InitialStateFingerprint.Compute(
-            MapInitialStateService.StructuralBaselineSchemaVersion,
+            LegacyRowBaselineSchemaVersion,
             new[] { MakeMemberRecord(projectId, mapWithBaselineId, initialStateId, objectId, membershipPayload) });
         ExecuteRaw($"""
             INSERT INTO core_map_initial_state (initial_state_id, project_id, map_id, baseline_schema_version, content_fingerprint, created_at_utc_ms, updated_at_utc_ms)
@@ -131,12 +137,16 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
         Assert.Equal(state.Snapshot.Revision.RevisionId, state.Cursor.ActiveRevisionId);
         Assert.Null(state.Cursor.SelectedRedoChildRevisionId);
 
-        // 6) 无 baseline 的 Map：获得空 revision zero（Domain 空快照指纹）+ cursor。
+        // 6) 无 baseline 的 Map：获得空 revision zero（默认 v1 组成的空快照指纹，与迁移
+        //    SQL 默认 baseline_schema_version=1 一致）+ cursor。
         var filled = core.FindMapInitialStateRevisionState(projectId, mapWithoutBaselineId);
         Assert.NotNull(filled);
         Assert.Equal(0, filled!.Snapshot.Revision.RevisionNumber);
         Assert.Empty(filled.Snapshot.Members);
-        Assert.Equal(MapInitialStateService.EmptySnapshotFingerprint, filled.Snapshot.Revision.ContentFingerprint);
+        Assert.Equal(1, filled.Snapshot.Revision.BaselineSchemaVersion);
+        Assert.Equal(
+            InitialStateFingerprint.Compute(LegacyRowBaselineSchemaVersion, []),
+            filled.Snapshot.Revision.ContentFingerprint);
         Assert.Equal(0, filled.Cursor.CursorVersion);
 
         // 7) 收敛后的数据库可用完整 Domain 修订流（append → undo；成员 payload 更新型追加）。
@@ -192,9 +202,9 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
 
         sb.Append($"""
             INSERT INTO core_object_type (object_type_id, project_id, type_key, display_name, allocatable, allocation_format_json, allocation_format_version, created_at_utc_ms, updated_at_utc_ms)
-            VALUES ('{typeId:D}', '{projectId:D}', 'river', 'River', 1, 'fmt', 1, {Now}, {Now});
+            VALUES ('{typeId:D}', '{projectId:D}', 'road', 'Road', 1, 'fmt', 1, {Now}, {Now});
             INSERT INTO core_object (object_identity_id, project_id, object_type_id, object_type_schema_version, object_type_semantics_id, sharing_scope, owner_map_id, lifecycle_status, created_at_utc_ms, updated_at_utc_ms)
-            VALUES ('{objectId:D}', '{projectId:D}', '{typeId:D}', 2, 'world-view.object-type.river.v1', 'map_local', '{mapIds[0]:D}', 'active', {Now}, {Now});
+            VALUES ('{objectId:D}', '{projectId:D}', '{typeId:D}', 2, 'world-view.object-type.road.v1', 'map_local', '{mapIds[0]:D}', 'active', {Now}, {Now});
             INSERT INTO core_map_object_ref (map_object_ref_id, project_id, map_id, object_identity_id, created_at_utc_ms)
             VALUES ('{registrationId:D}', '{projectId:D}', '{mapIds[0]:D}', '{objectId:D}', {Now});
             """);

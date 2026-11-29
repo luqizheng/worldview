@@ -61,6 +61,11 @@ public sealed record AppendMapInitialStateRevisionPlan
     public required Guid RevisionId { get; init; }
     /// <summary>完整子快照成员集合（顺序无关；按 identity 去重校验）。</summary>
     public required IReadOnlyList<InitialObjectWrite> Members { get; init; }
+    /// <summary>
+    /// 新 revision 的 baseline content schema version 与指纹 composition version 分派依据。
+    /// 新写入恒为 v2（即使父 revision 是历史 v1）；持久化层按本字段重算并写入，不得读全局配置。
+    /// </summary>
+    public required long BaselineSchemaVersion { get; init; }
     /// <summary>Domain 按提交行计算的权威指纹；持久化层事务内重算并拒绝不一致。</summary>
     public required string ContentFingerprint { get; init; }
     /// <summary>canonical 操作描述（added/removed/updated + 父子指纹）；持久化层重算并拒绝不一致。</summary>

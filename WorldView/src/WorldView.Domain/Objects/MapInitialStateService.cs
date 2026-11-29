@@ -1,6 +1,8 @@
 using System;
 using System.Text.Json;
+using WorldView.Domain.Geometry;
 using WorldView.Domain.Persistence;
+using WorldView.Domain.Registry;
 
 namespace WorldView.Domain.Objects;
 
@@ -225,12 +227,18 @@ public static class MapRegistrationService
 /// </summary>
 public static class MapInitialStateService
 {
-    /// <summary>结构层 baseline schema 版本（typed 内容 schema 为 open decision OD-1；V1 结构层 = 1）。</summary>
-    public const long StructuralBaselineSchemaVersion = 1;
+    /// <summary>
+    /// 当前 baseline content schema 版本。FOUNDATION-01C 起，新建 revision（含 revision zero
+    /// 与首次几何修订）以 version 2 写入并使用 initial-state-fingerprint-v2 composition。
+    /// </summary>
+    public const long StructuralBaselineSchemaVersion = InitialStateFingerprint.BaselineSchemaVersionV2;
+
+    /// <summary>已提交的历史 v1 revision 的 schema 版本（不可改写，仅用于读取/迁移校验）。</summary>
+    public const long LegacyV1BaselineSchemaVersion = 1;
 
     /// <summary>
-    /// 空 revision zero 快照的确定性指纹（composition v1 + 结构层 schema 版本 + 空成员集）。
-    /// Map 创建与迁移（FOUNDATION-01B §5/§9）共用同一常量，保证无时钟/顺序依赖。
+    /// 空 revision zero 快照的确定性指纹（当前 composition + 结构层 schema 版本 + 空成员集）。
+    /// Map 创建与迁移（FOUNDATION-01B §5/§9；01C §3.6 v2 常量）共用同一常量，保证无时钟/顺序依赖。
     /// </summary>
     public static string EmptySnapshotFingerprint { get; } =
         InitialStateFingerprint.Compute(StructuralBaselineSchemaVersion, []);
@@ -238,6 +246,9 @@ public static class MapInitialStateService
     /// <summary>
     /// 读取活动 revision 快照 + cursor + 活动 revision 的直接子 revision（redo 分支候选）。
     /// baseline/cursor 缺失是数据损坏（Map 创建事务内建立，无 lazy 建立）。
+    /// 读取 fail-closed：活动 revision 的 content_fingerprint 按其自身持久化
+    /// baseline_schema_version 重算比对，Geometry link 集合与 manifest 精确比对
+    /// （FOUNDATION-01C §3.3/§3.6）；任何不一致抛 CoreDomainDataException。
     /// </summary>
     public static MapInitialStateRevisionState ReadActiveState(ICoreDomainDatabase database, Guid projectId, Guid mapId)
     {
@@ -247,7 +258,12 @@ public static class MapInitialStateService
                 $"Map {mapId} 缺少 Initial State baseline/revision zero/cursor（数据损坏；Map 创建必须同事务建立）。");
     }
 
-    /// <summary>按 revision 身份读取任意不可变快照（历史展示/校验用；只读，无 cursor 语义）。</summary>
+    /// <summary>
+    /// 按 revision 身份读取任意不可变快照（历史展示/校验用；只读，无 cursor 语义）。
+    /// 读取 fail-closed：该 revision 的 content_fingerprint 按其自身持久化
+    /// baseline_schema_version 重算比对，Geometry link 集合与 manifest 精确比对
+    /// （FOUNDATION-01C §3.3/§3.6）；任何不一致抛 CoreDomainDataException。
+    /// </summary>
     public static MapInitialStateRevisionSnapshot ReadRevisionSnapshot(
         ICoreDomainDatabase database,
         Guid projectId,
@@ -291,8 +307,11 @@ public static class MapInitialStateService
 
         var parentMembers = state.Snapshot.Members;
         var parentFingerprint = state.Snapshot.Revision.ContentFingerprint;
+        // 01C §3.6: every newly written revision uses v2 composition regardless of the parent's
+        // stored version (mixed v1 parent → v2 child is supported). Dispatch is by the stored
+        // schema version on the new plan, never by global configuration.
         var (childFingerprint, operationPayload) = BuildChildContent(
-            state.Snapshot.Revision.BaselineSchemaVersion, parentFingerprint, parentMembers, members);
+            StructuralBaselineSchemaVersion, parentFingerprint, parentMembers, members);
 
         database.AppendMapInitialStateRevision(new AppendMapInitialStateRevisionPlan
         {
@@ -303,6 +322,7 @@ public static class MapInitialStateService
             ExpectedCursorVersion = expectedCursorVersion,
             RevisionId = Guid.NewGuid(),
             Members = members,
+            BaselineSchemaVersion = StructuralBaselineSchemaVersion,
             ContentFingerprint = childFingerprint,
             OperationPayloadJson = operationPayload,
             NowUtcMs = nowUtcMs,
@@ -472,7 +492,7 @@ public static class MapInitialStateService
         childMembers.Add(newMember);
 
         var (childFingerprint, operationPayload) = BuildChildContent(
-            state.Snapshot.Revision.BaselineSchemaVersion,
+            StructuralBaselineSchemaVersion,
             state.Snapshot.Revision.ContentFingerprint,
             parentMembers,
             childMembers);
@@ -483,6 +503,7 @@ public static class MapInitialStateService
             ExpectedActiveRevisionId = state.Cursor.ActiveRevisionId,
             ExpectedCursorVersion = state.Cursor.CursorVersion,
             NewRevisionId = Guid.NewGuid(),
+            BaselineSchemaVersion = StructuralBaselineSchemaVersion,
             ContentFingerprint = childFingerprint,
             OperationPayloadJson = operationPayload,
         };
@@ -530,6 +551,16 @@ public static class MapInitialStateService
             {
                 throw new CoreDomainConflictException(
                     $"成员 {member.ObjectIdentityId} 缺少 Map {mapId} 的注册行（P3⇒P2），拒绝写入 Initial State。");
+            }
+
+            var type = database.FindObjectType(projectId, identity.ObjectTypeId)
+                ?? throw new CoreDomainDataException(
+                    $"成员 {member.ObjectIdentityId} 引用的 Object Type 不存在（数据损坏）。");
+            var descriptor = ObjectTypeRegistry.Require(type.TypeKey);
+            var manifests = GeometryComponentManifestReader.Read(member.MembershipPayloadJson);
+            if (FirstSliceGeometryRoles.IsFirstSliceType(type.TypeKey) || manifests.Count > 0)
+            {
+                FirstSliceGeometryRoles.ValidateFirstSliceManifests(descriptor, manifests);
             }
         }
     }

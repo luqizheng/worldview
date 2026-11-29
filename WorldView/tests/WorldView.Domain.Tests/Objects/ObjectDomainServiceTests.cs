@@ -19,8 +19,9 @@ public sealed class ObjectDomainServiceTests
 {
     private const long Now = 1_000L;
 
-    /// <summary>合法 river definition payload（registry typed 校验通过）。</summary>
-    private const string RiverDefinition = """{"canonical_name":"Demo","river_class":"other"}""";
+    // FOUNDATION-01C 首批类型要求完整 geometry manifest；generic Initial State
+    // revision tests use a non-first-slice type so they keep testing cursor semantics only.
+    private const string RoadDefinition = """{"road_class":"local"}""";
 
     private static (FakeCoreDomainDatabase Db, ProjectRecord Project, MapCreationPlan Map) Seed()
     {
@@ -64,8 +65,8 @@ public sealed class ObjectDomainServiceTests
     public void ReserveByTypeKey_AllocatesSequentialIds()
     {
         var (db, project, _) = Seed();
-        var r1 = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "river", null, Now);
-        var r2 = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "river", null, Now);
+        var r1 = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "road", null, Now);
+        var r2 = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "road", null, Now);
         Assert.Equal(ReservationState.Reserved, r1.Reservation.State);
         Assert.Null(r1.Reservation.ObjectIdentityId);
         Assert.Equal("1", r1.Reservation.AllocatedIdValue);
@@ -77,8 +78,8 @@ public sealed class ObjectDomainServiceTests
     public void Reserve_RequestKey_Idempotent()
     {
         var (db, project, _) = Seed();
-        var first = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "river", "req-1", Now);
-        var retry = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "river", "req-1", Now + 5);
+        var first = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "road", "req-1", Now);
+        var retry = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "road", "req-1", Now + 5);
         Assert.False(first.RecoveredByRequestKey);
         Assert.True(retry.RecoveredByRequestKey);
         Assert.Equal(first.Reservation.ReservationId, retry.Reservation.ReservationId);
@@ -98,11 +99,11 @@ public sealed class ObjectDomainServiceTests
     public void Reserve_NonAllocatable_Rejected()
     {
         var (db, project, _) = Seed();
-        var type = db.FindObjectTypeByTypeKey(project.ProjectId, "river")!;
+        var type = db.FindObjectTypeByTypeKey(project.ProjectId, "road")!;
         db.ObjectTypes.RemoveAll(t => t.ObjectTypeId == type.ObjectTypeId);
         db.ObjectTypes.Add(type with { Allocatable = false });
         Assert.Throws<CoreDomainConflictException>(
-            () => ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "river", null, Now));
+            () => ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "road", null, Now));
     }
 
     // ---- Bind / Abandon ----
@@ -155,7 +156,7 @@ public sealed class ObjectDomainServiceTests
     public void Abandon_FromReserved_NoIdentityRow()
     {
         var (db, project, _) = Seed();
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "road", null, Now);
         var abandoned = ObjectIdReservationService.Abandon(db, project.ProjectId, allocation.Reservation.ReservationId, "user cancelled", Now);
         Assert.Equal(ReservationState.Abandoned, abandoned.State);
         Assert.Equal("user cancelled", abandoned.AbandonReason);
@@ -167,7 +168,7 @@ public sealed class ObjectDomainServiceTests
     public void Abandon_FromBound_LeavesTombstone()
     {
         var (db, project, _) = Seed();
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "road", null, Now);
         var bound = ObjectIdReservationService.Bind(
             db, project.ProjectId, allocation.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         var abandoned = ObjectIdReservationService.Abandon(db, project.ProjectId, bound.ReservationId, null, Now);
@@ -180,7 +181,7 @@ public sealed class ObjectDomainServiceTests
     public void Abandon_InsertedOrAbandoned_Rejected()
     {
         var (db, project, map) = Seed();
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "road", null, Now);
         var bound = ObjectIdReservationService.Bind(
             db, project.ProjectId, allocation.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         ObjectCreationService.InsertObject(
@@ -190,7 +191,7 @@ public sealed class ObjectDomainServiceTests
                 ProjectId = project.ProjectId,
                 ObjectIdentityId = bound.ObjectIdentityId!.Value,
                 DefinitionSchemaVersion = BuiltinObjectTypes.DescriptorSchemaVersion,
-                DefinitionPayloadJson = RiverDefinition,
+                DefinitionPayloadJson = RoadDefinition,
                 DefinitionHash = "",
                 UpdatedAtUtcMs = Now,
             },
@@ -207,7 +208,7 @@ public sealed class ObjectDomainServiceTests
     public void InsertObject_ProjectSharedWithRegistrationAndMembership_Atomic()
     {
         var (db, project, map) = Seed();
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "road", null, Now);
         var bound = ObjectIdReservationService.Bind(
             db, project.ProjectId, allocation.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         var identityId = bound.ObjectIdentityId!.Value;
@@ -219,7 +220,7 @@ public sealed class ObjectDomainServiceTests
                 ProjectId = project.ProjectId,
                 ObjectIdentityId = identityId,
                 DefinitionSchemaVersion = BuiltinObjectTypes.DescriptorSchemaVersion,
-                DefinitionPayloadJson = """{"canonical_name":"Alpha","river_class":"other"}""",
+                DefinitionPayloadJson = """{"road_class":"local"}""",
                 DefinitionHash = "",
                 UpdatedAtUtcMs = Now,
             },
@@ -233,7 +234,7 @@ public sealed class ObjectDomainServiceTests
 
         // definition 首行已 canonical 化并带 hash。
         var definition = db.ReadObjectDefinition(project.ProjectId, identityId)!;
-        Assert.Equal("""{"canonical_name":"Alpha","river_class":"other"}""", definition.DefinitionPayloadJson);
+        Assert.Equal("""{"road_class":"local"}""", definition.DefinitionPayloadJson);
         Assert.Equal(CanonicalJson.Sha256Hex(definition.DefinitionPayloadJson), definition.DefinitionHash);
 
         // 注册行 + revision one 成员行（Insert 路径同事务追加 child revision）。
@@ -261,7 +262,7 @@ public sealed class ObjectDomainServiceTests
     public void InsertObject_DraftCannotRegisterOrJoinInitialState()
     {
         var (db, project, map) = Seed();
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "road", null, Now);
         var bound = ObjectIdReservationService.Bind(
             db, project.ProjectId, allocation.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         var identityId = bound.ObjectIdentityId!.Value;
@@ -275,7 +276,7 @@ public sealed class ObjectDomainServiceTests
     public void InsertObject_MembershipWithoutRegistration_Rejected()
     {
         var (db, project, map) = Seed();
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "road", null, Now);
         var bound = ObjectIdReservationService.Bind(
             db, project.ProjectId, allocation.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         var identityId = bound.ObjectIdentityId!.Value;
@@ -288,7 +289,7 @@ public sealed class ObjectDomainServiceTests
                     ProjectId = project.ProjectId,
                     ObjectIdentityId = identityId,
                     DefinitionSchemaVersion = BuiltinObjectTypes.DescriptorSchemaVersion,
-                    DefinitionPayloadJson = RiverDefinition,
+                    DefinitionPayloadJson = RoadDefinition,
                     DefinitionHash = "",
                     UpdatedAtUtcMs = Now,
                 },
@@ -329,7 +330,7 @@ public sealed class ObjectDomainServiceTests
     public void InsertObject_DefinitionSchemaVersionMismatch_Rejected()
     {
         var (db, project, _) = Seed();
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "road", null, Now);
         var bound = ObjectIdReservationService.Bind(
             db, project.ProjectId, allocation.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         var identityId = bound.ObjectIdentityId!.Value;
@@ -342,7 +343,7 @@ public sealed class ObjectDomainServiceTests
                     ProjectId = project.ProjectId,
                     ObjectIdentityId = identityId,
                     DefinitionSchemaVersion = 3,
-                    DefinitionPayloadJson = RiverDefinition,
+                    DefinitionPayloadJson = RoadDefinition,
                     DefinitionHash = "",
                     UpdatedAtUtcMs = Now,
                 },
@@ -359,14 +360,14 @@ public sealed class ObjectDomainServiceTests
         var current = db.ReadObjectDefinition(project.ProjectId, identityId)!;
 
         var updated = ObjectDefinitionService.EditDefinition(
-            db, project.ProjectId, identityId, current.DefinitionHash, """{"canonical_name":"Beta","river_class":"other"}""",
+            db, project.ProjectId, identityId, current.DefinitionHash, """{"road_class":"major"}""",
             BuiltinObjectTypes.DescriptorSchemaVersion, Now + 10);
-        Assert.Equal("""{"canonical_name":"Beta","river_class":"other"}""", updated.DefinitionPayloadJson);
+        Assert.Equal("""{"road_class":"major"}""", updated.DefinitionPayloadJson);
 
         // stale 凭据再编辑 → CAS 冲突。
         Assert.Throws<CoreDomainConflictException>(
             () => ObjectDefinitionService.EditDefinition(
-                db, project.ProjectId, identityId, current.DefinitionHash, """{"canonical_name":"Gamma","river_class":"other"}""",
+                db, project.ProjectId, identityId, current.DefinitionHash, """{"road_class":"local"}""",
                 BuiltinObjectTypes.DescriptorSchemaVersion, Now + 20));
     }
 
@@ -374,7 +375,7 @@ public sealed class ObjectDomainServiceTests
     public void EditDefinition_DraftOrMissing_Rejected()
     {
         var (db, project, _) = Seed();
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(db, project.ProjectId, "road", null, Now);
         var bound = ObjectIdReservationService.Bind(
             db, project.ProjectId, allocation.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         Assert.Throws<CoreDomainConflictException>(
@@ -445,7 +446,7 @@ public sealed class ObjectDomainServiceTests
     {
         var (db, project, map) = Seed();
         var mapId = map.Map.MapId;
-        var obj1 = CreateActiveObject(db, project.ProjectId, mapId);
+        var obj1 = CreateActiveObject(db, project.ProjectId, mapId, typeKey: "road", definitionPayload: RoadDefinition);
 
         var zero = MapInitialStateService.ReadActiveState(db, project.ProjectId, mapId);
         var afterFirst = MapInitialStateService.AppendRevision(
@@ -512,7 +513,7 @@ public sealed class ObjectDomainServiceTests
         var (db, project, map) = Seed();
         var mapId = map.Map.MapId;
         // 不带 membership 创建（不追加 revision），保持 cursor 在 revision zero。
-        var obj1 = CreateActiveObject(db, project.ProjectId, mapId);
+        var obj1 = CreateActiveObject(db, project.ProjectId, mapId, typeKey: "road", definitionPayload: RoadDefinition);
 
         var zero = MapInitialStateService.ReadActiveState(db, project.ProjectId, mapId);
 
@@ -560,8 +561,8 @@ public sealed class ObjectDomainServiceTests
     {
         var (db, project, map) = Seed();
         var mapId = map.Map.MapId;
-        var obj1 = CreateActiveObject(db, project.ProjectId, mapId);
-        var obj2 = CreateActiveObject(db, project.ProjectId, mapId);
+        var obj1 = CreateActiveObject(db, project.ProjectId, mapId, typeKey: "road", definitionPayload: RoadDefinition);
+        var obj2 = CreateActiveObject(db, project.ProjectId, mapId, typeKey: "road", definitionPayload: RoadDefinition);
 
         var zero = MapInitialStateService.ReadActiveState(db, project.ProjectId, mapId);
         var first = MapInitialStateService.AppendRevision(
@@ -608,8 +609,8 @@ public sealed class ObjectDomainServiceTests
     {
         var (db, project, map) = Seed();
         var mapId = map.Map.MapId;
-        var obj1 = CreateActiveObject(db, project.ProjectId, mapId);
-        var obj2 = CreateActiveObject(db, project.ProjectId, mapId);
+        var obj1 = CreateActiveObject(db, project.ProjectId, mapId, typeKey: "road", definitionPayload: RoadDefinition);
+        var obj2 = CreateActiveObject(db, project.ProjectId, mapId, typeKey: "road", definitionPayload: RoadDefinition);
 
         var zero = MapInitialStateService.ReadActiveState(db, project.ProjectId, mapId);
         var first = MapInitialStateService.AppendRevision(
@@ -708,10 +709,12 @@ public sealed class ObjectDomainServiceTests
         FakeCoreDomainDatabase db,
         Guid projectId,
         Guid? ownerMapId = null,
-        bool withMembership = false)
+        bool withMembership = false,
+        string typeKey = "road",
+        string definitionPayload = RoadDefinition)
     {
         var scope = ownerMapId is null ? ObjectSharingScope.ProjectShared : ObjectSharingScope.MapLocal;
-        var allocation = ObjectIdReservationService.Reserve(db, projectId, db.FindObjectTypeByTypeKey(projectId, "river")!.ObjectTypeId, null, Now);
+        var allocation = ObjectIdReservationService.Reserve(db, projectId, db.FindObjectTypeByTypeKey(projectId, typeKey)!.ObjectTypeId, null, Now);
         var bound = ObjectIdReservationService.Bind(db, projectId, allocation.Reservation.ReservationId, scope, ownerMapId, Now);
         var identityId = bound.ObjectIdentityId!.Value;
 
@@ -729,7 +732,7 @@ public sealed class ObjectDomainServiceTests
                 ProjectId = projectId,
                 ObjectIdentityId = identityId,
                 DefinitionSchemaVersion = BuiltinObjectTypes.DescriptorSchemaVersion,
-                DefinitionPayloadJson = RiverDefinition,
+                DefinitionPayloadJson = definitionPayload,
                 DefinitionHash = "",
                 UpdatedAtUtcMs = Now,
             },

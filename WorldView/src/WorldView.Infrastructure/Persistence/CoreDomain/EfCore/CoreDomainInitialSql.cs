@@ -461,6 +461,81 @@ internal static class CoreDomainInitialSql
         """;
 
     /// <summary>
+    /// FOUNDATION-01C §3.2: revision-scoped typed Geometry Asset link. One row per Geometry
+    /// Component per immutable revision. The composite FK to the exact revision member means a
+    /// link cannot exist without that Object in that revision; the composite FK to core_asset
+    /// (project_id, asset_id) makes cross-Project references impossible. The immutable triggers
+    /// match the revision/member contract (§3.5: new revisions never inherit or rewrite rows).
+    /// </summary>
+    public const string CoreMapInitialStateRevisionAssetTableSql = """
+        CREATE UNIQUE INDEX ix_core_map_initial_state_revision_member_exact
+            ON core_map_initial_state_revision_member (project_id, map_id, initial_state_id, revision_id, object_identity_id);
+
+        CREATE TABLE core_map_initial_state_revision_asset (
+            revision_asset_id        TEXT    NOT NULL PRIMARY KEY,
+            project_id               TEXT    NOT NULL,
+            map_id                   TEXT    NOT NULL,
+            initial_state_id         TEXT    NOT NULL,
+            revision_id              TEXT    NOT NULL,
+            object_identity_id       TEXT    NOT NULL,
+            geometry_component_id    TEXT    NOT NULL,
+            geometry_role            TEXT    NOT NULL CHECK (geometry_role IN ('location', 'centerline', 'extent')),
+            asset_id                 TEXT    NOT NULL,
+            created_at_utc_ms        INTEGER NOT NULL,
+            UNIQUE (project_id, revision_asset_id),
+            UNIQUE (revision_id, object_identity_id, geometry_component_id),
+            FOREIGN KEY (project_id, map_id, initial_state_id, revision_id, object_identity_id)
+                REFERENCES core_map_initial_state_revision_member (project_id, map_id, initial_state_id, revision_id, object_identity_id),
+            FOREIGN KEY (project_id, asset_id) REFERENCES core_asset (project_id, asset_id)
+        );
+        CREATE INDEX ix_core_map_initial_state_revision_asset_revision
+            ON core_map_initial_state_revision_asset (project_id, map_id, initial_state_id, revision_id);
+        CREATE INDEX ix_core_map_initial_state_revision_asset_asset
+            ON core_map_initial_state_revision_asset (project_id, asset_id);
+
+        CREATE TRIGGER trg_core_map_initial_state_revision_asset_no_update BEFORE UPDATE ON core_map_initial_state_revision_asset
+        BEGIN SELECT RAISE(ABORT, 'baseline revision asset links are immutable'); END;
+        CREATE TRIGGER trg_core_map_initial_state_revision_asset_no_delete BEFORE DELETE ON core_map_initial_state_revision_asset
+        BEGIN SELECT RAISE(ABORT, 'baseline revision asset links are immutable'); END;
+        """;
+
+    /// <summary>
+    /// FOUNDATION-01C-R2 §4.2/§4.4: immutable Asset geometry envelope validation evidence.
+    /// One row per Core Asset, bound to the exact content hash / byte length the trusted
+    /// validator read. Integrity state remains on core_asset; this table only records what the
+    /// bytes mean (schema, family, dimension, precision profile, Spatial Reference). The
+    /// UPDATE/DELETE triggers implement §4.4: evidence can never be edited to follow a changed
+    /// hash, and a content change requires a new Asset row plus a new validation pass.
+    /// </summary>
+    public static string CoreAssetGeometryValidationTableSql { get; } = $"""
+        CREATE TABLE core_asset_geometry_validation (
+            project_id                      TEXT    NOT NULL,
+            asset_id                        TEXT    NOT NULL,
+            content_hash                    TEXT    NOT NULL CHECK (length(content_hash) = 64 AND content_hash NOT GLOB '*[^0-9a-f]*'),
+            byte_length                     INTEGER NOT NULL CHECK (byte_length >= 0),
+            envelope_schema_id              TEXT    NOT NULL CHECK (envelope_schema_id = 'worldview.geometry-json'),
+            envelope_schema_version         INTEGER NOT NULL CHECK (envelope_schema_version IN (1)),
+            geometry_family                 TEXT    NOT NULL CHECK (geometry_family IN ('point', 'line_string', 'polygon', 'multi_point', 'multi_line_string', 'multi_polygon', 'curve')),
+            dimension                       INTEGER NOT NULL CHECK (dimension = 2),
+            axis_order                      TEXT    NOT NULL CHECK ({GeometryEnvelopeVocabularySql.AxisOrderCheck("axis_order")}),
+            unit                            TEXT    NOT NULL CHECK ({GeometryEnvelopeVocabularySql.UnitCheck("unit")}),
+            coordinate_precision_profile_id TEXT    NOT NULL CHECK (length(coordinate_precision_profile_id) > 0),
+            spatial_reference_id            TEXT    NOT NULL CHECK (length(spatial_reference_id) > 0),
+            validator_version               TEXT    NOT NULL CHECK (length(validator_version) > 0),
+            validated_at_utc_ms             INTEGER NOT NULL,
+            PRIMARY KEY (project_id, asset_id),
+            FOREIGN KEY (project_id, asset_id) REFERENCES core_asset (project_id, asset_id)
+        );
+        CREATE INDEX IX_core_asset_geometry_validation_project_id_content_hash
+            ON core_asset_geometry_validation (project_id, content_hash);
+
+        CREATE TRIGGER trg_core_asset_geometry_validation_no_update BEFORE UPDATE ON core_asset_geometry_validation
+        BEGIN SELECT RAISE(ABORT, 'asset envelope validation evidence is immutable'); END;
+        CREATE TRIGGER trg_core_asset_geometry_validation_no_delete BEFORE DELETE ON core_asset_geometry_validation
+        BEGIN SELECT RAISE(ABORT, 'asset envelope validation evidence is immutable'); END;
+        """;
+
+    /// <summary>
     /// FOUNDATION-01B §9 convergence: retires the mutable baseline/member storage and
     /// converts existing development data into the revision/cursor model.
     ///

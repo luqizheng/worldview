@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
+using WorldView.Domain.Maps;
 using WorldView.Domain.Persistence;
 
 namespace WorldView.Domain.Geometry;
@@ -19,8 +21,72 @@ public static class GeometryAssetEnvelope
     public const string FormatId = "worldview.geometry-json";
     public const long CurrentFormatVersion = 1;
 
+    /// <summary>
+    /// FOUNDATION-01C-R2 §4.3: the exact set of envelope schema versions this build accepts.
+    /// An unsupported version cannot produce validation evidence, so publication stays closed
+    /// until the validator and the evidence schema are advanced together.
+    /// </summary>
+    public static FrozenSet<long> SupportedFormatVersions { get; } = new[] { CurrentFormatVersion }.ToFrozenSet();
+
+    /// <summary>True when the envelope schema version is in the supported (closed) set.</summary>
+    public static bool IsSupportedFormatVersion(long formatVersion) =>
+        SupportedFormatVersions.Contains(formatVersion);
+
+    /// <summary>
+    /// FOUNDATION-01C-R2.1 §3: the closed axis-order vocabulary of the V1 envelope. It mirrors
+    /// <see cref="SpatialAxisOrder"/> exactly — the envelope may not declare an axis order the
+    /// Spatial Reference model cannot express, and an unknown value is rejected at parse time
+    /// rather than silently read as <c>XY</c>.
+    /// </summary>
+    public static FrozenSet<string> SupportedAxisOrders { get; } =
+        new[] { nameof(SpatialAxisOrder.XY), nameof(SpatialAxisOrder.YX) }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>True when the declared axis order is in the closed V1 vocabulary.</summary>
+    public static bool IsSupportedAxisOrder(string axisOrder) =>
+        axisOrder is not null && SupportedAxisOrders.Contains(axisOrder);
+
+    /// <summary>
+    /// FOUNDATION-01C-R2.1 §3: the closed coordinate-unit vocabulary of the V1 envelope. V1
+    /// geometry is authored in the Map-local abstract unit only. Physical units (<c>m</c>,
+    /// <c>meters</c>, <c>feet</c>, ...) have no unit-conversion contract in this package, so they
+    /// are rejected at parse time rather than compared and silently reinterpreted as the abstract
+    /// unit. Widening this set requires a new envelope schema version plus a matching migration of
+    /// the evidence CHECK — the validator and the database advance together.
+    /// </summary>
+    public const string WorldUnit = "world-unit";
+
+    /// <summary>Supported coordinate units (closed set).</summary>
+    public static FrozenSet<string> SupportedUnits { get; } = new[] { WorldUnit }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>True when the declared coordinate unit is in the closed V1 vocabulary.</summary>
+    public static bool IsSupportedUnit(string unit) =>
+        unit is not null && SupportedUnits.Contains(unit);
+
     /// <summary>校验 envelope JSON 文本（通常为已发布 Asset 字节的 UTF-8 文本）。</summary>
     public static void Validate(string envelopeJson, string expectedFamily, int expectedDimension)
+    {
+        var facts = ValidateAndDescribe(envelopeJson);
+
+        if (facts.Dimension != expectedDimension)
+        {
+            throw new CoreDomainDataException(
+                $"geometry envelope dimension {facts.Dimension} 与期望 {expectedDimension} 不一致。");
+        }
+
+        if (!string.Equals(facts.GeometryFamily, expectedFamily, StringComparison.Ordinal))
+        {
+            throw new CoreDomainDataException(
+                $"geometry envelope family \"{facts.GeometryFamily}\" 与期望 \"{expectedFamily}\" 不一致。");
+        }
+    }
+
+    /// <summary>
+    /// Structural validation of a complete envelope, reporting the facts the bytes actually
+    /// declare. This is the authority behind <see cref="GeometryEnvelopeValidator"/>: it never
+    /// takes an expected family/dimension, so evidence records what the bytes say rather than
+    /// echoing the caller's intent.
+    /// </summary>
+    public static GeometryEnvelopeFacts ValidateAndDescribe(string envelopeJson)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(envelopeJson);
 
@@ -49,34 +115,39 @@ public static class GeometryAssetEnvelope
             }
 
             var formatVersion = RequireInt64(root, "format_version");
-            if (formatVersion < 1)
-            {
-                throw new CoreDomainDataException("geometry envelope format_version 必须 >= 1。");
-            }
-
-            RequireString(root, "spatial_reference_id");
-            RequireString(root, "axis_order");
-            RequireString(root, "unit");
-            RequireString(root, "coordinate_precision_profile_id");
-            RequireString(root, "geometry_family");
-
-            var dimension = RequireInt64(root, "dimension");
-            if (dimension != expectedDimension)
+            if (!IsSupportedFormatVersion(formatVersion))
             {
                 throw new CoreDomainDataException(
-                    $"geometry envelope dimension {dimension} 与期望 {expectedDimension} 不一致。");
+                    $"geometry envelope format_version {formatVersion} 不在受支持版本 "
+                    + $"[{string.Join(", ", SupportedFormatVersions)}] 内，拒绝 envelope 语义验证。");
             }
 
+            var spatialReferenceId = RequireString(root, "spatial_reference_id");
+            var axisOrder = RequireString(root, "axis_order");
+
+            // FOUNDATION-01C-R2.1 §3.1: the axis order is a closed vocabulary that mirrors the
+            // Spatial Reference model. A blank, missing or foreign value is rejected here — it is
+            // never coerced to XY, and it never reaches publication authorization as a fact that
+            // looks normal.
+            if (!IsSupportedAxisOrder(axisOrder))
+            {
+                throw new CoreDomainDataException(
+                    $"geometry envelope axis_order \"{axisOrder}\" 不在受支持词汇 "
+                    + $"[{string.Join(", ", SupportedAxisOrders)}] 内，拒绝 envelope 语义验证。");
+            }
+
+            // FOUNDATION-01C-R2.1 §3.2: the unit must be one of the explicitly supported envelope
+            // semantics. Physical units are not supported by V1 and are never coerced to the
+            // abstract unit; whether the supported unit is acceptable for this Map is decided by
+            // publication authorization against the Map Spatial Reference.
+            var unit = RequireUnit(root);
+            var precisionProfileId = RequireString(root, "coordinate_precision_profile_id");
+            var family = RequireString(root, "geometry_family");
+
+            var dimension = RequireInt64(root, "dimension");
             if (dimension != GeometryRules.SupportedDimension)
             {
                 throw new CoreDomainDataException($"geometry envelope dimension {dimension} 不受 V1 支持（仅 2D）。");
-            }
-
-            var family = RequireString(root, "geometry_family");
-            if (!string.Equals(family, expectedFamily, StringComparison.Ordinal))
-            {
-                throw new CoreDomainDataException(
-                    $"geometry envelope family \"{family}\" 与期望 \"{expectedFamily}\" 不一致。");
             }
 
             if (!root.TryGetProperty("body", out var body))
@@ -85,6 +156,47 @@ public static class GeometryAssetEnvelope
             }
 
             ValidateBody(family, body);
+
+            return new GeometryEnvelopeFacts
+            {
+                FormatId = formatId,
+                FormatVersion = formatVersion,
+                SpatialReferenceId = spatialReferenceId,
+                AxisOrder = axisOrder,
+                Unit = unit,
+                CoordinatePrecisionProfileId = precisionProfileId,
+                GeometryFamily = family,
+                Dimension = checked((int)dimension),
+            };
+        }
+    }
+
+    /// <summary>
+    /// Read the envelope's coordinate_precision_profile_id for the FOUNDATION-01C precision gate
+    /// (§4). Structural failures are data corruption; callers compare the value ordinal with the
+    /// Map's immutable Spatial Reference profile. No default/placeholder value is synthesized.
+    /// </summary>
+    public static string ReadCoordinatePrecisionProfileId(string envelopeJson)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(envelopeJson);
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(envelopeJson);
+        }
+        catch (JsonException ex)
+        {
+            throw new CoreDomainDataException($"geometry envelope 不可解析：{ex.Message}", ex);
+        }
+
+        using (document)
+        {
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                throw new CoreDomainDataException("geometry envelope 必须为 JSON object。");
+            }
+
+            return RequireString(document.RootElement, "coordinate_precision_profile_id");
         }
     }
 
@@ -102,7 +214,7 @@ public static class GeometryAssetEnvelope
                 ValidatePolygon(body);
                 break;
             case "multi_point":
-                RequireArray(body, "multi_point body");
+                RequireMultiMembers(body, "multi_point");
                 foreach (var position in body.EnumerateArray())
                 {
                     ValidatePosition(position);
@@ -110,7 +222,7 @@ public static class GeometryAssetEnvelope
 
                 break;
             case "multi_line_string":
-                RequireArray(body, "multi_line_string body");
+                RequireMultiMembers(body, "multi_line_string");
                 foreach (var line in body.EnumerateArray())
                 {
                     ValidateLineString(line);
@@ -118,7 +230,7 @@ public static class GeometryAssetEnvelope
 
                 break;
             case "multi_polygon":
-                RequireArray(body, "multi_polygon body");
+                RequireMultiMembers(body, "multi_polygon");
                 foreach (var polygon in body.EnumerateArray())
                 {
                     ValidatePolygon(polygon);
@@ -283,6 +395,27 @@ public static class GeometryAssetEnvelope
         }
     }
 
+    /// <summary>
+    /// FOUNDATION-01C closure remediation (empty Multi geometry): a Multi geometry is a collection
+    /// of member geometries, and an empty collection is not a geometry at all — it carries no
+    /// content, cannot satisfy a required role, and cannot be rendered. The rule is family-level
+    /// and applies uniformly to every <c>multi_*</c> family, including <c>multi_point</c>, so a
+    /// required first-slice role (River <c>centerline</c> → <c>multi_line_string</c>, Landmass
+    /// <c>extent</c> → <c>multi_polygon</c>) cannot be satisfied by a manifest whose Asset bytes
+    /// are an empty top-level array. Cardinality of roles is a separate, additional check — this
+    /// validation runs on the actual geometry body at every envelope validation boundary (Domain
+    /// validator → evidence → Domain gate → SQLite transaction re-read), never only in the UI.
+    /// </summary>
+    private static void RequireMultiMembers(JsonElement body, string family)
+    {
+        RequireArray(body, $"{family} body");
+        if (body.GetArrayLength() == 0)
+        {
+            throw new CoreDomainDataException(
+                $"{family} 不允许空数组：Multi geometry 必须至少包含一个成员几何（空集合不是几何）。");
+        }
+    }
+
     private static string RequireString(JsonElement root, string property)
     {
         if (root.TryGetProperty(property, out var element)
@@ -293,6 +426,26 @@ public static class GeometryAssetEnvelope
         }
 
         throw new CoreDomainDataException($"geometry envelope 缺少合法字符串属性 \"{property}\"。");
+    }
+
+    /// <summary>
+    /// FOUNDATION-01C-R2.1 §3.2: require <c>unit</c> to be an explicit member of the closed V1
+    /// vocabulary. A missing, blank, empty or foreign unit is rejected here — it is never read as
+    /// the abstract world unit, and <c>m</c> / <c>meters</c> / <c>feet</c> stay unsupported
+    /// semantics rather than becoming aliases of <c>world-unit</c>. The value is returned verbatim
+    /// so evidence records exactly what the bytes declare.
+    /// </summary>
+    private static string RequireUnit(JsonElement root)
+    {
+        var unit = RequireString(root, "unit");
+        if (!IsSupportedUnit(unit))
+        {
+            throw new CoreDomainDataException(
+                $"geometry envelope unit \"{unit}\" 不在受支持词汇 "
+                + $"[{string.Join(", ", SupportedUnits)}] 内（本包不提供物理单位或单位换算），拒绝 envelope 语义验证。");
+        }
+
+        return unit;
     }
 
     private static long RequireInt64(JsonElement root, string property)
@@ -307,4 +460,28 @@ public static class GeometryAssetEnvelope
 
     private static bool IsFinite(double value) =>
         !double.IsNaN(value) && !double.IsInfinity(value) && !double.IsNegativeInfinity(value) && !double.IsPositiveInfinity(value);
+}
+
+/// <summary>
+/// Facts declared by a structurally valid <c>worldview.geometry-json</c> envelope. These are the
+/// values persisted as envelope validation evidence; they are read from the bytes, never supplied
+/// by the authoring caller.
+/// </summary>
+public sealed record GeometryEnvelopeFacts
+{
+    public required string FormatId { get; init; }
+
+    public required long FormatVersion { get; init; }
+
+    public required string SpatialReferenceId { get; init; }
+
+    public required string AxisOrder { get; init; }
+
+    public required string Unit { get; init; }
+
+    public required string CoordinatePrecisionProfileId { get; init; }
+
+    public required string GeometryFamily { get; init; }
+
+    public required int Dimension { get; init; }
 }

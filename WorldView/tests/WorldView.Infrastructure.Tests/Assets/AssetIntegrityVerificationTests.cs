@@ -73,9 +73,9 @@ public sealed class AssetIntegrityVerificationTests : IDisposable
             _core, projectId, Guid.NewGuid(), put.ContentHash!, bytes.LongLength, "application/json", "1", Now);
     }
 
-    private Guid CreateActiveRiverObject(Guid projectId)
+    private Guid CreateActiveSettlementObject(Guid projectId)
     {
-        var allocation = ObjectIdReservationService.ReserveByTypeKey(_core, projectId, "river", null, Now);
+        var allocation = ObjectIdReservationService.ReserveByTypeKey(_core, projectId, "settlement", null, Now);
         var bound = ObjectIdReservationService.Bind(
             _core, projectId, allocation.Reservation.ReservationId, ObjectSharingScope.ProjectShared, null, Now);
         ObjectCreationService.InsertObject(
@@ -85,7 +85,7 @@ public sealed class AssetIntegrityVerificationTests : IDisposable
                 ProjectId = projectId,
                 ObjectIdentityId = bound.ObjectIdentityId!.Value,
                 DefinitionSchemaVersion = 2,
-                DefinitionPayloadJson = """{"canonical_name":"Demo","river_class":"other"}""",
+                DefinitionPayloadJson = """{"canonical_name":"Demo","settlement_class":"other"}""",
                 DefinitionHash = string.Empty,
                 UpdatedAtUtcMs = Now,
             },
@@ -198,11 +198,11 @@ public sealed class AssetIntegrityVerificationTests : IDisposable
     {
         var project = SeedProject();
         var asset = RegisterWithRealBytes(project.ProjectId, "not-yet-verified"u8.ToArray());
-        var identityId = CreateActiveRiverObject(project.ProjectId);
+        var identityId = CreateActiveSettlementObject(project.ProjectId);
 
         Assert.Throws<CoreDomainConflictException>(
-            () => AssetService.LinkDefinitionAsset(_core, project.ProjectId, identityId, asset.AssetId, "centerline", Now + 1));
-        Assert.Null(_core.FindDefinitionAssetLink(project.ProjectId, identityId, asset.AssetId, "centerline"));
+            () => AssetService.LinkDefinitionAsset(_core, project.ProjectId, identityId, asset.AssetId, "anchor", Now + 1));
+        Assert.Null(_core.FindDefinitionAssetLink(project.ProjectId, identityId, asset.AssetId, "anchor"));
     }
 
     [Fact]
@@ -210,14 +210,14 @@ public sealed class AssetIntegrityVerificationTests : IDisposable
     {
         var project = SeedProject();
         var asset = RegisterWithRealBytes(project.ProjectId, "verified-geometry"u8.ToArray());
-        var identityId = CreateActiveRiverObject(project.ProjectId);
+        var identityId = CreateActiveSettlementObject(project.ProjectId);
 
         await Verifier().ExecuteAsync(project.ProjectId, asset.AssetId);
         var link = AssetService.LinkDefinitionAsset(
-            _core, project.ProjectId, identityId, asset.AssetId, "centerline", Now + 1);
+            _core, project.ProjectId, identityId, asset.AssetId, "anchor", Now + 1);
 
-        Assert.Equal("centerline", link.Role);
-        Assert.NotNull(_core.FindDefinitionAssetLink(project.ProjectId, identityId, asset.AssetId, "centerline"));
+        Assert.Equal("anchor", link.Role);
+        Assert.NotNull(_core.FindDefinitionAssetLink(project.ProjectId, identityId, asset.AssetId, "anchor"));
     }
 
     [Fact]

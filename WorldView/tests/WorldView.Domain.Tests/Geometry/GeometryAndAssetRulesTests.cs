@@ -280,7 +280,7 @@ public sealed class GeometryAndAssetRulesTests
 
     // ---- GeometryAssetEnvelope ----
 
-    private const string EnvelopeHead = """{"format_id":"worldview.geometry-json","format_version":1,"spatial_reference_id":"sr-1","axis_order":"x_y","unit":"meter","coordinate_precision_profile_id":"p1","dimension":2,"geometry_family":""";
+    private const string EnvelopeHead = """{"format_id":"worldview.geometry-json","format_version":1,"spatial_reference_id":"sr-1","axis_order":"XY","unit":"world-unit","coordinate_precision_profile_id":"p1","dimension":2,"geometry_family":""";
     private const string EnvelopeTail = "}";
 
     [Fact]
@@ -362,7 +362,7 @@ public sealed class GeometryAndAssetRulesTests
     [Fact]
     public void Envelope_WrongFormatId_Rejected()
     {
-        var envelope = """{"format_id":"other.format","format_version":1,"spatial_reference_id":"s","axis_order":"x_y","unit":"m","coordinate_precision_profile_id":"p","dimension":2,"geometry_family":"point","body":[0,0]}""";
+        var envelope = """{"format_id":"other.format","format_version":1,"spatial_reference_id":"s","axis_order":"XY","unit":"world-unit","coordinate_precision_profile_id":"p","dimension":2,"geometry_family":"point","body":[0,0]}""";
         Assert.Throws<CoreDomainDataException>(() => GeometryAssetEnvelope.Validate(envelope, "point", 2));
     }
 

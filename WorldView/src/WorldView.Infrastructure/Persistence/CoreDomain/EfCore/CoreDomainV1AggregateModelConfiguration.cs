@@ -246,6 +246,8 @@ internal static class CoreDomainV1AggregateModelConfiguration
                 t.HasCheckConstraint("CK_core_map_initial_state_revision_member_placement_pair",
                     "(initial_placement_payload_json IS NULL AND initial_placement_schema_version IS NULL) OR (initial_placement_payload_json IS NOT NULL AND initial_placement_schema_version IS NOT NULL)"));
             e.HasKey(x => new { x.revision_id, x.object_identity_id });
+            // 01C §3.2: principal for the exact revision-member FK of the typed Asset link.
+            e.HasAlternateKey(x => new { x.project_id, x.map_id, x.initial_state_id, x.revision_id, x.object_identity_id });
             e.HasOne<CoreMapInitialStateRevisionEntity>().WithMany()
                 .HasForeignKey(x => new { x.project_id, x.map_id, x.initial_state_id, x.revision_id })
                 .HasPrincipalKey(x => new { x.project_id, x.map_id, x.initial_state_id, x.revision_id })
@@ -258,6 +260,69 @@ internal static class CoreDomainV1AggregateModelConfiguration
                 .HasForeignKey(x => new { x.project_id, x.object_identity_id })
                 .HasPrincipalKey(x => new { x.project_id, x.object_identity_id })
                 .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<CoreMapInitialStateRevisionAssetEntity>(e =>
+        {
+            ConfigureGuidText(e);
+            e.ToTable("core_map_initial_state_revision_asset", t =>
+            {
+                t.HasCheckConstraint("CK_core_map_initial_state_revision_asset_role",
+                    "geometry_role IN ('location', 'centerline', 'extent')");
+            });
+            e.HasKey(x => x.revision_asset_id);
+            e.HasAlternateKey(x => new { x.project_id, x.revision_asset_id });
+            // revision + Object identity + component identity uniqueness (§3.2); component
+            // identity is per-Owner so the same GUID under two Objects is legal.
+            e.HasAlternateKey(x => new { x.revision_id, x.object_identity_id, x.geometry_component_id });
+            e.HasOne<CoreMapInitialStateRevisionMemberEntity>().WithMany()
+                .HasForeignKey(x => new { x.project_id, x.map_id, x.initial_state_id, x.revision_id, x.object_identity_id })
+                .HasPrincipalKey(x => new { x.project_id, x.map_id, x.initial_state_id, x.revision_id, x.object_identity_id })
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<CoreAssetEntity>().WithMany()
+                .HasForeignKey(x => new { x.project_id, x.asset_id })
+                .HasPrincipalKey(x => new { x.ProjectId, x.AssetId })
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.project_id, x.map_id, x.initial_state_id, x.revision_id });
+            e.HasIndex(x => new { x.project_id, x.asset_id });
+        });
+
+        modelBuilder.Entity<CoreAssetEnvelopeValidationEntity>(e =>
+        {
+            ConfigureGuidText(e);
+            e.ToTable("core_asset_geometry_validation", t =>
+            {
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_hash",
+                    "length(content_hash) = 64 AND content_hash NOT GLOB '*[^0-9a-f]*'");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_byte_length", "byte_length >= 0");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_schema_id",
+                    "envelope_schema_id = 'worldview.geometry-json'");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_schema_version",
+                    "envelope_schema_version IN (1)");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_family",
+                    "geometry_family IN ('point', 'line_string', 'polygon', 'multi_point', 'multi_line_string', 'multi_polygon', 'curve')");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_dimension", "dimension = 2");
+                // FOUNDATION-01C-R2.1: the axis order and the unit are closed vocabularies. They
+                // mirror the validator's supported sets exactly; widening either requires a new
+                // envelope schema version plus this constraint (they advance together).
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_axis_order",
+                    GeometryEnvelopeVocabularySql.AxisOrderCheck("axis_order"));
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_unit",
+                    GeometryEnvelopeVocabularySql.UnitCheck("unit"));
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_profile",
+                    "length(coordinate_precision_profile_id) > 0");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_spatial_reference",
+                    "length(spatial_reference_id) > 0");
+                t.HasCheckConstraint("CK_core_asset_geometry_validation_validator",
+                    "length(validator_version) > 0");
+            });
+            // One immutable evidence row per Asset; the Asset identity is (project_id, asset_id).
+            e.HasKey(x => new { x.project_id, x.asset_id });
+            e.HasOne<CoreAssetEntity>().WithMany()
+                .HasForeignKey(x => new { x.project_id, x.asset_id })
+                .HasPrincipalKey(x => new { x.ProjectId, x.AssetId })
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.project_id, x.content_hash });
         });
 
         modelBuilder.Entity<CoreMapInitialStateCursorEntity>(e =>
