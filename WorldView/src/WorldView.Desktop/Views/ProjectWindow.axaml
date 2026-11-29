@@ -86,51 +86,62 @@
                             Content="打开地图工作区" Command="{Binding OpenWorkspaceCommand}" />
                 </Grid>
 
+                <!-- WP-30C-UI-LAYOUT-FIX-01：工作区卡片纵向布局。
+                     五行结构（全部声明显式，禁止子元素越界引用不存在的行）：
+                     Auto=卡片标题 / Auto=已打开工作区列表（必要高度，多条目内部滚动）
+                     / Auto=Demo 诊断操作行 / * =地图视口（主内容区，吃剩余空间）
+                     / Auto=关闭操作行。视口必须用 * 行获得可用高度，
+                     操作按钮放在独立 Auto 行，不与视口共享行、不覆盖绘制区域。 -->
                 <Border Grid.Row="1" Classes="surface-card">
-                    <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="12">
-                        <Grid ColumnDefinitions="*,Auto">
+                    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="12">
+                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
                             <TextBlock Classes="section-title" Text="已打开的工作区" />
                             <TextBlock Grid.Column="1" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
                                        Text="{Binding Workspaces.Count}" />
                         </Grid>
-                        <Grid Grid.Row="1">
-                            <ListBox ItemsSource="{Binding Workspaces}" SelectedItem="{Binding SelectedWorkspace}">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="session:MapWorkspaceSession">
-                                        <Border CornerRadius="8" Padding="12">
-                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                                <Border Width="42" Height="42" CornerRadius="8"
-                                                        Background="{DynamicResource AccentSoftBrush}">
-                                                    <TextBlock Text="▦" FontSize="21"
-                                                               Foreground="{DynamicResource AccentBrush}"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                                    <TextBlock Text="{Binding Context.MapId, StringFormat='地图 {0}'}"
-                                                               FontWeight="SemiBold" />
-                                                    <TextBlock Text="地图编辑会话" FontSize="11"
-                                                               Foreground="{DynamicResource MutedTextBrush}" />
-                                                </StackPanel>
-                                                <TextBlock Grid.Column="2" Text="打开" FontSize="12"
+                        <!-- OpenWorkspaceList：单条目自然高度；多条目时 MaxHeight 封顶并内部滚动，
+                             不再占据本应属于地图视口的主内容空间。 -->
+                        <ListBox Grid.Row="1" x:Name="OpenWorkspaceList" MaxHeight="200"
+                                 ItemsSource="{Binding Workspaces}" SelectedItem="{Binding SelectedWorkspace}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="session:MapWorkspaceSession">
+                                    <Border CornerRadius="8" Padding="12">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                            <Border Width="42" Height="42" CornerRadius="8"
+                                                    Background="{DynamicResource AccentSoftBrush}">
+                                                <TextBlock Text="▦" FontSize="21"
                                                            Foreground="{DynamicResource AccentBrush}"
-                                                           VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Grid>
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                                <TextBlock Text="{Binding Context.MapId, StringFormat='地图 {0}'}"
+                                                           FontWeight="SemiBold" />
+                                                <TextBlock Text="地图编辑会话" FontSize="11"
+                                                           Foreground="{DynamicResource MutedTextBrush}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Text="打开" FontSize="12"
+                                                       Foreground="{DynamicResource AccentBrush}"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
 
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right"
-                                    VerticalAlignment="Center" Spacing="10">
+                        <!-- WorkspaceActionsRow：Demo 地图操作独立成行；不随地图缩放/平移移动，
+                             不进入视口绘制区域。 -->
+                        <StackPanel Grid.Row="2" x:Name="WorkspaceActionsRow" Orientation="Horizontal"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="10">
                             <TextBlock VerticalAlignment="Center" FontSize="11"
                                        Foreground="{DynamicResource MutedTextBrush}"
                                        Text="诊断地图仅驻留内存，不会写入项目数据。" />
                             <Button Content="生成 Demo 地图" Click="OnGenerateDemoMapClick" />
                         </StackPanel>
 
-                        <!-- WP-30C：视口诊断地图与正式地图内容隔离，仅用于交互验收。 -->
-                        <Border Grid.Row="3" MinHeight="220"
+                        <!-- WP-30C：视口诊断地图与正式地图内容隔离，仅用于交互验收。
+                             * 行占据剩余高度；MinHeight 只保证小窗口下的最低可用性；
+                             ClipToBounds 仅限定视口自身绘制边界（视口语义，非掩盖布局错误）。 -->
+                        <Border Grid.Row="3" x:Name="ViewportBorder" MinHeight="180" ClipToBounds="True"
                                 Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
                                 BorderBrush="{DynamicResource SystemControlForegroundBaseBrush}" BorderThickness="1"
                                 CornerRadius="4" Padding="2">
@@ -139,7 +150,9 @@
                                             VerticalContentAlignment="Stretch" />
                         </Border>
 
-                        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                        <!-- CloseActionsRow：关闭操作置于视口下方的独立操作区，永远不覆盖地图。 -->
+                        <StackPanel Grid.Row="4" x:Name="CloseActionsRow" Orientation="Horizontal"
+                                    HorizontalAlignment="Right" Spacing="8">
                             <Button Content="关闭所选工作区" Command="{Binding CloseWorkspaceCommand}" />
                             <Button Classes="primary" Content="关闭项目" Command="{Binding CloseProjectCommand}" />
                         </StackPanel>
@@ -148,7 +161,7 @@
             </Grid>
         </Grid>
 
-        <Border Grid.Row="2" Background="{DynamicResource SubtleSurfaceBrush}"
+        <Border Grid.Row="2" x:Name="StatusBarRow" Background="{DynamicResource SubtleSurfaceBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
                 Padding="20,9">
             <TextBlock Text="{Binding WorkspaceStatusText}"
