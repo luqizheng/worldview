@@ -76,7 +76,7 @@ World View 是 Windows 和 macOS 双平台的**专业地图编辑与 AI 辅助�
 - 不确定的重大技术选型必须先记录问题；不得把未确认的方案写成正式架构。
 - 完成任务必须执行构建和测试：`scripts/build.ps1|sh` + `scripts/test.ps1|sh`。
 - 交付必须列出修改文件、测试结果和遗留问题。
-- 不得擅自提交或推送 Git；不得执行破坏性操作。
+- Agent 可根据任务需要自主创建分支、提交和推送，并负责验证结果、维护清晰的提交历史。破坏性操作仍须先检查依赖、影响范围和可恢复性。
 - 环境注意：本机 Windows Smart App Control 已于 2026-11-20 关闭（注册表写入，重启后生效）。
   在重启完成前，git、`dotnet test`、Avalonia XAML 构建与桌面应用运行均不可用；
   详见 `docs/development/dev-environment.md`。
