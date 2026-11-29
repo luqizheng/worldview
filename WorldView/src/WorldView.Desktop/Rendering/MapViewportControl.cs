@@ -169,7 +169,7 @@ internal sealed class MapViewportControl : Control
         base.Render(context);
 
         // Hit-test 基底：本控件是裸 Control，自身没有 Background / 绘制几何时不参与
-        // 指针 hit-test——指针事件会穿透到外层宿主（Border 等），中键拖动与滚轮缩放
+        // 指针 hit-test——指针事件会穿透到外层宿主（Border 等），右键拖动与滚轮缩放
         // 在真实窗口中收不到输入（WP-30C 修复）。Transparent 填充提供覆盖 Bounds 的
         // 命中几何且视觉上不可见；绘制顺序在前，几何位于 MapDrawOperation 之下。
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
@@ -182,10 +182,18 @@ internal sealed class MapViewportControl : Control
             new Rect(0, 0, frame.Width, frame.Height)));
     }
 
+    /// <summary>
+    /// 右键按下 → 开始平移拖动（WP-30C-INPUT-PAN-RIGHT-01，由中键平移改右键平移；
+    /// 中键不再是平移键）。按下即置 <c>Handled</c>：Avalonia 的
+    /// <see cref="Avalonia.Controls.Control.OnPointerReleased"/> 仅在右键释放未被
+    /// 处理时合成 <c>ContextRequested</c>（上下文菜单入口），按下与释放两侧都拦截，
+    /// 右键平移期间不会意外弹出上下文菜单。中键 / 左键按下不进入平移分支，
+    /// 照常向上冒泡。
+    /// </summary>
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (_binding is null || _binding.IsClosed || !e.GetCurrentPoint(this).Properties.IsMiddleButtonPressed)
+        if (_binding is null || _binding.IsClosed || !e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
         {
             return;
         }
@@ -238,6 +246,15 @@ internal sealed class MapViewportControl : Control
         e.Handled = true;
     }
 
+    /// <summary>
+    /// 释放即结束拖动：Avalonia 输入管线保证鼠标 <c>PointerReleased</c> 仅在
+    /// <b>最后一枚</b>按键释放时发出（其余按键仍在按下态时走 Move 路径），因此
+    /// 捕获指针的任何释放事件都意味着右键已松开——结束平移并释放捕获。置
+    /// <c>Handled</c> 同时阻断 <c>Control.OnPointerReleased</c> 的
+    /// <c>ContextRequested</c> 合成（右键释放不弹上下文菜单）。注意不能用
+    /// <c>InitialPressMouseButton == Right</c> 判定：多键序列下它记录的是
+    /// <b>最后一次</b>按下的键，中途混按会破坏右键释放的结束判定。
+    /// </summary>
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         if (_panPointer is not null && ReferenceEquals(_panPointer, e.Pointer))

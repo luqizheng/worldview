@@ -5,7 +5,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using WorldView.Application.Sessions;
 using WorldView.Desktop.Rendering;
@@ -18,12 +20,16 @@ namespace WorldView.Desktop.Tests.Presentation;
 /// 事件经真实输入管线（headless 指针设备 → 直接路由）进入
 /// <see cref="MapViewportControl"/>，相机状态经 <see cref="MapViewportBinding.Camera"/>
 /// 观察——覆盖人工验收清单的可自动化部分：
-/// 1. 中键拖动 → 视口相机随鼠标移动（Pan 语义）。
+/// 1. 右键拖动 → 视口相机随鼠标移动（Pan 语义）。
 /// 2. 滚轮缩放 → 鼠标指向的世界位置保持不动（ZoomAt 锚点语义）。
 /// 3. 窗口尺寸 / 显示缩放（RenderScaling）变化 → 坐标变换仍正确。
 /// 4. 焦点切换 / Detach → 拖动取消、指针捕获释放（OS 级"切换工作区"的控件侧
 ///    事件路径：LostFocus / DetachedFromVisualTree / CaptureLost）。
-/// 5. 松开中键 → 拖动立即结束。
+/// 5. 松开右键 → 拖动立即结束。
+/// 6. 中键 / 左键拖动不改变相机（WP-30C-INPUT-PAN-RIGHT-01：平移键=右键，中键
+///    不再触发平移）。
+/// 7. 右键平移全程不触发 <c>ContextRequested</c>（不弹上下文菜单；Avalonia 以
+///    右键释放的未处理事件合成该请求）。
 ///
 /// 实现说明：不经 <c>Avalonia.Headless.XUnit</c> 集成包（其当前版本仅兼容
 /// xunit.v3.extensibility.core 3.x，与本测试项目 xunit.v3 4.0.3 的
@@ -32,7 +38,7 @@ namespace WorldView.Desktop.Tests.Presentation;
 /// <see cref="HeadlessUnitTestSession.Dispatch(Action, CancellationToken)"/>
 /// 派发到 headless UI 线程执行，保持与集成包相同的执行语义。
 ///
-/// OS 级真机行为（真实硬件中键、Alt-Tab、工作区切换、系统 DPI 设置）仍属人工
+/// OS 级真机行为（真实硬件右键/中键、Alt-Tab、工作区切换、系统 DPI 设置）仍属人工
 /// 验收范围；headless 证据覆盖的是控件对这些系统事件所走代码路径的正确响应。
 /// </summary>
 public class MapViewportControlInputTests
@@ -52,18 +58,18 @@ public class MapViewportControlInputTests
             LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>
-    /// 验收 1 + 5：中键拖动移动相机（位移 = 像素差 / 缩放，方向相反），
-    /// 松开中键后拖动立即结束（后续移动不再改变相机）。
+    /// 验收 1 + 5：右键拖动移动相机（位移 = 像素差 / 缩放，方向相反），
+    /// 松开右键后拖动立即结束（后续移动不再改变相机）。
     /// </summary>
     [Fact]
-    public Task MiddleDrag_PansCamera_AndReleaseEndsDrag() => RunOnHeadlessUiThread(() =>
+    public Task RightDrag_PansCamera_AndReleaseEndsDrag() => RunOnHeadlessUiThread(() =>
     {
         using var host = ViewportHost.Create();
         host.Show();
         Dispatcher.UIThread.RunJobs();
 
-        // 中键按下 + 连续移动：相机反向移动 delta / zoom（初始 zoom = 1）。
-        host.MouseDown(new Point(400, 300), MouseButton.Middle);
+        // 右键按下 + 连续移动：相机反向移动 delta / zoom（初始 zoom = 1）。
+        host.MouseDown(new Point(400, 300), MouseButton.Right);
         host.MouseMove(new Point(430, 320));
         Assert.Equal(-30, host.Binding.Camera.CenterX, _precision);
         Assert.Equal(-20, host.Binding.Camera.CenterY, _precision);
@@ -73,11 +79,32 @@ public class MapViewportControlInputTests
         Assert.Equal(-50, host.Binding.Camera.CenterY, _precision);
         Assert.Equal(1, host.Binding.Camera.Zoom, _precision);
 
-        // 验收 5：松开中键后移动立即不再生效。
-        host.MouseUp(new Point(460, 350), MouseButton.Middle);
+        // 验收 5：松开右键后移动立即不再生效。
+        host.MouseUp(new Point(460, 350), MouseButton.Right);
         host.MouseMove(new Point(520, 410));
         Assert.Equal(-60, host.Binding.Camera.CenterX, _precision);
         Assert.Equal(-50, host.Binding.Camera.CenterY, _precision);
+    });
+
+    /// <summary>
+    /// 验收 6（WP-30C-INPUT-PAN-RIGHT-01）：中键拖动不得改变相机位置或缩放
+    /// （中键已不是平移键，按下/移动/释放全程静默冒泡）。
+    /// </summary>
+    [Fact]
+    public Task MiddleButtonDrag_DoesNotPan() => RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        host.MouseDown(new Point(400, 300), MouseButton.Middle);
+        host.MouseMove(new Point(480, 380));
+        host.MouseUp(new Point(480, 380), MouseButton.Middle);
+        host.MouseMove(new Point(560, 460));
+
+        Assert.Equal(0, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(0, host.Binding.Camera.CenterY, _precision);
+        Assert.Equal(1, host.Binding.Camera.Zoom, _precision);
     });
 
     /// <summary>验收 2：滚轮缩放时鼠标指向的世界位置保持不动，zoom 精确乘 1.2^delta。</summary>
@@ -120,9 +147,9 @@ public class MapViewportControlInputTests
         Dispatcher.UIThread.RunJobs();
 
         // 先拖出非零相机（Center = (-100, -60)）。
-        host.MouseDown(new Point(400, 300), MouseButton.Middle);
+        host.MouseDown(new Point(400, 300), MouseButton.Right);
         host.MouseMove(new Point(500, 360));
-        host.MouseUp(new Point(500, 360), MouseButton.Middle);
+        host.MouseUp(new Point(500, 360), MouseButton.Right);
         Assert.Equal(-100, host.Binding.Camera.CenterX, _precision);
         Assert.Equal(-60, host.Binding.Camera.CenterY, _precision);
 
@@ -227,7 +254,7 @@ public class MapViewportControlInputTests
         host.Show();
         Dispatcher.UIThread.RunJobs();
 
-        host.MouseDown(new Point(400, 300), MouseButton.Middle);
+        host.MouseDown(new Point(400, 300), MouseButton.Right);
         host.MouseMove(new Point(420, 320));
         Assert.Equal(-20, host.Binding.Camera.CenterX, _precision);
         Assert.Equal(-20, host.Binding.Camera.CenterY, _precision);
@@ -254,7 +281,7 @@ public class MapViewportControlInputTests
         host.Show();
         Dispatcher.UIThread.RunJobs();
 
-        host.MouseDown(new Point(400, 300), MouseButton.Middle);
+        host.MouseDown(new Point(400, 300), MouseButton.Right);
         host.MouseMove(new Point(420, 320));
         Assert.Equal(-20, host.Binding.Camera.CenterX, _precision);
 
@@ -270,7 +297,7 @@ public class MapViewportControlInputTests
         Assert.Equal(-20, host.Binding.Camera.CenterY, _precision);
     });
 
-    /// <summary>左键拖动不得平移相机（WP-30C 只绑定中键为平移键）。</summary>
+    /// <summary>左键拖动不得平移相机（WP-30C-INPUT-PAN-RIGHT-01：平移键=右键）。</summary>
     [Fact]
     public Task LeftButtonDrag_DoesNotPan() => RunOnHeadlessUiThread(() =>
     {
@@ -287,9 +314,52 @@ public class MapViewportControlInputTests
         Assert.Equal(1, host.Binding.Camera.Zoom, _precision);
     });
 
-    /// <summary>中键按下之前的移动不得驱动平移（无活动拖动）。</summary>
+    /// <summary>
+    /// 验收 7（WP-30C-INPUT-PAN-RIGHT-01）：右键平移全程（按下/移动/释放）与视口
+    /// 上无移动的右键单击都不得触发 <c>ContextRequested</c>——Avalonia 由
+    /// <c>Control.OnPointerReleased</c> 在右键释放未被处理时合成该请求（上下文菜单
+    /// 入口），控件在按下与释放两侧置 Handled 后请求不会被合成，也不会冒泡到宿主。
+    /// 阴性对照：对不处理右键的宿主按钮做同样右键单击，窗口级监听必须收到请求
+    /// （证明监听位置有效，断言不是恒 false）。
+    /// </summary>
     [Fact]
-    public Task PointerMove_BeforeMiddlePress_DoesNotPan() => RunOnHeadlessUiThread(() =>
+    public Task RightDrag_DoesNotRaiseContextRequested_PlainRightClickOnButtonDoes() =>
+        RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var contextRequested = false;
+        host.AddHandler(
+            Control.ContextRequestedEvent,
+            (_, _) => contextRequested = true,
+            RoutingStrategies.Bubble);
+
+        // 右键拖动：按下 → 移动 → 释放，全程不得产生上下文菜单请求。
+        host.MouseDown(new Point(400, 300), MouseButton.Right);
+        host.MouseMove(new Point(430, 320));
+        Assert.Equal(-30, host.Binding.Camera.CenterX, _precision); // 拖动确实生效
+        host.MouseUp(new Point(430, 320), MouseButton.Right);
+        Assert.False(contextRequested, "右键平移期间不得触发 ContextRequested");
+
+        // 视口上的无移动右键单击（平移开始又立即结束）同样不得产生请求。
+        host.MouseDown(new Point(400, 300), MouseButton.Right);
+        host.MouseUp(new Point(400, 300), MouseButton.Right);
+        Assert.Equal(-30, host.Binding.Camera.CenterX, _precision); // 相机不变
+        Assert.False(contextRequested, "视口右键单击不得触发 ContextRequested");
+
+        // 阴性对照：宿主按钮上的右键单击（无人处理）→ 窗口级监听收到请求。
+        var buttonPoint = host.FocusTarget.TranslatePoint(new Point(30, 15), host)
+            ?? throw new InvalidOperationException("FocusTarget 未布局完成，无法换算窗口坐标");
+        host.MouseDown(buttonPoint, MouseButton.Right);
+        host.MouseUp(buttonPoint, MouseButton.Right);
+        Assert.True(contextRequested, "阴性对照失败：未处理右键必须产生 ContextRequested");
+    });
+
+    /// <summary>平移键按下之前的移动不得驱动平移（无活动拖动）。</summary>
+    [Fact]
+    public Task PointerMove_BeforePanPress_DoesNotPan() => RunOnHeadlessUiThread(() =>
     {
         using var host = ViewportHost.Create();
         host.Show();
@@ -331,6 +401,9 @@ public class MapViewportControlInputTests
                 Content = "focus",
                 Width = 60,
                 Height = 30,
+                // 无主题环境下 Button 无模板、无绘制几何，对 hit-test 不可见；
+                // 透明背景使其 Bounds 参与命中（阴性对照右键点击依赖）。
+                Background = Brushes.Transparent,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Bottom,
             };

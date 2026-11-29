@@ -463,7 +463,7 @@ public partial class ProjectWindow : Window
         if (DataContext is ProjectWorkspaceViewModel workspaceViewModel)
         {
             workspaceViewModel.WorkspaceStatusText =
-                "Demo 地图已生成。中键拖动平移，滚轮缩放；此诊断内容仅驻留内存，不会保存到项目。";
+                "Demo 地图已生成。右键拖动平移，滚轮缩放；此诊断内容仅驻留内存，不会保存到项目。";
         }
     }
 
