@@ -507,3 +507,57 @@ reported in the delivery response and PR #56 metadata.
 `IMPLEMENTATION COMPLETE / R2.1 IMPLEMENTED / READY FOR INDEPENDENT RE-REVIEW`.
 
 FOUNDATION-01C is not marked `VERIFIED`, `ACCEPTED` or `COMPLETE` by this report.
+
+
+---
+
+## 20. FOUNDATION-01C-R2.2 — Geometry vocabulary immutability and schema consistency
+
+### 20.1 Problem and scope
+
+R2.1 correctly defined the closed envelope vocabularies, but the original IReadOnlyList declarations were backed by mutable collection instances, and the validator, EF CHECK expressions and executable SQLite DDL repeated the same literals independently. This left room for accidental mutation or drift during a future vocabulary change.
+
+R2.2 hardens only this maintenance boundary. It does not change geometry semantics, evidence fields, authorization ordering, publication transactions, migration count or the accepted V1 vocabulary.
+
+### 20.2 Immutable vocabulary source
+
+GeometryAssetEnvelope now exposes FrozenSet<T> vocabularies:
+
+- SupportedFormatVersions
+- SupportedAxisOrders
+- SupportedUnits
+
+The sets are initialized once and cannot be modified through a cast or retained backing collection. Axis-order membership remains ordinal and case-sensitive. The axis-order vocabulary is tested against the exact SpatialAxisOrder enum names, so adding an enum value without an explicit envelope/schema decision fails the test.
+
+### 20.3 Shared SQL projection
+
+New infrastructure helper GeometryEnvelopeVocabularySql projects the Domain vocabularies into deterministic SQLite CHECK expressions:
+
+- multiple values become a sorted IN (...) expression;
+- a single value becomes an equality expression;
+- SQL literals are escaped centrally;
+- an empty vocabulary fails closed.
+
+Both CoreDomainV1AggregateModelConfiguration and the executable CoreDomainInitialSql.CoreAssetGeometryValidationTableSql now call this same helper. The evidence-table axis-order and unit constraints therefore cannot silently diverge between the EF runtime model and the actual migration DDL.
+
+The generated migration snapshot remains a historical, fixed representation. The existing CoreDomainModelSnapshotDiagnosticsTests compares it against the runtime relational model and will fail if a vocabulary change alters the runtime CHECK without a corresponding migration/snapshot update.
+
+### 20.4 Added consistency tests
+
+GeometryEnvelopeVocabularySchemaConsistencyTests covers:
+
+1. vocabulary instances are FrozenSet<T>;
+2. supported axis orders exactly mirror SpatialAxisOrder;
+3. EF runtime model CHECK expressions equal the shared vocabulary projection;
+4. real SQLite executes the migration DDL and accepts every validator-supported axis/unit value;
+5. real SQLite rejects values the validator rejects (xy, ZYX, meters, World-Unit).
+
+No migration was added. The existing R2/R2.1 evidence migration remains the sole schema migration for this table.
+
+### 20.5 Verification status
+
+R2.2 source changes are committed on foundation-01c-geometry-asset-publication. The exact branch HEAD, full Debug/Release test results and Windows/macOS CI results are recorded in the delivery response after the new CI run completes.
+
+Status: R2.2 IMPLEMENTED / AWAITING FULL VERIFICATION.
+
+FOUNDATION-01C remains unverified and unmerged pending final independent review.
