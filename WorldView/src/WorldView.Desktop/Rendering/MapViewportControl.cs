@@ -100,6 +100,12 @@ internal sealed class MapViewportControl : Control
 
         base.Render(context);
 
+        // Hit-test 基底：本控件是裸 Control，自身没有 Background / 绘制几何时不参与
+        // 指针 hit-test——指针事件会穿透到外层宿主（Border 等），中键拖动与滚轮缩放
+        // 在真实窗口中收不到输入（WP-30C 修复）。Transparent 填充提供覆盖 Bounds 的
+        // 命中几何且视觉上不可见；绘制顺序在前，几何位于 MapDrawOperation 之下。
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
+
         // 唯一捕获点（ADR-11）：控件只调用 CaptureFrame 并转发，不自行组装帧输入。
         var frame = binding.CaptureFrame();
         context.Custom(new MapDrawOperation(
@@ -162,7 +168,7 @@ internal sealed class MapViewportControl : Control
         base.OnPointerReleased(e);
     }
 
-    protected override void OnLostFocus(RoutedEventArgs e)
+    protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         ReleasePanCapture();
         base.OnLostFocus(e);

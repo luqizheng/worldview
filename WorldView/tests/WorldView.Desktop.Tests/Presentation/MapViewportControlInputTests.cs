@@ -1,0 +1,348 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Threading;
+using WorldView.Application.Sessions;
+using WorldView.Desktop.Rendering;
+using Xunit;
+
+namespace WorldView.Desktop.Tests.Presentation;
+
+/// <summary>
+/// WP-30C 桌面 GUI 验收（输入级，Avalonia Headless 平台）：
+/// 事件经真实输入管线（headless 指针设备 → 直接路由）进入
+/// <see cref="MapViewportControl"/>，相机状态经 <see cref="MapViewportBinding.Camera"/>
+/// 观察——覆盖人工验收清单的可自动化部分：
+/// 1. 中键拖动 → 视口相机随鼠标移动（Pan 语义）。
+/// 2. 滚轮缩放 → 鼠标指向的世界位置保持不动（ZoomAt 锚点语义）。
+/// 3. 窗口尺寸 / 显示缩放（RenderScaling）变化 → 坐标变换仍正确。
+/// 4. 焦点切换 / Detach → 拖动取消、指针捕获释放（OS 级"切换工作区"的控件侧
+///    事件路径：LostFocus / DetachedFromVisualTree / CaptureLost）。
+/// 5. 松开中键 → 拖动立即结束。
+///
+/// 实现说明：不经 <c>Avalonia.Headless.XUnit</c> 集成包（其当前版本仅兼容
+/// xunit.v3.extensibility.core 3.x，与本测试项目 xunit.v3 4.0.3 的
+/// <c>TestIntrospectionHelper.GetTestCaseDetails</c> 签名不兼容），直接使用
+/// <see cref="HeadlessUnitTestSession"/>：每个测试体经
+/// <see cref="HeadlessUnitTestSession.Dispatch(Action, CancellationToken)"/>
+/// 派发到 headless UI 线程执行，保持与集成包相同的执行语义。
+///
+/// OS 级真机行为（真实硬件中键、Alt-Tab、工作区切换、系统 DPI 设置）仍属人工
+/// 验收范围；headless 证据覆盖的是控件对这些系统事件所走代码路径的正确响应。
+/// </summary>
+public class MapViewportControlInputTests
+{
+    /// <summary>拖动精度断言的小数位（double 比较容差）。</summary>
+    private const int _precision = 10;
+
+    /// <summary>
+    /// 程序集共享的 headless 测试会话（读 <see cref="AvaloniaTestApplicationAttribute"/>
+    /// 指向的 <see cref="Testing.HeadlessTestAppBuilder"/> 装配 headless 平台）。
+    /// </summary>
+    private static readonly HeadlessUnitTestSession _session =
+        HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MapViewportControlInputTests).Assembly);
+
+    /// <summary>
+    /// 验收 1 + 5：中键拖动移动相机（位移 = 像素差 / 缩放，方向相反），
+    /// 松开中键后拖动立即结束（后续移动不再改变相机）。
+    /// </summary>
+    [Fact]
+    public Task MiddleDrag_PansCamera_AndReleaseEndsDrag() => RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        // 中键按下 + 连续移动：相机反向移动 delta / zoom（初始 zoom = 1）。
+        host.MouseDown(new Point(400, 300), MouseButton.Middle);
+        host.MouseMove(new Point(430, 320));
+        Assert.Equal(-30, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(-20, host.Binding.Camera.CenterY, _precision);
+
+        host.MouseMove(new Point(460, 350));
+        Assert.Equal(-60, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(-50, host.Binding.Camera.CenterY, _precision);
+        Assert.Equal(1, host.Binding.Camera.Zoom, _precision);
+
+        // 验收 5：松开中键后移动立即不再生效。
+        host.MouseUp(new Point(460, 350), MouseButton.Middle);
+        host.MouseMove(new Point(520, 410));
+        Assert.Equal(-60, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(-50, host.Binding.Camera.CenterY, _precision);
+    });
+
+    /// <summary>验收 2：滚轮缩放时鼠标指向的世界位置保持不动，zoom 精确乘 1.2^delta。</summary>
+    [Fact]
+    public Task WheelZoom_KeepsPointerWorldAnchorStationary() => RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var width = host.Viewport.Bounds.Width;
+        var height = host.Viewport.Bounds.Height;
+        var anchor = new Point(175, 410);
+
+        var worldBefore = ScreenToWorld(host.Binding.Camera, anchor, width, height);
+
+        host.MouseWheel(anchor, new Vector(0, 1));
+        Assert.Equal(1.2, host.Binding.Camera.Zoom, _precision);
+
+        var worldAfterUp = ScreenToWorld(host.Binding.Camera, anchor, width, height);
+        Assert.Equal(worldBefore.X, worldAfterUp.X, _precision);
+        Assert.Equal(worldBefore.Y, worldAfterUp.Y, _precision);
+
+        host.MouseWheel(anchor, new Vector(0, -1));
+        Assert.Equal(1.0, host.Binding.Camera.Zoom, _precision);
+        var worldAfterDown = ScreenToWorld(host.Binding.Camera, anchor, width, height);
+        Assert.Equal(worldBefore.X, worldAfterDown.X, _precision);
+        Assert.Equal(worldBefore.Y, worldAfterDown.Y, _precision);
+    });
+
+    /// <summary>
+    /// 验收 2（任意相机状态下成立）：先拖动把相机推离原点，再在非中心锚点滚轮
+    /// 缩放——锚点世界位置仍保持不动。
+    /// </summary>
+    [Fact]
+    public Task WheelZoom_AfterPan_StillAnchorsPointerWorldPoint() => RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        // 先拖出非零相机（Center = (-100, -60)）。
+        host.MouseDown(new Point(400, 300), MouseButton.Middle);
+        host.MouseMove(new Point(500, 360));
+        host.MouseUp(new Point(500, 360), MouseButton.Middle);
+        Assert.Equal(-100, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(-60, host.Binding.Camera.CenterY, _precision);
+
+        var width = host.Viewport.Bounds.Width;
+        var height = host.Viewport.Bounds.Height;
+        var anchor = new Point(650, 120);
+        var worldBefore = ScreenToWorld(host.Binding.Camera, anchor, width, height);
+
+        host.MouseWheel(anchor, new Vector(0, 2)); // 1.44x
+        Assert.Equal(1.44, host.Binding.Camera.Zoom, 6);
+
+        var worldAfter = ScreenToWorld(host.Binding.Camera, anchor, width, height);
+        Assert.Equal(worldBefore.X, worldAfter.X, _precision);
+        Assert.Equal(worldBefore.Y, worldAfter.Y, _precision);
+    });
+
+    /// <summary>
+    /// 验收 3（尺寸部分）：窗口尺寸变化后，Binding 捕获的视口标量同步更新，
+    /// 坐标变换在新尺寸下往返一致；相机不被 resize 改动（世界锚点不变）。
+    /// </summary>
+    [Fact]
+    public Task WindowResize_KeepsCoordinateTransformCorrect() => RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        // 先缩放一次，使相机处于非默认状态（锚点 = 窗口左上象限内一点）。
+        var anchor = new Point(200, 150);
+        var widthBefore = host.Viewport.Bounds.Width;
+        var heightBefore = host.Viewport.Bounds.Height;
+        var worldBefore = ScreenToWorld(host.Binding.Camera, anchor, widthBefore, heightBefore);
+        host.MouseWheel(anchor, new Vector(0, 1));
+
+        // 改变窗口尺寸：布局 pass 触发 SizeChanged → PushViewportSize。
+        host.Width = 420;
+        host.Height = 280;
+        Dispatcher.UIThread.RunJobs();
+
+        var frame = host.Binding.CaptureFrame();
+        Assert.Equal(host.Viewport.Bounds.Width, frame.Width, _precision);
+        Assert.Equal(host.Viewport.Bounds.Height, frame.Height, _precision);
+        Assert.True(frame.Width > 0 && frame.Height > 0, "resize 后视口标量应为新逻辑尺寸");
+
+        // 相机未被 resize 改动：锚点世界位置保持缩放时的值（ZoomAt 已生效）。
+        var worldAfter = ScreenToWorld(host.Binding.Camera, anchor, widthBefore, heightBefore);
+        Assert.Equal(worldBefore.X, worldAfter.X, _precision);
+        Assert.Equal(worldBefore.Y, worldAfter.Y, _precision);
+
+        // 新尺寸下往返一致（Resize 不破坏 WorldToScreen/ScreenToWorld 恒等性）。
+        var transform = new ViewportTransform(host.Binding.Camera, frame.Width, frame.Height);
+        var world = new Point(-12.5, 87.25);
+        var roundTrip = transform.ScreenToWorld(transform.WorldToScreen(world));
+        Assert.Equal(world.X, roundTrip.X, _precision);
+        Assert.Equal(world.Y, roundTrip.Y, _precision);
+    });
+
+    /// <summary>
+    /// 验收 3（DPI 部分）：显示缩放（RenderScaling）变化 → ScalingChanged →
+    /// PushViewportSize：帧捕获携带新 DPI；相机与 logical 坐标变换不受影响
+    /// （变换契约为 logical pixels，缩放只作用于 Skia 边界）。
+    /// </summary>
+    [Fact]
+    public Task RenderScalingChange_UpdatesFrameScaling_KeepsLogicalTransformUnchanged() =>
+        RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var anchor = new Point(200, 150);
+        var widthBefore = host.Viewport.Bounds.Width;
+        var heightBefore = host.Viewport.Bounds.Height;
+        var worldBefore = ScreenToWorld(host.Binding.Camera, anchor, widthBefore, heightBefore);
+        host.MouseWheel(anchor, new Vector(0, 1));
+        Assert.Equal(1.2, host.Binding.Camera.Zoom, _precision);
+
+        // 模拟 DPI 变化（如拖到 150% 显示缩放的显示器）：headless 平台触发
+        // ScalingChanged + 布局 pass，走生产 ScalingChanged 订阅路径。
+        host.SetRenderScaling(1.5);
+        Dispatcher.UIThread.RunJobs();
+
+        var frame = host.Binding.CaptureFrame();
+        Assert.Equal(1.5, frame.RenderScaling, _precision);
+        Assert.Equal(1.2, host.Binding.Camera.Zoom, _precision);
+
+        // logical 坐标系下的锚点世界位置不变。
+        var worldAfter = ScreenToWorld(
+            host.Binding.Camera, anchor, host.Viewport.Bounds.Width, host.Viewport.Bounds.Height);
+        Assert.Equal(worldBefore.X, worldAfter.X, _precision);
+        Assert.Equal(worldBefore.Y, worldAfter.Y, _precision);
+    });
+
+    /// <summary>
+    /// 验收 4（焦点部分）：拖动中把焦点切到同窗口其他可聚焦控件 → LostFocus →
+    /// 拖动取消、捕获释放——后续移动不再改变相机。
+    /// </summary>
+    [Fact]
+    public Task FocusLoss_DuringDrag_CancelsPanAndReleasesCapture() => RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        host.MouseDown(new Point(400, 300), MouseButton.Middle);
+        host.MouseMove(new Point(420, 320));
+        Assert.Equal(-20, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(-20, host.Binding.Camera.CenterY, _precision);
+
+        // 焦点切换：控件侧事件路径与 Alt-Tab / 点击其他窗口触发的 LostFocus 相同。
+        host.FocusTarget.Focus();
+        Dispatcher.UIThread.RunJobs();
+
+        host.MouseMove(new Point(560, 460));
+        Assert.Equal(-20, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(-20, host.Binding.Camera.CenterY, _precision);
+    });
+
+    /// <summary>
+    /// 验收 4（Detach 部分）：拖动中控件脱离视觉树（标签切换 / reparent /
+    /// 工作区内容切换的控件侧路径）→ OnDetachedFromVisualTree → 捕获释放；
+    /// 重新挂载后同一指针的移动不再驱动相机。
+    /// </summary>
+    [Fact]
+    public Task DetachDuringDrag_ReleasesCapture_AfterReattachPointerMoveDoesNotPan() =>
+        RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        host.MouseDown(new Point(400, 300), MouseButton.Middle);
+        host.MouseMove(new Point(420, 320));
+        Assert.Equal(-20, host.Binding.Camera.CenterX, _precision);
+
+        host.Content = null;
+        Dispatcher.UIThread.RunJobs();
+
+        // 重新挂载同一控件（生命周期 A：复用同一 Binding）。
+        host.Content = host.RootGrid;
+        Dispatcher.UIThread.RunJobs();
+
+        host.MouseMove(new Point(560, 460));
+        Assert.Equal(-20, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(-20, host.Binding.Camera.CenterY, _precision);
+    });
+
+    /// <summary>左键拖动不得平移相机（WP-30C 只绑定中键为平移键）。</summary>
+    [Fact]
+    public Task LeftButtonDrag_DoesNotPan() => RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        host.MouseDown(new Point(400, 300), MouseButton.Left);
+        host.MouseMove(new Point(480, 380));
+        host.MouseUp(new Point(480, 380), MouseButton.Left);
+
+        Assert.Equal(0, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(0, host.Binding.Camera.CenterY, _precision);
+        Assert.Equal(1, host.Binding.Camera.Zoom, _precision);
+    });
+
+    /// <summary>中键按下之前的移动不得驱动平移（无活动拖动）。</summary>
+    [Fact]
+    public Task PointerMove_BeforeMiddlePress_DoesNotPan() => RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        host.MouseMove(new Point(380, 280));
+        host.MouseMove(new Point(500, 420));
+
+        Assert.Equal(0, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(0, host.Binding.Camera.CenterY, _precision);
+    });
+
+    /// <summary>把测试体派发到 headless UI 线程（保持测试体全同步、断言在 UI 线程上）。</summary>
+    private static Task RunOnHeadlessUiThread(Action testBody) =>
+        _session.Dispatch(testBody, CancellationToken.None);
+
+    private static Point ScreenToWorld(ViewportCamera camera, Point screen, double width, double height)
+        => new ViewportTransform(camera, width, height).ScreenToWorld(screen);
+
+    /// <summary>
+    /// 输入级验收宿主窗口：视口控件铺满 + 右下角独立可聚焦按钮（焦点切换靶子）。
+    /// 不经 XAML/主题，最小依赖；Dispose 走 Window.Close。
+    /// </summary>
+    private sealed class ViewportHost : Window, IDisposable
+    {
+        public MapViewportControl Viewport { get; }
+        public MapViewportBinding Binding { get; }
+        public Button FocusTarget { get; }
+        public Grid RootGrid { get; }
+
+        private ViewportHost()
+        {
+            Binding = new MapViewportBinding(new WorkspaceViewState());
+            Viewport = new MapViewportControl();
+            Viewport.Bind(Binding);
+
+            FocusTarget = new Button
+            {
+                Content = "focus",
+                Width = 60,
+                Height = 30,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+            };
+
+            RootGrid = new Grid();
+            RootGrid.Children.Add(Viewport);
+            RootGrid.Children.Add(FocusTarget);
+
+            Title = "WP-30C input acceptance host";
+            Width = 800;
+            Height = 600;
+            Content = RootGrid;
+        }
+
+        public static ViewportHost Create() => new();
+
+        public void Dispose() => Close();
+    }
+}
