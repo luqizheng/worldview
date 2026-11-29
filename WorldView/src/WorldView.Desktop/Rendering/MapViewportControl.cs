@@ -137,7 +137,7 @@ internal sealed class MapViewportControl : Control
         }
 
         var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
-        _binding.SetCamera(transform.Pan(delta));
+        _binding.SetCamera(transform.Pan(new Point(delta.X, delta.Y)));
         InvalidateVisual();
         e.Handled = true;
     }
