@@ -1,6 +1,7 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 
 namespace WorldView.Desktop.Rendering;
@@ -21,6 +22,8 @@ internal sealed class MapViewportControl : Control
 {
     private MapViewportBinding? _binding;
     private TopLevel? _topLevel;
+    private IPointer? _panPointer;
+    private Point _lastPanPoint;
 
     public MapViewportControl()
     {
@@ -74,6 +77,7 @@ internal sealed class MapViewportControl : Control
             _topLevel = null;
         }
 
+        _panPointer = null;
         _binding?.Detach();
         base.OnDetachedFromVisualTree(e);
     }
@@ -100,6 +104,75 @@ internal sealed class MapViewportControl : Control
             frame,
             binding.Renderer,
             new Rect(0, 0, frame.Width, frame.Height)));
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (_binding is null || _binding.IsClosed || !e.GetCurrentPoint(this).Properties.IsMiddleButtonPressed)
+        {
+            return;
+        }
+
+        _panPointer = e.Pointer;
+        _lastPanPoint = e.GetPosition(this);
+        e.Pointer.Capture(this);
+        e.Handled = true;
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (_panPointer is null || !ReferenceEquals(_panPointer, e.Pointer) || _binding is null || _binding.IsClosed)
+        {
+            return;
+        }
+
+        var current = e.GetPosition(this);
+        var delta = current - _lastPanPoint;
+        _lastPanPoint = current;
+        if (delta.X == 0 && delta.Y == 0)
+        {
+            return;
+        }
+
+        var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
+        _binding.SetCamera(transform.Pan(delta));
+        InvalidateVisual();
+        e.Handled = true;
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        if (_panPointer is not null && ReferenceEquals(_panPointer, e.Pointer))
+        {
+            _panPointer = null;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+        }
+
+        base.OnPointerReleased(e);
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        _panPointer = null;
+        base.OnPointerCaptureLost(e);
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        if (_binding is null || _binding.IsClosed || e.Delta.Y == 0)
+        {
+            return;
+        }
+
+        var factor = Math.Pow(1.2, e.Delta.Y);
+        var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
+        _binding.SetCamera(transform.ZoomAt(e.GetPosition(this), factor));
+        InvalidateVisual();
+        e.Handled = true;
     }
 
     private void OnSizeChanged(object? sender, SizeChangedEventArgs e)
