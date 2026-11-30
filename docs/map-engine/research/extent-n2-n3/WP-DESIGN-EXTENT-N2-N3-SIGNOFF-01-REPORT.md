@@ -108,16 +108,23 @@ diff <扩展后研究语料运行输出>/verification-results.json fixtures/veri
 - 工件命名:`extent-n2-n3-signoff-<os>-<configuration>`。
 - 触发:push 至 `design/extent-n2-n3-product-decisions` / `research/extent-n2-n3-signoff-01`;PR → `design/extent-n2-n3-product-decisions`;手动 dispatch。
 
-### 四格矩阵结果(首次推送,head 见 §8)
+### 四格矩阵结果
 
-| OS | Configuration | Run | 结果 | 工件 |
+- Run:**https://github.com/luqizheng/worldview/actions/runs/46473249362**(push 事件,head `72d2cf6d16cb5688b4c14aca5656c5004373b66f`)
+- 全部四 job conclusion = success;本报告所在文档提交之后的新 head 以 PR checks 页的活体 run 为最终权威证据(验证矩阵对文档提交执行相同步骤)。
+
+| OS | Configuration | Job 结论 | 环境要点 | 工件(保留 90 天) |
 |---|---|---|---|---|
-| windows-latest | Debug | _待首次推送后回填_ | | |
-| windows-latest | Release | _待回填_ | | |
-| macos-latest | Debug | _待回填_ | | |
-| macos-latest | Release | _待回填_ | | |
+| windows-latest | Debug | success(45s) | Python 3.13.17;研究 71/71;产品 29/29 | `extent-n2-n3-signoff-windows-latest-Debug` |
+| windows-latest | Release | success(38s) | Python 3.13.17;研究 71/71;产品 29/29 | `extent-n2-n3-signoff-windows-latest-Release` |
+| macos-latest | Debug | success(16s) | macOS 26.7.2 arm64;研究 71/71;产品 29/29 | `extent-n2-n3-signoff-macos-latest-Debug` |
+| macos-latest | Release | success(重跑后) | macOS 26.7.2 arm64;研究 71/71;产品 29/29 | `extent-n2-n3-signoff-macos-latest-Release` |
 
-> 回填说明:本报告随实现分支提交,CI run URL/工件名在首次推送后以**后续文档提交**回填;最后一次推送(含回填)自身的活体 workflow run 是最终 head 的权威证据,以 PR checks 页为准。OD-N3-4 保持 Open,直至四格工件被查验并接受。
+**首次运行的诚实记录**:macOS Release job 首跑因 GitHub hosted runner 容量约束未获 runner 接管(15 分钟后取消,注解原文 "The job was not acquired by Runner of type hosted even after multiple attempts";"Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times")——属基础设施排队失败,非测试失败;该首跑实例 conclusion=cancelled 且**零步骤执行**。`gh run rerun --failed` 后同 run 内重跑,全部步骤(含匹配 Release 二进制的两个负向自检与工件上传)success。
+
+- 每格 `summary.json` 记录:commit SHA、runner OS、平台/架构(macOS 为 arm64)、.NET SDK/runtime(`dotnet --info` 全文)、Python 版本、configuration、两语料 SHA-256、两套件 pass/fail 计数;并附全部机器可读 results JSON 与人读日志(构建/运行/交叉验证/负向自检)。
+- 审查者核对基准:head `72d2cf6d16cb5688b4c14aca5656c5004373b66f`;语料 SHA-256:`derivation-fixtures.json` = `4920b11283673b954f4f71a04e3f075e8108f83a768a491a9fc99e8c1ab3d2ab`,`product-signoff-fixtures.json` = `0a19d5be4440effa48ef1e6b209da06a0ad9de60445cde352a962bae6ce8b69f`。
+- OD-N3-4 保持 Open,直至四格工件被查验并接受(工件已齐全可查验)。
 
 ## 7. 已知限制与说明
 
