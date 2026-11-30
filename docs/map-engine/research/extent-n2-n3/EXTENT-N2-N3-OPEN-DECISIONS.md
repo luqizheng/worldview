@@ -1,6 +1,7 @@
 # EXTENT-N2-N3 Open Decisions
 
 - Work package: `WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH`
+- 修订:`WP-DESIGN-EXTENT-N2-N3-FIX1`(2026-11-30)——OD-N2-4 增补 Extent 语义边界(数值覆盖能力保证 ≠ 几何内容合法域);OD-N3-1 的现有证据更新为分段舍入律 R5-F1。全部 OD 维持 Open,裁决权在产品负责人。
 - 状态:READY FOR INDEPENDENT REVIEW(本文档登记问题,**不替产品作决定**;裁决权在产品负责人)
 - 日期:2026-11-30
 - 阅读顺序建议:OD-N2-1 → OD-N2-4 → OD-N2-3 → OD-N3-1 → OD-N3-2(其余按条件触发)
@@ -50,6 +51,11 @@
 - **问题描述**:R2 表明,违反 t ≥ 10·u·M 的 (Extent, Profile) 组合会被**成功采纳**,随后在声明范围之内、且完全合法的内容上触发发布期 typed rejection(N2-M-203:±500 Extent 配 p*=28 → 最大可发布幅值 9.0×10^-13;N2-R-504 同型)。现有采用规则(§5.7/所有权契约 §7)未规定任何 Extent 可行性检查。同时 §5.7 规则 3 "declared extent first" 与 §8.3 "M 不进推导"的叙事张力(R1 §7 条件 2)需要一次措辞裁决。
 - **影响范围**:profile-adoption 包(`AdoptDefinition` 前置条件清单)、§5.7 规则 3 与 §20.3 规则 1 的"declared, valid Extent"定义、 provenance 快照内容。
 - **现有证据**:本研究 §4.2(R2/R3,含 B3 从属定理:一项检查覆盖两个界)、§7 反例 1/2。
+- **语义边界(FIX1 §5 增补,与候选方案一起读)**:
+  - **A. 数值覆盖能力保证**:`t ≥ 10·u·M` 作为 Profile Adoption 的额外可行性检查,保证声明的**整个 Extent 矩形范围**具备相应数值表示能力(范围内任何合法坐标可发布)。
+  - **B. 几何内容合法域(否定)**:Extent **不是**几何内容的合法范围——现行契约明确允许几何对象位于 Extent 之外(§8.3 "never as a bound on content";R1 §7 option L 维持拒绝),几何内容的发布始终由独立的 B3/B4′ 逐坐标约束。
+  - **A 不意味着 B**:采纳候选 A(fail-closed 采用检查)只建立"采纳成功 ⇒ 声明范围内坐标可发布",**不**引入"内容必须位于 Extent 内"的任何限制;范围外内容照旧按 B3/B4′ 独立判定。
+  - 约束:任何选择都不得把 Extent 转变为几何内容的硬边界;本研究不得借文档引入与现行契约冲突的限制;**本 OD 保持 Open**。
 - **候选方案**:
   - **A. fail-closed 采用检查**:采纳时精确比较 u·M ≤ Q(等号接受),违反即 typed rejection。优点:采纳即自洽,R3 证明一并覆盖 B3;缺点:给"Extent"增加一条与 Profile 相关的判定(须措辞为"Profile 能力对派生来源快照的检查",不得重新解释为几何合法域/存在边界——§7 option L 维持拒绝)。
   - **B. 顾问性诊断**:采纳时警告不阻止。优点:不增加拒绝路径;缺点:作者可在警告下制造必然发布失败的 Map。
@@ -63,7 +69,7 @@
 - **问题 ID**:OD-N3-1
 - **问题描述**:N3(numeric representation & rounding)开放项中,舍入模式的选择空间在 r9 §8.3 已收为两组(nearest={ToEven, AwayFromZero},directed={ToZero, ToPositiveInfinity, ToNegativeInfinity},同组共享 p*);本研究补充了组间关系的完整特征化律。
 - **影响范围**:`RoundingMode` 字段取值(§2 项 11)、`e_q` 界、`p*`(经 R5 律)、存储小数位数。
-- **现有证据**:R5 定律(§5.1):directed p* = nearest p* + [首位有效数字 ≥ 5](990 载体全扫描 + Python 复扫,0 违反);B1 ⇔ Q=5·10^-j(N2-B-403/404 剃刀);同 t 下 nearest 的 e_q 恒 ≤ directed(相差 0 档时减半、1 档时为 1/5)。
+- **现有证据**:R5-F1 分段定律(§5.1,FIX1 修正):**Q ≥ 1 → 两模式 p* 恒为 0(与首数字无关)**;0 < Q < 1 → directed p* = nearest p* + [首位有效数字 ≥ 5](6930 载体分段全扫描 + Python 复扫,0 违反;旧 990 例命题只在 Q < 1 段有效,在 Q ≥ 1 上被 CV-10/Q=5 反例否证);B1 ⇔ Q=5·10^-j(j ≥ 1;N2-B-403/404 剃刀);同 t 下 nearest 的 e_q 恒 ≤ directed(相差 0 档时减半、1 档时为 1/5)。
 - **候选方案**:**nearest 组(本研究倾向,仅研究意见)**——p* 永不劣于 directed、误差更小、无补偿劣势;directed 组——无本研究发现的任何优势(其唯一语义差异:截断方向确定,但 e_q 界 q 已由契约记账,方向不影响任何下游量)。组内 tie-break:ToEven(标称无偏)vs AwayFromZero——**在本模型的每个决策路径中数值完全同值**(共享 p*、e_q 同),只剩惯例与上游默认;契约同时规定 B1 处两模式都允许(e_q = Q 精确,零边际)。
 - **各方案优缺点**见上。
 - **需要用户确认的决策**:选 nearest 还是 directed;若 nearest,ToEven 还是 AwayFromZero。

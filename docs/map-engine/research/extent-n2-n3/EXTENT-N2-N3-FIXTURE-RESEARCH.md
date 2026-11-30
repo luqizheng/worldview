@@ -1,6 +1,7 @@
 # EXTENT-N2-N3 Fixture Research — 研究总报告
 
 - Work package: `WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH`(plan.md §10 #10,已按 R1 复审 §7 条件 4 更新为 In Progress)
+- 修订:`WP-DESIGN-EXTENT-N2-N3-FIX1`(2026-11-30,分支 `research/extent-n2-n3-fix1`)——按第一轮独立复审结论修复三项:① R5 舍入律修正为分段命题(§5.1);② B3 探针/M_max 表验证失败现在使 fixture 与进程退出状态失败(工具与 Python 双侧);③ OD-N2-4 的 Extent 语义澄清为"数值覆盖能力保证",非几何内容合法域(§4.2/OD-N2-4)。详见 `WP-DESIGN-EXTENT-N2-N3-FIX1-REPORT.md`。
 - 状态:**READY FOR INDEPENDENT REVIEW**
 - 研究性质:**只研究,不采纳**(工作包 §6)。本报告全部数值为推导演示与 fixture 证据,没有任何数值进入生产算法、生产配置、数据库 Schema 或契约规范条款。
 - 日期:2026-11-30
@@ -32,7 +33,8 @@
 | P1-1 修复分支 | `fix/extent-empty-map-readoption` @ `7058005`(修复)+ `5722443`(关闭交付报告);P1-1 独立复审已关闭(任务书确认) |
 | 研究基线 HEAD | `5722443`(上述两支线汇合点,即本研究的基线提交) |
 | 研究分支 | `research/extent-n2-n3-fixtures`(自 `5722443` 建立,未合并任何 PR) |
-| 分支提交 | `4df3a83` plan.md §10 #10 → In Progress;`5efc113` fixtures + tools;本报告为末提交 |
+| 分支提交 | `4df3a83` plan.md §10 #10 → In Progress;`5efc113` fixtures + tools;`0ce3700` 报告 + OD + 交付报告(第一轮复审基线) |
+| FIX1 修复分支 | `research/extent-n2-n3-fix1`(自远端 `research/extent-n2-n3-fixtures` HEAD `0ce37003044f1eef842e901b8792d2b961878342` 建立,独立分支,未合并任何 PR;详见 `WP-DESIGN-EXTENT-N2-N3-FIX1-REPORT.md`) |
 | master | 未改动(`be78741`);工作区既有未跟踪文件(`.workbuddy/`、两个 stderr 日志、`DESIGN-EXTENT-DECISIONS-01-DELIVERY.md`)原样保留 |
 
 ### 2.2 阅读与依据(工作包 §3.1 全部完成)
@@ -93,6 +95,13 @@ B3   可行性:M ≤ M_max(p*) = (2^96−1)·10^−p*
 
 违反 B4′ 可行性的 Extent(如 N2-M-203:t=10^-27、p*=28、Extent ±500;N2-R-504:t=10^-9、M=5×10^8)会在**采纳成功之后**、在声明范围**之内**的正常内容上触发发布期 typed rejection——"先采纳、后作画、画不进去"。该可行性检查在现有契约(§5.7 采用规则)**未规定**;本研究将其登记为 Open Decision OD-N2-4(候选:fail-closed 采用检查 / 顾问性提示 / 无),并明示其措辞约束:它是 Profile 能力对**派生来源快照**的检查,不得重新把 Extent 变成几何合法域(§7 option L 维持拒绝)。
 
+**OD-N2-4 的语义边界(FIX1 §5 修订,必须与候选方案一起读):**
+
+- **A. 数值覆盖能力保证(本研究的真实发现):**`t ≥ 10·u·M` 可作为 Profile Adoption 的**额外可行性检查**——保证已采纳 Profile 的数值表示能力覆盖声明的**整个 Extent 矩形范围内的坐标**(该范围内任何合法坐标都可发布,由 R2/R3 支持)。
+- **B. 几何内容合法域(明确否定):**Extent **不是**几何内容的合法范围。现行契约明确允许几何对象位于 Extent 之外(§8.3:M "never as a bound on content";§7 option L 维持拒绝存在边界语义);几何内容的发布仍由独立的 B3/B4′ 逐坐标约束,与 Extent 无关。
+- **A 不意味着 B:**即便 OD-N2-4 采纳 A(fail-closed 采用检查),那只使"采纳成功 ⇒ 声明范围内的坐标可发布"成立,**不**引入"内容必须在 Extent 内"的任何限制;范围外的内容照旧走 B3/B4′。
+- 约束:不得借研究文档把 Extent 转变为几何内容的硬边界;不得引入与现行契约冲突的限制;**OD-N2-4 保持 Open**,A/B/C 的裁决权在产品负责人。
+
 **命题 R3(B3 从属定理)。** 若 B4′ 可行性成立(t ≥ 10·u·M),则 B3 对 Extent 量级坐标自动成立:由 p* 定义,2Q·10^(p*−1) < 1 → 10^(p*−1) < 1/(2Q) ≤ 2^52/M → M·10^p* < 2^52·10 = 4.5036×10^16 ≪ 2^96−1 = 7.9228×10^28(裕度 ≈ 1.76×10^12;directed 模式同理界为 2^53·10)。∎
 **推论:**B4′ 可行性是 Extent 幅值与 Profile 之间**唯一**有效耦合;凡是 B3 在 Extent 量级上失败,必然 B4′ 下界已被违反(fixture 一致:N2-M-203 两标志同时为 false)。因此,若 OD-N2-4 采纳"fail-closed 采用检查",一项检查(t ≥ 10·u·M)即可同时覆盖两个界。
 
@@ -126,12 +135,51 @@ B3   可行性:M ≤ M_max(p*) = (2^96−1)·10^−p*
 
 ## 5. N3 研究结论
 
-### 5.1 R5(舍入模式特征化律)
+### 5.1 R5-F1(舍入模式特征化律,FIX1 分段修正版)
 
-**命题。** 设 Q 规范化后的首位有效数字为 d(1…9),则 directed p* = nearest p* + [d ≥ 5];且 B1(2Q·10^k = 1 精确成立)当且仅当 Q = 5·10^−j(尾数恰为 5 且余量为零)。
-**证明梗概。** nearest 在 p = p_d − 1 处成功 ⇔ 2Q·10^(p_d−1) ≥ 1 ⇔ 2·(首位数字部分) ≥ 10 ⇔ d ≥ 5;d ≥ 5 且余量为零时取等号(即 B1)。∎
-**证据:**N3-M-803 全扫描 990 个载体(d=10…999 → Q=d·10^-3):0 违反;Python 独立实现复扫一致。fixture:CV-02/04(尾数 5,B1 + directed +1)、CV-06/N2-B-402(尾数 5,无 B1,仍 +1)、CV-01/03/05(N2-B-401/405)(尾数 1–4,相等)、CV-08/09(尾数 1:nearest 严格、directed 精确等式)。
-**N3 含义(进 OD-N3-1,不选定):**在同一 t 下 nearest 组的 p* 永不劣于 directed 组(p*_n ≤ p*_d),e_q 至少小 5 倍(p* 相差 1 时)或 2 倍(相差 0 时);directed 组无补偿优势;nearest 组内部 ToEven/AwayFromZero 在此模型中**完全同值**(共享 p*),选择只剩惯例/上游默认问题。B1 处 e_q = Q 精确成立(零边际,允许但无余量;再小的同尺度 Q 立即跳档,N2-B-403/404 剃刀)。
+> **FIX1 修订说明。**第一轮独立复审发现旧命题"directed p* = nearest p* + [首位有效数字 ≥ 5]"在 Q ≥ 1 上为假(反例 A:t = decimal.MaxValue → Q 首位数字 7,两模式 p* 均为 0;反例 B:t = 50 → Q = 5,首位数字 5,两模式 p* 均为 0)。旧命题由一个只覆盖 0 < Q < 1 的扫描(990 例,Q = d·10^-3 ∈ [0.01, 0.999))过度推广而来。以下为修正后的**分段命题**、完整证明与全值域证据。旧命题第二、三行规律**不得**推广到 Q ≥ 1。
+
+**命题(R5-F1)。**设 Q = t/10 精确有理数规范化后的首位有效数字为 d(1…9),则:
+
+| Q 范围 | nearest 与 directed 的关系 |
+|---|---|
+| Q ≥ 1 | 两者恒为 0(与 d 无关) |
+| 0 < Q < 1,d ≥ 5 | directed p* = nearest p* + 1 |
+| 0 < Q < 1,d ≤ 4 | directed p* = nearest p* |
+
+且 B1(2Q·10^k = 1 精确成立)当且仅当 Q = 5·10^−j(**j ≥ 1**,即 Q ∈ {0.5, 0.05, 0.005, …};Q = 5·10^0 = 5 属于 Q ≥ 1 段,B1 恒假)。
+
+**计算规则(前提)。**Q = t/10 为精确有理数 (nT, sT+1) 规范化,记 (nQ, sQ),nQ ≥ 1;sT ≤ 28、|nT| ≤ 2^96−1,且 Gate Q1 要求 sQ ≤ 28、|nQ| ≤ 2^96−1(§8.3 步骤 1)。两模式:
+
+```
+p*_nearest = min{ p ∈ Z≥0 : 2·nQ·10^p ≥ 10^sQ }
+p*_directed = min{ p ∈ Z≥0 :   nQ·10^p ≥ 10^sQ }
+```
+
+**引理 1(存在性)。**Gate Q1 下两集合非空且 p* ≤ 28(§17.2.2 定理,Q ≥ 10^-28 ⇒ p=28 处 2Q·10^28 ≥ 2 ≥ 1 与 Q·10^28 ≥ 1)。∎
+
+**证明(Q ≥ 1 段)。**Q ≥ 1 ⇔ nQ ≥ 10^sQ。directed 在 p = 0 即满足 nQ ≥ 10^sQ → p*_d = 0(p ≥ 0 下确界);nearest:2nQ ≥ 2·10^sQ > 10^sQ → p*_n = 0。两段均为最小允许 p,与 d 无关(反例 A 中 d = 7、反例 B 中 d = 5,结论不变)。∎
+
+**证明(0 < Q < 1 段)。**Q < 1 ⇔ nQ < 10^sQ,故 p*_d ≥ 1。设 k = nQ 的十进制位数(nQ ∈ [10^(k−1), 10^k)),尾数 m = nQ·10^−(k−1) ∈ [1, 10),d = ⌊m⌋,j = sQ − k + 1 ≥ 1(由 nQ < 10^sQ ⇔ sQ ≥ k)。此时 Q = m·10^−j,且两边同除 10^(k−1) 后:
+
+```
+directed :   m·10^p ≥ 10^j      nearest : 2m·10^p ≥ 10^j
+```
+
+- directed:p = j 时 m·10^j ≥ 10^j ✓(m ≥ 1);p = j−1 时需 m ≥ 10,假(m < 10)→ **p*_d = j**。
+- nearest:p = j−1 时 2m ≥ 10 ⇔ m ≥ 5 ⇔ d ≥ 5(m ∈ [1,10) 时 ⌊m⌋ ≥ 5 ⇔ m ≥ 5);成立则 p = j−2 需 2m ≥ 100,假(2m < 20),且 j = 1 时 p = −1 低于下确界 → **p*_n = j−1**;不成立(d ≤ 4)则 p = j−1 假、p = j 真(2m ≥ 2 ≥ 1)→ **p*_n = j**。
+
+综上:0 < Q < 1 时 p*_d − p*_n = [d ≥ 5]。∎
+
+**B1 特征化。**Q ≥ 1 段:p = 0 处 lhs = 2nQ ≥ 2·10^sQ > 10^sQ,严格,B1 恒假。0 < Q < 1 且 d ≥ 5:取胜 p = j−1,等式 2m·10^(j−1) = 10^j ⇔ m = 5(恰)⇔ nQ = 5·10^(k−1) ⇔ Q = 5·10^−j,j ≥ 1。0 < Q < 1 且 d ≤ 4:取胜 p = j 处 lhs = 2m·10^j ≥ 2·10^j > 10^j,严格。故 **B1 ⇔ Q = 5·10^−j(j ≥ 1)**。∎
+
+**前提、合法输入域与边界条件。**① t 为合法正 System.Decimal(0 ≤ sT ≤ 28,1 ≤ |nT| ≤ 2^96−1);② Q 须经 Gate Q1(sQ ≤ 28 且 |nQ| ≤ 2^96−1),否则推导整体被拒,本命题不适用;③ p 有下确界 0——Q ≥ 1 段两模式同时触底,这正是旧命题失效的机制;④ p* ≤ 28 定理保证循环终止;⑤ 合法 t 值域(R7)两端都在证据内:最小 t = 10^-27 → Q = 10^-28(d=1,Q<1 段,p*=28 两模式,CV-08);最大 t = decimal.MaxValue → Q = decimal.MaxValue/10 = (2^96−1,1)(d=7,Q ≥ 1 段,p*=0 两模式,CV-10)。
+
+**Decimal 最大值、精度与溢出边界。**Q 的最大合法值 = decimal.MaxValue/10(Gate Q1 系数恰在上界 2^96−1 通过,CV-10/N3-R-904);系数溢出或尺度超 28 的输入在步骤 1 之前即被拒,不进入本命题。全部决策为精确整数比较,无 System.Decimal、无浮点参与;e_q 文本(5·10^−(p*+1) nearest / 10^−p* directed)是导出误差**界**(有理数),不是存储字段(R10)。
+
+**证据(FIX1 后)。**分段扫描 6930 例(t = d·10^(shift−2),d = 10..999,shift = 0..6 → Q = d·10^(shift−3) ∈ [0.01, 9.99×10^5),恰在 shift=1、d=100 处穿过 Q = 1):5850 例 Q ≥ 1 + 600 例 Q < 1 且 d ≥ 5 + 480 例 Q < 1 且 d ≤ 4,**0 违反**;Python 独立实现全量复扫一致(分段计数逐项相等)。原 990 例扫描(d·10^-2)的适用范围说明:其全部案例落在 0 < Q < 1 段,旧命题在该段与修正律重合,故扫描结论在**其自身值域内**有效,但不可外推。边界 fixture:N3-R-901(Q=1,两 0;directed 侧精确等式)、N3-R-902(Q=5,反例 B 定版)、N3-R-903(Q=7.5,反例 A 族)、N3-R-904(Q = decimal.MaxValue/100 经 (2^96−1,2) 载体,Gate Q1 系数恰在上界)、N3-R-905(d=4,相等)、N3-R-906(d=5,+1)、N3-R-907(Q=0.999,mantissa 9.99,nearest 已触底 0 而 directed=1)、CV-10(最大合法 t 边界,Q = decimal.MaxValue/10);工具对每个双模式推导计算机检分类 `r5_relation`,越出三段的任何组合被标为 `R5_LAW_VIOLATION` 并使 fixture 失败。
+
+**N3 含义(进 OD-N3-1,不选定):**对一切合法 Q,p*_n ≤ p*_d 恒成立(Q ≥ 1 段相等,Q < 1 段相差 0 或 1);e_q 至少小 5 倍(p* 相差 1 时)或 2 倍(相差 0 时);directed 组无补偿优势;nearest 组内部 ToEven/AwayFromZero 在此模型中**完全同值**(共享 p*),选择只剩惯例/上游默认问题。B1 处 e_q = Q 精确成立(零边际,允许但无余量;再小的同尺度 Q 立即跳档,N2-B-403/404 剃刀)。
 
 ### 5.2 R6(单调性、顺序无关性、稳定性)
 
@@ -160,7 +208,7 @@ Gate Q1 对 Q=t/10 的载体检视给出合法 t 的精确值域:
 
 ## 6. Fixture 分类与覆盖率
 
-语料:`fixtures/derivation-fixtures.json`,**64 个**;执行结果 **64/64 PASS,契约锚定向向量 0 失败**(C# 工具);Python 第二实现 39 项比较 0 分歧。明细见 `fixtures/README.md`(覆盖矩阵)、`fixtures/VERIFICATION-REPORT.md`(逐 fixture 结果)、`fixtures/verification-results.json`(机器可读快照)。
+语料:`fixtures/derivation-fixtures.json`,**71 个**(FIX1 新增 7 个舍入律边界 fixture N3-R-901…907);执行结果 **71/71 PASS,契约锚定向向量 0 失败**(C# 工具,exit 0);Python 第二实现 89 项比较 + 6930 例分段律全扫,0 分歧。明细见 `fixtures/README.md`(覆盖矩阵)、`fixtures/VERIFICATION-REPORT.md`(逐 fixture 结果)、`fixtures/verification-results.json`(机器可读快照)。
 
 | 工作包要求类别 | category | 数量 | 状态 |
 |---|---|---|---|
@@ -173,8 +221,9 @@ Gate Q1 对 Q=t/10 的载体检视给出合法 t 的精确值域:
 | 精度边界 | precision-boundary | 7 | 全过(t 值域载体剃刀) |
 | 退化输入 | degenerate | 10 | 全过(全部被正确拒绝) |
 | 稳定性 | stability | 1 | 全过(1000 次逐位一致) |
-| 单调性 | monotonicity | 2 | 全过(56 点扫描 + 990 例定律) |
-| 契约锚定(自检) | contract-vector(-synthetic) | 15 | 全过(X1–X6、NUM-1/3/4、Gate Q1/Q2、B4′ 边界、M_max 表) |
+| 单调性 | monotonicity | 2 | 全过(56 点扫描 + 6930 例分段律) |
+| 契约锚定(自检) | contract-vector(-synthetic) | 15 | 全过(X1–X6、NUM-1/3/4、Gate Q1/Q2、B4′ 边界、M_max 表;FIX1 后含全结果向量强断言) |
+| 舍入律边界(FIX1 新增) | rounding-law-boundary | 7 | 全过(N3-R-901…907:Q=1/Q=5/Q>1/Decimal 上界载体/d=4/d=5/Q=0.999) |
 | 等级候选 | level-candidate | 6 | 全过(含"无契约依据"记录) |
 
 可重复执行:主工具 exit 0 全绿、契约向量失败时 exit 2 拒绝继续;Python `-I` 交叉验证 exit 0。研究脚本与生产构建完全隔离(不入解决方案、无工程引用;`tools/README.md`)。
@@ -186,6 +235,11 @@ Gate Q1 对 Q=t/10 的载体检视给出合法 t 的精确值域:
 2. **N2-R-504(B4′ 单独失败反例):**M=5×10^8、s=10^-9、t=s → p*=10 可"成功推导",但 B4′ 失败、B3 通过 → 证明 R3 推论:B4′ 是唯一有效幅值耦合。
 3. **N2-P-601(载体剃刀反例):**t=9.9×10^-27 大于合法下界却被 Gate Q1 拒绝 → R7。
 4. **N2-R-505(度量分歧反例):**同一 Extent 在不同分类度量下等级不同 → OD-N2-2。
+
+**FIX1 修复轮发现(第一轮独立复审结论的复现与闭环):**
+5. **R5 命题错误(反例 A/B,命题缺陷非计算缺陷):**旧命题"directed = nearest + [首位数字 ≥ 5]"在 Q ≥ 1 上为假——反例 A:t=decimal.MaxValue → Q 首位数字 7,两模式 p*=0(REPRO-A 复现,exit 0 记录于 FIX1 报告 §5);反例 B:t=50 → Q=5,首位数字 5,两模式 p*=0(REPRO-B)。已修正为分段命题 R5-F1(§5.1)并扩展 fixture(N3-R-901…907 + CV-10 定版)。
+6. **B3 验证器假阳性(工具缺陷):**RunB3Probe 的探针/M_max 不一致只写旁路标志(`probe_mismatch`/`m_max_mismatch`),不改 `outcome`,而通用比较器只查 expected 中存在的键——已提交快照中 CV-14/CV-15 实际带着 `probe_mismatch=true` PASS(实证:verification-results.json @0ce3700)。独立复现:故意写错的探针预期与 M_max 表行(REPRO-FP-PROBE/REPRO-FP-MMAX)在旧工具下全部 PASS 且 exit 0;修复后同样输入 exit 1、逐项失败。修复:不一致现在进入失败列表使 fixture 与进程退出状态失败;CV-13/14/15 钉定完整结果向量(m_max_values/probe_results/probe_reasons);负向自检工具化(`tools/negative-selftest.py`)。
+7. **分段律扫描的手推计数再被工具否证一次:**新 fixture N3-M-803 首次手推分段计数 590/490,工具实测 600/480,独立重算分段普查确认工具正确——预期与计算分离的校验闭环再次生效(如实记录)。
 
 **开发过程失败与修正(如实记录,证明校验闭环有效):**
 - 首轮运行 6 处 FAIL,逐一定位:10 个 fixture 的 `b1_exact_boundary` 预期由"Q=纯十进幂即 B1"的**错误直觉**写入;工具依据契约定义(2Q·10^k=1 精确)拒绝后,重推确认 **B1 ⇔ 尾数恰为 5×10^-j**,修正预期并沉淀为 R5 定律。
@@ -257,11 +311,13 @@ Gate Q1 对 Q=t/10 的载体检视给出合法 t 的精确值域:
 |---|---|
 | `docs/map-engine/research/extent-n2-n3/EXTENT-N2-N3-FIXTURE-RESEARCH.md` | 本报告 |
 | `docs/map-engine/research/extent-n2-n3/EXTENT-N2-N3-OPEN-DECISIONS.md` | 8 项 Open Decision |
-| `docs/map-engine/research/extent-n2-n3/fixtures/derivation-fixtures.json` | 64-fixture 语料(手推预期 + 推导过程 + 不确定度) |
-| `docs/map-engine/research/extent-n2-n3/fixtures/verification-results.json` | C# 工具执行快照 |
+| `docs/map-engine/research/extent-n2-n3/fixtures/derivation-fixtures.json` | 71-fixture 语料(手推预期 + 推导过程 + 不确定度;FIX1: schema v2) |
+| `docs/map-engine/research/extent-n2-n3/fixtures/verification-results.json` | C# 工具执行快照(FIX1: 含结果向量与 r5_relation) |
 | `docs/map-engine/research/extent-n2-n3/fixtures/VERIFICATION-REPORT.md` | 人读验证报告 |
 | `docs/map-engine/research/extent-n2-n3/fixtures/README.md` | 覆盖矩阵与执行说明 |
 | `docs/map-engine/research/extent-n2-n3/tools/extent-n2-n3-research/` | C# 精确推导工具(独立工程,不入解决方案) |
-| `docs/map-engine/research/extent-n2-n3/tools/cross-check-python/cross_check.py` | Python 第二独立实现 |
+| `docs/map-engine/research/extent-n2-n3/tools/cross-check-python/cross_check.py` | Python 第二独立实现(FIX1: +B3/B4/M_max/分段律/负向模式) |
+| `docs/map-engine/research/extent-n2-n3/tools/negative-selftest.py` | B3 验证器负向自检驱动(FIX1 新增) |
 | `docs/map-engine/research/extent-n2-n3/tools/README.md` | 工具运行说明与隔离纪律 |
-| `docs/map-engine/WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH-DELIVERY.md` | 交付报告 |
+| `docs/map-engine/research/extent-n2-n3/WP-DESIGN-EXTENT-N2-N3-FIX1-REPORT.md` | FIX1 交付报告 |
+| `docs/map-engine/WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH-DELIVERY.md` | 原始交付报告(历史记录,顶部带 FIX1 修订注记) |

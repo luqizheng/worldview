@@ -1,6 +1,8 @@
 # WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH — 交付报告
 
-**状态:READY FOR INDEPENDENT REVIEW**
+**状态:READY FOR INDEPENDENT REVIEW**(本报告为 `research/extent-n2-n3-fixtures` 分支的历史交付记录)
+
+> **FIX1 修订注记(2026-11-30,`research/extent-n2-n3-fix1` 分支)。**本报告正文按第一轮复审时的状态原样保留(历史记录,不回写)。其中受后续修订影响的结论以本注记为准:① §"关键研究发现"第 5 条的 **R5 舍入律命题已被分段修正**——"directed p* = nearest p* + [首位有效数字 ≥ 5]"仅在 0 < Q < 1 段成立,Q ≥ 1 时两模式 p* 恒为 0(反例:t = decimal.MaxValue、t = 50),见修正版研究总报告 §5.1(R5-F1)与 fixtures N3-R-901…907;② 其所引"990 例扫描"的适用范围限于 0 < Q < 1 段(该段内旧命题与修正律重合);③ B3 验证器假阳性已修复:探针/M_max 表不一致现在使 fixture 与进程退出状态失败。详细变更、复现证据与验证结果见 `docs/map-engine/research/extent-n2-n3/WP-DESIGN-EXTENT-N2-N3-FIX1-REPORT.md`。本文件其余部分不受影响。
 
 (本报告不自行宣布复审通过;关闭确认权在独立复审与产品负责人。)
 

@@ -1,26 +1,29 @@
 # N2/N3 Fixture Verification Report
 
-- Tool: extent-n2-n3-research (exact BigInteger; no floating point in decisions)
+- Tool: extent-n2-n3-research (exact BigInteger; no floating point in decisions; FIX1 failure propagation + segmented R5 law)
 - Environment: .NET 11.0.0 | Microsoft Windows 10.0.26300 | 64-bit=True
-- Corpus: fixtures/derivation-fixtures.json (64 fixtures)
-- Result: **PASS 64 / FAIL 0 / contract-vector failures 0** (exit 0)
-- Independent Python re-derivation (tools/cross-check-python): 39 comparisons, 0 disagreements
+- Corpus: fixtures/derivation-fixtures.json (71 fixtures, schema v2 — WP-DESIGN-EXTENT-N2-N3-FIX1)
+- Result: **PASS 71 / FAIL 0 / contract-vector failures 0** (exit 0)
+- Independent Python re-derivation (tools/cross-check-python, FIX1 v2): 89 comparisons + 6930-case segmented-law sweep, 0 disagreements
+- B3 validator negative self-test (tools/negative-selftest.py): 3 deliberate mutations → validator exit 2 each, FAIL attributed to the mutated fixture; pristine corpus 71/71 exit 0; official fixtures never modified
+- Reproduction evidence (pre-fix tool, WP-DESIGN-EXTENT-N2-N3-FIX1): counterexamples REPRO-A (t=decimal.MaxValue: Q leading digit 7, both p* 0) / REPRO-B (t=50: Q=5, both p* 0) vs the unsegmented law; false-positive corpus REPRO-FP-PROBE/REPRO-FP-MMAX passed with exit 0 pre-fix, FAIL with exit 1 post-fix
 
 | category | fixtures | pass | fail |
 |---|---|---|---|
 | contract-vector | 14 | 14 | 0 |
 | contract-vector-synthetic | 1 | 1 | 0 |
-| degenerate | 10 | 10 | 0 |
-| extreme-ratio | 4 | 4 | 0 |
-| level-candidate | 6 | 6 | 0 |
-| maximal-input | 3 | 3 | 0 |
-| minimal-input | 4 | 4 | 0 |
-| monotonicity | 2 | 2 | 0 |
-| non-square | 1 | 1 | 0 |
 | normal-input | 6 | 6 | 0 |
-| precision-boundary | 7 | 7 | 0 |
-| stability | 1 | 1 | 0 |
+| minimal-input | 4 | 4 | 0 |
+| maximal-input | 3 | 3 | 0 |
 | threshold-bracket | 5 | 5 | 0 |
+| non-square | 1 | 1 | 0 |
+| extreme-ratio | 4 | 4 | 0 |
+| precision-boundary | 7 | 7 | 0 |
+| degenerate | 10 | 10 | 0 |
+| stability | 1 | 1 | 0 |
+| monotonicity | 2 | 2 | 0 |
+| rounding-law-boundary | 7 | 7 | 0 |
+| level-candidate | 6 | 6 | 0 |
 
 | fixture | kind | category | result |
 |---|---|---|---|
@@ -82,6 +85,13 @@
 | N3-S-801 | stability | stability | PASS |
 | N3-M-802 | sweep-monotonicity | monotonicity | PASS |
 | N3-M-803 | leading-digit-law | monotonicity | PASS |
+| N3-R-901 | derivation | rounding-law-boundary | PASS |
+| N3-R-902 | derivation | rounding-law-boundary | PASS |
+| N3-R-903 | derivation | rounding-law-boundary | PASS |
+| N3-R-904 | derivation | rounding-law-boundary | PASS |
+| N3-R-905 | derivation | rounding-law-boundary | PASS |
+| N3-R-906 | derivation | rounding-law-boundary | PASS |
+| N3-R-907 | derivation | rounding-law-boundary | PASS |
 | N2-L-901 | level-classification | level-candidate | PASS |
 | N2-L-902 | level-classification | level-candidate | PASS |
 | N2-L-903 | level-classification | level-candidate | PASS |
@@ -89,6 +99,5 @@
 | N2-L-905 | level-classification | level-candidate | PASS |
 | N2-L-906 | level-classification | level-candidate | PASS |
 
-Per-fixture computed values (Q text, p* both modes, B1 flags, leading digit, feasibility, B3):
+Per-fixture computed values (Q text, p* both modes, B1 flags, leading digit, r5_relation, feasibility, B3, probe/M_max result vectors):
 see verification-results.json (full machine-readable snapshot committed alongside).
-

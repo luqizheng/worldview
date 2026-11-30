@@ -1,6 +1,6 @@
 {
-  "schema": "extent-n2-n3-fixtures-v1",
-  "notice": "RESEARCH ONLY — no value in this corpus is adopted into production. Candidate levels/bands are illustrative. Expected values were hand-derived with exact integer arithmetic; the tools/ implementation computes them independently and every mismatch is a finding.",
+  "schema": "extent-n2-n3-fixtures-v2",
+  "notice": "RESEARCH ONLY — no value in this corpus is adopted into production. Candidate levels/bands are illustrative. Expected values were hand-derived with exact integer arithmetic; the tools/ implementation computes them independently and every mismatch is a finding. v2 (WP-DESIGN-EXTENT-N2-N3-FIX1, 2026-11-30): (1) R5 rounded-mode law corrected to the segmented form (Q ≥ 1 → both p* zero; 0 < Q < 1 → directed = nearest + [leading digit ≥ 5]) with counterexample and boundary fixtures N3-R-901..907 and the sweep extended from 990 to 6930 cases; (2) B3 probe/M_max mismatches now fail the fixture and the process exit status, CV-14/CV-15 pin full result vectors (m_max_values/probe_results/probe_reasons; a probe input that is not a legal decimal is a reject with a parse_error:<code> reason); (3) every derivation fixture emits a machine-checked r5_relation classification.",
   "constants": {
     "two_pow_53": "9007199254740992",
     "decimal_max_coefficient_2pow96_minus_1": "79228162514264337593543950335",
@@ -91,11 +91,11 @@
     },
     {
       "fixture_id": "CV-10", "kind": "derivation", "category": "contract-vector",
-      "description": "t = decimal.MaxValue → Q=(2^96−1,1), p*=0 both, Gate Q1 pass",
+      "description": "t = decimal.MaxValue → Q=(2^96−1,1) = decimal.MaxValue/10 (maximum legal t boundary), p*=0 both, Gate Q1 pass",
       "contract_refs": ["DESIGN-EXTENT §8.6 NUM-4 A", "§18.2"],
       "input": { "t": "79228162514264337593543950335", "rounding": "both" },
-      "expected": { "outcome": "derive", "q_text": "7922816251426433759354395033.5", "p_star_nearest": 0, "p_star_directed": 0, "b1_exact_boundary": false, "q_leading_digit": 7 },
-      "hand_derivation": "Q=(2^96−1, 1). Gate Q1: coeff = 2^96−1 (max admissible), scale 1 ✓. nearest: 2·(2^96−1)·10^0 = 2^97−2 ≥ 10 → p*=0. directed: (2^96−1) ≥ 10 → p*=0. Leading digit 7 → modes should be EQUAL by the leading-digit law (both 0) — consistent.",
+      "expected": { "outcome": "derive", "q_text": "7922816251426433759354395033.5", "p_star_nearest": 0, "p_star_directed": 0, "b1_exact_boundary": false, "q_leading_digit": 7, "r5_relation": "both_zero_q_ge_1" },
+      "hand_derivation": "Q=(2^96−1, 1) = decimal.MaxValue/10 — the maximal legal Q (Gate Q1: coefficient exactly at the 2^96−1 bound, scale 1 ✓). Q ≥ 1 ⇒ BOTH modes take p* = 0 (nearest: 2·(2^96−1) ≥ 10; directed: 2^96−1 ≥ 10). FIX1: this fixture is counterexample A against the pre-FIX1 R5 proposition — the leading digit is 7 ≥ 5, so the unsegmented law 'directed = nearest + [d ≥ 5]' wrongly predicted directed = 1; the corrected segmented law (R5-F1) puts Q ≥ 1 in the both-zero segment where the leading digit is irrelevant.",
       "uncertainty": "none — contract-pinned"
     },
     {
@@ -121,31 +121,40 @@
       "description": "B4′ legal boundary at Q=0.1 (p=1): bound = Q·2^53 = 900719925474099.2",
       "contract_refs": ["DESIGN-EXTENT §8.3 B4′", "§8.6 NUM-4 A"],
       "input": { "t": "1", "p": 1, "probes": [ { "x": "900719925474099.2", "expected": "accept" }, { "x": "900719925474099.3", "expected": "reject" } ] },
-      "expected": { "outcome": "derive" },
-      "hand_derivation": "Q=(1,1). rhs = nQ·2^53·10^p = 1·2^53·10 = 90071992547409920. probe A: x=(9007199254740992,1) on-grid at p=1; lhs = 9007199254740992·10^0·10^1 = 90071992547409920 = rhs → equality accepts. probe B: lhs = 90071992547409930 > rhs → rejects.",
+      "expected": { "outcome": "derive", "probe_results": ["accept", "reject"], "probe_reasons": ["accept_at_exact_bound", "reject_beyond_capability_bound"] },
+      "hand_derivation": "Q=(1,1). rhs = nQ·2^53·10^p = 1·2^53·10 = 90071992547409920. probe A: x=(9007199254740992,1) on-grid at p=1; lhs = 9007199254740992·10^0·10^1 = 90071992547409920 = rhs → equality accepts. probe B: lhs = 90071992547409930 > rhs → rejects. FIX1: full result vector pinned (probe_results/probe_reasons); any probe disagreement now fails the fixture and the process exit status.",
       "uncertainty": "none — contract-pinned"
     },
     {
       "fixture_id": "CV-14", "kind": "b3-probe", "category": "contract-vector",
-      "description": "B3 M_max table at p ∈ {0,6,28}; k=2^96−1 accepted, 2^96 rejected",
+      "description": "B3 M_max table at p ∈ {0,6,28}; k=2^96−1 accepted, 2^96 rejected (parse-layer overflow → reject)",
       "contract_refs": ["DESIGN-EXTENT §8.3 B3", "§8.6 NUM-3"],
       "input": {
         "m_max_expected": { "0": "79228162514264337593543950335", "6": "79228162514264337593543.950335", "28": "7.9228162514264337593543950335" },
         "probes": [ { "x": "79228162514264337593543950335", "p": 0, "expected": "accept" }, { "x": "7.9228162514264337593543950336", "p": 28, "expected": "reject" } ]
       },
-      "expected": { "outcome": "derive" },
-      "hand_derivation": "M_max(p) = (2^96−1)·10^-p. k=2^96−1 is the largest representable coefficient; k=2^96 is not. Probe B: coefficient 79228162514264337593543950336 = 2^96 > 2^96−1 → reject.",
+      "expected": {
+        "outcome": "derive",
+        "m_max_values": ["79228162514264337593543950335", "79228162514264337593543.950335", "7.9228162514264337593543950335"],
+        "probe_results": ["accept", "reject"],
+        "probe_reasons": ["representable", "parse_error:coefficient_overflow"]
+      },
+      "hand_derivation": "M_max(p) = (2^96−1)·10^-p: p=0 → 79228162514264337593543950335; p=6 → 79228162514264337593543.950335; p=28 → 7.9228162514264337593543950335. k=2^96−1 is the largest representable coefficient. Probe B: coefficient 79228162514264337593543950336 = 2^96 > 2^96−1 → not a legal decimal at all → reject at the parse layer (reason parse_error:coefficient_overflow). FIX1: every M_max table row and every probe outcome is pinned in expected; any mismatch fails the fixture and the process (the pre-FIX1 validator left probe_mismatch=true while the fixture PASSED — the false positive this fixture now exercises against).",
       "uncertainty": "none — contract-pinned"
     },
     {
       "fixture_id": "CV-15", "kind": "b3-probe", "category": "contract-vector",
-      "description": "B3 minimum nonzero: 1E-28 representable, 1E-29 not (any p ≤ 28)",
+      "description": "B3 minimum nonzero: 1E-28 representable, 1E-29 not (scale-29 carrier → parse-layer reject, any p ≤ 28)",
       "contract_refs": ["DESIGN-EXTENT §8.3 B3", "§8.6 NUM-3"],
       "input": {
         "probes": [ { "x": "0.0000000000000000000000000001", "p": 28, "expected": "accept" }, { "x": "0.00000000000000000000000000001", "p": 28, "expected": "reject" } ]
       },
-      "expected": { "outcome": "derive" },
-      "hand_derivation": "1E-28 = (1,28): on-grid at p=28, k=1 ✓. 1E-29 = (1,29): scale 29 > 28 → not a legal decimal at all → reject.",
+      "expected": {
+        "outcome": "derive",
+        "probe_results": ["accept", "reject"],
+        "probe_reasons": ["representable", "parse_error:scale_exceeds_28"]
+      },
+      "hand_derivation": "1E-28 = (1,28): on-grid at p=28, k=1 ✓. 1E-29 = (1,29): scale 29 > 28 → not a legal decimal at all → reject at the parse layer (reason parse_error:scale_exceeds_28); the binary probe verdict is still reject — FIX1 aligns the result vocabulary (a probe that cannot be parsed as a legal decimal is a reject with a parse_error reason) so the expected annotation is now exactly checkable. FIX1: full result vector pinned; the pre-FIX1 validator carried probe_mismatch=true on this fixture while it PASSed.",
       "uncertainty": "none — contract-pinned"
     },
 
@@ -550,12 +559,84 @@
     },
     {
       "fixture_id": "N3-M-803", "kind": "leading-digit-law", "category": "monotonicity",
-      "description": "Characterization law over 990 t values (d·10^-2, d=10…999): directed = nearest + 1 iff leading digit of Q ≥ 5",
+      "description": "FIX1 segmented rounding law over 6930 t values (d·10^(shift−2), d=10..999, shift=0..6): Q ≥ 1 → both p* zero; 0 < Q < 1 → directed = nearest + 1 iff leading digit of Q ≥ 5",
       "contract_refs": ["§8.3 step 2 (research characterization; not a contract rule)"],
-      "input": { "t_pattern": "d × 10^-2 for d = 10..999", "case_count": 990 },
-      "expected": { "outcome": "law", "property": "directed_minus_nearest_is_1_iff_leading_digit_ge_5", "cases_checked": 990, "violations": 0 },
-      "hand_derivation": "nearest p* = min{p: 2Q·10^p ≥ 1}; directed p* = min{p: Q·10^p ≥ 1}. Write Q = m·10^e with m ∈ [1,10): directed satisfies at p = −e (Q·10^−e = m ≥ 1 iff m ≥ 1 — always, at p = −e exactly); nearest satisfies at p = −e iff 2m ≥ 1 — always… refined: nearest p* = −e iff 2Q·10^(−e) = 2m ≥ 1 ✓ always; so nearest p* ≤ −e and directed p* = −e iff m ≥ 1 — the difference appears only through the integrality of exponents at the decimal carrier: direct integer comparison per case verifies the law empirically over all 990 carriers; the analytic proof (normalized mantissa m ∈ [1,10): directed needs Q·10^p ≥ 1 with p = −e giving m ≥ 1 ✓, and nearest needs 2m ≥ 1 ✓ at the same p, but nearest may also succeed at p = −e − 1 iff 2m ≥ 10 ⇔ m ≥ 5) — law: directed = nearest + 1 ⇔ m < 5 at the nearest-carrier exponent ⇔ leading digit ∈ {1,2,3,4} equal; ∈ {5,…,9} +1. Verified exhaustively by the tool.",
-      "uncertainty": "empirical law verified on 990 carriers + analytic argument; not a contract rule — recorded as characterization evidence for OD-N3-ROUNDING"
+      "input": { "t_pattern": "d × 10^(shift−2) for d = 10..999, shift = 0..6", "case_count": 6930 },
+      "expected": {
+        "outcome": "law",
+        "property": "segmented_r5_law: q_ge_1_both_p_star_zero_else_directed_minus_nearest_1_iff_leading_digit_ge_5",
+        "cases_checked": 6930,
+        "violations": 0,
+        "cases_q_ge_1": 5850,
+        "cases_q_below_1_d_ge_5": 600,
+        "cases_q_below_1_d_le_4": 480
+      },
+      "hand_derivation": "FIX1 (R5-F1 segmented law). Pre-FIX1 proposition 'directed p* = nearest p* + [leading digit ≥ 5]' was derived and swept only over 0 < Q < 1 (the original 990-case sweep had Q = d·10^-3 ∈ [0.01, 0.999)) and is FALSE for Q ≥ 1: Q = 5 and Q = decimal.MaxValue/10 have leading digits ≥ 5 yet both p* are 0 (counterexamples REPRO-A/B, fixtures N3-R-902/903 + CV-10). Corrected law: Q ≥ 1 ⇔ nQ ≥ 10^sQ ⇒ directed admits p=0 and nearest admits p=0 (2nQ > nQ ≥ 10^sQ) → both zero; 0 < Q < 1: writing Q = m·10^−j (m ∈ [1,10), j ≥ 1) gives directed p* = j and nearest p* = j−1 iff m ≥ 5 (leading digit ≥ 5), else j. Sweep domain: t = d·10^(shift−2), shift=0..6 → Q = d·10^(shift−3) ∈ [0.01, 9.99×10^5), crossing Q = 1 exactly at shift=1, d=100. Segment census: 990×7 = 6930 cases = 5850 (Q ≥ 1: shifts 2..6 = 4950, plus shift 1 d=100..999 = 900) + 600 (Q < 1, d ≥ 5: shift 0 = 550 [d 50..99 = 50, d 500..999 = 500], shift 1 d 50..99 = 50) + 480 (Q < 1, d ≤ 4: shift 0 = 440 [d 10..49 = 40, d 100..499 = 400], shift 1 d 10..49 = 40); the tool independently verifies the segmented prediction in every case; Python re-derives the whole sweep independently. (FIX1 record: the fixture's first hand census said 590/490; the tool returned 600/480 and an independent recount of the segment census confirmed the tool — another expectation-vs-computation catch, kept in the record.)",
+      "uncertainty": "empirical law verified on 6930 carriers + analytic proof (research report §5.1); not a contract rule — recorded as characterization evidence for OD-N3-1"
+    },
+
+    {
+      "fixture_id": "N3-R-901", "kind": "derivation", "category": "rounding-law-boundary",
+      "description": "R5-F1 boundary: Q = 1 exactly (t = 10) → both p* zero",
+      "contract_refs": ["§8.3 step 2", "WP-DESIGN-EXTENT-N2-N3-FIX1 §3.4"],
+      "input": { "t": "10", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "1", "p_star_nearest": 0, "p_star_directed": 0, "b1_exact_boundary": false, "directed_exact_boundary": true, "q_leading_digit": 1, "r5_relation": "both_zero_q_ge_1" },
+      "hand_derivation": "Q = t/10 = (10,1) → normalize → (1,0) = 1 — the exact Q ≥ 1 / Q < 1 boundary. nearest: c=2nQ=2 ≥ 10^0=1 at p=0 (strict: 2 ≠ 1 → no B1). directed: nQ=1 = 10^0=1 EXACT equality at p=0 (directed-side boundary). Leading digit 1; both zero per segment 1 of R5-F1.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N3-R-902", "kind": "derivation", "category": "rounding-law-boundary",
+      "description": "R5-F1 counterexample B pinned: Q = 5 (t = 50), leading digit 5 ≥ 5 yet both p* zero",
+      "contract_refs": ["§8.3 step 2", "WP-DESIGN-EXTENT-N2-N3-FIX1 §3.1/§3.4"],
+      "input": { "t": "50", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "5", "p_star_nearest": 0, "p_star_directed": 0, "b1_exact_boundary": false, "directed_exact_boundary": false, "q_leading_digit": 5, "r5_relation": "both_zero_q_ge_1" },
+      "hand_derivation": "Q = (50,1) → normalize → (5,0) = 5. Q ≥ 1: nearest c=2·5=10 ≥ 10^0=1 at p=0 (strict); directed c=nQ=5 ≥ 1 at p=0 (strict). The pre-FIX1 law predicted directed = nearest + 1 = 1 from leading digit 5 — WRONG; segment 1 (Q ≥ 1 → both zero) applies. Pinned as the counterexample-B regression vector.",
+      "uncertainty": "none — the refutation is the fixture's point"
+    },
+    {
+      "fixture_id": "N3-R-903", "kind": "derivation", "category": "rounding-law-boundary",
+      "description": "R5-F1 counterexample A family: Q = 7.5 (t = 75), leading digit 7 ≥ 5 yet both p* zero",
+      "contract_refs": ["§8.3 step 2", "WP-DESIGN-EXTENT-N2-N3-FIX1 §3.1/§3.4"],
+      "input": { "t": "75", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "7.5", "p_star_nearest": 0, "p_star_directed": 0, "b1_exact_boundary": false, "directed_exact_boundary": false, "q_leading_digit": 7, "r5_relation": "both_zero_q_ge_1" },
+      "hand_derivation": "Q = (75,1) = 7.5 ≥ 1. nearest: c=150 ≥ 10 at p=0 (strict). directed: c=75 ≥ 10 at p=0 (strict). Leading digit 7 — same refutation family as CV-10 (Q = 7.92×10^27), at a human-readable magnitude.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N3-R-904", "kind": "derivation", "category": "rounding-law-boundary",
+      "description": "R5-F1 boundary: Q nearest the Decimal maximum representable range via a scale-1 carrier — t = decimal.MaxValue/10 → Q = decimal.MaxValue/100 = (2^96−1, 2), Gate Q1 passes at the exact coefficient bound, both p* zero",
+      "contract_refs": ["§8.3 step 1 Gate Q1", "§8.6 NUM-4 A", "WP-DESIGN-EXTENT-N2-N3-FIX1 §3.4"],
+      "input": { "t": "7922816251426433759354395033.5", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "792281625142643375935439503.35", "p_star_nearest": 0, "p_star_directed": 0, "b1_exact_boundary": false, "directed_exact_boundary": false, "q_leading_digit": 7, "r5_relation": "both_zero_q_ge_1" },
+      "hand_derivation": "t = (79228162514264337593543950335, 1) = decimal.MaxValue/10 — legal decimal (coeff exactly 2^96−1, scale 1). Q = t/10 = (2^96−1, 2) = 792281625142643375935439503.35 — coefficient exactly at the Gate Q1 upper bound (max admissible |nQ|), scale 2 ✓. Value ≈ 7.92×10^26 ≥ 1 → both p* zero (strict both sides: 2·(2^96−1) ≠ 100, 2^96−1 ≠ 100). Companion to CV-10 (the maximal legal t, whose Q = decimal.MaxValue/10): together they pin the Q ≥ 1 segment at the Decimal representability ceiling across two carriers. Value-equality of derivation (not carrier) is also re-demonstrated at the extreme.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N3-R-905", "kind": "derivation", "category": "rounding-law-boundary",
+      "description": "R5-F1 segment 3: 0 < Q < 1 with leading digit 4 (t = 0.4 → Q = 0.04) → modes equal",
+      "contract_refs": ["§8.3 step 2", "WP-DESIGN-EXTENT-N2-N3-FIX1 §3.4"],
+      "input": { "t": "0.4", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.04", "p_star_nearest": 2, "p_star_directed": 2, "b1_exact_boundary": false, "directed_exact_boundary": false, "q_leading_digit": 4, "r5_relation": "equal_q_below_1_d_le_4" },
+      "hand_derivation": "Q = (4,2) = 0.04 < 1, mantissa m = 4.0 < 5 (d=4). nearest: c=8·10^p ≥ 100 → p=2 (800 ≥ 100; 8, 80 < 100), strict. directed: c=4·10^p ≥ 100 → p=2 (400 ≥ 100; 40 < 100), strict (400 ≠ 100). Equal per segment 3 of R5-F1.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N3-R-906", "kind": "derivation", "category": "rounding-law-boundary",
+      "description": "R5-F1 segment 2: 0 < Q < 1 with leading digit 5 (t = 0.51 → Q = 0.051) → directed = nearest + 1",
+      "contract_refs": ["§8.3 step 2", "WP-DESIGN-EXTENT-N2-N3-FIX1 §3.4"],
+      "input": { "t": "0.51", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.051", "p_star_nearest": 1, "p_star_directed": 2, "b1_exact_boundary": false, "directed_exact_boundary": false, "q_leading_digit": 5, "r5_relation": "directed_plus_1_q_below_1_d_ge_5" },
+      "hand_derivation": "Q = (51,3) = 0.051 < 1, mantissa m = 5.1 ≥ 5 (d=5). nearest: c=102·10^p ≥ 1000 → p=1 (1020 ≥ 1000; 102 < 1000), strict. directed: c=51·10^p ≥ 1000 → p=2 (5100 ≥ 1000; 510 < 1000), strict. directed = nearest + 1 per segment 2 of R5-F1.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N3-R-907", "kind": "derivation", "category": "rounding-law-boundary",
+      "description": "R5-F1 segment 2 at high mantissa just below Q = 1 (t = 9.99 → Q = 0.999, d = 9) → nearest p* = 0, directed = 1",
+      "contract_refs": ["§8.3 step 2", "WP-DESIGN-EXTENT-N2-N3-FIX1 §3.4"],
+      "input": { "t": "9.99", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.999", "p_star_nearest": 0, "p_star_directed": 1, "b1_exact_boundary": false, "directed_exact_boundary": false, "q_leading_digit": 9, "r5_relation": "directed_plus_1_q_below_1_d_ge_5" },
+      "hand_derivation": "Q = (999,3) = 0.999 < 1, mantissa m = 9.99 ≥ 5 (d=9). nearest: c=1998 ≥ 1000 at p=0 (strict). directed: c=999 < 1000; 9990 ≥ 1000 → p=1 (strict). Shows the j−1 floor inside segment 2: nearest already satisfies at p=0 while Q is still < 1 — one hair below the Q ≥ 1 boundary the modes separate exactly as R5-F1 predicts.",
+      "uncertainty": "none"
     },
 
     {

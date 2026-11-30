@@ -299,8 +299,8 @@ internal static class Program
         {
             case "derivation": RunDerivation(f, computed); break;
             case "extent-validity": RunExtentValidity(f, computed); break;
-            case "b4-probe": RunB4Probe(f, computed); break;
-            case "b3-probe": RunB3Probe(f, computed); break;
+            case "b4-probe": RunB4Probe(f, mismatches, computed); break;
+            case "b3-probe": RunB3Probe(f, mismatches, computed); break;
             case "scale-invariance": RunScaleInvariance(f, computed); break;
             case "stability": RunStability(f, computed); break;
             case "sweep-monotonicity": RunSweep(f, expected, computed); break;
@@ -422,6 +422,27 @@ internal static class Program
             if (q2d) computed["gate_q2_rejects"] = true;
             computed["e_q_directed_text"] = Format(new Dec(1, pd));
         }
+        // FIX1 (R5-F1 segmented law): classify the nearest/directed relation whenever both modes
+        // were derived. The classification itself is machine-checked — anything outside the three
+        // lawful segments is labeled R5_LAW_VIOLATION and fails the fixture when pinned in `expected`.
+        if (computed.ContainsKey("p_star_nearest") && computed.ContainsKey("p_star_directed"))
+            computed["r5_relation"] = ClassifyR5(qNorm, (int)computed["p_star_nearest"]!, (int)computed["p_star_directed"]!, (int)computed["q_leading_digit"]!);
+    }
+
+    /// R5-F1 (FIX1): segmented nearest/directed law.
+    /// Q ≥ 1 ⇔ nQ ≥ 10^sQ ⇒ p*_nearest = p*_directed = 0 (leading digit is irrelevant in this segment).
+    /// 0 < Q < 1 ⇒ directed = nearest + 1 iff the leading digit of Q is ≥ 5, else equal.
+    private static string ClassifyR5(Dec qNorm, int pn, int pd, int leadingDigit)
+    {
+        var diff = pd - pn;
+        var qBelowOne = qNorm.Coeff < BigInteger.Pow(10, qNorm.Scale); // Q < 1 ⇔ nQ < 10^sQ
+        return (diff, pd) switch
+        {
+            (0, 0) => "both_zero_q_ge_1",
+            (1, _) when qBelowOne && leadingDigit >= 5 => "directed_plus_1_q_below_1_d_ge_5",
+            (0, _) when qBelowOne && leadingDigit <= 4 => "equal_q_below_1_d_le_4",
+            _ => "R5_LAW_VIOLATION",
+        };
     }
 
     private static void RunExtentValidity(JsonElement f, Dictionary<string, object?> computed)
@@ -453,7 +474,12 @@ internal static class Program
         computed["outcome"] = "valid";
     }
 
-    private static void RunB4Probe(JsonElement f, Dictionary<string, object?> computed)
+    // FIX1 §4.2: a probe harness must fail the fixture when any probe disagrees with its
+    // expected annotation. Probe result vocabulary: "accept" | "reject" — a probe input that is
+    // not a legal decimal cannot be representable at any p, so it is a reject with a
+    // parse_error:<code> reason (FIX1: previously the raw parse-error string was compared against
+    // the expected "reject", producing permanent mismatches that the generic comparator ignored).
+    private static void RunB4Probe(JsonElement f, List<string> mismatches, Dictionary<string, object?> computed)
     {
         var input = f.GetProperty("input");
         var (tv, terr) = ParseExact(input.GetProperty("t").GetString()!);
@@ -462,52 +488,83 @@ internal static class Program
         if (q is null) { computed["outcome"] = "reject"; computed["reject_reason"] = qrej; return; }
         var p = input.GetProperty("p").GetInt32();
         var probes = new List<string>();
+        var results = new List<object?>();
+        var reasons = new List<object?>();
         foreach (var probe in input.GetProperty("probes").EnumerateArray())
         {
-            var (xv, xerr) = ParseExact(probe.GetProperty("x").GetString()!);
-            string res;
-            if (xerr is not null) res = $"parse_error:{xerr}";
-            else res = B4Check(xv!.Value, p, q.Value).accept ? "accept" : "reject";
-            var want = probe.GetProperty("expected").GetString();
-            probes.Add($"{probe.GetProperty("x").GetString()} -> {res} (want {want}){(res == want ? "" : "  MISMATCH")}");
-            if (res != want) { computed["outcome"] = "probe_mismatch"; }
+            var xText = probe.GetProperty("x").GetString()!;
+            var (xv, xerr) = ParseExact(xText);
+            string res; string reason;
+            if (xerr is not null) { res = "reject"; reason = $"parse_error:{xerr}"; }
+            else { var (ok, why) = B4Check(xv!.Value, p, q.Value); res = ok ? "accept" : "reject"; reason = why; }
+            var want = probe.GetProperty("expected").GetString()!;
+            results.Add(res); reasons.Add(reason);
+            probes.Add($"{xText} -> {res} [{reason}] (want {want}){(res == want ? "" : "  MISMATCH")}");
+            if (res != want)
+            {
+                computed["probe_mismatch"] = true;
+                mismatches.Add($"probe {xText}@p={p}: expected {want} got {res} ({reason})");
+            }
         }
         computed["probes"] = string.Join("; ", probes);
+        computed["probe_results"] = results;
+        computed["probe_reasons"] = reasons;
         if (!computed.ContainsKey("outcome")) computed["outcome"] = "derive";
     }
 
-    private static void RunB3Probe(JsonElement f, Dictionary<string, object?> computed)
+    // FIX1 §4.2: any B3 probe failure or any M_max table row mismatch now fails the fixture
+    // (via the threaded mismatches list) and propagates to the tool's exit status. FIX1 §4.3:
+    // computed result vectors (m_max_values / probe_results / probe_reasons) are emitted so the
+    // fixture `expected` block can pin every table row and every probe outcome, not just `outcome`.
+    private static void RunB3Probe(JsonElement f, List<string> mismatches, Dictionary<string, object?> computed)
     {
         var input = f.GetProperty("input");
         computed["outcome"] = "derive";
         if (input.TryGetProperty("m_max_expected", out var mm))
         {
             var details = new List<string>();
+            var values = new List<object?>();
             foreach (var row in mm.EnumerateObject())
             {
                 var p = int.Parse(row.Name, CultureInfo.InvariantCulture);
                 var mMax = Format(new Dec(DecMaxCoeff, p));
                 var want = row.Value.GetString();
+                values.Add(mMax);
                 details.Add($"M_max({p}) = {mMax} (want {want}){(mMax == want ? "" : "  MISMATCH")}");
-                if (mMax != want) computed["m_max_mismatch"] = true;
+                if (mMax != want)
+                {
+                    computed["m_max_mismatch"] = true;
+                    mismatches.Add($"m_max_expected[{p}]: expected {want} got {mMax}");
+                }
             }
+            computed["m_max_values"] = values;
             computed["m_max"] = string.Join("; ", details);
         }
         if (input.TryGetProperty("probes", out var probesEl))
         {
             var probes = new List<string>();
+            var results = new List<object?>();
+            var reasons = new List<object?>();
             foreach (var probe in probesEl.EnumerateArray())
             {
-                var (xv, xerr) = ParseExact(probe.GetProperty("x").GetString()!);
+                var xText = probe.GetProperty("x").GetString()!;
+                var (xv, xerr) = ParseExact(xText);
                 var p = probe.GetProperty("p").GetInt32();
-                string res;
-                if (xerr is not null) res = $"parse_error:{xerr}";
-                else { var (ok, why) = B3Check(xv!.Value, p); res = ok ? "accept" : "reject"; }
-                var want = probe.GetProperty("expected").GetString();
-                probes.Add($"{probe.GetProperty("x").GetString()} @p={p} -> {res} (want {want}){(res == want ? "" : "  MISMATCH")}");
-                if (res != want) computed["probe_mismatch"] = true;
+                string res; string reason;
+                if (xerr is not null) { res = "reject"; reason = $"parse_error:{xerr}"; }
+                else { var (ok, why) = B3Check(xv!.Value, p); res = ok ? "accept" : "reject"; reason = why; }
+                var want = probe.GetProperty("expected").GetString()!;
+                results.Add(res); reasons.Add(reason);
+                probes.Add($"{xText} @p={p} -> {res} [{reason}] (want {want}){(res == want ? "" : "  MISMATCH")}");
+                if (res != want)
+                {
+                    computed["probe_mismatch"] = true;
+                    mismatches.Add($"probe {xText}@p={p}: expected {want} got {res} ({reason})");
+                }
             }
             computed["probes"] = string.Join("; ", probes);
+            computed["probe_results"] = results;
+            computed["probe_reasons"] = reasons;
         }
     }
 
@@ -607,27 +664,42 @@ internal static class Program
         computed[anchorKey] = allOk ? (object)"anchors_match" : "anchors_mismatch";
     }
 
+    // FIX1 (R5-F1): the pre-FIX1 law ("directed = nearest + [leading digit ≥ 5]") was only valid
+    // for 0 < Q < 1 — the original 990-case sweep (t = d·10^-2 → Q = d·10^-3 ∈ [0.01, 0.999))
+    // never left that segment. Counterexamples: Q = 5 (t = 50) and Q = decimal.MaxValue/10
+    // (t = decimal.MaxValue) have leading digits ≥ 5 yet both p* are 0. The corrected segmented
+    // law: Q ≥ 1 → both p* are 0; 0 < Q < 1 → directed = nearest + [leading digit ≥ 5].
+    // Sweep domain: t = d·10^(shift−2), d = 10..999, shift = 0..6 → Q = d·10^(shift−3) spans
+    // [0.01, 9.99×10^5), crossing Q = 1 exactly (shift = 1, d = 100). 6930 cases.
     private static void RunLeadingDigitLaw(JsonElement f, Dictionary<string, object?> computed)
     {
         var violations = 0; var cases = 0;
-        for (var d = 10; d <= 999; d++)
+        var qGe1 = 0; var qBelowDGe5 = 0; var qBelowDLe4 = 0;
+        for (var shift = 0; shift <= 6; shift++)
         {
-            var t = new Dec(d, 2); // d × 10^-2
-            var (q, rej) = DeriveQ(t);
-            if (q is not null)
+            for (var d = 10; d <= 999; d++)
             {
+                var t = new Dec(d * BigInteger.Pow(10, Math.Max(0, shift - 2)), Math.Max(0, 2 - shift));
+                var (q, rej) = DeriveQ(t);
+                if (q is null) { violations++; continue; }
                 cases++;
                 var (pn, _, _) = PStar(q.Value, true);
                 var (pd, _, _) = PStar(q.Value, false);
+                var belowOne = q.Value.Coeff < BigInteger.Pow(10, q.Value.Scale);
                 var lead = q.Value.LeadingDigit();
-                var wantDiff = lead >= 5 ? 1 : 0;
-                if (pd - pn != wantDiff) violations++;
+                var expect = belowOne ? (lead >= 5 ? 1 : 0) : 0;
+                if (belowOne) { if (lead >= 5) qBelowDGe5++; else qBelowDLe4++; }
+                else qGe1++;
+                if (pd - pn != expect) violations++;
             }
         }
         computed["outcome"] = violations == 0 ? "law" : "law_violated";
-        computed["property"] = "directed_minus_nearest_is_1_iff_leading_digit_ge_5";
+        computed["property"] = "segmented_r5_law: q_ge_1_both_p_star_zero_else_directed_minus_nearest_1_iff_leading_digit_ge_5";
         computed["cases_checked"] = cases;
         computed["violations"] = violations;
+        computed["cases_q_ge_1"] = qGe1;
+        computed["cases_q_below_1_d_ge_5"] = qBelowDGe5;
+        computed["cases_q_below_1_d_le_4"] = qBelowDLe4;
     }
 
     // ---- illustrative level classification (RESEARCH-ONLY bands from the fixture itself) ------
@@ -745,6 +817,18 @@ internal static class Program
             }
             case JsonValueKind.True: return actual is bool tb && tb || "true".Equals(actual?.ToString(), StringComparison.Ordinal);
             case JsonValueKind.False: return actual is bool fb && !fb || "false".Equals(actual?.ToString(), StringComparison.Ordinal);
+            case JsonValueKind.Array: // FIX1 §4.3: expected result vectors (probe_results, m_max_values, …)
+            {
+                if (actual is not System.Collections.IEnumerable seq || actual is string) return false;
+                var items = seq.Cast<object>().ToList();
+                var idx = 0;
+                foreach (var item in expectedEl.EnumerateArray())
+                {
+                    if (idx >= items.Count || !JsonEq(item, items[idx])) return false;
+                    idx++;
+                }
+                return idx == items.Count;
+            }
             default: return false;
         }
     }
