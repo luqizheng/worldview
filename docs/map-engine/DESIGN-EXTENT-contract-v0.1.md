@@ -1,10 +1,10 @@
 # DESIGN-EXTENT — Map Extent Design Contract V0.1
 
-- Version: 0.1 (revision **r7**, 2026-11-30 — revised per the fifth independent design review (of r6): EXT-R6-F01 (p-grid vs non-grid Extent boundary), disposition, new boundary fixtures EXT-R7-01…04 and re-verified numeric evidence in §19)
-- Date: 2026-11-30 (r1 2026-11-29; r2–r7 2026-11-30)
-- Status: READY FOR INDEPENDENT DESIGN REVIEW (resubmitted after r7) — decisions proposed, not implemented; numeric gates remain closed until product-owner sign-off
+- Version: 0.1 (revision **r8**, 2026-11-30 — WP-DESIGN-EXTENT-DECISIONS-01: N1 / N4 / N5 / N6 closed as recorded in §20; no numeric value adopted, no algorithm or fixture changed)
+- Date: 2026-11-30 (r1 2026-11-29; r2–r7 2026-11-30; r8 2026-11-30)
+- Status: READY FOR INDEPENDENT DESIGN REVIEW (r8) — N1/N4/N5/N6 decisions closed; N2/N3 numeric gates remain closed until product-owner sign-off; decisions proposed, not implemented
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10)
-- Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`, r4 `4b5a886`, r5 `1fbc3ce`, r6 `96b83f6`). All §2 code facts were re-verified at this SHA for r3 and remain valid for r4–r7; r4–r7 changes are design-only.
+- Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`, r4 `4b5a886`, r5 `1fbc3ce`, r6 `96b83f6`, r7 `bafbcfb`). All §2 code facts were re-verified at this SHA for r3 and remain valid for r4–r8; r4–r8 changes are design-only. The companion R8 work package (HEAD `ba8c8e6`) changed only DESIGN-SCENE; its numbering is a separate document series — this contract's r7→r8 is the DECISIONS-01 revision.
 - Depends on: ME-01-04 V0.1; ME-05-04 V0.1; P2-09-25 V0.1; Map Space and Spatial Reference Ownership Contract V1; FOUNDATION-01 time-zero contract V1.0; FOUNDATION-01A/B/C (implemented); ADR-002/003/004/005; ARCH-01 decisions accepted v1.0
 - Companion contract: [DESIGN-SCENE-contract-v0.1.md](DESIGN-SCENE-contract-v0.1.md) — Geometry/Render Bounds and scene-side consumption of Map Extent are defined there by reference to this document
 
@@ -151,7 +151,7 @@ As today, the payload is descriptive metadata, never replay input, and is not pa
 1. Finite, `MinX < MaxX`, `MinY < MaxY` (§5.1); each value is representable as an exact invariant decimal and round-trips text → value → text identically.
 2. The Map has a bound Spatial Reference (fail-closed otherwise — a Map cannot declare an extent with no coordinate interpretation).
 3. Unit/axis compatibility: in V1 the closed envelope vocabulary restricts the default reference to `world-unit`/`XY`; the extent is declared in exactly that unit and axis order. No unit conversion is performed implicitly.
-4. **No minimum or maximum map size is adopted by this contract.** Numeric limits are product decisions (§9, open item N1) and remain ungated until sign-off; the validator is structured so a future adopted limit is one bounded rule addition, not a schema change.
+4. **No minimum or maximum map size is adopted in V1 — N1 CLOSED (§20.2).** Every rectangular bound whose four values are legal `System.Decimal` values and satisfy rule 1 is an admissible extent; there is no additional Map-level magnitude fence. This is *not* "unbounded numerically": `System.Decimal` representability (B3, §8.3) still bounds each stored value, and the profile's per-coordinate capability bound (B4′, §8.3) still bounds every publishable coordinate — both are fail-closed and neither is a Map-level rule. The extent is the Map's formal coverage, **not** the legal domain of geometry and **not** an object-existence boundary (§4.3, §5.5). A future product decision to show "suggested map size" hints is an independent UX policy; it must not be expressed as a coordinate-legality or publication rule. The validator remains structured so that a future adopted limit would be one bounded rule addition, not a schema change.
 5. The target revision's persisted composition version must match its extent shape (§6.2).
 
 ### 5.5 Objects outside a declared extent (r3 — EXT-R3-03; behavior clarified r4 — EXT-R4-01)
@@ -172,6 +172,7 @@ Per ADR-003's independent dimensions (execution / existence / warning):
 
 - The capability bound is **per coordinate** and belongs to the precision profile's representation semantics; it is not stored or enforced as a Map-level rectangle, and it does not make the extent a valid domain (§4.3, §7 option L).
 - Rationale: ME-01-04 requires boundary assumptions to be *marked*, not enforced silently; hard rejection would make the extent a precondition for content and would convert an advisory world-model fact into an edit blocker. The alternative (hard reject) is recorded in §7 as the rejected option.
+- **V1 decision — N6 CLOSED (§20.5): Advisory-only.** The boundary classification above remains an application-layer diagnostic: it never becomes a Domain rejection and is never written into formal Initial State history (ADR-003's warning dimension stays independent of existence and execution). The three outcomes are strictly separated: (i) extent out-of-bounds → object remains valid and renderable, publish proceeds, an advisory warning may be raised; (ii) B3 `System.Decimal` representability failure → rejection on write (read: `CoreDomainDataException`); (iii) B4′ per-coordinate capability failure → typed rejection at the publication boundary. N6 does **not** weaken the B3/B4′ fail-closed gate; §7 option D stays rejected.
 - Insertion while **undeclared**: no extent diagnostic is produced (there is nothing to compare against); declaring an extent later that leaves existing content outside surfaces the warning at declaration review time, never retroactively against past operations.
 
 ### 5.6 Camera navigation impact
@@ -182,13 +183,14 @@ Per ADR-003's independent dimensions (execution / existence / warning):
 
 ### 5.7 Precision profile adoption path (the fail-closed gate)
 
-This contract fixes the **mechanism, ownership and numeric model** of the precision profile but does **not** adopt numeric values (§9, open items N1–N6; model in §8):
+This contract fixes the **mechanism, ownership, derivation scope and numeric model** of the precision profile but does **not** adopt numeric values (§9: N2/N3 remain open; N1/N4/N5/N6 closed in §20; model in §8):
 
 1. Ownership stays where FOUNDATION-01A put it: an immutable, versioned `CoordinatePrecisionProfileRecord` attached to the Spatial Reference definition; all-or-none persistence; fingerprint-covered.
-2. Adoption is a formal, provenance-recorded act: a new immutable definition **version** bound to the Map via the existing conversion workflow — never an in-place mutation of a referenced definition (ownership contract V1 §3 rule 6).
-3. Derivation input order is fixed: **declared extent first, then smallest meaningful feature size, then quantization error ≤ 1/10 tolerance** (ME-05-04 §5.1 + P2-09-25). Declaring the extent is therefore the prerequisite for a *justified* profile on a LocalCartesian map; adopting a profile without a declared extent requires the product owner to justify a default extent-independent profile explicitly (recorded as open item **N4**).
-4. Until adoption, `FirstSliceGeometryInsertionGate` keeps failing closed, and Field Revision publication keeps requiring the profile — unchanged behavior, unchanged tests.
-5. Numeric profile values are **not set by this document**: they must come from representative World/Region/Locality/Site fixtures and platform tests (ME-05-04 §11 gate 1). Only test-local DB fixtures may install a test profile (plan.md §12), unchanged.
+2. Adoption is a formal, provenance-recorded act: a new immutable definition **version** bound to the Map via the formal conversion/binding path — never an in-place mutation of a referenced definition (ownership contract V1 §3 rule 6). The post-content part of that path is a profile-adoption dependency, not implemented today (§15 item 7, §20.3).
+3. Derivation input order is fixed: **declared extent first, then smallest meaningful feature size, then quantization error ≤ 1/10 tolerance** (ME-05-04 §5.1 + P2-09-25). Declaring the extent is therefore the prerequisite for a *justified* profile on a LocalCartesian map.
+4. **N4 CLOSED (§20.3) — per-Map derivation is retained, but its ownership is corrected.** The Profile is **not** detached from the Spatial Reference definition (reject Option C) and **not** shared as a project-level default (reject Option A). The adopted shape is **Option B**: each Map uses its own immutable Spatial Reference Definition version, and that version's Profile is derived from that Map's Extent. FOUNDATION-01A already creates a distinct definition identity per Map (`local-cartesian-2d-world-unit-{mapId:N}`), so per-Map derivation does not collide with the shareable-definition contract; a truly shared definition remains possible only for Maps that genuinely share the same coordinate interpretation *and* the same Profile. Adoption always creates a new immutable definition version and rebinds **only the target Map**; it never mutates a definition and never changes another Map's semantics. Deriving a Profile from one Map's Extent while it is bound to a shared definition is therefore **prohibited**; the adoption workflow must create a Map-specific version first. The post-content conversion workflow is a dependency of the profile-adoption package (§20.3, §15); until it exists, the gate fails closed exactly as today.
+5. Until adoption, `FirstSliceGeometryInsertionGate` keeps failing closed, and Field Revision publication keeps requiring the profile — unchanged behavior, unchanged tests.
+6. Numeric profile values are **not set by this document**: they must come from representative World/Region/Locality/Site fixtures and platform tests (ME-05-04 §11 gate 1). Only test-local DB fixtures may install a test profile (plan.md §12), unchanged.
 
 ### 5.8 Interaction with map creation and branches
 
@@ -276,7 +278,7 @@ Defined by the companion contract (DESIGN-SCENE §5.5, §8): the Application sup
 | **A. `core_map` extent columns (map-level metadata)** | A formal authoring fact outside the revision chain: Undo cannot revert it; needs its own concurrency mechanism; creates a second content-edit authority contradicting FOUNDATION-01B/ADR-003/004. |
 | **B. Spatial Reference `valid_domain`** | Definitions are immutable and shared across Maps (ownership contract V1 §3 rule 4); per-Map extent would force definition-version churn and break sharing. `valid_domain` semantically means "where this reference's interpretation is valid", not "what this Map covers". |
 | **C. Default extent at creation (e.g. fixed rectangle)** | Violates FOUNDATION-01A/M1-Profile: "do not invent a frame rectangle"; invents a world fact no creator stated; would also pre-empt the extent→precision derivation with an arbitrary number. |
-| **D. Hard-reject objects outside a declared extent** | Converts an advisory boundary into an edit blocker; makes extent a precondition for content; conflicts with ADR-003's independent existence dimension and ME-01-04's mark-don't-silently-enforce philosophy. Kept as a future policy option only if product evidence demands it (N6). |
+| **D. Hard-reject objects outside a declared extent** | Converts an advisory boundary into an edit blocker; makes extent a precondition for content; conflicts with ADR-003's independent existence dimension and ME-01-04's mark-don't-silently-enforce philosophy. **Rejected for V1 by N6 (§20.5): Advisory-only.** Kept as a future policy option only if product evidence demands it; its adoption would be a new decision, not an N6 reopening. |
 | **E. Presentation-owned extent (viewport fixture like the demo constants)** | A derived cache would own a formal world fact; renderer reading/writing formal truth violates the architecture boundary (plan.md §2.2). |
 | **F. Extent only on the revision that declares it; other revisions NULL** (r2 wording) | A member edit would silently reset the extent to undeclared, contradicting time-zero invariant 7 (a revision is a complete representation) and rule E1. |
 | **G. Extent-less children written as "extent unchanged" deltas** | Requires parent traversal to resolve state, breaks "each revision verifies independently" and adds a resolution rule for no benefit; complete state costs four nullable columns. |
@@ -284,11 +286,11 @@ Defined by the companion contract (DESIGN-SCENE §5.5, §8): the Application sup
 | **I. New operation kinds (`map-extent-declared` / `-changed` / `-cleared`)** | Amends the closed FOUNDATION-01B §4 vocabulary and the one-operation-per-revision invariant for no gain; `snapshot_replace` plus an `extent` member in the descriptive payload expresses the same transition. |
 | **J. All new revisions written as v3, v2 retained as a legacy read arm** (r2 wording) | Turns a live composition into a legacy one, needs a new v3 empty-snapshot constant, changes Map creation and makes every chain mixed — more concepts for no benefit (§16.3). |
 | **K. Retire the v1/v2 read arms (unsupported ⇒ fail closed)** | Every existing developer map has a v1 or v2 revision zero; retiring the arms makes every existing project unreadable. It buys nothing over the shape rule (same number of arms) and contradicts 01B §9 ("preserves useful development state"). |
-| **L. Map-level numeric coordinate range as a separate authority** (EXT-R4-01 option) | `System.Decimal`'s representability (B3) and the profile's per-coordinate capability bound (B4′) already bound coordinates exactly where they act — at representation and publication. A new Map-level numeric fence would duplicate those bounds, need its own schema/governance, and — being a rectangle-shaped number pair — invites exactly the misuse EXT-R4-01 forbids: being read as a semantic coverage boundary. The extent must not become a geometry valid domain through the back door. |
+| **L. Map-level numeric coordinate range as a separate authority** (EXT-R4-01 option) | `System.Decimal`'s representability (B3) and the profile's per-coordinate capability bound (B4′) already bound coordinates exactly where they act — at representation and publication. A new Map-level numeric fence would duplicate those bounds, need its own schema/governance, and — being a rectangle-shaped number pair — invites exactly the misuse EXT-R4-01 forbids: being read as a semantic coverage boundary. The extent must not become a geometry valid domain through the back door. **Confirmed by N1 (§20.2): no V1 Map size limit; this option remains rejected.** |
 
 ## 8. Numeric model of the precision profile (r3 — EXT-R3-01/03; r4 — EXT-R4-01/02/05)
 
-Numeric decisions N1–N5 may only be adopted from measured evidence, never invented. This section fixes the **model** (what each quantity means and how it is derived, in exact arithmetic), the **per-coordinate capability bound** that replaces the r3 extent-derived B4, and the **rigorous classification algorithm** for the advisory diagnostic. It adopts **no numeric values**; every number below is a derivation demonstration.
+Numeric values (N2/N3) may only be adopted from measured evidence, never invented; N1/N4/N5/N6 are closed as policy/scope decisions in §20 and introduce no numeric value. This section fixes the **model** (what each quantity means and how it is derived, in exact arithmetic), the **per-coordinate capability bound** that replaces the r3 extent-derived B4, and the **rigorous classification algorithm** for the advisory diagnostic. It adopts **no numeric values**; every number below is a derivation demonstration.
 
 ### 8.1 What the profile record holds
 
@@ -503,18 +505,20 @@ Reachability note: in gate-published operation the envelope side is on-grid, so 
 - The production geometry writer (not yet implemented — no formal geometry can be published before a profile exists) must emit coordinates as exact decimal text with at most `p` fractional digits and a unique canonical text per value. Whether that writer changes any bytes relative to the current binary64 round-trip writer — and therefore whether `format_version` must move from 1 to 2 (P2-09-25 §7) — is decided by fixture evidence in the adoption package.
 - N2/N3 are submitted for product-owner sign-off **only** with this evidence attached. Test-local profile fixtures continue to follow the existing rule: test databases only, never a production code path (FOUNDATION-01C §4; plan.md §12).
 
-## 9. Open numeric decisions requiring product-owner sign-off (N1–N6)
+## 9. Product decisions N1–N6 — status and sign-off scope
 
-| ID | Decision | Constraint/basis |
-|---|---|---|
-| N1 | Maximum and minimum map size (extent magnitude limits), if any | Purely a product convenience/policy limit on the extent rectangle; **decoupled from numeric capability in r4** — storage is exact decimal (B3) and the content capability bound is per coordinate (B4′), so N1 neither enables nor restricts what content can publish. Must come from representative world-size fixtures. |
-| N2 | Precision profile numeric values (`Q`, `t`, `s`) | ME-05-04 §11 gate 1: derived from World/Region/Locality/Site fixtures + platform tests (§8.6) |
-| N3 | Rounding mode and numeric representation | `decimal-fixed/<p>` is the proposed V1 vocabulary (§8.1); the rounding mode and `p` come from fixture evidence (§8.3 step 2) |
-| N4 | Whether the first adopted profile is extent-derived per Map or one project-level default profile | §5.7 rule 3; an extent-independent default needs explicit justification |
-| N5 | Geographic-reference angular ground-error policy | ME-05-04 §5.1; only relevant if non-LocalCartesian references are adopted (not in V1) |
-| N6 | Whether the extent diagnostic (§5.5) should additionally block first-slice publication (advisory-only in V1) | Product call after the first authoring slices |
+**N1, N4, N5 and N6 are closed by WP-DESIGN-EXTENT-DECISIONS-01 (r8, §20). Only N2 and N3 remain open numeric gates.** Closure is a design decision, not implementation authorization: no numeric value is adopted and WP-40-B1 stays frozen.
 
-Cross-reference check (r4): N1 → §5.4 rule 4, §9; N2 → §5.7, §8.3, §8.7; N3 → §5.7, §8.1, §8.3, §8.7; N4 → §5.7 rule 3, §9; N5 → §9 only (V1 is LocalCartesian); N6 → §5.5, §7 option D, §10 D6.
+| ID | Decision | Status (r8) | Final disposition / constraint/basis |
+|---|---|---|---|
+| N1 | Maximum and minimum map size (extent magnitude limits), if any | **CLOSED — V1: no limit** | §20.2; §5.4 rule 4. Any legal `System.Decimal` rectangle is admissible. B3/B4′ still bound representation and publication per coordinate; the extent is neither a geometry legal domain nor an object-existence boundary. Future size hints are a separate UX policy. |
+| N2 | Precision profile numeric values (`Q`, `t`, `s`) | **OPEN — numeric gate** | ME-05-04 §11 gate 1: derived from World/Region/Locality/Site fixtures + platform tests (§8.6, §8.7). Not decided here. |
+| N3 | Rounding mode and numeric representation | **OPEN — numeric gate** | `decimal-fixed/<p>` is the proposed V1 vocabulary (§8.1); the rounding mode and `p` come from fixture evidence (§8.3 step 2). Not decided here. |
+| N4 | Precision Profile ownership and derivation scope (extent-derived per Map vs project-level default) | **CLOSED — V1: Option B** | §20.3; §5.7 rule 4. Per-Map derivation is kept, realized as a Map-specific immutable Spatial Reference Definition version whose Profile is derived from that Map's Extent. No project-default Profile (A rejected); no split of Profile out of the Spatial Reference definition (C rejected). Adoption rebinds only the target Map; post-content conversion workflow is a profile-adoption dependency. |
+| N5 | Geographic-reference angular ground-error policy | **DEFERRED — not applicable to V1** | §20.4. V1 supports only LocalCartesian with `world-unit`. No angular error, ground-distance conversion or CRS error model is introduced; the `world-unit` rules are not generalized to Geographic. Explicit design gate recorded before Geographic may be adopted. |
+| N6 | Whether the extent diagnostic (§5.5) blocks publication | **CLOSED — V1: Advisory-only** | §20.5; §5.5, §7 option D, §10 D6. Out-of-extent objects remain valid and renderable; the diagnostic is an application-layer warning, not a Domain rejection and not formal history. B3/B4′ rejections remain fail-closed. |
+
+Cross-reference check (r8): N1 → §5.4 rule 4, §7 option L, §9, §11 invariant 9, §20.2; N2 → §5.7, §8.3, §8.7, §9, §20.6; N3 → §5.7, §8.1, §8.3, §8.7, §9, §20.6; N4 → §5.7 rule 4, §9, §15, §20.3; N5 → §9, §20.4 (V1 is LocalCartesian); N6 → §5.5, §7 option D, §9, §10 D6, §20.5.
 
 ## 10. Task design decision records (D1, D2, D3, D6)
 
@@ -533,7 +537,7 @@ The work-package task statement requires decision records D1–D6. D4 and D5 liv
 
 - **Problem & impact:** `FirstSliceGeometryInsertionGate` fails closed for all formal geometry until a profile exists; inventing decimal places or tolerances would be un-justified policy.
 - **Options:** (A) one global decimal-place count (forbidden by ME-05-04 §5.1); (B) hard-coded per-Map values; (C) fix the mechanism and the numeric model, adopt values only from representative fixture evidence via product sign-off.
-- **Recommendation:** **C** (§5.7, §8): mechanism stays where FOUNDATION-01A put it (immutable, versioned `CoordinatePrecisionProfileRecord` on the Spatial Reference definition, all-or-none, fingerprint-covered); `NumericRepresentation` closed to `decimal-fixed/<p>` with `p ≤ 28`; derivation extent → `s` → `t` → `Q ≤ t/10` → exact `p*` (B1/B2 boundaries); representation bounded by exact Decimal rules (B3) and the per-coordinate capability bound (B4′); adoption via a new immutable definition version through the existing one-time binding replacement rule.
+- **Recommendation:** **C** (§5.7, §8): mechanism stays where FOUNDATION-01A put it (immutable, versioned `CoordinatePrecisionProfileRecord` on the Spatial Reference definition, all-or-none, fingerprint-covered); `NumericRepresentation` closed to `decimal-fixed/<p>` with `p ≤ 28`; derivation extent → `s` → `t` → `Q ≤ t/10` → exact `p*` (B1/B2 boundaries); representation bounded by exact Decimal rules (B3) and the per-coordinate capability bound (B4′); adoption via a new immutable definition version through the existing one-time binding replacement rule. **N4 closure (§20.3) refines that last point:** the new definition version is Map-specific and rebinds only the target Map; it is never a shared project-default Profile and never an in-place mutation of a referenced definition.
 - **Rationale:** separation of frame from policy is the implemented FOUNDATION-01A design; ME-05-04 §5.1 mandates per-reference profiles derived from extent and feature size; with the gate already coded against the profile, adoption is a data-level act that needs no change to the gate; all boundary decisions are exact-decimal, so no floating-point artifact can flip an adoption decision.
 - **Impact:** no schema change to adopt (profile columns already exist); the gates are untouched; the profile validator gains the relational rules (`Q ≤ t/10`, `e_q ≤ Q`, token vocabulary, B3/B4′ publication checks); fixture plan §8.6–§8.7 produces the evidence.
 - **Acceptance:** NUM-1…NUM-6, DIAG-1…12, EXT-R7-01…04, ME-05-04 §11 gate 1; until N2/N3 sign-off the gate keeps failing closed (unchanged behavior and tests).
@@ -552,7 +556,7 @@ The work-package task statement requires decision records D1–D6. D4 and D5 liv
 - **Problem & impact:** once an extent is declared, the system must decide whether outside content is rejected, silently allowed, or allowed with a warning; this decides whether the extent becomes a precondition for content.
 - **Options:** (A) hard reject / invalidate outside content; (B) no diagnostic at all; (C) structured advisory warning, non-blocking, not persisted as formal history.
 - **Recommendation:** **C** (§5.5): existence is independent of extent; outside objects within the numeric capability bound remain valid formal content and render; shrinking or clearing the extent never deletes or clips; an object entirely beyond one quantum produces a structured non-blocking warning via the exact classification; within one quantum, partial overlap and undeclared extent produce none; `Indeterminate` remains a defined defensive outcome that is never guessed; coordinates beyond the capability bound are a publication-boundary rejection, not an extent effect.
-- **Rationale:** ME-01-04 requires boundary assumptions to be *marked*, not silently enforced; hard rejection would convert an advisory world-model fact into an edit blocker (§7 option D); whether to additionally block publication is deferred as N6 with a product-evidence gate.
+- **Rationale:** ME-01-04 requires boundary assumptions to be *marked*, not silently enforced; hard rejection would convert an advisory world-model fact into an edit blocker (§7 option D). **N6 is CLOSED for V1 as Advisory-only (§20.5):** the diagnostic stays an application-layer warning, never a Domain rejection or formal history; B3/B4′ rejections are separate and remain fail-closed. Hard rejection remains a future policy option requiring a new product decision, not an N6 reopening.
 - **Impact:** no Domain rejection path; diagnostics computed at the application boundary; Renderer unchanged.
 - **Acceptance:** EXT-008, EXT-009, DIAG-1…12, EXT-R7-01…04; SCN-014 on the scene side.
 
@@ -566,7 +570,7 @@ The work-package task statement requires decision records D1–D6. D4 and D5 liv
 6. Extent interpretation is bound to the Map's active Spatial Reference (unit/axis); no implicit conversion.
 7. Geometry/Render Bounds are never written back as Map Extent; camera state is never persisted as extent.
 8. The extent is never a coordinate capability bound or a geometry valid domain; coordinate capability is per coordinate, from the profile (B4′) and `System.Decimal` (B3).
-9. Numeric limits (N1) and precision values (N2–N5) remain unset until product-owner adoption; the gate stays fail-closed.
+9. N1/N4/N5/N6 are closed scope/policy decisions (§20) that adopt no numeric value; the only numeric values still unset are N2/N3, which remain gated on product-owner adoption. The B3/B4′ fail-closed gate is unchanged by any closure.
 10. Declaring, changing or clearing an extent never mutates, deletes or clips existing formal content.
 11. No floating-point arithmetic participates in any formal numeric adoption decision (p*, Gates Q1/Q2, B3, B4′) or in the advisory classification (exact integers over decimal text, r5); `Indeterminate` is a defined outcome that is never guessed.
 
@@ -639,10 +643,11 @@ EXT-015/016 of r2 are superseded: their content is covered by DIAG-1…12 and EX
 
 1. **WP-40-B1** consumes: the read projection's declared/undeclared extent (default framing) and scene Geometry/Render Bounds; map-size status uses the extent when declared, content bounds otherwise; the renderer content path inherits the pixel-space backend-conversion rule (§8.2 quantity 4).
 2. **Profile-adoption package** (first-slice authoring prerequisite): profile validator rules (§8.1), exact `p*` and Gates Q1/Q2 and B3/B4′ checks (§8.3), the exact advisory diagnostic and its sourcing rule (§5.5, §8.5), numeric fixtures (§8.6–§8.7), production geometry writer rule.
-3. **First-slice authoring** stays blocked until N2–N4 adopt a profile via a new definition version; test fixtures may install test-local profiles (unchanged rule).
+3. **First-slice authoring** stays blocked until N2/N3 numeric values are signed off and a Profile is adopted via a Map-specific immutable Spatial Reference definition version (N4, §20.3); test fixtures may install test-local profiles (unchanged rule).
 4. **PRA-03** may later use the extent for culling policy and inherits the tolerance taxonomy (§8.2); no dependency is created here.
 5. **Phase 11 (Export)** will define Export Area; it must reference this contract's Map Extent, not redefine it.
-6. Implementation of this contract (migration §6.2, Domain operations §6.1, read model §6.3) is its own follow-up work package after sign-off. The extent schema and operations do **not** depend on N1–N6 and may be implemented independently of profile adoption; **WP-40-B1's real-content path** still depends on both this contract's implementation and the N2–N4 adoption, because no formal content can exist while the insertion gate fails closed (companion contract §12).
+6. Implementation of this contract (migration §6.2, Domain operations §6.1, read model §6.3) is its own follow-up work package after sign-off. The extent schema and operations do **not** depend on the N1/N4/N5/N6 decisions nor on the open N2/N3 values, and may be implemented independently of profile adoption; **WP-40-B1's real-content path** still depends on both this contract's implementation and the N2/N3 adoption through a Map-specific definition version (N4), because no formal content can exist while the insertion gate fails closed (companion contract §12).
+7. **N4 adoption dependency (§20.3):** the profile-adoption package must provide a post-content coordinate-conversion workflow that creates a new immutable definition version and rebinds only the target Map. Only the one-time pre-content `BindInitial` exists today; until that workflow exists, adoption fails closed and no other Map is affected. This is a dependency recorded by this design task, not work performed by it.
 
 ## 16. Revision history and review response
 
@@ -675,19 +680,22 @@ Inventory performed 2026-11-30, read-only (`mode=ro&immutable=1`), on the Window
 
 ### 16.4 Sign-off readiness
 
-| Ready to sign now (design-level; no numeric adoption) | Still requires product decision / evidence |
+*Statuses below are refreshed at r8; §20 is the authoritative closure record. The earlier "open" mentions of N1/N4/N5/N6 in the r4–r7 review history are historical snapshots, not current status.*
+
+| Closed / ready (design-level; no numeric adoption) | Still requires product decision / evidence |
 |---|---|
-| D1 extent model: complete per-revision state, rules E1–E5, `DeclareMapExtent`/`ClearMapExtent`, `snapshot_replace` only | N1 extent size limits (policy; decoupled from capability) |
-| Storage: four invariant-decimal TEXT columns; exact version set `{1, 2, 3}`; fingerprint v3 shape rule; migration 10 → 11 | N2/N3 profile values (`Q`, `t`, `s`, rounding, `p`) — awaits §8.6–§8.7 fixture evidence |
-| Numeric model: four-quantity taxonomy; exact `p*` algorithm; B3 exact Decimal rules; B4′ per-coordinate bound (as a *rule*; its numeric consequences activate only with N2/N3) | N4 profile adoption shape (per-Map vs project-level) |
-| Advisory exact rational classification (fully specified with proofs and fixtures; runs only after profile adoption) | N5 angular policy (out of V1) · N6 warning escalation |
-| Scene-side definitions consumed by reference (companion §5.4–§5.6) | Whether the UI exposes Clear Extent (Domain operation exists regardless) · threshold semantics "one quantum = boundary contact" as the advisory policy constant (recommended; confirm at N6 review) · `format_version` 1 → 2 for the decimal-exact writer (fixture evidence) |
+| D1 extent model: complete per-revision state, rules E1–E5, `DeclareMapExtent`/`ClearMapExtent`, `snapshot_replace` only | N2/N3 profile values (`Q`, `t`, `s`, rounding, `p`) — awaits §8.6–§8.7 fixture evidence (only remaining numeric gates) |
+| Storage: four invariant-decimal TEXT columns; exact version set `{1, 2, 3}`; fingerprint v3 shape rule; migration 10 → 11 | Whether the UI exposes Clear Extent (Domain operation exists regardless) · `format_version` 1 → 2 for the decimal-exact writer (fixture evidence) |
+| Numeric model: four-quantity taxonomy; exact `p*` algorithm; B3 exact Decimal rules; B4′ per-coordinate bound (as a *rule*; its numeric consequences activate only with N2/N3) | Post-content conversion workflow for N4 adoption (profile-adoption package dependency, §20.3) |
+| Advisory exact rational classification (fully specified with proofs and fixtures; runs only after profile adoption) | — |
+| **N1 (§20.2): no V1 Map size limit** · **N4 (§20.3): Option B, Map-specific immutable definition version** · **N5 (§20.4): deferred, not applicable to V1** · **N6 (§20.5): Advisory-only** | — |
+| Scene-side definitions consumed by reference (companion §5.4–§5.6) | — |
 
 ### 16.5 Unresolved issues
 
 | Issue | Why unresolved | Owner / next gate |
 |---|---|---|
-| N1–N6 numeric values | Require fixture evidence that does not exist yet | Product owner, after §8.6–§8.7 evidence |
+| N2/N3 numeric values | Require fixture evidence that does not exist yet; N1/N4/N5/N6 are closed in §20 and are no longer unresolved | Product owner, after §8.6–§8.7 evidence |
 | B4′ enforcement placement (envelope evidence vs gate transaction) | Both are inside the adoption package's scope; exact split is implementation design | Profile-adoption package |
 | Relation between `t` and `s` | A per-fixture product decision | Fixture design |
 | Whether extent edges should be grid-aligned | No consumer needs it; revisit only if diagnostics show noise | After first authoring slices |
@@ -831,3 +839,134 @@ Carried unchanged from §17.4 (decimal-exact geometry writer; sourcing-rule enfo
 ### 19.4 r7 open items
 
 Carried unchanged from §18.4 (decimal-exact geometry writer; sourcing-rule enforcement; `Indeterminate` reachability; macOS data inventory; N1–N6; B4′ enforcement placement; `format_version`; v1-arm retirement; extent grid alignment; `t`–`s` relation). Nothing new is opened by r7: no numeric value is adopted, no grid-alignment requirement is introduced, the N1–N6 sign-off gates are unchanged.
+
+## 20. Decision closure: N1 / N4 / N5 / N6 (r8 — WP-DESIGN-EXTENT-DECISIONS-01)
+
+This section records the four decisions closed by WP-DESIGN-EXTENT-DECISIONS-01. It adopts **no** numeric value and changes **no** exact-arithmetic rule, algorithm, fixture or test vector in §8/§13. N2/N3 remain open (§9); WP-40-B1 remains frozen; this is design-only — no production code, database, migration, PR or merge is part of this work package.
+
+### 20.1 Final dispositions
+
+| ID | Final decision | Basis | Status |
+|---|---|---|---|
+| N1 | No V1 maximum/minimum Map Extent size limit. | B3/B4′ already bound representation and publication per coordinate (§7 option L). | **CLOSED** |
+| N4 | Option B: per-Map derivation realized as a Map-specific immutable Spatial Reference Definition version carrying the Profile; no project default, no Profile split. | FOUNDATION-01A already creates one distinct definition per Map; existing ownership/fingerprint/manifest semantics stay authoritative. | **CLOSED** |
+| N5 | Deferred: V1 is LocalCartesian `world-unit` only; Geographic angular ground-error policy is out of V1 scope. | No Geographic reference is adopted in V1; no ground-error model may be invented now. | **DEFERRED (V1 N/A)** |
+| N6 | Advisory-only: the extent diagnostic never blocks V1 publication; B3/B4′ rejections remain fail-closed. | ADR-003's independent warning dimension; ME-01-04's mark-don't-silently-enforce rule. | **CLOSED** |
+
+### 20.2 N1 — Map Extent size limits (closed)
+
+**Decision.** V1 adopts **no** independent maximum or minimum Map Extent size limit. Any closed axis-aligned rectangle whose four values are legal exact decimals and satisfy `MinX < MaxX`, `MinY < MaxY` (§5.1) is an admissible extent.
+
+**Why no further Map-level numeric fence is needed.**
+1. Extent is the Map's **formal coverage** — a world fact inside Map Space (§4.1). It is not the legal domain of geometry, nor an object-existence boundary (§4.3, §5.5).
+2. `System.Decimal` representability (B3, §8.3) is a **representation constraint**: each stored extent value and each authored coordinate must be representable; out-of-range is a write rejection / read failure.
+3. The Profile's B4′ (§8.3) is a **per-coordinate publication capability constraint**: each coordinate must satisfy the exact-integer comparison `|x| ≤ Q·2^53`; failure is a typed publication rejection.
+4. Both act exactly where they apply and are already fail-closed. A third, rectangle-shaped Map-level fence would duplicate them, need its own schema/governance, and invite the misuse EXT-R4-01 forbids — reading a numeric range as a semantic coverage boundary (§7 option L).
+
+**Constraints preserved.** "No extra size limit" is **not** "no numeric capability limit": B3 and B4′ are unchanged and are not relaxed. Boundaries remain arbitrary legal decimals — r7 introduced no grid-alignment requirement (§19.4). Non-degenerate rectangles and `WrapBehavior.None` remain (§5.1).
+
+**Future product policy.** A future "suggested map size" hint is a separate product strategy: a presentation/authoring hint, never a coordinate-legality rule, never a publication gate, never a redefinition of what an extent means. It needs its own product decision and must not be silently added as a validator rule.
+
+**Test requirements (N1).**
+- EXT-001/EXT-002 and EXT-R7-01…04 remain the legal-boundary evidence; N1 adds no max/min fixture.
+- A negative check must still show B3 rejection on write for unrepresentable values while the extent rectangle is legal, and B4′ rejection as per-coordinate and independent of the rectangle (NUM-3/NUM-4 semantics).
+- A documentation regression check must assert §5.4 rule 4 contains no magnitude predicate and §7 option L stays rejected.
+
+### 20.3 N4 — Precision Profile ownership and derivation scope (closed)
+
+**Decision (unique recommendation): Option B.** Each Map uses its own immutable Spatial Reference Definition version, and that version's Profile is derived from that Map's Extent (then smallest meaningful feature size, then `Q ≤ t/10`, §5.7 rule 3). Adoption creates a new immutable definition version and rebinds **only the target Map**. Neither a project-level shared default Profile (Option A) nor a split of the Profile out of the Spatial Reference definition (Option C) is adopted.
+
+**Verification answers (required before deciding).**
+
+| # | Question | Answer (source-backed) |
+|---|---|---|
+| 1 | Does a Spatial Reference Definition allow multiple Maps to share? | **Yes, by contract and schema.** Ownership contract V1 §3 rule 4 and §8; `core_map.spatial_reference_id` is a same-Project FK to `core_spatial_reference`. But FOUNDATION-01A §2 creates a **distinct** built-in definition per Map (`local-cartesian-2d-world-unit-{mapId:N}`); sharing applies to explicitly authored definitions and is not the default LocalCartesian path. |
+| 2 | Is the Profile Spatial Reference semantics or Map authoring policy? | **Both, in the current authority split.** ME-05-04 §5.1 / P2-09-25 §5 define a per-reference profile whose *inputs* (extent, smallest feature) are Map-local. Implemented authority (ownership contract V1 §4.2; `SpatialReferenceDefinitionRecord.PrecisionProfile`; `ComputeFingerprint`; Field manifest `spatial.coordinate_precision_profile_id`; `FirstSliceGeometryInsertionGate`) places *ownership* on the definition. The two are consistent only when each Map has its own definition. |
+| 3 | Can one Map's extent-derived Profile change another Map sharing the definition? | **Not by mutation.** Definitions have no edit/delete API; `SpatialReferenceRules.Validate` rejects fingerprint mismatch; ownership contract V1 §3 rule 7 retires rather than mutates. A different Profile requires a **new definition version** and a per-Map rebind. If a shared definition is left in place, both Maps necessarily keep the same Profile — precisely why Option A is rejected. |
+| 4 | Can the conversion workflow safely give one Map an independent definition version? | **The contract supports it; the implementation is a dependency.** Ownership contract V1 §3 rule 6/§7 and ME-05-04 §4 rules 5–6 make a definition change a formal conversion creating a new identity, while existing Assets/Revisions retain their original identity. Today only `MapSpatialReferenceService.BindInitial` exists (one-time, before content); post-content conversion is not implemented (§15 item 7). |
+| 5 | Split the Profile out, or use a Map-local immutable binding? | **Neither is necessary for V1.** A Map-specific definition version already yields a Map-local immutable binding while keeping the Profile inside the definition. Option C would change the ownership contract, FOUNDATION-01A/01C, DB schema, fingerprint composition, field-manifest schema and the insertion gate — a cross-cutting rewrite with no V1 benefit. Revisit only if shared Geographic/Projected references become real. |
+
+**Option comparison.**
+
+| Dimension | A — shared definition, shared Profile | B — per-Map immutable definition version (recommended) | C — Profile split into Map-owned immutable policy |
+|---|---|---|---|
+| Domain authority | Profile is effectively project-level across sharers; Map-local derivation unavailable without version churn | Single authority retained: Profile owned by the definition; per-Map because the definition is per-Map | Authority moved to Map; semantically "authoring policy", but breaks the implemented owner |
+| Definition immutability / sharing | Shared definition stays immutable; changing Profile forces all referrers toward the new version | New version rebinds only the target Map; other Maps keep their version; genuine sharing still possible where interpretation *and* Profile coincide | Definition becomes simpler/more shareable; a new Map-owned immutable entity must be introduced |
+| Profile lifecycle after Extent change | Requires a change to a shared definition → version spreads to unrelated Maps, or the change is refused | Extent change triggers a new definition version + conversion of the target Map; old Assets/Revisions keep old IDs | Map emits a new Profile version; its binding to historical revisions must be newly defined |
+| Historical Revision / Undo-Redo | Profile ID is snapshotted into Assets/Revisions; a shared-version change cannot be scoped to one Map | History keeps old Spatial Reference + Profile IDs; Undo/Redo act only on the extent revision chain, never rewriting published assets | Requires new revision/asset binding fields and new historical semantics |
+| Definition conversion workflow | Maps follow a shared version indiscriminately; no per-Map isolation | Reuses ownership contract V1 §3 rule 6 / §7; post-content workflow is the adoption dependency (not implemented today) | Needs an entirely new binding/conversion flow |
+| FOUNDATION-01A / 01C impact | Contradicts 01A's distinct-definition-per-Map fact; the 01C gate still reads the bound Profile but per-Map derivation is lost | **No document change**: 01A's distinct definitions and nullable all-or-none Profile are the substrate; 01C gate reads it unchanged | Must amend 01A §3/§5, 01C profile gate and envelope-evidence provenance — outside this task's scope |
+| Database / fingerprint | No schema change; Profile stays in definition fingerprint | No schema change; Profile stays in definition fingerprint; adoption adds one immutable definition row, not a column | New table/column + fingerprint composition change + historical evidence semantics change |
+| Complexity / future Geographic | Lowest complexity but wrong product semantics; the flaw grows when references are shared | Medium: needs the adoption/conversion package; Geographic can add a per-Map version carrying angular policy, extension path clear | Highest: large structural change; more flexible for shared Geographic references in theory, but no V1 need |
+
+**Correction to the initial proposal.** The preliminary "derive the Profile per Map instead of a project-wide default" is **correct in outcome, insufficient as stated**. It must not be read as "mutate or bypass a shared definition" and must not be taken as an argument for removing the Profile from the Spatial Reference definition. The corrected statement is Option B above.
+
+**Dependency impacts (recorded, not changed by this task).**
+- FOUNDATION-01A §3/§5 — unchanged: nullable all-or-none Profile columns and the distinct-per-Map definition are exactly what Option B needs.
+- FOUNDATION-01C and `FirstSliceGeometryInsertionGate` — unchanged: the gate continues to read the Profile from the Map's bound definition.
+- Ownership contract V1 §4.2/§5 and Field manifest schema — unchanged: `spatial.coordinate_precision_profile_id` snapshot semantics stay authoritative.
+- Database / fingerprint — unchanged: no new column, no fingerprint-composition change.
+- Companion DESIGN-SCENE header cites DESIGN-EXTENT r7; alignment is a separate document-only follow-up (out of scope here).
+- `plan.md` queue item #10 stays PENDING; WP-40-B1 stays frozen — no implementation is authorized by this decision closure.
+- Profile-adoption package must implement the post-content conversion workflow (§15 item 7) before any Profile can be adopted; until then the gate fails closed.
+
+**Test requirements (N4).**
+- Isolation test: two Maps in one Project; adopting a Profile for Map A via a new definition version must leave Map B's binding, Profile ID, definition fingerprint and publication behavior byte-identical.
+- Immutability test: binding Map B to Map A's new version without an explicit conversion act is rejected; mutating a referenced definition is rejected by fingerprint validation.
+- Fail-closed test: with no Profile (current default), `FirstSliceGeometryInsertionGate` and Field Revision publication reject — unchanged behavior and tests.
+- N4 tests fix no `Q`/`t`/`s`/`p` value; only test-local fixtures may install a Profile (plan.md §12).
+
+### 20.4 N5 — Geographic angular ground-error policy (deferred)
+
+**Decision.** N5 is **not applicable to V1** and is recorded as a **deferred decision**, not an omission. V1 supports only the LocalCartesian coordinate model with `world-unit`, `XY`, map-local origin and `WrapBehavior.None` (FOUNDATION-01A §2). No angular error rule, ground-distance conversion or CRS error model is introduced.
+
+**Constraints.**
+- No latitude/longitude accuracy claim, no metres-per-degree constant, no datum/ellipsoid error model may be added to V1 fixtures, validators or diagnostics.
+- The LocalCartesian `world-unit` rules (§5.4 rule 3, §8) are **not** generalized into Geographic rules. They do not define what a degree means.
+- A future request to consume a `Geographic` Spatial Reference must not be satisfied by reusing the LocalCartesian Profile token `decimal-fixed/<p>` as if it carried metric meaning.
+
+**Gate that must be completed before Geographic is enabled (independent design).**
+1. An angular precision profile declaring maximum ground error over a stated latitude/domain, not a fixed decimal-place count (ME-05-04 §5.1; P2-09-25 §5).
+2. A declared geodesic measurement implementation with stated accuracy and `Unsupported`/`Indeterminate` fallbacks; raw angular Euclidean distance/area stays prohibited (ME-05-04 §7.2).
+3. Valid domain, wrap/discontinuity and antimeridian handling rules (ME-05-04 §4.1).
+4. A formal LocalCartesian→Geographic conversion workflow creating a new definition identity and new immutable Assets (ownership contract V1 §3 rule 6; ME-05-04 §4 rules 5–6).
+5. Representative fixture evidence and product-owner sign-off for the angular policy, as a new design work package.
+
+**Test requirements (N5).**
+- No V1 test introduces angular, ground-error or CRS-error rules; built-in Map creation must still produce only the canonical LocalCartesian definition (existing `SpatialReferenceRulesTests` semantics).
+- No equivalence test may map `world-unit` to degrees or metres; no test vector may assert a ground-distance error bound.
+- The gate list above is recorded as a design-review checklist item for the future Geographic package.
+
+### 20.5 N6 — Extent diagnostic and publication (closed)
+
+**Decision.** V1 remains **Advisory-only**. An object whose content envelope lies entirely beyond one quantum of the declared extent (§5.5, §8.5) produces an application-layer advisory warning and nothing more. Publication proceeds; the object remains valid formal content and renders (§5.5). The warning is not a Domain rejection, is not persisted as formal Initial State history, and does not participate in Undo/Redo (ADR-003's independent warning dimension).
+
+**Strict three-way separation.**
+
+| Situation | Outcome | Layer |
+|---|---|---|
+| Formal object outside the declared Extent, coordinates within B4′ | **Valid and publishable**; renders; advisory warning when entirely beyond one quantum (§8.5); none for partial overlap or undeclared extent | Application-layer diagnostic only |
+| Value violating B3 `System.Decimal` representability | **Rejected** on write (`CoreDomainDataException` on read; cannot occur through the gate) | Domain / representation — fail-closed |
+| Coordinate beyond the B4′ capability bound | **Rejected** at the publication boundary (typed rejection; never a silent clamp); existing content untouched | Profile adoption / publication gate — fail-closed |
+
+N6 does **not** weaken B3/B4′: those rejections are independent of any extent comparison and remain fail-closed (§20.2, §8.3). §7 option D (hard reject outside content) stays rejected; revisiting it requires a new product decision with evidence, not an N6 reopening. The exact rational classification and its "one quantum beyond" semantics (`s* > q`, r6/r7) are unchanged by N6.
+
+**Test requirements (N6).**
+- EXT-008/EXT-009, DIAG-1…12 and EXT-R7-01…04 remain the classification evidence; no expectation changes.
+- A gate test must show an advisory warning raised while the object is still published and rendered, and that no revision/history row is written by the diagnostic.
+- Negative tests must show B3 and B4′ rejections still fire with an undeclared or wide extent — i.e., the advisory path never substitutes for either gate.
+- A shrink/clear test must confirm no object deletion, clipping or migration (§5.5).
+
+### 20.6 r8 revision history and cross-reference closure
+
+| Area | r7 | r8 (this revision) |
+|---|---|---|
+| N1 | Open item; "no limit" already implemented in §5.4 rule 4 / §7 option L | **CLOSED**: §5.4 rule 4 expanded; §7 option L confirmed; §9 status table; §11 invariant 9; §20.2 |
+| N4 | Open item; §5.7 rule 3 said a project-default Profile needs justification; "per Map" not reconciled with shared-definition ownership | **CLOSED**: §5.7 new rule 4; full verification/option analysis and dependency impacts in §20.3; no ownership code/schema change |
+| N5 | Open item "only relevant if non-LocalCartesian adopted" | **DEFERRED (V1 N/A)**: explicit gate recorded in §20.4; not forgotten |
+| N6 | Open item; §7 option D "kept as future option"; D6 rationale deferred the call | **CLOSED (Advisory-only)**: §5.5 decision bullet, §7 option D, §9, §10 D6, §20.5 |
+| §9 | Six open decisions | N1/N4/N5/N6 closed; only N2/N3 open; cross-reference list updated |
+| §16.4/§16.5 | Status tables listing N1–N6 as unresolved | Refreshed to r8 status; historical r4–r7 "open" mentions preserved as review history |
+| Math / fixtures | §8 exact rules, §8.6 fixtures, §13 vectors | **Unchanged** — r8 adds decisions and test requirements only |
+
+**Open items after r8:** N2 and N3 numeric values (§9) plus the carried non-decision items of §19.4. Nothing in r8 authorizes WP-40-B1, a PR, a master merge, a schema change or any production code change.
