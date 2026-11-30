@@ -16,8 +16,8 @@
 | OD-N2-3 | **CLOSED — fixed ratio** | 全局固定 `t = s/2`;不设分级表或按 Extent 改变系数。故 `Q=t/10=s/20`,并由所选舍入模式推导 `p*`。 |
 | OD-N3-1 | **CLOSED — nearest / ToEven** | 使用 round-to-nearest, ties-to-even (`MidpointRounding.ToEven`)。 |
 | OD-N3-2 | OPEN — decision shape resolved; fixture/sign-off evidence pending | L0 下不提供等级表;作者输入 `s`,系统精确派生 `t=s/2`, `Q=s/20`, nearest/ToEven 的 `p*` 与 `decimal-fixed/<p*>`;需补充 `t=s/2` 的独立手算 fixture、边界/不可表示负向 fixture,再完成 sign-off。 |
-| OD-N3-3 | OPEN | 需在 Profile Adoption 验证器契约中明确合法 `t` 载体值域与最小可实现值。 |
-| OD-N3-4 | OPEN | macOS × Debug/Release 验证证据缺失。 |
+| OD-N3-3 | **CLOSED — exact R7 domain** | `t` 必须为正 System.Decimal,规范化后 scale ≤ 27;等价于 R7 的完整载体特征化。验证器按精确整数/尺度检查,不得只检查 `t ≥ 10^-27`(合法值域存在间隙)。最小可实现值为 `10^-27`。 |
+| OD-N3-4 | OPEN — CI carrier selected | 采用 GitHub Actions macOS runner 执行同一 .NET 11 C# 工具、Python 独立复算和负向自检;只有 Debug/Release 所需证据归档且全通过后才关闭。 |
 
 ### Decision rationale
 
@@ -120,6 +120,8 @@
 - **需要用户确认的决策**:确认表述位置与文案。
 - **是否阻塞**:不阻塞;随 profile-adoption 包落地。
 
+- **产品裁决(2026-12-01):CLOSED — 采纳 R7 完整值域。** 对 `t` 先按十进制系数/尺度规范化,必须为正值且规范化 scale ≤ 27(与 R7 集合等价);不得只用 `t ≥ 10^-27` 作为判断,因为最小值以上仍存在因 `Q=t/10` 超出 Gate Q1 而不合法的间隙。最小可实现 `t` 为 `10^-27`;不合法输入返回独立 typed rejection。
+
 ## OD-N3-4 — macOS 平台证据缺口
 
 - **问题 ID**:OD-N3-4
@@ -130,6 +132,8 @@
 - **各方案优缺点**:独立归档更可审查;CI 合并更省一轮。
 - **需要用户确认的决策**:执行时机与载体。
 - **是否阻塞**:阻塞 N2/N3 采纳前的 §8.7 门;不阻塞本报告复审。
+
+- **执行载体裁决(2026-12-01):**采用 GitHub Actions macOS runner,运行与 Windows 相同的 .NET 11 研究工具、Python 交叉验证及负向自检。此为执行方式选择,不是验证完成;OD-N3-4 继续 Open,直至 Debug/Release 证据均已归档且通过。
 
 ---
 
