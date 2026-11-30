@@ -1,8 +1,9 @@
 # EXTENT-N2-N3 Open Decisions
 
-- Work package: `WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH`
+- Work package: `WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH` / `WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01`
 - 修订:`PRODUCT-DECISIONS-01`(2026-12-01)——产品负责人已将后续 Open Decision 的常规技术/产品裁决委托给助手;本修订记录 OD-N2-1、OD-N2-4、OD-N2-3、OD-N3-1 的正式裁决,研究证据本身未被改写。
-- 状态:OD-N2-1/2/3/4 与 OD-N3-1/3 已裁决;OD-N3-2 等待 fixture/sign-off 证据,OD-N3-4 等待 macOS 平台证据。本文档是决策记录,最终规范语义须同步进入正式 EXTENT 契约后才可作为实现依据。
+- 修订:`SIGNOFF-EVIDENCE-01`(2026-12-01)——`WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01` 落地独立产品 Fixture 语料(29 fixtures,`fixtures/product-signoff-fixtures.json`,独立 schema,71 个研究 Fixture 逐字节未动)、C#/Python 双独立实现先对手推预期再互相交叉验证、负向自检全部检出(10 真实变异 + 控制组)、Windows 本地 Debug/Release 全绿;OD-N3-2 据此关闭。OD-N3-4 保持 Open,直至 Windows/macOS × Debug/Release 四格 CI 工件被查验并接受。
+- 状态:OD-N2-1/2/3/4 与 OD-N3-1/2/3 已裁决/关闭;OD-N3-4 等待平台证据验收。本文档是决策记录,最终规范语义须同步进入正式 EXTENT 契约后才可作为实现依据(该同步是独立评审后的显式步骤,不在 SIGNOFF-01 范围内)。
 - 日期:2026-12-01
 - 阅读顺序建议:OD-N2-1 → OD-N2-4 → OD-N2-3 → OD-N3-1 → OD-N3-2(其余按条件触发)
 
@@ -15,9 +16,9 @@
 | OD-N2-4 | **CLOSED — A** | Profile Adoption 时精确检查 `t ≥ 10·u·M`;等号接受;失败则拒绝 Adoption。该检查只保证声明 Extent 范围内的数值覆盖能力,不把 Extent 变成几何合法域。 |
 | OD-N2-3 | **CLOSED — fixed ratio** | 全局固定 `t = s/2`;不设分级表或按 Extent 改变系数。故 `Q=t/10=s/20`,并由所选舍入模式推导 `p*`。 |
 | OD-N3-1 | **CLOSED — nearest / ToEven** | 使用 round-to-nearest, ties-to-even (`MidpointRounding.ToEven`)。 |
-| OD-N3-2 | OPEN — decision shape resolved; fixture/sign-off evidence pending | L0 下不提供等级表;作者输入 `s`,系统精确派生 `t=s/2`, `Q=s/20`, nearest/ToEven 的 `p*` 与 `decimal-fixed/<p*>`;需补充 `t=s/2` 的独立手算 fixture、边界/不可表示负向 fixture,再完成 sign-off。 |
+| OD-N3-2 | **CLOSED — author-input rule, evidence complete (SIGNOFF-EVIDENCE-01)** | L0 下不提供等级表;作者输入 `s`,系统精确派生 `t=s/2`, `Q=s/20`, nearest/ToEven 的 `p*` 与 `decimal-fixed/<p*>`。fixture/双实现/交叉验证/负向自检证据已完整(29 fixtures,C# 29/29 + Python 0 分歧,10 mutation 全检出);平台四格证据归 OD-N3-4,正式契约同步留待独立评审后的显式步骤。 |
 | OD-N3-3 | **CLOSED — exact R7 domain** | `t` 必须为正 System.Decimal,规范化后 scale ≤ 27;等价于 R7 的完整载体特征化。验证器按精确整数/尺度检查,不得只检查 `t ≥ 10^-27`(合法值域存在间隙)。最小可实现值为 `10^-27`。 |
-| OD-N3-4 | OPEN — CI carrier selected | 采用 GitHub Actions macOS runner 执行同一 .NET 11 C# 工具、Python 独立复算和负向自检;只有 Debug/Release 所需证据归档且全通过后才关闭。 |
+| OD-N3-4 | OPEN — CI carrier selected; evidence awaiting acceptance | 采用 GitHub Actions macOS runner 执行同一 .NET 11 C# 工具、Python 独立复算和负向自检;只有 Debug/Release 所需证据归档且全通过后才关闭。SIGNOFF-01 workflow(`.github/workflows/extent-n2-n3-signoff-ci.yml`)已建立四格矩阵;run URL 与工件清单见 `WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01-REPORT.md` §CI。 |
 
 ### Decision rationale
 
@@ -106,17 +107,18 @@
 - **现有证据**:§9.3 表(fixtures N2-G-101…106 直接汇总);ME-05-04 §11 gate 1。
 - **候选方案**:按 OD-N2-1 的模型选择,从 §9.3 表出发由产品在四档上确认/修改 (s,t);representation 维持 `decimal-fixed/<p*>`(契约 §8.1 唯一 V1 词表,无第二候选)。
 - **各方案优缺点**:表形态与 L1 天然匹配;L0 则退化为无表。
-- **裁决状态**:不再要求四档数值表或 World 档;按本文件 Product decision register 的 L0 作者输入规则执行。当前唯一未关闭项是按该规则补齐独立 Fixture、失败路径和完整 sign-off 证据。
+- **裁决状态**:不再要求四档数值表或 World 档;按本文件 Product decision register 的 L0 作者输入规则执行。
 - **是否阻塞**:阻塞 N2/N3 关闭与 WP-40-B1 解冻;不阻塞本报告复审。
 
 - **产品决策形态(2026-12-01):**L0 不存在“每等级数值表”,不设置 World 档或隐式默认值。作者输入 `s`;系统精确推导 `t=s/2`, `Q=t/10=s/20`,采用 nearest/ToEven 推导 `p*`,并固定表示 token `decimal-fixed/<p*>`。M1 不冻结所谓 World profile;Map 在 Profile Adoption 前仍可创建,但需要 Profile 的坐标发布继续 fail-closed。`s/2` 必须精确可表示为 System.Decimal,且 `t` 规范化后 scale ≤ 27;任何不满足项均拒绝 Adoption,不做舍入或自动修正。
 
-- **待补充的独立 Fixture 矩阵(关闭本 OD 前必须落地并由 C#/Python 双实现验证):**
-  - 正常推导: `(s,t,Q,p*) = (100,50,5,0)`, `(10,5,0.5,0)`, `(1,0.5,0.05,1)`, `(0.1,0.05,0.005,2)`, `(0.01,0.005,0.0005,3)`, `(2×10^-27,10^-27,10^-28,28)`;各例配套合法 Extent 并验证 OD-N2-4 等号/裕度行为。
-  - 精确半值不可表示: `s=10^-28` → `s/2=5×10^-29` 超出 System.Decimal scale,必须拒绝。
-  - `t` 可表示但 Gate Q1 不合法: `s=10^-27` → `t=5×10^-28`,但 `Q=5×10^-29` 规范化 scale=29,必须拒绝;`s=3×10^-27` → `t=1.5×10^-27` 同样必须拒绝。
-  - 最小合法边界: `s=2×10^-27` → `t=10^-27`,`Q=10^-28`,Gate Q1 接受且 nearest `p*=28`。
-  - 以上 expected 值须独立手算,不可从工具输出回填;同时加入 `s≤0`、decimal 系数溢出、Extent 不可行性与等号接受负向/边界案例。
+- **要求的独立 Fixture 矩阵(SIGNOFF-EVIDENCE-01:已全部落地并由 C#/Python 双实现验证,详见 `WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01-REPORT.md`):**
+  - 正常推导: `(s,t,Q,p*) = (100,50,5,0)`, `(10,5,0.5,0)`, `(1,0.5,0.05,1)`, `(0.1,0.05,0.005,2)`, `(0.01,0.005,0.0005,3)`, `(2×10^-27,10^-27,10^-28,28)` — → SIGN-001…006,各例配套合法 Extent 并验证 OD-N2-4 等号/裕度行为。
+  - 精确半值不可表示: `s=10^-28` → `s/2=5×10^-29` 超出 System.Decimal scale,必须拒绝 — → SIGN-NEG-003;系数溢出形态 `s=decimal.MaxValue` → SIGN-NEG-004。
+  - `t` 可表示但 Gate Q1 不合法: `s=10^-27` → `t=5×10^-28`,但 `Q=5×10^-29` 规范化 scale=29,必须拒绝;`s=3×10^-27` → `t=1.5×10^-27` 同样必须拒绝 — → SIGN-NEG-005/006(两侧相邻边界另见 SIGN-BND-001…003:`2e-28` 载体一步之下、`2.1e-27` 幅值剃刀、`2e-26` 上侧接受)。
+  - 最小合法边界: `s=2×10^-27` → `t=10^-27`,`Q=10^-28`,Gate Q1 接受且 nearest `p*=28` — → SIGN-006。
+  - expected 值独立手算、未从工具输出回填(fixture 内 `hand_derivation` 逐条记录精确整数推导链);`s≤0`(SIGN-NEG-001/002)、malformed/nonfinite/missing(SIGN-NEG-007)、Extent 不可行性与等号接受(SIGN-EXT-001…008)均已覆盖。
+  - 双实现验证结果:C# 29/29 PASS;Python 独立重导 0 分歧;负向自检 10 个真实变异全部检出、控制变异保持全绿、官方语料 SHA-256 逐字节未变。
 
 ## OD-N3-3 — 合法 t 下界 10^-27 的载体语义确认
 

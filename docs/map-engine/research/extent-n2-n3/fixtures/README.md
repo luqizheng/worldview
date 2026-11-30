@@ -1,17 +1,37 @@
-# WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH — fixtures
+# WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH + WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01 — fixtures
 
-`derivation-fixtures.json` 是本工作包的 Derivation Fixture 语料(**71 个**,FIX1 后),由 `tools/extent-n2-n3-research` 执行,逐 fixture 记录:fixture_id、输入(Extent/t/s/舍入模式)、输入单位(`world-unit`,抽象,不引入米制语义)、输入精度(精确十进制文本)、预期值(手推)、工具独立计算值、对比结果。
+`derivation-fixtures.json` 是 FIXTURE-RESEARCH 工作包的 Derivation Fixture 语料(**71 个**,FIX1 后),由 `tools/extent-n2-n3-research` 执行,逐 fixture 记录:fixture_id、输入(Extent/t/s/舍入模式)、输入单位(`world-unit`,抽象,不引入米制语义)、输入精度(精确十进制文本)、预期值(手推)、工具独立计算值、对比结果。
 
 **RESEARCH ONLY** — 本目录任何数值都未被采纳进生产;等级标签与分带(`illustrative_bands_max_dim`)仅为研究示例,非任何契约内容。
 
 **FIX1(schema v2,2026-11-30)**:① 舍入律修正为分段命题 R5-F1(Q ≥ 1 → 两模式 p* 恒 0;0 < Q < 1 → directed = nearest + [首位数字 ≥ 5]),新增边界 fixture N3-R-901…907,扫描从 990 例扩至 6930 例;② B3 探针/M_max 表不一致使 fixture 与进程退出状态失败,CV-13/14/15 钉定完整结果向量(`m_max_values`/`probe_results`/`probe_reasons`;非合法十进制探针 = reject + `parse_error:<code>` 理由);③ 每个双模式推导计算机检 `r5_relation` 分类。
 
+## SIGNOFF-01 产品决策语料(`product-signoff-fixtures.json`,schema `extent-n2-n3-product-signoff-fixtures-v1`,29 fixtures)
+
+**独立产品 Fixture 路径**(工作包 §3/§4)——与 71 个研究 Fixture **完全分离**:独立文件、独立 schema、独立 kind(`product-signoff`),研究语料的任何预期值未被改动。它把已记录的 N2/N3 产品决策(`EXTENT-N2-N3-OPEN-DECISIONS.md` 修订 PRODUCT-DECISIONS-01)固化为可测试行为:
+
+- 作者输入链 `s → t=s/2(精确) → Q=t/10(Gate Q1) → p*(nearest/ToEven,Gate Q2) → token decimal-fixed/<p*>`;
+- Extent 采纳米能力门 `M=max(|MinX|,|MaxX|,|MinY|,|MaxY|)`、`t ≥ 10·u·M`(`u=2^-53`,等号接受,fail-closed,全整数交叉相乘);
+- ToEven 坐标量化器、`decimal-fixed/0..28` token 词表、仅 `ToEven` 的舍入模式词表、B3/B4′ 发布探针(Extent 非几何域)。
+
+全部预期值均为**独立手推**(fixture 内 `hand_derivation` 记录精确整数推导链),工具输出未回填;C# 与 Python 两套实现各自从原始输入推导后,先对手推值、再互相交叉验证。
+
+| 覆盖组(工作包 §4) | fixtures | 说明 |
+|---|---|---|
+| §4.1 正向推导 | SIGN-001…006 | 任务书表格全表;SIGN-003 链结果与研究 CV-02 精确一致 |
+| §4.2 半量子/载体拒绝 | SIGN-NEG-001…007 | s≤0 / s=1e-28 半值 scale 29 / decimal.MaxValue 半值系数溢出 / 1e-27、3e-27 Gate Q1 / malformed·nonfinite·missing 词表 |
+| §4.3 最小合法边界 | SIGN-006 + SIGN-BND-001…003 | 两侧相邻拒绝(2e-28 载体一步之下;1e-27、3e-27 幅值剃刀;2.1e-27 幅值更大却在 t 载体更早被拒)+ 上侧接受(2e-26 → p*=27) |
+| §4.4 Extent 采纳米门 | SIGN-EXT-001…008、SIGN-GEO-001 | 精确等号 .2 接受 / 一步之外 .3 拒绝 / 一步之内 .1 接受 / .4 拒绝 / 10^15 大幅值拒绝 / 非对称(宽≠M 判别) / 全负 / 混合符号含零边 / SIGN-GEO-001 发布探针证明 Extent 非几何域 |
+| §4.5 舍入与表示边界 | SIGN-TIE-001、SIGN-TOKEN-001、SIGN-ROUND-001、SIGN-LINK-001 | ToEven 实际坐标量化边界(13 探针,含保留整数 0/1/2/3 四种奇偶、负数、tie 归零、on-grid);token 词表 29 接受 + 16 拒绝;舍入模式仅 ToEven;研究锚点链复用 |
+
 ## 文件
 
 | 文件 | 内容 |
 |---|---|
-| `derivation-fixtures.json` | 语料本体(71 fixtures;含手推预期值、推导过程、不确定度、契约章节引用) |
-| `verification-results.json` | C# 工具执行快照(逐 fixture 的 computed 值 + 对比结果;Windows/.NET 11.0.0 环境) |
+| `derivation-fixtures.json` | 研究语料本体(71 fixtures;含手推预期值、推导过程、不确定度、契约章节引用) |
+| `product-signoff-fixtures.json` | SIGNOFF-01 产品决策语料(29 fixtures;独立 schema `…-v1`;含手推 `hand_derivation`、决策引用、覆盖映射) |
+| `verification-results.json` | 研究语料 C# 工具执行快照(逐 fixture 的 computed 值 + 对比结果;Windows/.NET 11.0.0 环境) |
+| `product-signoff-results.json` | 产品语料 C# 工具执行快照(SIGNOFF-01;Windows/.NET 11.0.0/Debug 环境;跨平台证据见 CI 工件) |
 | `VERIFICATION-REPORT.md` | 人读验证报告(汇总 + 失败详述;本次为全绿) |
 
 ## 覆盖矩阵(工作包 §5 十类全覆盖 + FIX1 新增)
