@@ -4,7 +4,7 @@
 - 分支基线:`design/extent-n2-n3-product-decisions` @ `6165df453b719cd7f8c3e72234981df2ea181e40`(其父为研究基线 `research/extent-n2-n3-fix1` @ `1c4901338945632b4168b07bef1660f464b74245`)
 - 实施分支:`research/extent-n2-n3-signoff-01`(PR 指向 `design/extent-n2-n3-product-decisions`,**不合并**)
 - 决策登记簿:`EXTENT-N2-N3-OPEN-DECISIONS.md` 修订 `PRODUCT-DECISIONS-01`;本报告落地后登记簿增补修订 `SIGNOFF-EVIDENCE-01`
-- 状态:**READY FOR INDEPENDENT REVIEW**(条件:四格 CI 全绿且工件已上传——见 §7;最终 head 的活体检查以 PR 页为准)
+- 状态:**READY FOR INDEPENDENT REVIEW**(两个全矩阵 run 四 job 全绿、四格工件已归档——见 §6;OD-N3-4 的工件验收与独立复审为后续门禁)
 - 边界声明:本工作包**不等于** N2/N3 正式签署完成,**不授权** WP-40-B1;正式契约同步是独立评审后的显式后续步骤。
 
 ## 1. 交付内容
@@ -110,20 +110,24 @@ diff <扩展后研究语料运行输出>/verification-results.json fixtures/veri
 
 ### 四格矩阵结果
 
-- Run:**https://github.com/luqizheng/worldview/actions/runs/46473249362**(push 事件,head `72d2cf6d16cb5688b4c14aca5656c5004373b66f`)
-- 全部四 job conclusion = success;本报告所在文档提交之后的新 head 以 PR checks 页的活体 run 为最终权威证据(验证矩阵对文档提交执行相同步骤)。
+两次全矩阵 run(均为 push 事件,代码完全相同;第二次仅多一个文档提交):
 
-| OS | Configuration | Job 结论 | 环境要点 | 工件(保留 90 天) |
+- **实现提交 run**:`https://github.com/luqizheng/worldview/actions/runs/46473249362`,head `72d2cf6d16cb5688b4c14aca5656c5004373b66f`,四 job 全 success。
+- **最终 head run**:`https://github.com/luqizheng/worldview/actions/runs/46476436127`,head `0e40d9008d394186f285f1597a78830996ed0f5b`(= 实现提交 + 本报告的 CI 回填文档提交),四 job 全 success。本报告所在提交之后的任何新 push,以 PR checks 页的活体 run 为最终权威证据(验证矩阵对文档提交执行相同步骤)。
+
+| OS | Configuration | Run A(72d2cf6) | Run B(0e40d90,最终权威) | 工件(两 run 均有,保留 90 天) |
 |---|---|---|---|---|
-| windows-latest | Debug | success(45s) | Python 3.13.17;研究 71/71;产品 29/29 | `extent-n2-n3-signoff-windows-latest-Debug` |
-| windows-latest | Release | success(38s) | Python 3.13.17;研究 71/71;产品 29/29 | `extent-n2-n3-signoff-windows-latest-Release` |
-| macos-latest | Debug | success(16s) | macOS 26.7.2 arm64;研究 71/71;产品 29/29 | `extent-n2-n3-signoff-macos-latest-Debug` |
-| macos-latest | Release | success(重跑后) | macOS 26.7.2 arm64;研究 71/71;产品 29/29 | `extent-n2-n3-signoff-macos-latest-Release` |
+| windows-latest | Debug | success(45s) | success | `extent-n2-n3-signoff-windows-latest-Debug` |
+| windows-latest | Release | success(38s) | success | `extent-n2-n3-signoff-windows-latest-Release` |
+| macos-latest | Debug | success(16s) | success(第 3 次尝试) | `extent-n2-n3-signoff-macos-latest-Debug` |
+| macos-latest | Release | success(第 2 次尝试) | success(24s) | `extent-n2-n3-signoff-macos-latest-Release` |
 
-**首次运行的诚实记录**:macOS Release job 首跑因 GitHub hosted runner 容量约束未获 runner 接管(15 分钟后取消,注解原文 "The job was not acquired by Runner of type hosted even after multiple attempts";"Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times")——属基础设施排队失败,非测试失败;该首跑实例 conclusion=cancelled 且**零步骤执行**。`gh run rerun --failed` 后同 run 内重跑,全部步骤(含匹配 Release 二进制的两个负向自检与工件上传)success。
+每格通过环境(两 run 一致):Python 3.13.17、macOS 26.7.2 arm64 / Windows x64、钉版 SDK 11.0.100;研究语料 71/71、产品语料 29/29。
+
+**基础设施排队失败的诚实记录(全部为 runner 接管失败,非测试失败;被取消实例均为零步骤执行)**:Run A 的 macOS Release 首跑与 Run B 的 macOS Debug 第 1/2 次尝试均因 GitHub hosted arm64 runner 容量约束未获 runner 接管(等待 15 分钟后取消;GitHub 注解原文 "The job was not acquired by Runner of type hosted even after multiple attempts"/"Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times")。均以 `gh run rerun --failed` 在同 run 内重跑成功。macOS Debug 与 Release 的验证步骤在实际获得 runner 的运行中各自完整通过(含匹配 configuration 二进制的负向自检与工件上传)。
 
 - 每格 `summary.json` 记录:commit SHA、runner OS、平台/架构(macOS 为 arm64)、.NET SDK/runtime(`dotnet --info` 全文)、Python 版本、configuration、两语料 SHA-256、两套件 pass/fail 计数;并附全部机器可读 results JSON 与人读日志(构建/运行/交叉验证/负向自检)。
-- 审查者核对基准:head `72d2cf6d16cb5688b4c14aca5656c5004373b66f`;语料 SHA-256:`derivation-fixtures.json` = `4920b11283673b954f4f71a04e3f075e8108f83a768a491a9fc99e8c1ab3d2ab`,`product-signoff-fixtures.json` = `0a19d5be4440effa48ef1e6b209da06a0ad9de60445cde352a962bae6ce8b69f`。
+- 审查者核对基准:最终 head `0e40d9008d394186f285f1597a78830996ed0f5b`;语料 SHA-256:`derivation-fixtures.json` = `4920b11283673b954f4f71a04e3f075e8108f83a768a491a9fc99e8c1ab3d2ab`,`product-signoff-fixtures.json` = `0a19d5be4440effa48ef1e6b209da06a0ad9de60445cde352a962bae6ce8b69f`。
 - OD-N3-4 保持 Open,直至四格工件被查验并接受(工件已齐全可查验)。
 
 ## 7. 已知限制与说明
@@ -150,6 +154,6 @@ diff <扩展后研究语料运行输出>/verification-results.json fixtures/veri
 - [x] 精确半值、Gate Q1、Gate Q2、System.Decimal 载体失败全部 typed 且 fail-closed
 - [x] Extent 与几何内容合法性分离(SIGN-GEO-001:extent 外 B3/B4′ 内坐标不被本门拒绝)
 - [x] 每个负向变异在预期 fixture 上检出且非零退出;纯净语料不变且全过
-- [ ] Windows/macOS × Debug/Release 矩阵全绿且工件保留(首次推送后回填;**READY FOR INDEPENDENT REVIEW 的前提条件**)
+- [x] Windows/macOS × Debug/Release 矩阵全绿且工件保留(run 46473249362 @ 72d2cf6 与 run 46476436127 @ 0e40d90,四格 summary/日志/results JSON 已归档)
 - [x] 报告记录精确源 SHA 与可复现命令
 - [x] 无生产源码/schema/正式契约/WP-40-B1 代码变更
