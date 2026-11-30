@@ -15,13 +15,13 @@
 | OD-N2-4 | **CLOSED — A** | Profile Adoption 时精确检查 `t ≥ 10·u·M`;等号接受;失败则拒绝 Adoption。该检查只保证声明 Extent 范围内的数值覆盖能力,不把 Extent 变成几何合法域。 |
 | OD-N2-3 | **CLOSED — fixed ratio** | 全局固定 `t = s/2`;不设分级表或按 Extent 改变系数。故 `Q=t/10=s/20`,并由所选舍入模式推导 `p*`。 |
 | OD-N3-1 | **CLOSED — nearest / ToEven** | 使用 round-to-nearest, ties-to-even (`MidpointRounding.ToEven`)。 |
-| OD-N3-2 | OPEN | 需把 L0 下作者输入规则与派生公式整理为完整 N2/N3 sign-off 及 fixture 证据。 |
+| OD-N3-2 | OPEN — decision shape resolved; fixture/sign-off evidence pending | L0 下不提供等级表;作者输入 `s`,系统精确派生 `t=s/2`, `Q=s/20`, nearest/ToEven 的 `p*` 与 `decimal-fixed/<p*>`;需补充 `t=s/2` 的独立手算 fixture、边界/不可表示负向 fixture,再完成 sign-off。 |
 | OD-N3-3 | OPEN | 需在 Profile Adoption 验证器契约中明确合法 `t` 载体值域与最小可实现值。 |
 | OD-N3-4 | OPEN | macOS × Debug/Release 验证证据缺失。 |
 
 ### Decision rationale
 
-- `t=s/2`: 由契约总误差界 `e_q+e_c ≤ 2Q ≤ t/5`,可得作者坐标到 Scene 的数值误差不超过 `s/10`。这为最小有意义要素尺寸保留至少 90% 的数值尺度,同时避免 `t=s/10` 带来的不必要高精度、较大的 `p*` 与更窄的 B4′ 能力窗口;相比 `t=s`,它提供更稳妥的误差余量。该系数全局固定,不引入等级阈值。
+- `t=s/2`: 由契约总误差界 `e_q+e_c ≤ 2Q ≤ t/5`,可得作者坐标到 Scene 的数值误差不超过 `s/10`。这为最小有意义要素尺寸保留至少 90% 的数值尺度,同时避免 `t=s/10` 带来的不必要高精度、较大的 `p*` 与更窄的 B4′ 能力窗口;相比 `t=s`,它提供更稳妥的误差余量。该系数全局固定,不引入等级阈值。`s/2` 必须作为精确值可由 System.Decimal 表示,且所得 `t` 必须通过既有合法值域/Gate Q1;不允许四舍五入、截断或静默改写。若不满足,Profile Adoption 返回明确的参数不可表示错误,作者调整 `s` 后重试。
 - `nearest / ToEven`: R5-F1 证明 nearest 的 `p*` 不大于 directed,且其量化误差界更小;ToEven 与 AwayFromZero 在本模型中有相同的 `p*` 和误差界,ToEven 的 tie 处理对称且无方向性偏置,因此采用 .NET 原生 `MidpointRounding.ToEven`。
 - OD-N2-4 的 `M` 只用于 Profile Adoption 的能力覆盖检查;地图内容超出 Extent 仍然允许,并独立接受 B3/B4′ 逐坐标约束。
 
@@ -61,7 +61,7 @@
 - **现有证据**:本研究 §9.2 比较表(三候选在四等级示例上全部双模式可行);冲突面 c·s ≥ 10·u·M(N2-R-504 为唯一冲突形态)。
 - **候选方案**:**t = s**(最宽松;p* 最小;总误差 ≤ s/5)/ **t = s/2**(折中)/ **t = s/10**(最精细;p* 最大;窗口最窄)/ 分级表(不同等级不同系数,是 L1 的自然形态)。
 - **各方案优缺点**:更小的 t 给更细的栅格但更大的 p*(存储、可读性)与更小的 B4′ 能力界(Q·2^53); World 级示例在 t=s/10 下 p*=0 仍够用(§9.3),Site 级 t=s/10 下 p*=3;关键是冲突案例只出现在"大 M + 极小 s",需与 OD-N2-4 联合裁决。
-- **产品裁决(2026-12-01):CLOSED — 全局固定 `t=s/2`。** 作者只需提供 `s`;系统精确推导 `t=s/2` 与 `Q=t/10=s/20`,不提供按等级变化的系数表。
+- **产品裁决(2026-12-01):CLOSED — 全局固定 `t=s/2`。** 作者只需提供 `s`;系统精确推导 `t=s/2` 与 `Q=t/10=s/20`,不提供按等级变化的系数表。`t` 必须可由 System.Decimal 精确表示并通过 Gate Q1;不允许舍入或截断,不可表示时拒绝 Adoption 并提示作者调整 `s`。
 - **是否阻塞**:阻塞 N2/N3 数值 sign-off 与 profile-adoption 包;不阻塞本报告复审。
 
 - **产品裁决(2026-12-01):CLOSED — 采纳全局固定关系 `t = s/2`。** 不引入等级表或 Extent 相关系数。由 `Q=t/10` 得 `Q=s/20`;按总误差界 `e_q+e_c≤2Q`,作者坐标到 Scene 的数值误差上限为 `s/10`。此选择在精度余量与 B4′ 可行窗口之间取稳健折中;Profile Adoption 仍须通过 OD-N2-4 的精确能力检查。
