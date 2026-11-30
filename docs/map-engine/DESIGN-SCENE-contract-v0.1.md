@@ -1,8 +1,8 @@
 # DESIGN-SCENE — Immutable SceneItem and Style Contract V0.1
 
-- Version: 0.1 (revision **r4**, 2026-11-30 — revised per the second independent design review of r3: SCN-R4-01…05, dispositions in §14.1)
-- Date: 2026-11-30 (r1 2026-11-29; r2, r3, r4 2026-11-30)
-- Status: READY FOR INDEPENDENT DESIGN REVIEW (resubmitted after r4) — decisions proposed, not yet implemented; implementation belongs to WP-40-B1
+- Version: 0.1 (revision **r5**, 2026-11-30 — revised per the third independent review (of r4): SCN-R5-01…02, dispositions, identity vectors and dependency evidence in §15)
+- Date: 2026-11-30 (r1 2026-11-29; r2, r3, r4, r5 2026-11-30)
+- Status: READY FOR INDEPENDENT DESIGN REVIEW (resubmitted after r5) — decisions proposed, not yet implemented; implementation belongs to WP-40-B1
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10)
 - Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`). All §2 code facts were re-verified at this SHA for r3 and remain valid for r4; r4 changes are design-only.
 - Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1; Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r4)
@@ -349,7 +349,28 @@ Rationale: scene content is a projection of Domain-validated, gate-proven formal
 
 **Fact.** `ViewportGeneration` participates in the **ContextFingerprint** today (§2 item 5) and continues to do so: the ContextFingerprint is the frame-level request identity of PRA-01. It does **not** participate in scene content identity.
 
-**SceneContentIdentity** is a derived value of `PresentationContext`: a SHA-256 digest over a canonical serialization (`scene-content-identity/1`) of every context field **except** `ViewportGeneration` — MapId, BranchId, RootHistoryId, HistoricalTime, WorldStateRevision, Projection, StyleToken, FontToken, SceneAssemblerVersion. Because `WorldStateRevision` participates, a revision change changes the content identity.
+**SceneContentIdentity** is a derived value of `PresentationContext`: a SHA-256 digest over a canonical binary serialization of every context field **except** `ViewportGeneration` — MapId, BranchId, RootHistoryId, HistoricalTime, WorldStateRevision, Projection, StyleToken, FontToken, SceneAssemblerVersion. Because `WorldStateRevision` participates, a revision change changes the content identity. The complete, versioned, byte-exact encoding — including the domain-separation header, every field's width/byte order, the null/present encodings, the Guid form, and the pinned test vectors — is specified in **§6.2.3** (r5 — SCN-R5-01).
+
+#### 6.2.3 SceneContentIdentity — canonical encoding, schema `SCID/1` (r5 — SCN-R5-01)
+
+**Derivation rule.** `SceneContentIdentity = SHA-256(EncodeIdentity(context))`, where `EncodeIdentity` writes **exactly the same fields, in the same order, with the same per-field encodings** as `PresentationContextCanonicalizer` schema 1, with exactly two differences: (a) the stream is prefixed by the domain-separation header `[ASCII "SCID" (4 bytes)][u32 LE identity schema version = 1]` (the canonicalizer instead begins with its `[i32 LE context schema = 1]`); (b) the `ViewportGeneration` field is **omitted**. Because every field encoding is fixed-width or self-delimiting (length-prefixed strings) and independent of stream position, removing one field shortens the stream without changing any other field's bytes — exclusion cannot corrupt the remaining encodings. No string concatenation, no `ToString`-of-objects, no JSON and no undefined serialization participates.
+
+| Field (in stream order) | Encoding |
+|---|---|
+| header | ASCII `S`,`C`,`I`,`D` (4 bytes) + `u32 LE` identity schema version (= 1) |
+| MapId | 16 bytes — `Guid.ToByteArray()` (the exact mixed-endian form the existing canonicalizer pins; the same bytes on Windows/macOS, re-verified cross-platform by the SCN-019/040/043 runs) |
+| BranchId | `u8` flag `0x00` = absent (root history) / `0x01` = present + 16 bytes as MapId |
+| RootHistoryId | 16 bytes as MapId |
+| HistoricalTime | `i64 LE` `DayNumber` + `i32 LE` `OffsetSeconds` (canonical domain precision; null never occurs — resolution guarantees a value) |
+| WorldStateRevision | `u8` category `0x01` = `NotEvaluated` (no payload) / `0x02` = `Evaluated` + string = UTF-8 of `MapInitialStateRevisionIdentity.ToString("D")` (exactly 32 lowercase hyphenated hex chars) |
+| Projection | `u8` category `0x01` = `NotConfigured` (no payload) / `0x02` = `Configured` + string DefinitionId + string DefinitionVersion |
+| StyleToken | string |
+| FontToken | string |
+| SceneAssemblerVersion | `i32 LE` |
+
+`string` = `[u32 LE byte length][raw UTF-8 bytes]` — no normalization, no case folding; identity tokens are compared byte-exact. Absent/present states are carried by the flag/category bytes, so a null and a default value can never share an encoding. SHA-256 is computed over the entire stream including the header. This encoding is independent of the Domain's `CanonicalJson` (which is JSON-shaped); the identity is a binary digest contract of its own, defined only by this table.
+
+**Version and unknown-schema handling.** The identity is never persisted; it exists only to be compared within one process by the coordinator and assembler. The identity schema version is bound to the content assembler version: any change to the field set or encodings bumps both together (§8 rule 4), so two encodings of different schema versions can never meet in a comparison. If an implementation ever holds an identity whose header version it did not emit, that is a defect: fail closed — treat it as a mismatch and reject the assembly; comparing byte streams across schema versions is forbidden.
 
 #### 6.2.1 Evaluated: authorization, type and consistency (SCN-R4-02)
 
@@ -502,7 +523,7 @@ public readonly record struct MapInitialStateRevisionIdentity
 
 ## 12. Downstream implementation dependencies
 
-1. **WP-40-B1** implements this schema: Presentation value types (§5), the content projection subsystem fed by the active-revision read path, the **Application boundary extension that mints `MapInitialStateRevisionIdentity` from `ReadActiveState`** and passes it into the context (§6.2.1), the assembler extension with the content-identity checks (§6.1–§6.2), and the renderer content path in `MapSceneRenderer` (binary64 camera transform → pixel-space backend conversion → Skia), plus SCN-001…043 evidence and Windows/macOS runs — including the pinned-vector fixtures SCN-019/040.
+1. **WP-40-B1** implements this schema: Presentation value types (§5), the content projection subsystem fed by the active-revision read path, the **Application boundary extension that mints `MapInitialStateRevisionIdentity` from `ReadActiveState`** and passes it into the context (§6.2.1), the assembler extension with the content-identity checks (§6.1–§6.2), and the renderer content path in `MapSceneRenderer` (binary64 camera transform → pixel-space backend conversion → Skia), plus SCN-001…043 evidence and Windows/macOS runs — including the pinned-vector fixtures SCN-019/040 and SCID-V1…4 (§15.2). **Hard precondition (r5 — SCN-R5-02): WP-40-B1 must not start until the M1 Profile §3.2 minimal amendment (§14.3 Note 1) has been applied to the M1 Profile and passed independent review.** That amendment is PROPOSED — NOT APPLIED as of this revision.
 2. **PRA-03** consumes both bounds per item (culling/pick → `RenderBounds`; snap/geometry/measurement → `GeometryBounds`) and stable IDs; hit-test results map back through `SceneItemSource` to Domain identities.
 3. **PRA-04** consumes item layer/order for label-pass integration and is the first likely viewport-dependent subsystem (rule S5 + §14.4 amendment).
 4. **PRA-05** consumes (layer, kind, style) grouping keys, bounds and `ContentFingerprint` for batching/chunks/resource caches; logical order remains authoritative.
@@ -556,7 +577,9 @@ The work-package task statement requires decision records D1–D6. D1, D2, D3 an
 | `Expand(0)` | unspecified | identity; negative rejected; `Empty` preserved (§5.5) |
 | Tests | SCN-001…037 | SCN-001…043 (new: 038–043; updated: 019, 034–036) |
 
-### 14.3 Parent-contract amendment notes (proposed text — NOT applied in this round)
+### 14.3 Parent-contract amendment notes (PROPOSED — NOT APPLIED)
+
+> **Hard precondition (r5 — SCN-R5-02):** Note 1 below is a **blocking upstream dependency of WP-40-B1**. WP-40-B1 must not start until the M1 Profile carries this amendment and it has passed independent review. Its presence in this contract does not make it applied; the M1 Profile itself remains the evidence of application. The amendment text must establish, at minimum: `NotEvaluated` remains restricted to the blank-scene path; `Evaluated` is minted only by Application from the authoritative `MapInitialStateService.ReadActiveState` result; the typed revision identity's assembly home (evidence in §15.4: `WorldView.Application.Abstractions`); Presentation never constructs an `Evaluated` identity; and the content-scene assembler's admission rules (§6.2.1's table).
 
 **Note 1 — M1 Profile §3.2 (WorldStateRevision).** Proposed addition at the end of §3.2, as a new numbered rule after rule 6:
 
@@ -573,8 +596,8 @@ The work-package task statement requires decision records D1–D6. D1, D2, D3 an
 | Result reuse across generations (rule S5 mechanism + Note 2) | No viewport-dependent subsystem exists yet; building the mechanism now would be speculative | The first such package (PRA-04 or PRA-05), applying the §14.3 amendment |
 | Per-item degradation policy for invalid items | Needs evidence from real content after WP-40-B1 | After WP-40-B1 |
 | Application boundary shape around `MapInitialStateRevisionIdentity` | The type and minting source are fixed here; the exact use-case plumbing belongs to WP-40-B1's design | WP-40-B1 |
-| Applying the parent-contract notes | Note 1 (M1 Profile §3.2) should be applied when WP-40-B1 starts; Note 2 only by the first viewport-dependent package | Product owner's go-ahead per package |
-| FNV-1a hash constant/offset basis pinning | The 64-bit FNV-1a parameters are standard, but the folded-to-int rule should be pinned by a vector in the fixture corpus alongside SCN-V1…3 | WP-40-B1 test corpus |
+| Applying the parent-contract notes | **Note 1 is a WP-40-B1 hard precondition (r5)**: it must be applied to the M1 Profile and independently reviewed before WP-40-B1 starts; Note 2 only by the first viewport-dependent package | Product owner's go-ahead, then the M1 Profile amendment + review |
+| FNV-1a hash constant/offset basis pinning | **Resolved in r5 (§15.3)**: FNV-1a 64 (offset `0xCBF29CE484222325`, prime `0x100000001B3`) over the 32-byte digest; fold = `u32(h ^ (h >> 32))`; pinned vector for SCN-V1's digest: FNV-64 = `0x8CD347210527CC3D`, folded u32 = `0x89F48B1C` (int32 `-1980462308`) | Closed; fixture corpus adopts the pinned values |
 
 ### 14.5 Sign-off readiness
 
@@ -584,4 +607,73 @@ The work-package task statement requires decision records D1–D6. D1, D2, D3 an
 | Content fingerprint: type contract, byte-exact encoding, pinned vectors SCN-V1/V2/V3 (§5.6) | Applying Note 1 to the M1 Profile (at WP-40-B1 start, with product go-ahead) |
 | Content identity vs viewport generation; request/publication case table; reuse prohibition (§6.2.2) | Rule S5 mechanism + PRA-01 §5.2 amendment (first viewport-dependent package) |
 | Typed revision identity, authorization and consistency checks (§6.2.1) | WP-40-B1 application plumbing for the identity type |
-| Empty/blank-scene semantics unchanged (M1 legality preserved) | FNV fold-to-int vector pinning (fixture corpus) |
+| Empty/blank-scene semantics unchanged (M1 legality preserved) | Applying the M1 Profile amendment — now a WP-40-B1 hard precondition (§15.5) |
+
+## 15. r5 revision history and review response
+
+### 15.1 Response to the third independent review of r4 (SCN-R5-01…02)
+
+| Review item | Finding | Disposition |
+|---|---|---|
+| **SCN-R5-01** | `SceneContentIdentity` was only a prose sketch ("SHA-256 over a canonical serialization of every context field except ViewportGeneration") — not independently implementable or verifiable. | §6.2.3 defines the complete byte-exact encoding `SCID/1`: the `SCID` domain-separation header with `u32 LE` schema version; field order identical to `PresentationContextCanonicalizer` schema 1 with `ViewportGeneration` omitted; every field's width, byte order and null/present encoding tabulated (including the Guid form and the typed `Evaluated` string form); SHA-256 scope; and fail-closed unknown-schema handling. **Four pinned vectors SCID-V1…4 with full canonical byte streams and SHA-256 digests** are fixed in §15.2, independently computed and re-verified (digest recomputed from the published hex strings), including SCID-V1's gen7/gen8 same-identity / different-ContextFingerprint relation. |
+| **SCN-R5-02** | The typed identity's assembly home (`WorldView.Application.Abstractions`) was asserted without ProjectReference evidence; the M1 Profile amendment remained a soft draft. | §15.4 records the verified dependency graph from the actual project files: `WorldStateRevision` lives in WorldView.Presentation; Presentation → Application ProjectReference exists; Application references only Domain — **no cycle, no reverse dependency**; r4's placement is legal without new projects or abstractions. **The M1 Profile §3.2 amendment is now registered as a WP-40-B1 hard precondition** (§12 item 1, §14.3), marked PROPOSED — NOT APPLIED: WP-40-B1 must not start until the M1 Profile carries the amendment and it has passed independent review. |
+
+### 15.2 Pinned SceneContentIdentity vectors (SCID-V1…4)
+
+Base context (all vectors unless a row varies it):
+
+| Field | Value |
+|---|---|
+| MapId | `00010203-0405-0607-0809-0a0b0c0d0e0f` |
+| BranchId | absent (root history) |
+| RootHistoryId | `10111213-1415-1617-1819-1a1b1c1d1e1f` |
+| HistoricalTime | DayNumber 0, OffsetSeconds 0 (`HistoricalTime.Epoch`) |
+| WorldStateRevision | `Evaluated(aabbccdd-eeff-0011-2233-445566778899)` |
+| Projection | `NotConfigured` |
+| StyleToken / FontToken | `BuiltinNeutralStyle/v1` / `BuiltinFontBaseline/v1` (the actual `PresentationTokens` constants) |
+| SceneAssemblerVersion | 2 |
+| ViewportGeneration | 7 and 8 (SCID-V1 only) — excluded from the identity by definition |
+
+| ID | Variation vs base | Canonical byte stream (hex) | SHA-256 | Required relation |
+|---|---|---|---|---|
+| SCID-V1 | none (gens 7 vs 8) | `5343494401000000030201000504070608090a0b0c0d0e0f00131211101514171618191a1b1c1d1e1f000000000000000000000000022400000061616262636364642d656566662d303031312d323233332d34343535363637373838393901160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e74426173656c696e652f763102000000` (151 bytes) | `239e8413d27bc5bd048faa08e5ea43757c4f51d70be202d64389f09dad1c434c` | identity(gen 7) = identity(gen 8) = this digest; **ContextFingerprint differs**: gen 7 → `9363eb9a150f92c461bb7508d9217e389a5aa480da6be64878da247a39858808`, gen 8 → `061985195a686b1b1cc27c57a1bc403bd66fd9c0e42d8a51aa7a3ba349063e6f` (context streams per `PresentationContextCanonicalizer` schema 1, including the generation) |
+| SCID-V2 | MapId → `0f0e0d0c-0b0a-0908-0706-050403020100` | `53434944010000000c0d0e0f0a0b0809070605040302010000131211101514171618191a1b1c1d1e1f000000000000000000000000022400000061616262636364642d656566662d303031312d323233332d34343535363637373838393901160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e74426173656c696e652f763102000000` (151 bytes) | `a11b298269392a15cf87c81fafb4cd6a59ca809c4c116ab9d39d058d68ebd1b3` | ≠ SCID-V1 |
+| SCID-V3 | WorldStateRevision → `NotEvaluated` | `5343494401000000030201000504070608090a0b0c0d0e0f00131211101514171618191a1b1c1d1e1f0000000000000000000000000101160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e74426173656c696e652f763102000000` (111 bytes) | `d9f3b305579927b60d69ea70d8938f2c8f37e42191167175f89fa027f3852b22` | ≠ SCID-V1 |
+| SCID-V4 | Projection → `Configured("map.projection.identity/v1", "1")` | `5343494401000000030201000504070608090a0b0c0d0e0f00131211101514171618191a1b1c1d1e1f000000000000000000000000022400000061616262636364642d656566662d303031312d323233332d343435353636373738383939021a0000006d61702e70726f6a656374696f6e2e6964656e746974792f76310100000031160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e74426173656c696e652f763102000000` (186 bytes) | `0908b9d31372dc7ad808d4cedaec1ef8cde08e9e897931c7dd078013f2bb62a1` | ≠ SCID-V1 |
+
+All digests were computed with an independent SHA-256 implementation over the published hex byte streams and re-verified after the tables were written; the fixture corpus must reproduce them on Windows and macOS, Debug and Release (SCN-019/040 extended to the identity vectors).
+
+### 15.3 FNV-1a fold pin (closes the §14.4 item)
+
+`SceneContentFingerprint.GetHashCode` = FNV-1a 64-bit (offset basis `0xCBF29CE484222325`, prime `0x100000001B3`) over the 32 digest bytes, folded by `u32(h ^ (h >> 32))`, then read as int32. Pinned vector: over SCN-V1's digest `f966da7501344f8a0bc93e74d14cf42383a0dc0a9793ecff6853fdb904af4070` — FNV-64 = `0x8CD347210527CC3D`; folded u32 = `0x89F48B1C`; int32 = `-1980462308`.
+
+### 15.4 Dependency evidence (SCN-R5-02)
+
+Verified from the repository's project files and type definitions — not inferred from namespaces:
+
+| Question | Evidence |
+|---|---|
+| Where is `WorldStateRevision` defined? | `WorldView/src/WorldView.Presentation/Identity/WorldStateRevision.cs` — assembly **WorldView.Presentation**; referenced only by Presentation files (`PresentationContext.cs`, `PresentationContextCanonicalizer.cs`, `PresentationContextFactory.cs`). |
+| Where is `PresentationContext` defined? | `WorldView/src/WorldView.Presentation/Identity/PresentationContext.cs` — same assembly. |
+| Where do `WorldView.Application.Abstractions` types physically live? | In the **WorldView.Application** project: `WorldView/src/WorldView.Application/Abstractions/*.cs` (`IAssetStore.cs`, `IPackageDatabaseFactory.cs`, `IRecentProjectsStore.cs`, …). `PresentationContextFactory` already consumes `ValidatedWorkspaceContext` from that namespace (`using WorldView.Application.Abstractions;`), so the Presentation → Application.Abstractions direction is exercised by shipped code today. |
+| Project references | `WorldView.Presentation.csproj`: `<ProjectReference Include="..\WorldView.Application\WorldView.Application.csproj" />` (its header comment states Presentation consumes only Application-provided, Domain-validated context). `WorldView.Application.csproj`: only `<ProjectReference Include="..\WorldView.Domain\WorldView.Domain.csproj" />`. `WorldView.Domain.csproj`: no project references. |
+| Reverse dependency / cycle? | None: Application's csproj contains no reference to Presentation; Domain references no project. Adding `MapInitialStateRevisionIdentity` to `WorldView.Application.Abstractions` keeps the graph `Domain ← Application ← Presentation` acyclic. |
+| Verdict | r4's placement is **legal with zero new projects or abstraction layers**: `WorldStateRevision.Evaluated` (Presentation) can take the typed parameter; the identity authority stays in Application; Presentation only receives it. No change to r4 was needed; this section is the evidence. |
+
+### 15.5 r5 open items
+
+| Issue | Why unresolved | Owner / next gate |
+|---|---|---|
+| M1 Profile §3.2 amendment application | PROPOSED — NOT APPLIED (§14.3); **hard precondition for WP-40-B1** | Product owner → M1 Profile amendment → independent review |
+| Cross-platform `Guid.ToByteArray()` stability | Relies on the existing canonicalizer precedent; mechanically re-verified by the SCN-019/040/SCID cross-platform runs | WP-40-B1 fixture corpus |
+| Carried from §14.4 | Result-reuse mechanism (rule S5 + Note 2, first viewport-dependent package); per-item degradation policy; WP-40-B1 application plumbing for the identity type | As listed in §14.4 |
+
+### 15.6 Changes from r4 to r5
+
+| Area | r4 | r5 |
+|---|---|---|
+| SceneContentIdentity | prose sketch | byte-exact `SCID/1` encoding + header/version/null rules + SCID-V1…4 pinned vectors (§6.2.3, §15.2) |
+| Typed identity placement | asserted | ProjectReference-level evidence recorded; legal, unchanged (§15.4) |
+| M1 Profile amendment | soft draft note | WP-40-B1 **hard precondition**, PROPOSED — NOT APPLIED (§12 item 1, §14.3, §15.1/§15.5) |
+| FNV fold | open item | pinned vector; §14.4 row closed (§15.3) |
+| Sections revised under rule 二.8 | — | header, §6.2 (intro + new §6.2.3), §12 (item 1), §14.3, §14.4 (two rows), §14.5 (one row), new §15 — each directly required by SCN-R5-01/02; all other r4 content, including §14 history, untouched |

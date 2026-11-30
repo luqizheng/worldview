@@ -1,8 +1,8 @@
 # DESIGN-EXTENT — Map Extent Design Contract V0.1
 
-- Version: 0.1 (revision **r4**, 2026-11-30 — revised per the second independent design review of r3: EXT-R4-01…05, dispositions in §16.1)
-- Date: 2026-11-30 (r1 2026-11-29; r2, r3, r4 2026-11-30)
-- Status: READY FOR INDEPENDENT DESIGN REVIEW (resubmitted after r4) — decisions proposed, not implemented; numeric gates remain closed until product-owner sign-off
+- Version: 0.1 (revision **r5**, 2026-11-30 — revised per the third independent review (of r4): EXT-R5-01…03, dispositions and mathematical evidence in §17)
+- Date: 2026-11-30 (r1 2026-11-29; r2, r3, r4, r5 2026-11-30)
+- Status: READY FOR INDEPENDENT DESIGN REVIEW (resubmitted after r5) — decisions proposed, not implemented; numeric gates remain closed until product-owner sign-off
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10)
 - Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`). All §2 code facts were re-verified at this SHA for r3 and remain valid for r4; r4 changes are design-only.
 - Depends on: ME-01-04 V0.1; ME-05-04 V0.1; P2-09-25 V0.1; Map Space and Spatial Reference Ownership Contract V1; FOUNDATION-01 time-zero contract V1.0; FOUNDATION-01A/B/C (implemented); ADR-002/003/004/005; ARCH-01 decisions accepted v1.0
@@ -160,7 +160,7 @@ Per ADR-003's independent dimensions (execution / existence / warning):
 
 - **Existence is independent of extent.** Formal objects outside a declared extent are valid formal content; they render (scene bounds are content-derived, companion contract §5.5). Shrinking or clearing the extent never deletes, clips or rejects existing objects, and no migration- or cascade-style reconciliation runs.
 - **Warning dimension.** An object whose content envelope (the geometry bounds of its components — formal coordinates only, no ink) lies **entirely outside** the declared extent produces a structured, non-blocking diagnostic at the application boundary; partial overlap produces none. The warning is advisory state — not a Domain rejection and not persisted as formal history.
-- **Classification.** For each axis, the signed separation between the envelope edge and the nearest extent edge is classified by the **interval algorithm** of §8.5, with the semantic threshold "more than one decimal quantum beyond the boundary". The outcome per object is: warning (some axis certainly separates beyond one quantum), no warning (every axis certainly overlaps or lies within one quantum), or `Indeterminate` (some axis is undecidable and no other axis warns). The formal Domain layer performs no extent comparison at all; the arithmetic lives only in the application layer (insert confirmation and read time).
+- **Classification.** For each axis, the separation between the envelope and the extent is decided by the **exact rational classification** of §8.5 (r5), with the semantic threshold "more than one decimal quantum beyond the boundary". The outcome per object is: warning (some axis separates beyond one quantum), no warning (every axis overlaps or lies within one quantum), or `Indeterminate` (defined defensively; no reachable trigger through gate-published data — see §8.5). The comparison consumes **exact decimal text** (extent TEXT columns and canonical Asset coordinates), never binary64 values; the formal Domain layer performs no extent comparison at all; the arithmetic lives only in the application layer (insert confirmation and read time).
 - **Two independent boundaries — behavior table (r4):**
 
 | Situation | Formal validity | Rendering | Extent diagnostic |
@@ -168,7 +168,7 @@ Per ADR-003's independent dimensions (execution / existence / warning):
 | Object outside the declared extent, coordinates within the numeric capability bound (§8.3 B4′) | **valid** — inserted, never deleted or clipped | renders | advisory warning if entirely beyond one quantum (§8.5); none for partial overlap or undeclared extent |
 | Coordinate beyond the numeric capability bound (§8.3 B4′) | **cannot be published** — typed rejection at the publication boundary (profile-adoption package, §8.7); existing content is untouched | — | not reached (no publication) |
 | Value violating `System.Decimal` representability (§8.3 B3) | argument rejection on write; `CoreDomainDataException` on read (cannot occur through the gate) | — | — |
-| Advisory classification undecidable (interval does not decide, §8.5) | object remains valid | renders | `Indeterminate` — never a guess |
+| Advisory input not available as exact decimal text (sourcing-rule violation, §8.5) | object remains valid | renders | diagnostic fails — never falls back to binary64 values, never guesses |
 
 - The capability bound is **per coordinate** and belongs to the precision profile's representation semantics; it is not stored or enforced as a Map-level rectangle, and it does not make the extent a valid domain (§4.3, §7 option L).
 - Rationale: ME-01-04 requires boundary assumptions to be *marked*, not enforced silently; hard rejection would make the extent a precondition for content and would convert an advisory world-model fact into an edit blocker. The alternative (hard reject) is recorded in §7 as the rejected option.
@@ -306,7 +306,7 @@ P2-09-25 §5 recommends storing coordinates as canonical decimal numbers with a 
 |---|---|---|---|
 | 1 | Decimal quantum | `q = 10^-p`: the smallest difference between two stored coordinate values. **Uniform over the whole domain — it does not depend on coordinate magnitude.** | storage representation |
 | 2 | Maximum rounding error | `e_q`: bound on `abs(stored − authored)`. `q / 2` for round-to-nearest modes (`ToEven`, `AwayFromZero`); `q` for directed modes (`ToZero`, `ToPositiveInfinity`, `ToNegativeInfinity`). The profile must deliver `e_q ≤ Q`. | authoring → storage |
-| 3 | Decimal → Double conversion error | `e_c(x) ≤ ½ ulp(x) ≤ u · abs(x)` with `u = 2^-53 ≈ 1.1102 × 10^-16`, for a correctly rounded conversion of the stored decimal text to IEEE-754 binary64. **Per coordinate** — bounded by that coordinate's own magnitude, not by the extent's (§8.3, B4′). | storage → any binary64 consumer: scene projection, and the advisory comparison's own operands |
+| 3 | Decimal → Double conversion error | `e_c(x) ≤ ½ ulp(x) ≤ u · abs(x)` with `u = 2^-53 ≈ 1.1102 × 10^-16`, for a correctly rounded conversion of the stored decimal text to IEEE-754 binary64. **Per coordinate** — bounded by that coordinate's own magnitude, not by the extent's (§8.3, B4′). | storage → binary64 consumers: the scene path only (the advisory classification performs no binary64 conversion since r5 — §8.5) |
 | 4 | Render approximation error | `e_r`: deviation, measured in **logical pixels**, between the transformed scene coordinate and what the backend rasterizes — camera-transform arithmetic (binary64) plus conversion to the backend numeric format (binary32 for Skia path coordinates: ≤ `2^-24 · abs(pixel)`). | renderer |
 
 Corrections to r2 that remain in force: `10^-p · abs(E)` is not a quantum; "render approximation error is zero" was wrong in general; the demo renderer's pre-matrix binary32 cast is diagnostic-only and not a precedent.
@@ -315,18 +315,27 @@ Corrections to r2 that remain in force: `10^-p · abs(E)` is not a quantum; "ren
 
 Inputs per fixture: `M` (largest coordinate magnitude of the declared extent — used **only** to size the extent and to exercise B3/B4′ in fixtures, never as a bound on content), `s` (smallest meaningful feature size) and `t` (minimum authoring tolerance). How `t` is chosen from `s` is the fixture's product decision and is not fixed here.
 
-**Step 1 — bound** (P2-09-25 §5): take `Q = t / 10` (the largest admissible bound). `Q` is an exact decimal (t has a finite decimal representation; division by 10 shifts the scale).
+**Step 1 — bound** (P2-09-25 §5; exact rational per r5 — EXT-R5-02): take `Q = t / 10` (the largest admissible bound). `t` arrives as a stored `decimal` (nT, sT); `Q_exact = t / 10 = (nT, sT + 1)` is an **exact rational — it is NOT assumed representable as `System.Decimal`** (r4's "Q is an exact decimal" was wrong: `t = 10^-28` gives `Q = 10^-29`, beyond Decimal's scale). After normalization (strip trailing zeros of the coefficient while scale > 0), the derivation proceeds on (nQ, sQ) integer pairs.
 
-**Step 2 — decimal places, solved exactly (r4 — EXT-R4-05).** The requirement `e_q ≤ Q` translates into an exact decimal comparison; **`Math.Log10` or any floating-point helper is forbidden in the decision path**:
+**Step 2 — decimal places, solved exactly with representability gates (r4 — EXT-R4-05; gates r5 — EXT-R5-02).** The requirement `e_q ≤ Q` translates into an exact integer comparison; **`Math.Log10` or any floating-point helper is forbidden in the decision path**:
 
 ```
+Gate Q1 (Q representable, r5):  after normalization, require  sQ ≤ 28  AND  |nQ| ≤ 2^96 − 1
+    → violated ⇒ REJECT the profile adoption ("maximum absolute quantization error is not
+      representable as System.Decimal"). No truncation, saturation or silent precision loss.
+
 nearest rounding (ToEven, AwayFromZero):  e_q = 10^-p / 2
-        ⇒ p* = min{ p ≥ 0 : (2·Q) · 10^p ≥ 1 }      -- exact decimal multiply-and-compare
+        ⇒ p* = min{ p ≥ 0 : (2·nQ) · 10^p ≥ 10^sQ }     -- exact integer compare
 directed rounding (ToZero, ToPositiveInfinity, ToNegativeInfinity):  e_q = 10^-p
-        ⇒ p* = min{ p ≥ 0 : Q · 10^p ≥ 1 }
+        ⇒ p* = min{ p ≥ 0 : nQ · 10^p ≥ 10^sQ }
+
+Gate Q2 (implementable, r5):  p* ≤ 28  → violated ⇒ REJECT ("decimal-fixed/<p*> exceeds the
+    System.Decimal scale"). Under Gate Q1 this is a theorem (§17.2): nQ ≥ 1, sQ ≤ 28 ⇒ Q ≥ 10^-28
+    ⇒ 2·Q·10^28 ≥ 2 ≥ 1 (nearest) and Q·10^28 ≥ 1 (directed). Gate Q2 is retained as defense in
+    depth for any future representation that relaxes Gate Q1.
 ```
 
-`Q` is a decimal, so `c·10^p` (c = 2·Q or Q) is a pure scale shift — exact; the comparison against 1 is exact integer comparison of coefficients after scale alignment. The loop terminates with `p* ≤ 28` (c has scale ≤ 28 and a nonzero coefficient, so `c·10^28 ≥ 10^(28−28)·coeff ≥ 1`). Boundary conditions, all in exact form:
+`c·10^p` (c = 2·nQ or nQ) is a pure scale shift — exact integer arithmetic; the comparison against `10^sQ` is exact. All three directed rounding modes share one `p*` (their absolute error bound is `q` regardless of direction); the two nearest modes share one `p*` (`q/2`). Boundary conditions, all in exact form:
 
 - **B1 — exact power of ten (nearest).** If `(2·Q)·10^k = 1` exactly for some integer k, then `p* = k` and `e_q = 10^-k/2 = Q` **exactly — allowed** (the requirement is ≤, not <), with zero margin: any smaller Q at the same scale moves `p*` to `k + 1`. Example: Q = 0.05 → 2Q = 0.1 → p* = 1.
 - **B2 — floor at zero (nearest).** `Q ≥ 0.5` ⇔ `2Q ≥ 1` ⇔ `p* = 0`: integer coordinates already satisfy the bound. Example: Q = 0.5 → p* = 0, `e_q = 0.5 = Q` exactly.
@@ -356,11 +365,12 @@ X5/X6 bracket X2: a hair smaller (0.0499) costs one place; a hair larger (0.0501
   The relation between the largest magnitude and p is therefore exactly `M_max(p) = (2^96 − 1) · 10^-p` (sign-symmetric; `k/10^p` never has more than p fractional digits). Demonstrations: `M_max(0) = 79228162514264337593543950335`; `M_max(6) = 79228162514264337593543.950335`; `M_max(28) = 7.9228162514264337593543950335`. `M = 10^15` with `p = 10`: `k = 10^25 ≤ 2^96−1` → representable; `M = 10^20` with `p = 10`: `k = 10^30 > 2^96−1` → not representable. Boundary: `k = 2^96 − 1` is the largest representable; `k = 2^96` is not.
   - **Out-of-range behavior:** argument/typed rejection on write; on read, a stored value that cannot satisfy B3 is committed-data corruption (`CoreDomainDataException`) — it cannot occur through the gate.
   - This **replaces** r3's `digits(M) + p ≤ 28`, which conflated significant digits with the coefficient/scale model and could not express the exact boundary.
-- **B4′ — per-coordinate conversion budget (replaces r3's extent-derived B4).** A binary64 consumer is not coarser than the formal representation iff, for **each published coordinate individually**:
+- **B4′ — per-coordinate conversion budget (comparison algorithm r5 — EXT-R5-03).** A binary64 consumer is not coarser than the formal representation iff, for **each published coordinate individually**, `u · |x| ≤ Q` — evaluated by the **exact integer comparison** below, never by Decimal arithmetic:
   ```
-  u · |x| ≤ Q     ⇔     |x| ≤ Q · 2^53        (exact decimal comparison; Q·2^53 is an exact decimal)
+  x = (nX, sX) on the p-grid (sX ≤ p; publication guarantees this); Q = (nQ, sQ) from Gate Q1
+  accept  ⇔  |nX| · 10^(p − sX) · 10^sQ  ≤  nQ · 2^53 · 10^p      (exact BigInteger compare)
   ```
-  Equality is allowed (at `|x| = Q·2^53`, `u·|x| = Q` exactly). One quantum beyond the bound, `u·|x| > Q` (verified: `u·(Q·2^53 + q) > Q`). Demonstrations: `Q = 0.1` → `|x| ≤ 900719925474099.2`; `Q = 0.001` → `|x| ≤ 9007199254740.992`.
+  **`Q · 2^53` is never materialized as a value** — with `Q` at the Decimal maximum it is ≈ 7.14 × 10^44, far outside Decimal; only the two integer products above are formed (bounded in §17.3; no overflow, no rounding). Equality accepts (at the bound `u·|x| = Q` exactly); one quantum beyond rejects (monotonicity). Demonstrations: `Q = 0.1` → `|x| ≤ 900719925474099.2` (accepted at the bound, `900719925474099.3` rejected).
   - **Why per coordinate:** the extent does not bound content — §5.5 explicitly allows objects outside it — so r3's `u·M ≤ Q` with `M` from the extent was unsound (EXT-R4-01). The bound that actually acts is the coordinate's own magnitude, checked where the coordinate enters the system: **enforced at the publication boundary** (envelope evidence + first-slice gate) by the profile-adoption package; a coordinate beyond `Q·2^53` cannot be published (typed rejection). Behavior for objects outside the extent but within the bound is unchanged — valid, rendered, advisory warning only (§5.5 table).
   - **The extent is not promoted to a valid domain.** No Map-level numeric fence exists; the only bounds are Decimal's own representability (B3) and the profile's per-coordinate capability (B4′). A Map-level range was evaluated and rejected (§7 option L).
 
@@ -379,52 +389,44 @@ For every published coordinate `x` (which by B4′ satisfies `u·|x| ≤ Q`):
 | scene → raster | `e_r` | `≤ 4 · 2^-24 · P`, `P` = largest logical-pixel coordinate magnitude (`≤ 0.0078 px` for `P ≤ 32768`), provided the backend conversion happens in pixel space | logical pixels |
 
 - The bound holds **for every published coordinate regardless of where it lies relative to the extent** — inside, outside, or far outside — because it is a property of the coordinate, not of the extent.
-- The advisory comparison is **not** an error and does not appear here; §8.5 defines it as a classification with its own derived bounds.
+- The advisory comparison is **not** an error and does not appear here; since r5 it is an exact rational decision (§8.5) that performs no binary64 conversion of its own operands and therefore contributes no `e_c` term.
 - `e_r` lives in pixel space and is never converted into the map-space budget.
 
-### 8.5 Advisory classification — the interval algorithm (r4 — EXT-R4-03; replaces σ = q + 4uB)
+### 8.5 Advisory classification — exact rational decision (r5 — EXT-R5-01; supersedes the r4 interval algorithm)
 
-**Why r3's fixed formula is withdrawn.** `σ = q + 4uB` had two defects that cannot be repaired by prose: (a) it mixed the *semantic threshold* (`q`, "one quantum beyond the boundary counts as outside") with the *arithmetic error slack* into one addend, so the decision rule could not be stated separately from its own error; (b) the `4uB` slack is exactly tight at the worst case and therefore unprovable for all inputs — with both operands of magnitude `B` and a computed gap `|t| = 2B`, the required slack is `u·(|D_e| + |D_x|) + u·|t| = 2uB + 2uB = 4uB` with **zero margin left** for the `(1 ± u)` division factors of the subtraction rounding and for the outward rounding of the slack computation itself. A bound that is met with equality at an interior worst case is not a bound. Per the review's authorization, the fixed formula is replaced by a **classification algorithm whose error interval is derived per operand**, which is provable for all inputs.
+**Why r4's interval is withdrawn.** r4 derived `[L, U] = [t/(1+u) − uS,  t/(1−u) + uS]` with `S = |De′| + |Dx′|`, resting on the claim `u·(|D_e| + |D_x|) ≤ u·S`. That claim is unprovable, for exactly the reasons the review names: a correctly rounded Decimal→binary64 conversion may round **toward zero**, so `|D′|` can be smaller than `|D|` (only `|D| ≤ |D′|/(1−u)` holds, making the input-error term `u·|D′|/(1−u)`, not `u·|D′|`); and the binary64 addition producing `S` can itself round **down**. No constant repair fixes this: a correct binary64 interval requires per-operation directed rounding — which .NET's binary64 hardware cannot express portably — or error-free transformations at every step. The alternative the review authorizes — exact integer/rational arithmetic — is not merely a patch: at this advisory site **both operands exist exactly as decimal text**, so binary64 was never necessary.
 
-**Algorithm (binary64 throughout; one axis at a time).** Let `D_e` be the exact decimal extent edge and `D_x` the exact decimal envelope edge on that axis (signs arbitrary; "separation" `s* = D_e − D_x` is positive when the envelope lies beyond the edge):
+**Sourcing rule (load-bearing, not stylistic).** The diagnostic MUST parse both operands into exact (signed integer coefficient, scale) pairs — the extent edge from the invariant TEXT column, the envelope edge from the canonical decimal Asset text produced by the adoption package's decimal-exact geometry writer — using arbitrary-precision integers. It MUST NOT consume binary64 values from the scene, the camera path or any `double`-typed read model. §8.6's FLIP-A/FLIP-B fixtures prove the rule is load-bearing: a binary64-sourced classification both **clears real violations** (round-down) and **invents false ones** (round-up).
 
-```
-De' ← RoundToBinary64(D_e)      correctly rounded parse; |De' − D_e| ≤ u·|D_e|
-Dx' ← RoundToBinary64(D_x)      correctly rounded parse; |Dx' − D_x| ≤ u·|D_x|
-t   ← Fl(De' − Dx')             correctly rounded subtraction
-S   ← |De'| + |Dx'|             exact (magnitude additions of binary64 values, then one rounding)
-L   ← RoundDown( t/(1+u) − RoundUp(u·S) )
-U   ← RoundUp  ( t/(1−u) + RoundUp(u·S) )
-```
-
-**Derivation (proof).** Write `De' = D_e + ε₁`, `Dx' = D_x + ε₂` with `|ε₁| ≤ u|D_e|`, `|ε₂| ≤ u|D_x|`, so `De' − Dx' = s* + (ε₁ − ε₂)` and `|ε₁ − ε₂| ≤ u·(|D_e| + |D_x|) ≤ u·S` (S computed from rounded values upper-bounds the exact sum after one outward-rounded addition). The subtraction gives `t = (De' − Dx')(1 + δ)` with `|δ| ≤ u`, hence `De' − Dx' ∈ [t/(1+u), t/(1−u)]`. Combining:
+**The decision (exact integers; no rounding; no overflow).** All values are `BigInteger` (coefficient, scale) pairs. Per axis with extent `[E0, E1]` and envelope `[x0, x1]` (each edge exact), the envelope can only be outside on this axis if it is disjoint from the extent: `x1 < E0` (left side) or `x0 > E1` (right side). Define the two signed gaps `d_left = E0 − x1` and `d_right = x0 − E1`; at most one is positive (both positive would imply `x0 > x1`, an empty envelope). The axis separation is `s* = max(d_left, d_right)`; the envelope is outside on this axis iff `s* > 0`. Semantic threshold: warn iff `s* > q` (strict), with `q = 10^-p` the profile quantum:
 
 ```
-s* ∈ [ t/(1+u) − u·S ,  t/(1−u) + u·S ]  =  [L, U]      ∎
+d  = (nx·10^sE − nE·10^sx)  with scale sx + sE         (exact integer numerator num, scale s)
+s* > q  ⇔  num·10^p > 10^s                              (exact BigInteger comparison)
 ```
 
-Every step of the L computation is rounded toward −∞ and every step of U toward +∞ (at most three roundings each), so the computed `[L, U]` contains the exact interval — the guarantees survive binary64 evaluation of the bounds themselves.
+`num ≤ 0` ⇒ the axis is overlap ⇒ decided NoWarning. **Size bounds (overflow proof, §17.2.1):** `|num| < 2^97·10^28 ≈ 1.9×10^57` and `num·10^p < 2^97·10^56 ≈ 1.9×10^85` — trivially within `BigInteger`; no intermediate can overflow and none is rounded. Negative and zero coordinates need no special case (signed integers throughout).
 
-**Decision rule (semantic threshold = one decimal quantum `q`).** Exactly one outcome per axis:
+**Per-axis and object outcome.** Per axis: `Warning_axis` iff `s* > q`; otherwise the axis is decided `NoWarning_axis`. Object: any `Warning_axis` ⇒ **`Warning`**; else **`NoWarning`**.
 
-| Condition | Meaning | Outcome |
-|---|---|---|
-| `L > q` | the true separation certainly exceeds one quantum | **warning** |
-| `U ≤ q` | the true separation is certainly within one quantum — or the envelope overlaps the extent (negative separations satisfy this trivially) | **no warning** |
-| otherwise (`L ≤ q < U`) | both sides of the threshold are possible | **`Indeterminate`** |
+**The three outcomes preserved (review §3.3).**
 
-Object-level decision: if any axis yields warning → **warning** (sound: one axis certainly beyond one quantum ⇒ certainly entirely outside); else if any axis is `Indeterminate` → **`Indeterminate`**; else **no warning**.
+| Outcome | Definition |
+|---|---|
+| `Warning` | proven: entirely beyond one quantum |
+| `NoWarning` | proven: not entirely beyond one quantum (overlap or within `q`) |
+| `Indeterminate` | the numeric evidence cannot decide — **never guessed into either decided outcome** |
 
-**Coverage of the cases the review named** (all verified programmatically with `q = 10^-6`; expected outcomes are part of the fixture matrix §8.6):
+Under exact arithmetic on gate-published data every comparison decides, so `Indeterminate` has **no reachable trigger in V1**; it remains a defined defensive outcome (e.g., a future non-exact representation). The required behavior on a sourcing-rule violation is to fail the diagnostic — never to fall back to binary64 values and never to guess.
 
-- **Near zero / `q` dominating `B`:** `t = 10^-9, B ≈ 10^-9` → `U = tiny ≤ q` → no warning. The interval shrinks with the operands; no fixed floor.
-- **Exactly one quantum (`t = q`):** `L ≈ q(1−u) − uS < q` and `U ≈ q(1+u) + uS > q` → `Indeterminate`. Honest: the true value sits on the threshold and binary64 cannot decide which side; the advisory surface shows undetermined, never a wrong classification. (r3's formula silently cleared this case by construction of σ — that silent clearance was part of the conflation.)
-- **Large magnitudes:** at `B = 10^9` with `q = 10^-6`, `u·S ≈ 2.2×10^-7`: `t = q` → `Indeterminate`; `t = 2q` → `L ≈ 1.78×10^-6 > q` → warning; `t = 0` → `U ≈ 2.2×10^-7 ≤ q` → no warning. Well-separated gaps still classify; only the band around the threshold degrades to `Indeterminate`.
-- **Very large magnitudes (`u·S > q`):** every outcome in that band is `Indeterminate` — including exact overlap — which is the honest state of an advisory comparison whose operands are coarser than its threshold. No separate precondition rule is needed; the degradation is emergent from the interval.
-- **Negative coordinates:** the derivation is sign-uniform (`s*` signed; `L, U` signed; overlap = `U ≤ 0 ≤ q`); verified: `t = 2q` with edges at `−5×10^6` → warning.
-- **Partial overlap (straddle):** the crossing axis has negative separation (`t = −500`) → `U ≈ −500 ≤ q` → no warning from that axis ✓.
+**Answers to the review's seven points (§3.2).**
 
-**What was removed.** There is no σ constant, no `B`-based slack, and no separate validity precondition: an undecidable comparison returns `Indeterminate` (ME-05-04 §8 vocabulary) instead of a possibly wrong classification. No profile adopted ⇒ no formal geometry exists (the gate is closed) ⇒ the diagnostic is not evaluated at all.
+1. **`u` defined:** `u = 2^-53`, the unit roundoff of IEEE-754 binary64 round-to-nearest-ties-even. Since r5 it no longer participates in the classification; it remains the conversion-error unit of §8.2 quantity 3 and of the B4′/scene budget (§8.4).
+2.–4., 6. **Conversion rounding model / per-operation directions / strict upward bounds / interval construction:** not applicable — the classification performs **no floating-point operation**; every intermediate is an exact integer, so there is no interval to construct and no rounding direction to fix.
+5. **Combining two coordinates' errors:** no error exists to combine; per-axis exact decisions compose by the object rule above.
+7. **Deterministic boundary classification:** strict `>` decides every value — `s* = 0` exactly ⇒ NoWarning, `s* = q` exactly ⇒ NoWarning (the policy is "beyond one quantum"), `s*` infinitesimally larger ⇒ Warning. This resolves r4's DIAG-2, whose `Indeterminate` existed only because binary64 could not decide (change recorded in §17.4).
+
+**Preserved decisions.** Advisory and non-blocking; objects are never deleted or clipped; the extent is not a geometry valid domain; no Map-level numeric fence — all unchanged. (Historical note: r4's predecessor σ analysis remains in the r4 revision record; σ no longer exists in any form.) No profile adopted ⇒ no formal geometry exists (the gate is closed) ⇒ the diagnostic is not evaluated at all.
 
 ### 8.6 Fixture set (aligned with ME-01-04 working scopes and ME-05-04 §11 gate 1)
 
@@ -441,30 +443,33 @@ Model fixtures (independent of the four fixtures above; all comparisons exact-de
 
 | ID | Verifies |
 |---|---|
-| NUM-1 | Exact `p*` algorithm: `Q` exactly at a power-of-ten boundary (`0.05`, `0.5`), one hair below (`0.0499`, `0.499`), one hair above (`0.0501`, `0.501`); `p* = 0` floor; result equals the tabulated X1–X6 |
-| NUM-2 | Rounding-mode difference: for the same `Q`, directed `p*` equals nearest `p*` except at and below B1-boundaries (`0.05`, `0.5`); directed `e_q = q` vs nearest `e_q = q/2` both ≤ Q |
-| NUM-3 | Exact Decimal representability (r4): max positive/negative at `p ∈ {0, 6, 28}` equal to `±M_max(p)`; zero; smallest positive quantum `10^-p`; `k = 2^96 − 1` accepted, `k = 2^96` rejected; just-above-`M_max(p)` rejected; `p = 29` rejected by token validation |
-| NUM-4 | Per-coordinate capability bound B4′ (r4): `\|x\| = Q·2^53` accepted (equality), one quantum above rejected; negative symmetric; independent of the extent — a coordinate within the bound but outside a declared extent is accepted |
-| NUM-5 | Conversion bound on both platforms: `abs(fl(x) − x) ≤ ½ ulp(x)` for boundary decimals of each fixture (float comparison, tolerance assertion) |
+| NUM-1 | Exact `p*` algorithm **with gates (r5)**: boundary cases (`0.05`, `0.5`) and ±ε brackets (`0.0499`/`0.499`, `0.0501`/`0.501`); `p* = 0` floor; **Gate Q1 rejects** `t = 10^-28` (Q scale 29, the reviewer's counterexample) and `t = 79228162514264337593543950335×10^-28` (Q scale 29); `t = 10^-27` → `p* = 28` (max implementable, both modes); `t = 10^-26` → 27; `t` = max Decimal → 0; **Gate Q2 defensively rejects** the hypothetical direct input `Q = 10^-29` (`p* = 29`: `2·10^-29·10^28 = 0.2 < 1`, `2·10^-29·10^29 = 2 ≥ 1`) — unreachable through Gate Q1, proven in §17.2.2 |
+| NUM-2 | Rounding-mode difference: directed `p*` equals nearest `p*` except at/below B1-boundaries; r5 additions: `t = 0.5` → nearest `p* = 1` / directed `p* = 2`; `ToZero`, `ToPositiveInfinity` and `ToNegativeInfinity` share one `p*` (their absolute-error bound is `q`, direction-independent) |
+| NUM-3 | Exact Decimal representability (r4): max positive/negative at `p ∈ {0, 6, 28}` equal to `±M_max(p)`; zero; smallest positive quantum `10^-p`; `k = 2^96 − 1` accepted, `k = 2^96` rejected; just-above-`M_max(p)` rejected; `p = 29` rejected by token validation; **r5**: minimum nonzero Decimal `1×10^-28` and maximum Decimal accepted as `t` but `t = 1×10^-28` rejected at Gate Q1 |
+| NUM-4 | Per-coordinate capability bound B4′ as **exact integer comparison (r5)**: boundary `\|x\| = Q·2^53` accepted (`Q = 0.1` → `900719925474099.2`), one quantum above rejected (`.3`); negative symmetric; zero accepted; scale variants equal (`1.5` as `(15,1)` vs `(15·10^18, 19)`); **`Q` = max Decimal**: `Q·2^53 ≈ 7.14×10^44` is not a Decimal — never materialized; `floor(bound)` accepted and `floor(bound)+1` rejected by the integer algorithm; independent of the extent (a coordinate within the bound but outside a declared extent is accepted) |
+| NUM-5 | Conversion bound on both platforms: `abs(fl(x) − x) ≤ ½ ulp(x)` for boundary decimals of each fixture (float comparison, tolerance assertion) — scene path only since r5 |
 | NUM-6 | Quantum is magnitude-invariant: the same `p` yields `q` at `M = 10^0 … 10^9` |
 
-Diagnostic fixtures (per §8.5; `q = 10^-6` in all setups — values are demonstrations):
+Diagnostic fixtures (per §8.5 exact classification; `q = 10^-6` unless stated; every expected result is re-computable by the integer algorithm):
 
-| ID | Case | Setup (computed `t`, `S`) | Expected |
+| ID | Case | Setup | Expected |
 |---|---|---|---|
-| DIAG-1 | exact boundary | `t = 0`, `B = 100` | no warning |
-| DIAG-2 | exactly one quantum | `t = q`, `B = 100` | `Indeterminate` (razor edge; changed from r3's silent clear) |
-| DIAG-3 | within a quantum | `t = q/2`, `B = 100` | no warning |
-| DIAG-4 | beyond a quantum | `t = 1.5q` and `t = 2q`, `B = 100` | warning (both) |
-| DIAG-5 | magnitude sweep | `B ∈ {10^0, 10^3, 10^6, 10^9}` × `t ∈ {0, q, 2q}` | `t=0` → no warning at every B; `t=q` → no warning at `B=1`, `Indeterminate` from `B ≥ 10^3`; `t=2q` → warning at every B |
-| DIAG-6 | operands coarser than threshold | `B = 10^12` (so `u·S ≈ 2.2×10^-4 ≫ q`), `t ∈ {0, q}` | `Indeterminate` for both |
-| DIAG-7 | partial overlap (straddle) | `t = −500`, `B ≈ 10^3` | no warning from that axis |
-| DIAG-8 | negative coordinates | edges at `−5×10^6`, `t = 2q` | warning |
-| DIAG-9 | near zero | `t = 10^-9`, `B ≈ 10^-9` | no warning |
+| DIAG-1 | exact boundary | envelope edge equals extent edge (`s* = 0`) | NoWarning |
+| DIAG-2 | exactly one quantum | envelope exactly `q` beyond (`s* = q`) | NoWarning (strict `>`; r4 returned `Indeterminate` — change recorded in §17.4) |
+| DIAG-3 | within half a quantum | `s* = q/2` | NoWarning |
+| DIAG-4 | beyond a quantum | `s* = 1.5q` and `s* = 2q` | Warning (both) |
+| DIAG-5 | near zero | extent edge `0`; envelope `3q` / `q` | Warning / NoWarning |
+| DIAG-6 | opposite signs | extent `[−10, −5]`, envelope `[5, 10]`: `d_right = 5 − (−5) = 10` | Warning |
+| DIAG-7 | negative coordinates, beyond the left edge | extent `[−10, −5]`, envelope `[−12, −11]`: `d_left = −10 − (−11) = 1` | Warning |
+| DIAG-8 | huge magnitudes | extent edge `79228162514264337593543950335`; envelope `+2q` / `+q` / equal | Warning / NoWarning / NoWarning — exactness is magnitude-invariant |
+| DIAG-9 | scale-variant equality | the same separation expressed as `(1, 0)`, `(10, 1)`, `(1000000, 6)` | identical classification |
+| DIAG-10 | grid padding | envelope stored with fewer digits than `p` (e.g. `2` against `p = 6`) | aligned exactly; unchanged classification |
+| DIAG-11 (FLIP-A) | binary64 rounds **down** | envelope `1.00000000000000002`, extent edge `1`, `q = 10^-17` | exact: **Warning** (`s* = 2×10^-17 > q`); a double-sourced variant would clear it (`fl(1.00000000000000002) = 1.0`) — the sourcing rule is proven load-bearing |
+| DIAG-12 (FLIP-B) | binary64 rounds **up** | envelope `1.00000000000000012`, extent edge `1`, `q = 1.25×10^-16` | exact: **NoWarning** (`s* = 1.2×10^-16 ≤ q`); a double-sourced variant would warn (`fl → 1.0000000000000002`, gap `2.22×10^-16 > q`) — the sourcing rule is proven load-bearing |
 
 ### 8.7 Platform evidence and adoption gate
 
-- Run all fixtures on Windows and macOS, Debug and Release: canonical decimal text byte equality (CRS-011), fingerprint stability, decimal → binary64 bound (NUM-5), diagnostic classification (DIAG-1…9).
+- Run all fixtures on Windows and macOS, Debug and Release: canonical decimal text byte equality (CRS-011), fingerprint stability, decimal → binary64 bound (NUM-5), diagnostic classification (DIAG-1…12).
 - The profile-adoption package enforces, inside the existing validation points: the `decimal-fixed/<p>` token vocabulary, the relations `e_q ≤ Q` and `Q ≤ t/10`, B3 representability of every authored coordinate, and the B4′ per-coordinate capability bound as a publication-gate check (typed rejection; never a silent clamp).
 - The production geometry writer (not yet implemented — no formal geometry can be published before a profile exists) must emit coordinates as exact decimal text with at most `p` fractional digits and a unique canonical text per value. Whether that writer changes any bytes relative to the current binary64 round-trip writer — and therefore whether `format_version` must move from 1 to 2 (P2-09-25 §7) — is decided by fixture evidence in the adoption package.
 - N2/N3 are submitted for product-owner sign-off **only** with this evidence attached. Test-local profile fixtures continue to follow the existing rule: test databases only, never a production code path (FOUNDATION-01C §4; plan.md §12).
@@ -508,16 +513,16 @@ The work-package task statement requires decision records D1–D6. D4 and D5 liv
 
 - **Problem & impact:** mixing quantization, authoring tolerance, hit-test, snap and render tolerances corrupts each other's semantics (ME-05-04 §5.3 forbids reuse); the advisory diagnostic must not guess when its arithmetic cannot decide.
 - **Options:** (A) one global epsilon / one fixed slack constant; (B) per-purpose taxonomy in which each quantity has one definition, is counted once, and an undecidable comparison says so.
-- **Recommendation:** **B** (§8.2–§8.5): four separately defined quantities — decimal quantum `q`, maximum rounding error `e_q`, per-coordinate decimal → binary64 conversion error `e_c`, render approximation error `e_r`; the map-space budget counts `e_q` and `e_c` once each per coordinate; `e_r` stays in pixel space; the advisory diagnostic is an **interval classification** against the semantic threshold `q` (§8.5), returning `Indeterminate` when the interval straddles the threshold; the tolerance categories of ME-05-04 §5.3 stay separate (hit/snap remain logical-pixel quantities).
+- **Recommendation:** **B** (§8.2–§8.5): four separately defined quantities — decimal quantum `q`, maximum rounding error `e_q`, per-coordinate decimal → binary64 conversion error `e_c`, render approximation error `e_r`; the map-space budget counts `e_q` and `e_c` once each per coordinate; `e_r` stays in pixel space; the advisory diagnostic is an **exact rational classification** against the semantic threshold `q` (§8.5, r5) — it performs no binary64 conversion and `Indeterminate` remains a defined defensive outcome that is never guessed; the tolerance categories of ME-05-04 §5.3 stay separate (hit/snap remain logical-pixel quantities).
 - **Rationale:** a quantum is storage resolution, a rounding error is authoring-to-storage, a conversion error belongs to a specific operand, and a render error belongs to another space; r3's single slack constant could not be proven for all inputs (§8.5), and a classification that cannot decide must say so rather than guess — ME-05-04 §8 provides exactly that outcome.
-- **Impact:** no schema effect; gives PRA-03 its tolerance boundary; one advisory comparison site in the application layer (the interval algorithm); WP-40-B1 inherits the pixel-space backend-conversion rule.
+- **Impact:** no schema effect; gives PRA-03 its tolerance boundary; one advisory comparison site in the application layer (exact integer classification over decimal text); WP-40-B1 inherits the pixel-space backend-conversion rule.
 - **Acceptance:** §8.4 budget, §8.5 derivation, NUM-1…6, DIAG-1…9, CRS-010, CRS-011.
 
 ### D6 — Are out-of-extent objects warned or blocked by default?
 
 - **Problem & impact:** once an extent is declared, the system must decide whether outside content is rejected, silently allowed, or allowed with a warning; this decides whether the extent becomes a precondition for content.
 - **Options:** (A) hard reject / invalidate outside content; (B) no diagnostic at all; (C) structured advisory warning, non-blocking, not persisted as formal history.
-- **Recommendation:** **C** (§5.5): existence is independent of extent; outside objects within the numeric capability bound remain valid formal content and render; shrinking or clearing the extent never deletes or clips; an object entirely beyond one quantum produces a structured non-blocking warning via the interval classification; within one quantum, partial overlap and undeclared extent produce none; undecidable comparisons return `Indeterminate`; coordinates beyond the capability bound are a publication-boundary rejection, not an extent effect.
+- **Recommendation:** **C** (§5.5): existence is independent of extent; outside objects within the numeric capability bound remain valid formal content and render; shrinking or clearing the extent never deletes or clips; an object entirely beyond one quantum produces a structured non-blocking warning via the exact classification; within one quantum, partial overlap and undeclared extent produce none; `Indeterminate` remains a defined defensive outcome that is never guessed; coordinates beyond the capability bound are a publication-boundary rejection, not an extent effect.
 - **Rationale:** ME-01-04 requires boundary assumptions to be *marked*, not silently enforced; hard rejection would convert an advisory world-model fact into an edit blocker (§7 option D); whether to additionally block publication is deferred as N6 with a product-evidence gate.
 - **Impact:** no Domain rejection path; diagnostics computed at the application boundary; Renderer unchanged.
 - **Acceptance:** EXT-008, EXT-009, DIAG-1…9; SCN-014 on the scene side.
@@ -534,7 +539,7 @@ The work-package task statement requires decision records D1–D6. D4 and D5 liv
 8. The extent is never a coordinate capability bound or a geometry valid domain; coordinate capability is per coordinate, from the profile (B4′) and `System.Decimal` (B3).
 9. Numeric limits (N1) and precision values (N2–N5) remain unset until product-owner adoption; the gate stays fail-closed.
 10. Declaring, changing or clearing an extent never mutates, deletes or clips existing formal content.
-11. No floating-point arithmetic participates in any formal numeric adoption decision (p*, B1–B4′); the advisory diagnostic returns `Indeterminate` rather than guess.
+11. No floating-point arithmetic participates in any formal numeric adoption decision (p*, Gates Q1/Q2, B3, B4′) or in the advisory classification (exact integers over decimal text, r5); `Indeterminate` is a defined outcome that is never guessed.
 
 ## 12. Error handling
 
@@ -550,8 +555,9 @@ The work-package task statement requires decision records D1–D6. D4 and D5 liv
 | Persisted version/shape mismatch (v3 without extent; v1/v2 with extent) | CHECK rejects the write; `CoreDomainDataException` on read |
 | Extent text that does not parse/round-trip exactly | `CoreDomainDataException` on read; argument rejection on write |
 | Fingerprint mismatch involving extent | read path rejects (fail-closed) — no silent tolerance |
-| Coordinate beyond the B4′ capability bound at publication | typed rejection at the publication boundary (profile-adoption package); existing content untouched |
-| Advisory axis undecided (`L ≤ q < U`) | `Indeterminate`; no classification reported |
+| Coordinate beyond the B4′ capability bound at publication | typed rejection at the publication boundary (profile-adoption package, exact integer check); existing content untouched |
+| Advisory input that is not exact decimal text (sourcing-rule violation) | the diagnostic fails; no binary64 fallback, no guess |
+| `Gate Q1` / `Gate Q2` violated during profile adoption | adoption rejected with a typed diagnostic ("Q not representable" / "decimal-fixed scale exceeds System.Decimal"); no truncation or saturation |
 
 ## 13. Test scenarios (acceptance matrix)
 
@@ -583,7 +589,7 @@ The work-package task statement requires decision records D1–D6. D4 and D5 liv
 | **EXT-026** | Extent text altered on a v3 row (triggers disabled in the test) | fingerprint mismatch; fail-closed read |
 | **EXT-027** | Close/reopen across an extent chain (v2 → v3 → v3 → v2) | every revision resolves and verifies under its own persisted version |
 | **EXT-028** | Undefined versions (r4) | write with `baseline_schema_version ∈ {0, 4, −1}` rejected by CHECK; read of an injected such row → `CoreDomainDataException`; CHECK and dispatch derive from one shared constant set (consistency test) |
-| **DIAG-1…9** | Interval classification fixtures (§8.5, §8.6) | as tabulated |
+| **DIAG-1…12** | Exact classification fixtures incl. FLIP-A/B (§8.5, §8.6; r5 redefinition supersedes the r4 DIAG-1…9) | as tabulated |
 | **NUM-1…6** | Numeric-model fixtures (§8.6) | as tabulated |
 
 EXT-015/016 of r2 are superseded: their content is covered by DIAG-1…9 and by the single comparison site defined in §5.5.
@@ -602,7 +608,7 @@ EXT-015/016 of r2 are superseded: their content is covered by DIAG-1…9 and by 
 ## 15. Downstream implementation dependencies
 
 1. **WP-40-B1** consumes: the read projection's declared/undeclared extent (default framing) and scene Geometry/Render Bounds; map-size status uses the extent when declared, content bounds otherwise; the renderer content path inherits the pixel-space backend-conversion rule (§8.2 quantity 4).
-2. **Profile-adoption package** (first-slice authoring prerequisite): profile validator rules (§8.1), exact `p*` and B1–B4′ checks (§8.3), the interval diagnostic (§5.5, §8.5), numeric fixtures (§8.6–§8.7), production geometry writer rule.
+2. **Profile-adoption package** (first-slice authoring prerequisite): profile validator rules (§8.1), exact `p*` and Gates Q1/Q2 and B3/B4′ checks (§8.3), the exact advisory diagnostic and its sourcing rule (§5.5, §8.5), numeric fixtures (§8.6–§8.7), production geometry writer rule.
 3. **First-slice authoring** stays blocked until N2–N4 adopt a profile via a new definition version; test fixtures may install test-local profiles (unchanged rule).
 4. **PRA-03** may later use the extent for culling policy and inherits the tolerance taxonomy (§8.2); no dependency is created here.
 5. **Phase 11 (Export)** will define Export Area; it must reference this contract's Map Extent, not redefine it.
@@ -644,7 +650,7 @@ Inventory performed 2026-11-30, read-only (`mode=ro&immutable=1`), on the Window
 | D1 extent model: complete per-revision state, rules E1–E5, `DeclareMapExtent`/`ClearMapExtent`, `snapshot_replace` only | N1 extent size limits (policy; decoupled from capability) |
 | Storage: four invariant-decimal TEXT columns; exact version set `{1, 2, 3}`; fingerprint v3 shape rule; migration 10 → 11 | N2/N3 profile values (`Q`, `t`, `s`, rounding, `p`) — awaits §8.6–§8.7 fixture evidence |
 | Numeric model: four-quantity taxonomy; exact `p*` algorithm; B3 exact Decimal rules; B4′ per-coordinate bound (as a *rule*; its numeric consequences activate only with N2/N3) | N4 profile adoption shape (per-Map vs project-level) |
-| Advisory interval classification with `Indeterminate` (algorithm is fully specified; runs only after profile adoption) | N5 angular policy (out of V1) · N6 warning escalation |
+| Advisory exact rational classification (fully specified with proofs and fixtures; runs only after profile adoption) | N5 angular policy (out of V1) · N6 warning escalation |
 | Scene-side definitions consumed by reference (companion §5.4–§5.6) | Whether the UI exposes Clear Extent (Domain operation exists regardless) · threshold semantics "one quantum = boundary contact" as the advisory policy constant (recommended; confirm at N6 review) · `format_version` 1 → 2 for the decimal-exact writer (fixture evidence) |
 
 ### 16.5 Unresolved issues
@@ -658,3 +664,59 @@ Inventory performed 2026-11-30, read-only (`mode=ro&immutable=1`), on the Window
 | `format_version` 1 → 2 for the decimal-exact geometry writer | Depends on byte-level fixture evidence | Profile-adoption package |
 | v1 read-arm retirement | Out of scope; needs its own decision | FOUNDATION-01B/01C owners, with §16.3 as input |
 | macOS-side data inventory | Not reachable from this session; the version-shape rule does not depend on it | Next macOS validation pass |
+
+## 17. r5 revision history and review response
+
+### 17.1 Response to the third independent review of r4 (EXT-R5-01…03)
+
+| Review item | Finding | Disposition |
+|---|---|---|
+| **EXT-R5-01** | The r4 interval algorithm's step `u·(\|D_e\| + \|D_x\|) ≤ u·S` is unprovable: Decimal→binary64 rounding can be toward zero (so `\|D′\| < \|D\|`), and the binary64 addition producing `S` can round down; a fixed constant cannot repair it. | §8.5 replaced with the **exact rational classification**: both operands parsed from exact decimal text into BigInteger coefficient/scale pairs (sourcing rule); per-axis separation and threshold comparison are exact integer operations with overflow bounds proven (§17.2.1); three outcomes preserved; `Indeterminate` retained as a defined defensive outcome with no reachable V1 trigger; the reviewer's seven points answered in §8.5; DIAG fixtures redefined (§8.6) including FLIP-A/FLIP-B proving a binary64-sourced variant can both clear and invent violations. |
+| **EXT-R5-02** | `p* ≤ 28` was claimed from "Q is a decimal, scale ≤ 28" — false: `t = 10^-28` gives `Q = 10^-29`, which `System.Decimal` cannot store, and `p* = 29` (nearest). | §8.3 Steps 1–2 revised: `Q = t/10` is an **exact rational** (nQ, sQ), never assumed Decimal-representable; **Gate Q1** rejects non-representable Q before `p*` is computed; under Gate Q1, `p* ≤ 28` is a **theorem** (§17.2.2); **Gate Q2** defensively rejects any `p* > 28` as not implementable — no truncation, saturation or silent precision loss; directed modes share one `p*` (absolute-error bound is mode-independent). Fixtures in NUM-1/NUM-3; `Math.Log10` remains forbidden (invariant 11). |
+| **EXT-R5-03** | `\|x\| ≤ Q·2^53` treated the right side as an exact decimal; Decimal multiplication can overflow the coefficient or range. | §8.3 B4′ comparison replaced by the **exact BigInteger algorithm** (pseudocode + proof in §17.2.3): `\|nX\|·10^(p−sX)·10^sQ ≤ nQ·2^53·10^p`; `Q·2^53` is never materialized as a value (fixture: `Q` = max Decimal → bound ≈ 7.14×10^44, far beyond Decimal, yet floor/floor+1 are decided exactly); sign symmetry via `\|nX\|`; equality accepts; no System.Decimal arithmetic, no overflow, no rounding; independent of N1–N6 and of any Map-level limit. |
+
+### 17.2 Mathematical evidence (r5)
+
+#### 17.2.1 Classification exactness and overflow proof (EXT-R5-01)
+
+Every quantity in §8.5 is an integer pair (num, scale): extent edges and envelope edges have coefficient magnitude ≤ `2^96 − 1` and scale ≤ 28 (the former by Gate Q1/B3 discipline, the latter because both arrive as decimal text on the profile grid). Each gap numerator is a difference of two scaled coefficients: `|num| ≤ 2·(2^96 − 1)·10^28 < 2^97·10^28 ≈ 1.9×10^57` (≈188 bits). The threshold comparison multiplies `num` by `10^p` (p ≤ 28): `|num|·10^p < 2^97·10^56 ≈ 1.9×10^85` (≈283 bits). `BigInteger` is unbounded, so no intermediate can overflow; multiplication by `10^k` and comparison are exact by definition. Therefore the classification's verdict equals the exact rational truth for every input — no rounding, no interval, no slack. ∎
+
+#### 17.2.2 The `p* ≤ 28` theorem under Gate Q1 (EXT-R5-02)
+
+Gate Q1 admits only `Q = (nQ, sQ)` with `nQ ≥ 1` (positive) and `sQ ≤ 28`. Hence `Q = nQ·10^−sQ ≥ 10^−28`. Directed modes require `Q·10^p ≥ 1`: at `p = 28`, `Q·10^28 ≥ 1` — so `p* ≤ 28`. Nearest modes require `2Q·10^p ≥ 1`: at `p = 28`, `2Q·10^28 ≥ 2 ≥ 1` — so `p* ≤ 28`. ∎ The loop therefore always terminates inside the implementable range **when Gate Q1 holds**. The reviewer's counterexample is rejected by Gate Q1 itself: `t = 10^-28` → `Q_exact = 10^-29`, normalized `(1, 29)` → scale 29 > 28 → adoption rejected ("Q not representable as System.Decimal"). Bypassing Gate Q1 (hypothetical direct input `Q = 10^-29`, which no Decimal can hold): nearest `p*` = 29 because `2·10^-29·10^28 = 0.2 < 1` and `2·10^-29·10^29 = 2 ≥ 1` — Gate Q2 then rejects `decimal-fixed/29` as not implementable. Gate Q2 exists solely as defense in depth for a future representation that relaxes Gate Q1; its rejection must be a typed adoption failure, never truncation, saturation or silent precision reduction.
+
+#### 17.2.3 B4′ exact comparison — pseudocode and proof (EXT-R5-03)
+
+```
+Function B4Accept(x, p, Q) -> bool
+    // x = published coordinate on the p-grid: (nX signed BigInteger, sX ∈ [0, p])
+    // p = profile decimal places (0..28);  Q = (nQ BigInteger ≥ 1, sQ ∈ [0, 28]) from Gate Q1
+    n ← |nX|                                    // sign symmetry: only magnitude matters
+    n ← n · 10^(p − sX)                         // align x to the p-grid (exact; sX ≤ p guaranteed)
+    lhs ← n · 10^sQ                             // ≤ (2^96−1)·10^28·10^28  (~375 bits)
+    rhs ← nQ · 2^53 · 10^p                      // ≤ (2^96−1)·2^53·10^28  (~408 bits)
+    return lhs ≤ rhs                            // exact; equality accepts
+```
+
+Proofs: (i) **no overflow** — lhs/rhs bounded as shown, and `BigInteger` is unbounded regardless; (ii) **no rounding** — every operation is exact integer multiplication or comparison; (iii) **no System.Decimal arithmetic** — r4's `Q·2^53` "exact decimal" is never computed (it can exceed Decimal, e.g. `Q` = max Decimal gives ≈ 7.14×10^44); only the two integer products exist; (iv) **sign symmetry** — via `|nX|`; (v) **equality accepts** — at `|x| = Q·2^53`, `u·|x| = Q` exactly, and the integer comparison is an equality; (vi) **beyond rejects** — `lhs` is strictly monotonic in `nX`, so one quantum beyond the bound flips the comparison (verified numerically for `Q = 0.1` and `Q` = max Decimal); (vii) **no Map-level limit** participates; (viii) **independent of N1–N6** — the algorithm is fixed; only its numeric consequences activate with N2/N3. ∎
+
+### 17.3 Changes from r4 to r5
+
+| Area | r4 | r5 |
+|---|---|---|
+| Advisory classification | binary64 interval `[L, U]` with outward rounding | exact BigInteger classification from decimal text; sourcing rule; FLIP-A/B fixtures (§8.5) |
+| DIAG-2 (exactly one quantum) | `Indeterminate` | NoWarning (strict `>`; exactness decides) — §17.4 |
+| Q derivation | "Q is an exact decimal" | exact rational + Gate Q1 representability rejection (§8.3 step 1) |
+| `p* ≤ 28` | claimed from "c has scale ≤ 28" (unsound) | theorem under Gate Q1 + defensive Gate Q2 rejection (§17.2.2) |
+| B4′ comparison | `\|x\| ≤ Q·2^53` as "exact decimal" | exact BigInteger algorithm; bound never materialized (§17.2.3) |
+| Fixtures | DIAG-1…9 (interval-based); NUM-1…4 (r4) | DIAG-1…12 (incl. FLIP-A/B); NUM-1…4 extended with gates and overflow cases |
+| Sections revised under rule 二.8 | — | §5.5 (classification + behavior row), §8.2 (one row), §8.3 (steps 1–2, B4′), §8.4 (one bullet), §8.5 (replaced), §8.6 (NUM/DIAG tables), §8.7 (IDs), §10 (D3, D6), §11 (invariant 11), §12 (three rows), §13 (one row), §15 (item 2), §16.4 (one row) — each revised only where EXT-R5-01…03 directly conflict; all other r4 content, including §16 history, untouched |
+
+### 17.4 r5 open items
+
+| Issue | Why unresolved | Owner / next gate |
+|---|---|---|
+| Decimal-exact geometry writer | The sourcing rule's envelope side needs the adoption package's writer; not implementable until a profile exists | Profile-adoption package |
+| Sourcing-rule enforcement | The rule is contractual; its mechanical enforcement (e.g., typing the diagnostic input as a decimal-text reader rather than a double provider) is implementation design | WP-40-B1 / adoption package |
+| `Indeterminate` reachability | Defined but unreachable in V1 by design; revisit only if a non-exact representation is ever adopted | Future representation design |
+| macOS data inventory; N1–N6; B4′ enforcement placement; `format_version`; v1-arm retirement; extent grid alignment; `t`–`s` relation | Carried unchanged from §16.5 | As listed there |
