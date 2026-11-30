@@ -1,10 +1,29 @@
 # EXTENT-N2-N3 Open Decisions
 
 - Work package: `WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH`
-- 修订:`WP-DESIGN-EXTENT-N2-N3-FIX1`(2026-11-30)——OD-N2-4 增补 Extent 语义边界(数值覆盖能力保证 ≠ 几何内容合法域);OD-N3-1 的现有证据更新为分段舍入律 R5-F1。全部 OD 维持 Open,裁决权在产品负责人。
-- 状态:READY FOR INDEPENDENT REVIEW(本文档登记问题,**不替产品作决定**;裁决权在产品负责人)
-- 日期:2026-11-30
+- 修订:`PRODUCT-DECISIONS-01`(2026-12-01)——产品负责人已将后续 Open Decision 的常规技术/产品裁决委托给助手;本修订记录 OD-N2-1、OD-N2-4、OD-N2-3、OD-N3-1 的正式裁决,研究证据本身未被改写。
+- 状态:部分决策已裁决;OD-N3-2/3/4 仍开放。本文档是决策记录,最终规范语义须同步进入正式 EXTENT 契约后才可作为实现依据。
+- 日期:2026-12-01
 - 阅读顺序建议:OD-N2-1 → OD-N2-4 → OD-N2-3 → OD-N3-1 → OD-N3-2(其余按条件触发)
+
+## Product decision register — 2026-12-01
+
+| Decision | Outcome | Binding rule |
+|---|---|---|
+| OD-N2-1 | **CLOSED — L0** | V1 不引入尺度等级;作者直接提供最小有意义要素尺寸 `s`;Extent 不推导 Profile 参数。 |
+| OD-N2-2 | **CLOSED — N/A** | OD-N2-1 选择 L0,不做 Extent 尺度分类,因此无需分类度量。 |
+| OD-N2-4 | **CLOSED — A** | Profile Adoption 时精确检查 `t ≥ 10·u·M`;等号接受;失败则拒绝 Adoption。该检查只保证声明 Extent 范围内的数值覆盖能力,不把 Extent 变成几何合法域。 |
+| OD-N2-3 | **CLOSED — fixed ratio** | 全局固定 `t = s/2`;不设分级表或按 Extent 改变系数。故 `Q=t/10=s/20`,并由所选舍入模式推导 `p*`。 |
+| OD-N3-1 | **CLOSED — nearest / ToEven** | 使用 round-to-nearest, ties-to-even (`MidpointRounding.ToEven`)。 |
+| OD-N3-2 | OPEN | 需把 L0 下作者输入规则与派生公式整理为完整 N2/N3 sign-off 及 fixture 证据。 |
+| OD-N3-3 | OPEN | 需在 Profile Adoption 验证器契约中明确合法 `t` 载体值域与最小可实现值。 |
+| OD-N3-4 | OPEN | macOS × Debug/Release 验证证据缺失。 |
+
+### Decision rationale
+
+- `t=s/2`: 由契约总误差界 `e_q+e_c ≤ 2Q ≤ t/5`,可得作者坐标到 Scene 的数值误差不超过 `s/10`。这为最小有意义要素尺寸保留至少 90% 的数值尺度,同时避免 `t=s/10` 带来的不必要高精度、较大的 `p*` 与更窄的 B4′ 能力窗口;相比 `t=s`,它提供更稳妥的误差余量。该系数全局固定,不引入等级阈值。
+- `nearest / ToEven`: R5-F1 证明 nearest 的 `p*` 不大于 directed,且其量化误差界更小;ToEven 与 AwayFromZero 在本模型中有相同的 `p*` 和误差界,ToEven 的 tie 处理对称且无方向性偏置,因此采用 .NET 原生 `MidpointRounding.ToEven`。
+- OD-N2-4 的 `M` 只用于 Profile Adoption 的能力覆盖检查;地图内容超出 Extent 仍然允许,并独立接受 B3/B4′ 逐坐标约束。
 
 ---
 
@@ -45,6 +64,8 @@
 - **需要用户确认的决策**:全局固定关系还是分级表;每等级 (s, t) 数值。
 - **是否阻塞**:阻塞 N2/N3 数值 sign-off 与 profile-adoption 包;不阻塞本报告复审。
 
+- **产品裁决(2026-12-01):CLOSED — 采纳全局固定关系 `t = s/2`。** 不引入等级表或 Extent 相关系数。由 `Q=t/10` 得 `Q=s/20`;按总误差界 `e_q+e_c≤2Q`,作者坐标到 Scene 的数值误差上限为 `s/10`。此选择在精度余量与 B4′ 可行窗口之间取稳健折中;Profile Adoption 仍须通过 OD-N2-4 的精确能力检查。
+
 ## OD-N2-4 — Extent 可行性门(t ≥ 10·u·M)是否进入采用路径,及 §5.7 规则 3 措辞协调
 
 - **问题 ID**:OD-N2-4
@@ -74,6 +95,8 @@
 - **各方案优缺点**见上。
 - **需要用户确认的决策**:选 nearest 还是 directed;若 nearest,ToEven 还是 AwayFromZero。
 - **是否阻塞**:阻塞 N3 sign-off;不阻塞其他 OD。
+
+- **产品裁决(2026-12-01):CLOSED — 采纳 nearest 组 + `MidpointRounding.ToEven`。** R5-F1 证明 nearest 的 `p*` 不劣于 directed,且最大量化误差界更小;ToEven 与 AwayFromZero 在本模型中数值结果相同,选择 ToEven 是因为其 tie 处理对称、无方向性偏置,并与 .NET 原生枚举一致。
 
 ## OD-N3-2 — 每等级候选数值表(N2/N3 sign-off 的形态)
 
