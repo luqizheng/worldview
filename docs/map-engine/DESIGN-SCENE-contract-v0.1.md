@@ -1,18 +1,18 @@
 # DESIGN-SCENE — Immutable SceneItem and Style Contract V0.1
 
-- Version: 0.1 (revision **r3**, 2026-11-30 — revised per the independent design review of r2: SCN-R3-01…05, dispositions in §14.1)
-- Date: 2026-11-30 (r1 2026-11-29; r2 2026-11-30)
-- Status: READY FOR INDEPENDENT DESIGN REVIEW (resubmitted after r3) — decisions proposed, not yet implemented; implementation belongs to WP-40-B1
+- Version: 0.1 (revision **r4**, 2026-11-30 — revised per the second independent design review of r3: SCN-R4-01…05, dispositions in §14.1)
+- Date: 2026-11-30 (r1 2026-11-29; r2, r3, r4 2026-11-30)
+- Status: READY FOR INDEPENDENT DESIGN REVIEW (resubmitted after r4) — decisions proposed, not yet implemented; implementation belongs to WP-40-B1
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10)
-- Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); r2 is committed at `c15fac2` on `design/extent-scene-contracts`. All §2 code facts were re-verified at this SHA for r3.
-- Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1; Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r3)
+- Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`). All §2 code facts were re-verified at this SHA for r3 and remain valid for r4; r4 changes are design-only.
+- Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1; Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r4)
 - Companion contract: [DESIGN-EXTENT-contract-v0.1.md](DESIGN-EXTENT-contract-v0.1.md) — Map Space, Map Extent, the declared/undeclared extent state and the numeric model of precision are defined there and only referenced here
 
 ## 1. Problem statement
 
 The Presentation scene model is the M1 blank scene: `SceneItem` has exactly one subclass (`BlankBackgroundItem`), one layer (`scene.layer.background.v1`), and the production renderer clears a neutral background. WP-30C's viewport interaction is accepted, but it was exercised through a transient Desktop demo fixture — not through formal map content. The missing piece between "camera works" and "map content is visible" is a **minimal, immutable, renderer-neutral scene schema** that WP-40-B1 can populate from real Domain state.
 
-This contract defines that schema for the first content slice only: **Point, Line, Polygon** — with stable identity, content fingerprint, domain provenance, map-space coordinate constraints, two kinds of bounds, layer/order, style, invalid-item handling, the separation of scene content identity from viewport state, and rebuild rules.
+This contract defines that schema for the first content slice only: **Point, Line, Polygon** — with stable identity, a fully specified content fingerprint (byte-exact encoding and pinned vectors), domain provenance, map-space coordinate constraints, two kinds of bounds, layer/order, style, invalid-item handling, the separation of scene content identity from viewport state, and rebuild/publication rules.
 
 ## 2. Existing code facts (re-verified at master `be78741`)
 
@@ -28,6 +28,7 @@ This contract defines that schema for the first content slice only: **Point, Lin
 10. Domain sources for projection (WP-40-B1 inputs): `InitialObjectRecord` (ObjectIdentityId + membership/placement canonical JSON payloads), Geometry Component manifests (`GeometryComponentId`, family, asset hashes), verified Asset bytes with envelope facts (unit `world-unit`, axis `XY`/`YX`), required-roles-only projection (POI → `location`, River → `centerline`, Landmass → `extent`), and the active Initial State revision resolved through the cursor by `MapInitialStateService.ReadActiveState` — a fail-closed, fingerprint-verified read that returns a stable revision identity.
 11. Geometry envelope numbers are validated as finite values via `GetDouble()`; no quantization or decimal-place rule is applied yet (companion contract §8).
 12. Time zero is `HistoricalTime.Epoch`; a null time input resolves to it.
+13. `PresentationContextFactory` already takes its inputs from `WorldView.Application.Abstractions` (`ValidatedWorkspaceContext`) — the Application → Presentation direction needed for a typed revision identity exists.
 
 ## 3. Dependency contracts
 
@@ -37,23 +38,23 @@ This contract defines that schema for the first content slice only: **Point, Lin
 | PRA-01 §3.2 | Every subsystem output is stamped with the ContextFingerprint of the request that produced it and is never relabelled. |
 | PRA-01 §4.2 | Scene content may be renderer-neutral draw descriptions with stable provenance; it must never contain Avalonia/Skia types, DB handles, ViewModels or backend resources. |
 | PRA-01 §4.3 | Explicit stable ordering; equal context inputs produce identical logical scene ordering and stable IDs; worker completion order must not influence order. |
-| PRA-01 §5, §6.4 | Fail-closed assembly (fingerprint match, completeness, schema); a rejected assembly produces no partial snapshot; a reader captures one snapshot reference and may keep using it while a newer one is prepared. |
+| PRA-01 §5, §6, §7.2 | Fail-closed assembly (fingerprint match, completeness, schema); a rejected assembly produces no partial snapshot; publication is atomic, latest-request-wins, with "desired" = the latest issued request. |
 | M1 Profile §3.2 | `WorldStateRevision.Evaluated` is reserved for an authoritative read model; content that requires evaluated state must not be emitted while `NotEvaluated`. |
 | M1 Profile §3.5, §6.4 | Viewport generation is process-local state; a semantic context switch clears or replaces the whole snapshot atomically. |
 | Renderer Contract §4.1 | Typed coordinate wrappers (`DomainPoint`/`MapPoint`/`ViewportPoint`/`DevicePoint`, `MapEnvelope`); no implicit interchange. |
 | Renderer Contract §4.2 | Every render item: stable ID, kind, optional ObjectId/GeometryComponentId refs, layer/order key, declared coordinate space, bounds in that space, **a content fingerprint sufficient for cache invalidation**; presentation-only items carry an explicit provenance category; a render item ID is not a domain Object ID. |
 | Renderer Contract §5.3, §6.3 | Tolerances are named per space and purpose; camera changes do not rebuild projected geometry but may invalidate screen-space products. |
 | Renderer Contract §4.4 | Batches are optimization boundaries (PRA-05), not semantic groups. |
-| DESIGN-EXTENT V0.1 r3 | Map Extent is complete state per revision (declared / undeclared); scene bounds ≠ Map Extent; the numeric model (quantum, rounding error, decimal → binary64 conversion error, render approximation error) is defined there in §8. |
+| DESIGN-EXTENT V0.1 r4 | Map Extent is complete state per revision (declared / undeclared); scene bounds ≠ Map Extent; the numeric model (quantum, rounding error, per-coordinate decimal → binary64 conversion error, render approximation error) is defined there in §8. |
 | ADR-003 | Content state is command-driven single-line playback; the scene is a projection of resolved state. |
 
 ## 4. Design principles
 
 1. **Derived, never authoritative.** SceneItems are presentation projections of resolved Domain state. They are never persisted, never written back and never treated as formal geometry.
 2. **Renderer-neutral.** The Presentation assembly declares *what* to draw; the Desktop renderer decides *how* (Skia). No `Avalonia.Point`, `SKPath`, `SKPaint` or any platform type enters the scene contract. The demo fixture's use of `Avalonia.Point` stays Desktop-internal.
-3. **Immutable by ownership and by construction.** No public fields, no settable properties, no exposed mutable builder, no exposed `ImmutableArray<T>` default hazard (M1 Profile §5.3; the `SceneLayer` pattern).
+3. **Immutable by ownership and by construction.** No public fields, no settable properties, no exposed mutable builder, no exposed `ImmutableArray<T>` default hazard (M1 Profile §5.3; the `SceneLayer` pattern); equality semantics are chosen **per type by design**, never by compiler accident (§5.2 matrix).
 4. **Fail-closed assembly.** Item-level corruption rejects the projection result; there is no silent skip-and-continue in V1 (§5.9).
-5. **Deterministic identity, ordering and content fingerprint.** Same revision inputs ⇒ identical IDs, order, bounds and content fingerprints, independent of worker completion order.
+5. **Deterministic identity, ordering and content fingerprint.** Same revision inputs ⇒ identical IDs, order, bounds and content fingerprints — byte-exact, pinned by test vectors — independent of worker completion order.
 6. **Content identity is separate from viewport state.** What the scene contains is determined by the resolved revision and the semantic/presentation context — never by the camera, viewport size or DPI (§6.2).
 7. **Minimal schema, versioned evolution.** Three item kinds, one style record, two bounds, one content fingerprint; growth bumps assembler/schema versions rather than mutating v1 semantics.
 
@@ -71,16 +72,27 @@ scene.item.<kind>.<schema-version>/<mapId:D>/<objectIdentityId:D>/<geometryCompo
 - Presentation-only items (the background, future overlays) keep explicit hand-assigned constant IDs with the existing `scene.item.*.v1` form.
 - The item ID is **not** a domain Object ID and is never written back (Renderer Contract §4.2). It is not a content fingerprint (§5.6).
 
-### 5.2 Item types and geometry expressions (r3 — SCN-R3-03)
+### 5.2 Item types, geometry expressions and equality (r3 — SCN-R3-03; r4 — SCN-R4-05)
 
-All types below follow the ownership pattern already used by `SceneItem` and `SceneLayer`: sealed, get-only properties, constructor validation, collections held privately and exposed read-only. **No public fields and no `set`/`init` accessors.**
+**Type and equality matrix.** Every type states its kind and equality semantics by design; **no type in this schema relies on compiler-generated equality over collection-typed properties, and no "do not use ==" comment substitutes for a decision**:
+
+| Type | Kind | Equality semantics |
+|---|---|---|
+| `ScenePoint`, `SceneColor` | `readonly record struct` | value equality (compiler-generated; all fields are scalars) — intended and correct |
+| `SceneStyle` | `sealed record`, get-only **scalar** properties | record value equality over scalars — intended and correct |
+| `SceneBounds` | `readonly record struct`, get-only properties + private validity flag | value equality over its fields — intended and correct |
+| `SceneRing`, `ScenePolyline`, `ScenePolygonRings` | **`sealed class`** | **reference identity**, by explicit design (they are mutable-content-owning components inside one item; structural comparison, where a test needs it, walks the exposed `IReadOnlyList` element by element) |
+| `SceneContentItem`, `ScenePointItem`, `SceneLineItem`, `ScenePolygonItem` | **`sealed class`** (abstract base + sealed leaves), base overrides `Equals`/`GetHashCode` | **explicit equality**: same runtime type ∧ same `ItemId` ∧ same `ContentFingerprint` (`ItemId` already encodes kind/map/object/component, so identity and content agree); `GetHashCode` derived from `ItemId` |
+| `BlankBackgroundItem` | existing record — **unchanged** | record value equality over scalar properties — correct, untouched by this contract |
+
+**Shapes** (ownership rules follow the existing `SceneItem`/`SceneLayer` pattern — sealed, get-only properties, validating constructors, collections held privately and exposed read-only; **no public fields and no `set`/`init` accessors anywhere**):
 
 ```csharp
 // Value types — immutable by construction.
-public readonly record struct ScenePoint(double X, double Y);        // map space; finiteness is enforced by the owning container
+public readonly record struct ScenePoint(double X, double Y);        // map space; finiteness enforced by the owning container
 public readonly record struct SceneColor(byte R, byte G, byte B, byte A);   // sRGB byte tuple, renderer-neutral
 
-// Geometry containers — the SceneLayer ownership pattern.
+// Geometry containers — sealed classes, reference identity, the SceneLayer ownership pattern.
 public sealed class SceneRing
 {
     private readonly ImmutableArray<ScenePoint> _vertices;
@@ -112,28 +124,29 @@ public sealed record SceneStyle
     public SceneStyle(SceneColor? fillColor, SceneColor? strokeColor, double strokeWidth, double markerRadius) { /* validate */ }
 }
 
-// Items — records deriving from the existing abstract record SceneItem (ItemId { get; }).
-public abstract record SceneContentItem : SceneItem
+// Items — sealed classes deriving from the abstract base; equality defined once in the base.
+public abstract class SceneContentItem : SceneItem
 {
-    public SceneItemSource Source { get; }               // §5.3
-    public SceneContentFingerprint ContentFingerprint { get; }   // §5.6
-    public SceneStyle Style { get; }                     // §5.7
-    public SceneBounds GeometryBounds { get; }           // §5.5
-    public SceneBounds RenderBounds { get; }             // §5.5
+    public SceneItemSource Source { get; }                       // §5.3
+    public SceneContentFingerprint ContentFingerprint { get; }   // §5.6 — must be IsValid, enforced here
+    public SceneStyle Style { get; }                             // §5.7
+    public SceneBounds GeometryBounds { get; }                   // §5.5
+    public SceneBounds RenderBounds { get; }                     // §5.5
     /* protected constructor: validates every argument, computes bounds and the content fingerprint once */
+    public override bool Equals(object? obj) { /* same runtime type ∧ ItemId ∧ ContentFingerprint */ }
+    public override int GetHashCode() { /* from ItemId */ }
 }
 
-public sealed record ScenePointItem   : SceneContentItem { public ScenePoint Position { get; } }                       // point
-public sealed record SceneLineItem    : SceneContentItem { public IReadOnlyList<ScenePolyline> Parts { get; } }        // ≥ 1
-public sealed record ScenePolygonItem : SceneContentItem { public IReadOnlyList<ScenePolygonRings> Polygons { get; } } // ≥ 1
+public sealed class ScenePointItem   : SceneContentItem { public ScenePoint Position { get; } }                       // point
+public sealed class SceneLineItem    : SceneContentItem { public IReadOnlyList<ScenePolyline> Parts { get; } }        // ≥ 1
+public sealed class ScenePolygonItem : SceneContentItem { public IReadOnlyList<ScenePolygonRings> Polygons { get; } } // ≥ 1
 // BlankBackgroundItem unchanged — the background authority stays single (M1 Profile §5.1); it gains a ContentFingerprint (§5.6).
 ```
 
 **Ownership rules.**
 
-- Collections are always held in a **private** `ImmutableArray<T>` field assigned from `ToImmutableArray()` in a validating constructor and exposed only as `IReadOnlyList<T>`. The caller's buffer is never retained, so later caller mutation cannot reach the item, and a `default(ImmutableArray<T>)` (whose underlying array is null) can never leak.
-- There is no positional or public constructor on `SceneBounds`; its only sources are validated factories (§5.5). Geometry containers and items have no writable surface at all: a different shape, style or bound is a different item.
-- Equality: `ScenePoint`, `SceneColor` and `SceneStyle` have value equality. Items and geometry containers are compared by identity (`ItemId`) and content (`ContentFingerprint`), never by record equality over collection properties.
+- Collections are always held in a **private** `ImmutableArray<T>` field assigned from `ToImmutableArray()` in a validating constructor and exposed only as `IReadOnlyList<T>`. The caller's buffer is never retained, so later caller mutation cannot reach the item, and a `default(ImmutableArray<T>)` can never leak.
+- Geometry containers and items have no writable surface: a different shape, style or bound is a different item. `SceneBounds` has no public constructor; its only sources are validated factories (§5.5).
 - No callbacks, no backend resources, no session/ViewModel references, no incremental mutation path.
 
 **Geometry semantics (unchanged from r2).**
@@ -158,19 +171,19 @@ public sealed record SceneItemSource
 ```
 
 - Carried by every content item. Presentation-only items carry no `SceneItemSource` and instead declare an explicit presentation-only provenance category when such items are introduced (Renderer Contract §4.2).
-- `RevisionId` is provenance for hit-test → Domain mapping and an assembly consistency check (§6.2). It is a **freshness/lineage token, not a content fingerprint** and not the scene identity.
+- `RevisionId` is provenance for hit-test → Domain mapping and an assembly consistency check (§6.2, rule S3). It must equal the revision identity carried by the context (typed, §6.2); it is a **freshness/lineage token, not a content fingerprint** and not the scene identity.
 
 ### 5.4 Coordinate constraints and numeric conversion
 
 - Coordinates are **map-space binary64** values (`ScenePoint`). Per ME-05-04 §3 the Domain → Map step is the **identity** in V1 (the Map's bound reference is LocalCartesian / XY / `world-unit`; `ProjectionDefinition.NotConfigured` remains the honest context state per M1 Profile §3.3). A future configured projection changes this step, not the scene schema.
-- Stored coordinates are canonical decimals; the scene obtains them by a **correctly rounded** parse of that text. The resulting conversion error `e_c`, its bound and its place in the error budget are defined in the companion contract §8.2–§8.4; the scene adds no rounding, snapping or normalization of its own (the single encoding rule of §5.6 is not a coordinate change).
+- Stored coordinates are canonical decimals; the scene obtains them by a **correctly rounded** parse of that text. The resulting conversion error `e_c` is **per coordinate** and its bound and budget are defined in the companion contract §8.2–§8.4 (B4′); the scene adds no rounding, snapping or normalization of its own (the −0 encoding rule of §5.6 is not a coordinate change).
 - All coordinate values must be finite; NaN / ±∞ reject the item (§5.9).
 - Declared space: **map space** under the Map's bound Spatial Reference. The snapshot does not restate unit/axis; the context and revision provenance pin the interpretation.
 - The renderer consumes map-space coordinates only through the camera transform and converts to the backend numeric format **in logical-pixel space, after the transform** (companion contract §8.2, quantity 4). The demo renderer's "cast world coordinates to `float` first" is diagnostic-only and is not a precedent.
 - Curves are out of scope for the first slice: a `curve`-family component is projected only if it was flattened by a declared, versioned derivation; otherwise the projection rejects (no silent linearization — ME-05-04 §6).
 - Polygon validity (self-intersection, ring orientation, hole containment) is **not** re-checked at scene level: scene geometry is a projection of already gate-validated formal content.
 
-### 5.5 Bounds: GeometryBounds and RenderBounds (r3 — SCN-R3-02, SCN-R3-05)
+### 5.5 Bounds: GeometryBounds and RenderBounds (r3 — SCN-R3-02/05; `Expand(0)` r4 — SCN-R4-04)
 
 **The type.**
 
@@ -189,10 +202,16 @@ public readonly record struct SceneBounds
 
     public static SceneBounds FromCorners(double minX, double minY, double maxX, double maxY);  // rejects non-finite or inverted input
     public static SceneBounds FromPoints(IReadOnlyList<ScenePoint> points);                     // ≥ 1 finite point
-    public SceneBounds Expand(double margin);                 // margin ≥ 0 and finite; outward-rounded; Empty stays Empty
+    public SceneBounds Expand(double margin);                 // see rules below
     public static SceneBounds Union(SceneBounds a, SceneBounds b);   // Empty is the identity element
 }
 ```
+
+**`Expand` rules (r4).**
+
+- `Expand(0)` **returns the same value unchanged** — every field identical, no rounding operations performed. A zero margin must not perturb valid bounds through `BitDecrement`/`BitIncrement`.
+- `Expand(m)` with `m > 0` expands by `m` on every side with outward rounding (`double.BitDecrement(min − m)`, `double.BitIncrement(max + m)`), so containment holds exactly after binary64 rounding.
+- `Expand(m)` with `m < 0` is an argument rejection (shrink is not a V1 capability). `Expand(m)` on `Empty` returns `Empty` for any accepted `m`.
 
 - **Unique Empty.** `Empty` is the single representation of "no bounds". `default(SceneBounds)` equals `Empty`: an uninitialized value can never masquerade as content at the origin.
 - **Validity.** A value is valid iff it is `Empty`, or `HasContent` with four finite values and `MinX ≤ MaxX`, `MinY ≤ MaxY`. Degenerate boxes (a point; an axis-aligned line) are valid non-empty bounds. Because the constructor is private and every factory validates, **every constructible value is valid**.
@@ -208,14 +227,14 @@ public readonly record struct SceneBounds
 | Item kind | `GeometryBounds` | Ink margin `m` (map units) |
 |---|---|---|
 | Point | degenerate box at `Position` | `MarkerRadius`, plus `StrokeWidth / 2` when the marker ring is stroked |
-| Line | min/max over all parts' vertices | `StrokeWidth / 2` when stroked; `0` when not stroked |
-| Polygon | min/max over all polygons' rings' vertices | `StrokeWidth / 2` when outlined; `0` for a fill-only polygon |
+| Line | min/max over all parts' vertices | `StrokeWidth / 2` when stroked; `0` when not stroked (then `RB = GB` exactly, via `Expand(0)`) |
+| Polygon | min/max over all polygons' rings' vertices | `StrokeWidth / 2` when outlined; `0` for a fill-only polygon (then `RB = GB` exactly) |
 | Multi-part | union over all parts | as the kind |
 | Presentation-only (background) | `Empty` | — |
 
 Rules:
 
-- `RB ⊇ GB` always. `Expand` rounds outward (`double.BitDecrement(min − m)`, `double.BitIncrement(max + m)`), so the containment holds exactly after binary64 rounding.
+- `RB ⊇ GB` always. With `m = 0` the containment is trivially exact (`Expand(0)` is the identity); with `m > 0` it holds by outward rounding.
 - Both bounds are in **map space** and zoom-independent, because V1 dimensions are map-space units. (Constant-screen-size symbols would introduce a viewport-dependent third kind; deferred to PRA-04/08.)
 - **V1 stroke contract:** round joins and round caps, so stroke ink never exceeds the half-width offset of its geometry. Any future stroke style whose ink exceeds that offset (miter joins, halos) must extend the `RenderBounds` rule in the same schema version.
 - Invalid input to any bounds factory (non-finite or inverted corners, an empty point list) is a projection failure (§5.9); no NaN or infinity can be present in a bounds value.
@@ -229,51 +248,72 @@ Rules:
 | PRA-03 snap, geometry and measurement queries | `GeometryBounds` | the targets are formal coordinates, not ink |
 | Fit-to-content framing | snapshot `RenderBounds` (§6.3), then a margin | markers and strokes are not clipped |
 | Status-bar "content bounds" | snapshot `GeometryBounds` | formal content extent |
-| Extent advisory diagnostic | none of these — the application layer computes the object's own content envelope from the formal coordinates (companion contract §5.5) | not a scene concern |
+| Extent advisory diagnostic | none of these — the application layer computes the object's own content envelope from the formal coordinates and classifies by the companion contract §8.5 | not a scene concern |
 
 Both bounds are exposed on every item without recomputation; a PRA-03 index entry stores both and selects per query type.
 
 **Scene bounds are never Map Extent** (companion contract §4.3): they are content-derived, may exceed a declared extent, are never persisted and are never fed back into Domain.
 
-### 5.6 ContentFingerprint (r3 — SCN-R3-01)
+### 5.6 SceneContentFingerprint (r3 — SCN-R3-01; full definition r4 — SCN-R4-01)
 
-Every formal content item carries a **content fingerprint**: a SHA-256 digest over a canonical, versioned encoding of exactly the item's renderable content.
+Every formal content item carries a **content fingerprint**: a SHA-256 digest over a canonical, versioned binary encoding of exactly the item's renderable content. This section is byte-exact: any conforming implementation on any platform, configuration or thread produces identical digests.
+
+**The value type.**
 
 ```csharp
-public readonly record struct SceneContentFingerprint;   // 32-byte SHA-256 value; lowercase hex form for diagnostics
+public readonly struct SceneContentFingerprint : IEquatable<SceneContentFingerprint>
+{
+    private readonly byte[] _bytes;                    // exactly 32 bytes when valid; null when default
+
+    public bool IsValid => _bytes is not null;         // default(SceneContentFingerprint).IsValid == false
+                                                       // → the default value is NOT a legal fingerprint;
+                                                       //    items reject an invalid fingerprint at construction
+
+    public bool Equals(SceneContentFingerprint other); // byte-wise, fixed length 32; two default values compare equal
+                                                       // (both invalid) but can never occur inside an item or snapshot
+    public override int GetHashCode();                 // FNV-1a 64-bit over all 32 bytes, folded to int; default → 0
+    public override string ToString();                 // "contentfp:" + 64 lowercase hex chars; default → "contentfp:invalid"
+    public bool TryCopyTo(Span<byte> destination);     // defensive copy of the 32 bytes; succeeds only when valid
+                                                       // → the underlying array is NEVER exposed as byte[] or memory
+
+    public static SceneContentFingerprint Compute(in SceneFingerprintInput input);
+                                                       // canonical encoder (below) + SHA-256; never returns default
+}
 ```
 
-**Input — schema `scene.item-content/1`:**
+- **Default value:** exists structurally (it is a struct), is `IsValid == false`, is never carried by an item or snapshot (constructor-enforced), and never equals a valid fingerprint. Consumers that store fingerprints by value must treat `IsValid == false` as a defect, not as "no style" or "empty content".
+- **No mutable exposure:** the 32 bytes leave the struct only as a copied `Span` (`TryCopyTo`) or as the `ToString` hex — there is no way to obtain or mutate the underlying array.
 
-```
-[u8]      kind tag: 1 = point, 2 = line, 3 = polygon, 16 = presentation-only background
-[u32 LE]  schema version (1)
-[geom]    point:   x, y
-          line:    part count; per part: vertex count; per vertex: x, y
-          polygon: polygon count; per polygon: ring count; per ring: vertex count; per vertex: x, y
-          background: UTF-8 bytes of the background token
-[style]   fill flag (+ RGBA bytes); stroke flag (+ RGBA bytes); stroke width; marker radius
-→ SHA-256
-```
+**The encoding — schema `scene.item-content/1` (little-endian throughout).**
 
-- Every coordinate is encoded as its **IEEE-754 binary64 bit pattern** (8 bytes, little-endian), never as text, so the digest cannot differ across platforms, cultures or runtimes.
-- `ItemId`, `MapId`, `ObjectIdentityId`, `GeometryComponentId`, `RevisionId`, layer/order and bounds are **excluded**: they are identity, provenance, placement or derived data, not content.
-- The style section covers every field of `SceneStyle`, so any style change that affects rendering changes the fingerprint.
-- **Negative zero** is mapped to positive zero by the encoder before hashing. This is an encoding rule, not a coordinate change (`−0.0 == 0.0`), and exists so that equal content always yields an equal digest. NaN and infinity never reach the encoder (§5.9).
+| Field | Encoding |
+|---|---|
+| kind tag | `u8`: `1` = point, `2` = line, `3` = polygon, `16` = background |
+| schema version | `u32` LE (= 1) |
+| coordinate | IEEE-754 binary64 **bit pattern**, 8 bytes LE; **−0.0 is normalized to +0.0 before encoding** (an encoding rule so equal content always hashes equal; `−0.0 == 0.0` numerically); NaN/∞ cannot occur (rejected upstream, §5.9) |
+| point body | `x`, `y` — two coordinates |
+| line body | `u32` LE partCount; per part: `u32` LE vertexCount, then vertexCount × (x, y) |
+| polygon body | `u32` LE polygonCount; per polygon: `u32` LE ringCount; per ring: `u32` LE vertexCount, then vertexCount × (x, y) |
+| style block (kinds 1–3 only, after the body) | `u8` fillPresent (0/1) [+ 4 bytes RGBA if 1]; `u8` strokePresent (0/1) [+ 4 bytes RGBA if 1]; strokeWidth as coordinate encoding; markerRadius as coordinate encoding — **all four fields are always encoded** for every content kind; for lines/polygons markerRadius carries the item's stored value (0) |
+| background body (kind 16) | `u32` LE byteLength + UTF-8 token bytes; **no style block** |
 
-**Determinism requirements.**
+Every collection is length-prefixed by its count, so the byte stream is unambiguous under concatenation — no separators or escaping are needed. The digest is `SHA-256` over exactly this byte stream.
 
-1. Equal content ⇒ equal fingerprint on Windows and macOS, Debug and Release, on any thread, in any input enumeration order.
-2. Any change to a vertex, a part order, a ring order or a style field changes the fingerprint.
-3. Moving the same content to another layer/order key, or to another revision, leaves the fingerprint unchanged.
+**What is excluded.** `ItemId`, `MapId`, `ObjectIdentityId`, `GeometryComponentId`, `RevisionId`, layer/order keys and bounds are identity, provenance, placement or derived data — not content — and are not encoded. The style block covers every `SceneStyle` field, so any style change that affects rendering changes the fingerprint. Two Assets differing only in envelope metadata but carrying the same geometry body project to items with the same fingerprint — correct, because their renderable content is the same.
 
-**What it is not.** It does not replace `ItemId` (identity), `RevisionId` (lineage/freshness of the whole snapshot) or the Domain Asset content hash (which covers whole Asset bytes including envelope metadata). Two Assets that differ only in envelope metadata but carry the same geometry body project to items with the same `ContentFingerprint` — correct, because their renderable content is the same.
+**Pinned test vectors (r4).** The following byte streams and digests are part of this contract; the fixture corpus must reproduce them exactly (SCN-019/040) on Windows and macOS, Debug and Release:
 
-**Computation boundary.** Computed once, at projection time, by the projection subsystem from the item's own immutable content — the single place where content is created. It is never recomputed by the renderer and never persisted.
+| ID | Item | Byte stream (hex) | SHA-256 |
+|---|---|---|---|
+| SCN-V1 | point at (1.5, −2.0); fill none; stroke RGBA(30, 60, 90, 255); width 0.25; radius 1.5 | `0101000000000000000000f83f00000000000000c00001306090ff000000000000d03f000000000000f83f` (43 bytes) | `f966da7501344f8a0bc93e74d14cf42383a0dc0a9793ecff6853fdb904af4070` |
+| SCN-V2 | background token `builtin-neutral-background/v1` | `10010000001d0000006275696c74696e2d6e65757472616c2d6261636b67726f756e642f7631` (38 bytes) | `e68464f8b7c1e92d92ef9971b9ab7fc899619d60a2228416acfabf0ec16a5d51` |
+| SCN-V3 | line, 1 part, 2 vertices (0,0)→(1,1); fill none; stroke RGBA(0,0,0,255); width 1; radius 0 | `0201000000010000000200000000000000000000000000000000000000000000000000f03f000000000000f03f0001000000ff000000000000f03f0000000000000000` (67 bytes) | `cee855c391292ce5dcea96dbec8fa6b3d1b480187f61a2d1f1ed46e5f8ce8159` |
 
-**Consumers.** PRA-05 backend-resource caches keyed by (kind, `ContentFingerprint`); snapshot-to-snapshot diffing (an item whose `ItemId` **and** `ContentFingerprint` are unchanged keeps its derived resources); diagnostics. It takes no part in publication decisions, which use the context fingerprint and the request sequence.
+**What it is not.** It does not replace `ItemId` (identity), `RevisionId` (lineage/freshness of the whole snapshot) or the Domain Asset content hash (which covers whole Asset bytes including envelope metadata).
 
-`BlankBackgroundItem` carries a `ContentFingerprint` too, computed over its token, so that every `SceneItem` exposes one uniformly.
+**Computation boundary.** Computed once, at projection time, by the projection subsystem from the item's own immutable content — the single place where content is created. Never recomputed by the renderer; never persisted; takes no part in publication decisions (those use the context fingerprint and the request sequence, §6.2).
+
+`BlankBackgroundItem` carries a `ContentFingerprint` computed over its token (vector SCN-V2), so every `SceneItem` exposes one uniformly.
 
 ### 5.7 Style
 
@@ -291,7 +331,7 @@ public readonly record struct SceneContentFingerprint;   // 32-byte SHA-256 valu
 
 ### 5.9 Invalid items
 
-A scene item is invalid when: a coordinate is non-finite; a part collection is empty or a vertex count is below the §5.2 minima; a style value violates its rule (`StrokeWidth`/`MarkerRadius` non-finite, ≤ 0 where required, or set without its color); a bounds factory rejects its input; provenance references a revision other than the one being projected.
+A scene item is invalid when: a coordinate is non-finite; a part collection is empty or a vertex count is below the §5.2 minima; a style value violates its rule (`StrokeWidth`/`MarkerRadius` non-finite, ≤ 0 where required, or set without its color); a bounds factory rejects its input; a `ContentFingerprint` is not `IsValid`; provenance references a revision other than the one being projected.
 
 Handling: **the projection subsystem result fails as a whole** (`PresentationResultStatus.Failed` with a diagnostic naming the offending object/component); the assembler then rejects; the previously published snapshot stays live; no partial scene, no silent skip.
 
@@ -305,25 +345,63 @@ Rationale: scene content is a projection of Domain-validated, gate-proven formal
 - `PresentationAssemblerVersions` gains a content-scene assembler version (v2); the blank-scene assembler/version (v1) remains for `NotEvaluated` contexts. Context factory versions follow the existing token discipline.
 - A content-scene assembly requires two results — the blank-scene result (background) and the content projection result. Each must match the expected ContextFingerprint exactly, be `Completed` and carry a supported schema version (existing PRA-01 §5.2 rule, unchanged), **and** satisfy the content-identity checks of §6.2. Layers compose as background (0) + content layer (1); explicit optional layers keep enumerating after.
 
-### 6.2 Scene content identity and viewport isolation (r3 — SCN-R3-04)
+### 6.2 Scene content identity, viewport isolation and publication (r3 — SCN-R3-04; convergence r4 — SCN-R4-02/03)
 
 **Fact.** `ViewportGeneration` participates in the **ContextFingerprint** today (§2 item 5) and continues to do so: the ContextFingerprint is the frame-level request identity of PRA-01. It does **not** participate in scene content identity.
 
-**SceneContentIdentity** is a new derived value of `PresentationContext`: a SHA-256 digest over a canonical serialization (`scene-content-identity/1`) of every context field **except** `ViewportGeneration` — MapId, BranchId, RootHistoryId, HistoricalTime, WorldStateRevision, Projection, StyleToken, FontToken, SceneAssemblerVersion.
+**SceneContentIdentity** is a derived value of `PresentationContext`: a SHA-256 digest over a canonical serialization (`scene-content-identity/1`) of every context field **except** `ViewportGeneration` — MapId, BranchId, RootHistoryId, HistoricalTime, WorldStateRevision, Projection, StyleToken, FontToken, SceneAssemblerVersion. Because `WorldStateRevision` participates, a revision change changes the content identity.
 
-**Binding to the revision.** The time-zero content projection requires an evaluated state: the Application supplies `WorldStateRevision = Evaluated("map-initial-state-revision:{revision-id:D}")`, where the revision is the active Initial State revision from the authoritative read (`ReadActiveState`). With `NotEvaluated`, a content-scene assembly is **rejected** — a required input may never be read as an empty success (PRA-01 §5.3; M1 Profile §3.2 rule 5). The projection is defined for time zero only: a context whose `HistoricalTime` is not `HistoricalTime.Epoch` yields an `Unsupported` projection result and no content snapshot.
+#### 6.2.1 Evaluated: authorization, type and consistency (SCN-R4-02)
 
-**Rules.**
+**Authorization source.** The `Evaluated` state for the content projection is minted **only by the Application boundary**, sourced verbatim from the authoritative, fail-closed read: `MapInitialStateService.ReadActiveState(projectId, mapId)` → `Snapshot.Revision.RevisionId`. Presentation never constructs one from a string, a query of its own, or a UI selection (the existing "Presentation must not become the authority" rule, unchanged).
+
+**Typed identity — no strings.** A new Application-owned type replaces the raw string:
+
+```csharp
+// WorldView.Application.Abstractions
+public readonly record struct MapInitialStateRevisionIdentity
+{
+    public Guid Value { get; }                             // non-empty; validated in the constructor
+    public MapInitialStateRevisionIdentity(Guid value) { /* value != Guid.Empty or throw */ }
+    public override string ToString() => Value.ToString("D");
+}
+```
+
+`WorldStateRevision.Evaluated`'s constructor changes from `string RevisionIdentity` to `MapInitialStateRevisionIdentity RevisionIdentity`. The canonical encoding is **unchanged** — the canonicalizer writes the same UTF-8 `"D"`-format text (§2 item 5) — so `PresentationContextCanonicalizer` keeps schema version 1 and existing context-fingerprint vectors stay valid. The change is a constructor-signature change in unreleased code, permitted under plan.md §2.3.
+
+**Consistency verification.** The content projection result carries the identity it was computed for; the assembler validates (rule S3) that (a) the result's identity equals the expected context identity and (b) **every content item's `SceneItemSource.RevisionId` equals `identity.Value`** — a per-item cross-check, not just an envelope check.
+
+**Both states' assembly behavior.**
+
+| Context state | Assembler | Outcome |
+|---|---|---|
+| `NotEvaluated` | v1 (blank scene) | legal — the M1 blank-scene path, **unchanged** |
+| `NotEvaluated` | v2 (content scene) | **assembly rejected** — a required input may never be read as an empty success (PRA-01 §5.3; M1 Profile §3.2 rule 5) |
+| `Evaluated` | v2, `HistoricalTime = HistoricalTime.Epoch` | required state for the content projection |
+| `Evaluated` | v2, `HistoricalTime ≠ Epoch` | projection result **`Unsupported`** — the content projection is defined for time zero only; no content snapshot is published |
+
+#### 6.2.2 Rules: requests, refresh and publication (SCN-R4-03)
 
 | Rule | Statement |
 |---|---|
 | **S1 — request** | A scene request is issued iff the desired `SceneContentIdentity` differs from that of the published snapshot or the latest in-flight request. Viewport-only changes — pan, zoom, resize, DPI, visible region — advance `ViewportGeneration` and **never** issue a scene request. This states as a contract what `MapViewportBinding` already implements (R1-P2-02). |
-| **S2 — stamp** | The content projection result carries (a) the ContextFingerprint of the request that produced it — the unchanged PRA-01 §3.2 envelope, never relabelled — and (b) the `SceneContentIdentity` and the revision identity it was computed for. Every item's `SceneItemSource.RevisionId` equals that revision. |
-| **S3 — assemble** | The assembler accepts the content result iff its ContextFingerprint equals the expected one (existing rule) **and** its `SceneContentIdentity` and revision identity equal the expected ones. A mismatch of either rejects the whole assembly. |
+| **S2 — stamp** | The content projection result carries (a) the ContextFingerprint of the request that produced it — the unchanged PRA-01 §3.2 envelope, never relabelled — and (b) the `SceneContentIdentity` and the typed revision identity it was computed for. Every item's `SceneItemSource.RevisionId` equals that identity. |
+| **S3 — assemble** | The assembler accepts the content result iff its ContextFingerprint equals the expected one (existing rule) **and** its `SceneContentIdentity` and revision identity equal the expected ones, and (per §6.2.1) every item's provenance revision matches. A mismatch of any of these rejects the whole assembly. |
 | **S4 — frame** | A frame is one captured snapshot reference plus the frame's own camera/viewport scalars and `ViewportGeneration`. The frame's generation may be newer than the snapshot's context generation; this is not a mixed frame, because viewport-independent content is by construction independent of the generation. This is how `ViewportFrameInput` already works. |
-| **S5 — future viewport-dependent content** | When a subsystem's output depends on viewport inputs (labels, LOD, screen-space tessellation — PRA-04/05), a generation change must issue a request for **that subsystem**, while the content projection result is reused, never recomputed, keyed by `SceneContentIdentity`. Reusing a result across different ContextFingerprints refines PRA-01 §5.2 and needs its own amendment in that package. This contract fixes only the key and the prohibition. |
+| **S5 — future viewport-dependent content** | When a subsystem's output depends on viewport inputs (labels, LOD, screen-space tessellation — PRA-04/05), a generation change must issue a request for **that subsystem**, while the content projection result is reused as *input data*, never relabelled, keyed by `SceneContentIdentity`. Reusing a computed payload across different ContextFingerprints refines PRA-01 §5.2 and requires the amendment text of §14.4 in that future package. This contract fixes only the key and the prohibition. |
 
-No PRA-01 invariant is lowered: one frame still consumes exactly one complete snapshot whose parts were produced for one ContextFingerprint; the refinement is that *whether a new snapshot is needed at all* is decided by content identity.
+**Publication and refresh semantics — the cases the review named (PRA-01 §6 and §7.2 unchanged; "desired" = the latest issued request's context, as PRA-01 defines it):**
+
+| Case | Resolution |
+|---|---|
+| Viewport generation changes, no content change | No new request (S1). The published snapshot stays; frames capture it with the new camera and generation (S4). Not a rebuild, not an error. |
+| In-flight request from generation *G*, generation advances to *G′* before completion, **no new request issued** | The request is still the latest issued request, so its fingerprint still equals the desired one — **it completes and publishes normally** (PRA-01 §6.2 checks pass). A pan mid-flight does not invalidate in-flight work. (New: SCN-041.) |
+| A newer request is issued (content identity changed) while an older one is in flight | Latest-request-wins: the older request is superseded; its candidate is rejected at publication; the **previous published snapshot is retained** until a candidate for the new desired fingerprint passes all checks. Nothing partial ever appears. (New: SCN-042.) |
+| Can a result for an old ContextFingerprint still publish? | Yes — exactly while it remains the latest desired fingerprint (the previous case). Once a newer request exists, no (PRA-01 §7.2, unchanged). |
+| Can results with the same content but different ContextFingerprints share computed payloads? | **Not in V1.** A new fingerprint means a new request, and every request re-runs the projection; envelope relabelling is forbidden (PRA-01 §3.2). `ContentFingerprint` exists for *future backend resource caches* (PRA-05), not for result reuse. The future reuse mechanism is rule S5 + the §14.4 amendment. |
+| Atomic replacement conditions | Exactly PRA-01 §6.2: candidate assembled under fingerprint F; request still latest; F equals desired; candidate version newer than published ⇒ one atomic reference exchange. This contract adds assembly-time validity checks (S3) but no publication gate. |
+
+**No PRA-01 invariant is lowered**: one frame still consumes exactly one complete snapshot whose parts were produced for one ContextFingerprint; §5.2 of PRA-01 is **not modified in V1** (the future refinement text is in §14.4, to be applied only by the first viewport-dependent subsystem package).
 
 ### 6.3 Snapshot-level bounds and diagnostics
 
@@ -343,20 +421,20 @@ No PRA-01 invariant is lowered: one frame still consumes exactly one complete sn
 
 1. **Rebuild triggers — content identity only.** Active-revision change (append, undo, redo, redo-branch selection); Map / Branch / HistoricalTime semantic change; style-token, font-token, projection-state or assembler-version change. Each changes `SceneContentIdentity`.
 2. **Never triggers.** Pan, zoom, resize, DPI change, visible-region change, pointer movement. These change the frame's camera/viewport scalars only (rule S1).
-3. **Freshness.** A rebuild supersedes the previous snapshot through the existing atomic publication (one frame = one complete snapshot); a late result for an older `SceneContentIdentity` is rejected at assembly (rule S3) and by latest-request-wins.
-4. **Schema evolution.** Any change to item, style, bounds or fingerprint semantics bumps the result schema and the assembler version together; older assemblers reject newer results and vice versa (PRA-01 §5.2). No in-place semantic mutation of v1.
-5. **No caching contract in V1.** PRA-05 will layer chunk/LOD caches on top of stable item IDs, content fingerprints and bounds; nothing here pre-implements chunks, LOD or batching.
+3. **Freshness.** A rebuild supersedes the previous snapshot through the existing atomic publication (one frame = one complete snapshot); publication semantics for the interleaving cases are tabulated in §6.2.2.
+4. **Schema evolution.** Any change to item, style, bounds, fingerprint or identity semantics bumps the result schema and the assembler version together; older assemblers reject newer results and vice versa (PRA-01 §5.2). No in-place semantic mutation of v1.
+5. **No caching contract in V1.** PRA-05 will layer chunk/LOD caches on top of stable item IDs, content fingerprints and bounds; nothing here pre-implements chunks, LOD or batching, and no cross-fingerprint result reuse exists (§6.2.2).
 
 ## 9. Error handling
 
 | Condition | Outcome |
 |---|---|
 | Projection input revision unreadable / fingerprint mismatch | the Domain read fails closed before projection; no request is issued for that state |
-| Invalid item (§5.9) | whole-projection failure with an object/component diagnostic; no partial scene |
+| Invalid item (§5.9, including an invalid fingerprint value) | whole-projection failure with an object/component diagnostic; no partial scene |
 | `curve`-family component without a declared flattening derivation | projection failure (no silent linearization) |
 | `HistoricalTime` ≠ time zero | projection result `Unsupported`; no content snapshot published |
 | `NotEvaluated` with the content assembler version | assembly rejected (required input cannot be empty) |
-| Content result whose `SceneContentIdentity` or revision identity differs from the expected | assembly rejected; the previous snapshot stays published |
+| Content result whose `SceneContentIdentity`, typed revision identity, or any item's provenance differs from the expected | assembly rejected; the previous snapshot stays published |
 | Viewport-only change | no request, no rebuild, no error; the next frame carries the new generation and camera |
 | Undeclared extent during default framing | framing falls back to scene `RenderBounds` → neutral default camera; not an error (companion contract §5.2) |
 | Bounds factory rejects input | projection failure (as an invalid item) |
@@ -385,25 +463,31 @@ No PRA-01 invariant is lowered: one frame still consumes exactly one complete sn
 | SCN-016 | Multi-line river | `multi_line_string` body with N parts | exactly one `SceneLineItem` with N parts in canonical body order; bounds = union over parts |
 | SCN-017 | Multi-polygon landmass | `multi_polygon` body with holes | exactly one `ScenePolygonItem` with N ring groups; per-group exterior/holes intact; bounds = union |
 | SCN-018 | Part order | same multi-part input with parts reordered in the Asset body | part order follows the new canonical body order; reordering is never normalized at scene level |
-| **SCN-019** | ContentFingerprint determinism | same content projected twice with shuffled inputs, on Windows and macOS | equal fingerprints; pinned vectors |
+| **SCN-019** | Fingerprint cross-run determinism | SCN-V1/V2/V3 inputs projected on Windows and macOS, Debug and Release | identical digests across all runs (pinned vectors byte-exact) |
 | **SCN-020** | ContentFingerprint sensitivity | one vertex, part order, ring order, fill, stroke color or stroke width changed | the fingerprint changes |
-| **SCN-021** | ContentFingerprint is not ItemId or RevisionId | two items with different ItemIds but identical geometry + style; one item across two revisions with unchanged geometry | equal fingerprints in the first case; unchanged fingerprint with a changed `RevisionId` in the second |
+| **SCN-021** | Fingerprint is not ItemId or RevisionId | two items with different ItemIds but identical geometry + style; one item across two revisions with unchanged geometry | equal fingerprints in the first case; unchanged fingerprint with a changed `RevisionId` in the second |
 | **SCN-022** | Fingerprint input encoding | −0.0 vs +0.0 | equal fingerprints; NaN/∞ rejected before encoding |
 | **SCN-023** | Bounds kinds with strokes | point with ring, stroked line, outlined polygon, fill-only polygon | GB ignores style; RB = GB ⊕ margin; `RB ⊇ GB` holds exactly |
 | **SCN-024** | Multi-part and degenerate bounds | multi-line / multi-polygon union; point; axis-aligned line | union over parts; degenerate boxes valid and non-empty |
 | **SCN-025** | Empty and default | `default(SceneBounds)`, `Union(Empty, x)`, background-only snapshot, presentation-only items | `default == Empty`; union identity; snapshot bounds `Empty`; no exception |
 | **SCN-026** | Invalid bounds input | non-finite corners, inverted corners, empty point list | factory rejection → projection failure; no invalid value in any snapshot |
-| **SCN-027** | Pan does not rebuild | drag-pan the viewport | content projection invocation count unchanged; published snapshot reference and item fingerprints unchanged; frame carries the new camera and generation |
-| **SCN-028** | Zoom does not rebuild | wheel zoom at several anchors | as SCN-027 |
-| **SCN-029** | Resize does not rebuild | logical size change | as SCN-027 (extends `R1P2_02_RepeatedViewportNotifications_DoNotGenerateRequests`) |
-| **SCN-030** | DPI change does not rebuild | render-scaling change | as SCN-027 |
-| **SCN-031** | Revision change rebuilds | append / undo / redo | projection invoked again; new `SceneContentIdentity`; atomic replacement, no mixed frame |
-| **SCN-032** | Semantic context change rebuilds | Branch, HistoricalTime, style token, assembler version each changed | new `SceneContentIdentity` each time |
-| **SCN-033** | Identity composition pinned | same context with a different `ViewportGeneration` | `ContextFingerprint` differs; `SceneContentIdentity` is identical |
-| **SCN-034** | Stale content result | a content result for revision A offered to an assembly expecting revision B | assembly rejected; previous snapshot stays published |
-| **SCN-035** | Unevaluated or non-time-zero state | `NotEvaluated` with the content assembler; `HistoricalTime` ≠ Epoch | assembly rejected / projection `Unsupported`; no content snapshot |
-| **SCN-036** | Type-contract immutability | reflection/architecture test; caller's buffer mutated after construction | no public fields and no `set`/`init` accessors on scene geometry, style, bounds or item types; the item is unaffected; no exposed `ImmutableArray<T>` |
-| **SCN-037** | Pixel-space backend conversion | vertices at magnitudes 10^3 / 10^6 / 10^9 and several zoom levels | drawn position within `4 · 2^-24 · P` logical pixels of the binary64 transform result (companion contract §8.4) |
+| SCN-027 | Pan does not rebuild | drag-pan the viewport | content projection invocation count unchanged; published snapshot reference and item fingerprints unchanged; frame carries the new camera and generation |
+| SCN-028 | Zoom does not rebuild | wheel zoom at several anchors | as SCN-027 |
+| SCN-029 | Resize does not rebuild | logical size change | as SCN-027 (extends `R1P2_02_RepeatedViewportNotifications_DoNotGenerateRequests`) |
+| SCN-030 | DPI change does not rebuild | render-scaling change | as SCN-027 |
+| SCN-031 | Revision change rebuilds | append / undo / redo | projection invoked again; new `SceneContentIdentity`; atomic replacement, no mixed frame |
+| SCN-032 | Semantic context change rebuilds | Branch, HistoricalTime, style token, assembler version each changed | new `SceneContentIdentity` each time |
+| SCN-033 | Identity composition pinned | same context with a different `ViewportGeneration` | `ContextFingerprint` differs; `SceneContentIdentity` is identical |
+| **SCN-034** | Stale content result | a content result for revision A offered to an assembly expecting revision B (typed identities differ) | assembly rejected; previous snapshot stays published |
+| **SCN-035** | Unevaluated or non-time-zero state | `NotEvaluated` with the content assembler; `Evaluated` with `HistoricalTime ≠ Epoch` | assembly rejected / projection `Unsupported`; no content snapshot published |
+| **SCN-036** | Type and equality contract | reflection/architecture test over the §5.2 matrix; caller's buffer mutated after construction; derived leaf compared via base Equals | no public fields and no `set`/`init` accessors; the item is unaffected; no exposed `ImmutableArray<T>`; equality follows the matrix (items: type+ItemId+fingerprint; containers: reference identity; value types: value equality) |
+| SCN-037 | Pixel-space backend conversion | vertices at magnitudes 10^3 / 10^6 / 10^9 and several zoom levels | drawn position within `4 · 2^-24 · P` logical pixels of the binary64 transform result (companion contract §8.4) |
+| **SCN-038** | `Expand` margin rules (r4) | `Expand(0)`; `Expand(m > 0)`; `Expand(m < 0)`; `Expand` on `Empty` | `Expand(0)` returns a value with every field identical (no rounding applied); `m > 0` outward-rounded; `m < 0` argument rejection; `Empty` stays `Empty` |
+| **SCN-039** | Fingerprint value-type contract (r4) | `default(SceneContentFingerprint)`; `TryCopyTo`; mutation attempt on a copied span; `GetHashCode`/`ToString` of valid and default values | default is `IsValid == false`; an item constructor rejects it; no `byte[]`/memory reference escapes; copied spans are defensive; hash = FNV-1a over bytes (default → 0); `ToString` = `contentfp:` + 64 lowercase hex (default → `contentfp:invalid`) |
+| **SCN-040** | Pinned vectors (r4) | encode SCN-V1/V2/V3 exactly as §5.6 tabulates and digest | byte stream and SHA-256 match the pinned hex values on Windows/macOS, Debug/Release |
+| **SCN-041** | Mid-flight pan (r4) | issue a content request; advance the viewport generation (pan) **without** issuing a new request; let the request complete | the request is still latest ⇒ its fingerprint equals the desired one ⇒ it publishes atomically; no supersession, no blank period (rule §6.2.2, case 2) |
+| **SCN-042** | Superseded candidate (r4) | issue request A; issue request B (content changed) while A is in flight; complete A then B | A's candidate rejected at publication (stale/superseded); the previous published snapshot is retained until B passes; B replaces atomically (rule §6.2.2, case 3) |
+| **SCN-043** | Typed identity consistency (r4) | content result carrying identity X; an item whose `SceneItemSource.RevisionId` ≠ `X.Value` (injected) | assembly rejected (rule S3 per-item cross-check); previous snapshot stays published |
 
 ## 11. Non-goals
 
@@ -412,17 +496,17 @@ No PRA-01 invariant is lowered: one frame still consumes exactly one complete sn
 - No chunking, LOD, batching, caches (PRA-05); no spatial index/hit-testing (PRA-03).
 - No constant-screen-size symbols and therefore no viewport-dependent bounds kind.
 - No style sheets, per-layer visibility, opacity/blend modes or user-facing layer semantics (Phase 7 workspace panel).
-- No result-reuse-across-generations mechanism (rule S5 fixes the key only; the mechanism belongs to the first viewport-dependent subsystem).
+- **No cross-fingerprint result reuse** (§6.2.2): every request re-runs the projection; the reuse mechanism belongs to the first viewport-dependent subsystem package with a PRA-01 §5.2 amendment.
 - No scene persistence, no scene-as-export format (Phase 11).
-- No change to the publication/coordinator machinery (WP-30B/PRA-01 semantics stand); no change to `PresentationContextCanonicalizer`.
+- No change to the publication/coordinator machinery (WP-30B/PRA-01 semantics stand); no change to `PresentationContextCanonicalizer` encoding (schema 1 unchanged).
 
 ## 12. Downstream implementation dependencies
 
-1. **WP-40-B1** implements this schema: Presentation value types (§5), the content projection subsystem fed by the active-revision read path (Domain → scene, using `InitialObjectRecord` membership/placement payloads + verified Asset geometry), the Application boundary extension that supplies `WorldStateRevision.Evaluated` with the active revision identity, the assembler extension with the content-identity checks (§6.1–§6.2), and the renderer content path in `MapSceneRenderer` (binary64 camera transform → pixel-space backend conversion → Skia), plus SCN-001…037 evidence and Windows/macOS runs.
+1. **WP-40-B1** implements this schema: Presentation value types (§5), the content projection subsystem fed by the active-revision read path, the **Application boundary extension that mints `MapInitialStateRevisionIdentity` from `ReadActiveState`** and passes it into the context (§6.2.1), the assembler extension with the content-identity checks (§6.1–§6.2), and the renderer content path in `MapSceneRenderer` (binary64 camera transform → pixel-space backend conversion → Skia), plus SCN-001…043 evidence and Windows/macOS runs — including the pinned-vector fixtures SCN-019/040.
 2. **PRA-03** consumes both bounds per item (culling/pick → `RenderBounds`; snap/geometry/measurement → `GeometryBounds`) and stable IDs; hit-test results map back through `SceneItemSource` to Domain identities.
-3. **PRA-04** consumes item layer/order for label-pass integration and is the first likely viewport-dependent subsystem (rule S5).
+3. **PRA-04** consumes item layer/order for label-pass integration and is the first likely viewport-dependent subsystem (rule S5 + §14.4 amendment).
 4. **PRA-05** consumes (layer, kind, style) grouping keys, bounds and `ContentFingerprint` for batching/chunks/resource caches; logical order remains authoritative.
-5. **DESIGN-EXTENT** supplies declared/undeclared extent for default framing; the two contracts share the definitions in DESIGN-EXTENT §4 and §8 and this contract's §5.4–§5.5.
+5. **DESIGN-EXTENT** supplies declared/undeclared extent for default framing; the two contracts share the definitions in DESIGN-EXTENT §4 and §8 and this contract's §5.4–§5.6.
 6. **Sequencing dependency:** real formal content can only exist once a precision profile is adopted (the `FirstSliceGeometryInsertionGate` fails closed until then), so WP-40-B1's real-content path depends on the extent contract's implementation package **and** the N2–N4 adoption (companion contract §15 item 6).
 
 ## 13. Task design decision records (D4, D5)
@@ -433,10 +517,10 @@ The work-package task statement requires decision records D1–D6. D1, D2, D3 an
 
 - **Problem & impact:** the derivation granularity decides both correctness (a frame mixing two revisions is a defect) and cost (rebuilding per camera move would be wasted work; caching across revisions would be stale).
 - **Options:** (A) one persistent per-Map scene cache; (B) rebuild every frame; (C) derive per **resolved active revision + scene content identity**, publish atomically, never rebuild on a viewport change.
-- **Recommendation:** **C** (§6.2, §8): the scene is keyed by `SceneContentIdentity` = semantic context + `WorldStateRevision.Evaluated(active revision)` + projection state + style/font tokens + assembler version, **excluding** `ViewportGeneration`. Rebuild triggers are exactly the inputs of that identity; pan, zoom, resize and DPI never trigger one (rule S1).
-- **Rationale:** the scene is a projection of resolved state, so the revision is its identity (ADR-003); viewport state is pure transform state captured per frame (Renderer Contract §6.3) and is already excluded from scene requests by the implemented R1-P2-02 rule — r3 makes that implicit rule an explicit identity; a per-Map persistent cache would need its own invalidation authority, which `SceneContentIdentity` already provides.
-- **Impact:** no persistence; no change to the PRA-01 publication machinery or to `PresentationContextCanonicalizer` (the ContextFingerprint keeps including the generation); one new derived identity value; an Application boundary extension that supplies the evaluated revision identity.
-- **Acceptance:** SCN-027…034; existing `R1P2_02_*` viewport-generation tests remain valid.
+- **Recommendation:** **C** (§6.2, §8): the scene is keyed by `SceneContentIdentity` = semantic context + `WorldStateRevision.Evaluated(typed active revision identity)` + projection state + style/font tokens + assembler version, **excluding** `ViewportGeneration`. Rebuild triggers are exactly the inputs of that identity; pan, zoom, resize and DPI never trigger one (rule S1). Publication of in-flight and superseded requests follows PRA-01 unchanged (§6.2.2 table).
+- **Rationale:** the scene is a projection of resolved state, so the revision is its identity (ADR-003); viewport state is pure transform state captured per frame (Renderer Contract §6.3) and is already excluded from scene requests by the implemented R1-P2-02 rule — r3 made that implicit rule an explicit identity; a per-Map persistent cache would need its own invalidation authority, which `SceneContentIdentity` already provides; every request re-runs the projection, so no relabelling question ever arises.
+- **Impact:** no persistence; no change to the PRA-01 publication machinery or to `PresentationContextCanonicalizer` (the ContextFingerprint keeps including the generation); one new derived identity value; an Application boundary extension that mints the typed revision identity.
+- **Acceptance:** SCN-027…034, SCN-041…043; existing `R1P2_02_*` viewport-generation tests remain valid.
 
 ### D5 — How are geographic and local coordinates isolated?
 
@@ -449,34 +533,55 @@ The work-package task statement requires decision records D1–D6. D1, D2, D3 an
 
 ## 14. Revision history and review response
 
-### 14.1 r3 response to the independent review of r2
+### 14.1 r4 response to the second independent review of r3
 
 | Review item | Finding | Disposition |
 |---|---|---|
-| **SCN-R3-01** | Formal content items had no content fingerprint; the brief's "content fingerprint sufficient for cache invalidation" (Renderer Contract §4.2) was unmet, and identity/freshness tokens could have been mistaken for one. | §5.6: `ContentFingerprint` on every item — inputs (geometry + style), canonical binary encoding, computation boundary (projection time, once), determinism requirements, explicit non-substitution for `ItemId`/`RevisionId`/Asset hash. Tests SCN-019…022. |
-| **SCN-R3-02** | Only one bounds notion existed; marker radius and stroke width were not systematically handled; it was unclear which bounds PRA-03 uses. | §5.5: `GeometryBounds` vs `RenderBounds` with a per-kind ink-margin table, multi-part union, empty scene and invalid-bounds handling, and a consumer table (PRA-03: culling/pick → RB; snap/geometry/measurement → GB). Tests SCN-023…024, SCN-026. |
-| **SCN-R3-03** | Example types exposed public fields (`SceneStyle`, `ScenePolyline`, `ScenePolygonRings`, `SceneRing`) and did not define `ImmutableArray` ownership. | §5.2 rewritten after the existing `SceneItem`/`SceneLayer` pattern: sealed types, get-only properties, validating constructors, private `ImmutableArray<T>` exposed as `IReadOnlyList<T>`; ownership rules listed. Test SCN-036. |
-| **SCN-R3-04** | The relationship between `ViewportGeneration`, the ContextFingerprint and scene identity was undefined, so pan/zoom/resize/DPI could have been read as rebuild triggers. | §6.2: `ViewportGeneration` stays in the ContextFingerprint and is excluded from the new `SceneContentIdentity`; rules S1–S5; `WorldStateRevision.Evaluated` binds the scene to the active revision. Tests SCN-027…035. |
-| **SCN-R3-05** | `SceneBounds` had no unique Empty, an undefined `default` behavior and no statement about presentation-only items in the union. | §5.5: `Empty` is unique and equals `default`; validity defined; every constructible value is valid (private constructor + validated factories); union is total and never throws; background contributes `Empty`; snapshot statistics scope in §6.3. Tests SCN-025…026. |
+| **SCN-R4-01** | `SceneContentFingerprint` was an empty struct; encoding of inputs was incomplete; no pinned vectors. | §5.6 fully defined: the value type (private 32-byte field, `IsValid`, byte-wise `Equals`, FNV-1a `GetHashCode`, hex `ToString`, defensive `TryCopyTo`, no array escape, default invalid and constructor-rejected); the byte-exact encoding table (kind tags, u32 LE schema and counts, binary64 LE coordinates with −0 normalization, flags, RGBA, widths/radius, length-prefixed background token); **three pinned vectors SCN-V1/V2/V3 with exact byte streams and SHA-256 digests** computed from the encoding (fixture requirements SCN-019/040). |
+| **SCN-R4-02** | `Evaluated` was used while the M1 Profile reserves it; the identity was a string; consistency with `SceneItemSource.RevisionId` was undefined. | §6.2.1: authorization fixed to the Application boundary minting from `ReadActiveState`; new typed `MapInitialStateRevisionIdentity` (Application.Abstractions) replaces the string with the canonical encoding unchanged (canonicalizer schema stays 1); assembler cross-checks result identity **and every item's** provenance revision; both states' assembly behavior tabulated; minimal amendment text for the M1 Profile provided (§14.4). M1 blank-scene legality unchanged. |
+| **SCN-R4-03** | The interaction of generation change, in-flight completion, stale publication and reuse with PRA-01 was underspecified. | §6.2.2: a case table resolving each named situation against unchanged PRA-01 §6/§7.2 semantics — mid-flight pan publishes (desired unchanged), newer request supersedes with retention of the published snapshot, old-fingerprint results publish only while desired, **cross-fingerprint payload reuse is forbidden in V1** (no relabelling; every request re-runs the projection). PRA-01 §5.2 is **not** modified in V1; the exact minimal amendment text for the future reuse case is provided in §14.4. New tests SCN-041/042/043. |
+| **SCN-R4-04** | `Expand(0)` behavior was unspecified. | §5.5: `Expand(0)` returns the same value with every field identical (no rounding operations); `m > 0` outward-rounded; `m < 0` rejected; `Empty` stays `Empty`; fill-only/unstroked items get `RB = GB` exactly via the identity. New test SCN-038. |
+| **SCN-R4-05** | Record equality over collection properties was a latent hazard left to comments. | §5.2: an explicit type/equality matrix — items are sealed classes with base-defined equality (runtime type ∧ `ItemId` ∧ `ContentFingerprint`); geometry containers are sealed classes with reference identity by design; `SceneStyle` keeps record equality legitimately (scalar-only); value types unchanged; no compiler-generated equality over collections remains anywhere. Test SCN-036 rewritten to verify the matrix. |
 
-### 14.2 Changes from r2 to r3
+### 14.2 Changes from r3 to r4
 
-| Area | r2 | r3 |
+| Area | r3 | r4 |
 |---|---|---|
-| Content fingerprint | absent | `ContentFingerprint` on every item (§5.6) |
-| Bounds | one `SceneBounds` ("marker radius included") | `SceneBounds` type with unique Empty; `GeometryBounds` + `RenderBounds` per item and per snapshot; consumer mapping |
-| Type definitions | public-field examples | get-only, constructor-validated, privately owned collections |
-| Scene identity | "active revision + context fingerprint" | `SceneContentIdentity` excluding `ViewportGeneration`; rules S1–S5; revision binding via `WorldStateRevision.Evaluated` |
-| Applicability | unstated | content projection is time-zero only; `NotEvaluated` rejected under the content assembler |
-| Numeric conversion | "converted from domain values" | correctly rounded parse; error governed by the companion contract §8; pixel-space backend conversion rule |
-| Snapshot bounds | `Bounds` | `GeometryBounds` and `RenderBounds` |
-| Tests | SCN-001…018 | SCN-001…037 |
+| Fingerprint type | empty `readonly record struct` placeholder | full value type with validity, equality, hash, hex form, defensive copy (§5.6) |
+| Fingerprint encoding | prose sketch | byte-exact encoding table + three pinned SHA-256 vectors (SCN-V1/V2/V3) |
+| `Evaluated` identity | plain string | typed `MapInitialStateRevisionIdentity` (Application.Abstractions); authorization and per-item consistency defined (§6.2.1) |
+| Publication/refresh | rules S1–S5 without interleaving semantics | case table for generation changes, in-flight completion, supersession and reuse (§6.2.2); reuse forbidden in V1 |
+| PRA-01 §5.2 | "refines" (unclear) | explicitly unmodified in V1; future amendment text drafted (§14.4) |
+| Equality semantics | records with collection properties | explicit type/equality matrix (§5.2) |
+| `Expand(0)` | unspecified | identity; negative rejected; `Empty` preserved (§5.5) |
+| Tests | SCN-001…037 | SCN-001…043 (new: 038–043; updated: 019, 034–036) |
 
-### 14.3 Unresolved issues
+### 14.3 Parent-contract amendment notes (proposed text — NOT applied in this round)
+
+**Note 1 — M1 Profile §3.2 (WorldStateRevision).** Proposed addition at the end of §3.2, as a new numbered rule after rule 6:
+
+> 7. The content-projection work package (DESIGN-SCENE §6.2) is authorized to construct `Evaluated` for time-zero content scenes. The authorization source is the Application boundary only: it mints a `MapInitialStateRevisionIdentity` from the authoritative `MapInitialStateService.ReadActiveState` result and passes it into the Presentation context. Presentation code never constructs an `Evaluated` state itself. M1's blank-scene path continues to use `NotEvaluated` and is unchanged; rule 2's serialization distinctions continue to apply (`Evaluated` remains distinguishable from `NotEvaluated` in the canonical encoding, whose schema stays 1).
+
+**Note 2 — PRA-01 V0.1.** No text change is required in V1: the context field semantics (§2.1), the never-relabel rule (§3.2), fail-closed assembly (§5.2) and atomic publication (§6.2) all remain exactly as written; this contract only adds assembly-time validity checks and defines when requests are issued. The following minimal amendment is **drafted for the future package that first introduces viewport-dependent subsystem outputs** (PRA-04 or PRA-05), to be applied there, not now — proposed addition to PRA-01 §5.2:
+
+> A coordinator may satisfy part of one assembly from a previously computed subsystem result, provided the result is re-stamped at request time: the new envelope is created for, and stamped with, the fingerprint of the request that assembles it, and the coordinator records the original computation identity in the result's diagnostics. Silent relabelling (PRA-01 §3.2) remains forbidden; a re-stamp without the recorded provenance is a contract violation. The key for deciding whether recomputation can be skipped is documented by the owning subsystem contract (for the map content scene: DESIGN-SCENE `SceneContentIdentity`).
+
+### 14.4 Unresolved issues
 
 | Issue | Why unresolved | Owner / next gate |
 |---|---|---|
-| Result reuse across generations (rule S5 mechanism) | No viewport-dependent subsystem exists yet; building the mechanism now would be speculative | The first such package (PRA-04 or PRA-05), with a PRA-01 §5.2 amendment |
+| Result reuse across generations (rule S5 mechanism + Note 2) | No viewport-dependent subsystem exists yet; building the mechanism now would be speculative | The first such package (PRA-04 or PRA-05), applying the §14.3 amendment |
 | Per-item degradation policy for invalid items | Needs evidence from real content after WP-40-B1 | After WP-40-B1 |
-| Application boundary shape for the evaluated revision identity | `ValidatedWorkspaceContext` carries no revision identity today; the extension belongs to WP-40-B1's design | WP-40-B1 |
-| PRA-01 V0.1 / M1 Profile text alignment | §6.2 refines how "a new snapshot is needed" is decided and uses the reserved `Evaluated` state; both parent documents should carry a short amendment note | This review |
+| Application boundary shape around `MapInitialStateRevisionIdentity` | The type and minting source are fixed here; the exact use-case plumbing belongs to WP-40-B1's design | WP-40-B1 |
+| Applying the parent-contract notes | Note 1 (M1 Profile §3.2) should be applied when WP-40-B1 starts; Note 2 only by the first viewport-dependent package | Product owner's go-ahead per package |
+| FNV-1a hash constant/offset basis pinning | The 64-bit FNV-1a parameters are standard, but the folded-to-int rule should be pinned by a vector in the fixture corpus alongside SCN-V1…3 | WP-40-B1 test corpus |
+
+### 14.5 Sign-off readiness
+
+| Ready to sign now (design-level; no implementation) | Still requires product decision / follow-up |
+|---|---|
+| Scene schema types + equality matrix (§5.2); bounds GB/RB with `Expand` rules (§5.5) | Per-item degradation policy (post-WP-40-B1 evidence) |
+| Content fingerprint: type contract, byte-exact encoding, pinned vectors SCN-V1/V2/V3 (§5.6) | Applying Note 1 to the M1 Profile (at WP-40-B1 start, with product go-ahead) |
+| Content identity vs viewport generation; request/publication case table; reuse prohibition (§6.2.2) | Rule S5 mechanism + PRA-01 §5.2 amendment (first viewport-dependent package) |
+| Typed revision identity, authorization and consistency checks (§6.2.1) | WP-40-B1 application plumbing for the identity type |
+| Empty/blank-scene semantics unchanged (M1 legality preserved) | FNV fold-to-int vector pinning (fixture corpus) |
