@@ -4,7 +4,7 @@
 - Date: 2026-11-30
 - Branch: `design/extent-scene-contracts`
 - Parent baseline: `bd2cd45d5fabf0eb01608f8cb9fb387bb06a4e8c`
-- Contract revision commit: `61e07c42158823c5b3223f922120222385515b5f`
+- Contract revision commits: `61e07c42158823c5b3223f922120222385515b5f` (lifecycle) and `0184c037c367fa0e7b621a1ccf1db7a98327774a` (derivation provenance)
 - Scope: N4 lifecycle clarification only; no production implementation.
 
 ## 1. Purpose
@@ -45,7 +45,7 @@ Extent Undo/Redo never changes the Spatial Reference binding/Profile. A valid bi
 Only `docs/map-engine/DESIGN-EXTENT-contract-v0.1.md` was changed in the contract revision.
 
 - §5.7: split pre-content first adoption from post-content conversion; make Profile provenance immutable and Map-specific.
-- §20.3: add explicit lifecycle rules and acceptance scenarios for first adoption, post-content fail-closed behavior, Extent change/clear, explicit re-adoption, and Undo/Redo independence.
+- §20.3: add explicit lifecycle rules and acceptance scenarios for first adoption, post-content fail-closed behavior, Extent change/clear, explicit re-adoption, Undo/Redo independence, and immutable derivation provenance.
 - §15 item 7: correct the dependency statement so post-content conversion is not incorrectly required for first adoption.
 - N1, N5 and N6 dispositions and all N2/N3 numeric gates remain unchanged.
 - No arithmetic algorithm, fixture, numeric value, test vector or implementation contract outside the N4 lifecycle wording was changed.
