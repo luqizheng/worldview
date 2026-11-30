@@ -1,11 +1,11 @@
 # DESIGN-SCENE — Immutable SceneItem and Style Contract V0.1
 
-- Version: 0.1 (revision **r5**, 2026-11-30 — revised per the third independent review (of r4): SCN-R5-01…02, dispositions, identity vectors and dependency evidence in §15)
-- Date: 2026-11-30 (r1 2026-11-29; r2, r3, r4, r5 2026-11-30)
-- Status: READY FOR INDEPENDENT DESIGN REVIEW (resubmitted after r5) — decisions proposed, not yet implemented; implementation belongs to WP-40-B1
+- Version: 0.1 (revision **r6**, 2026-11-30 — revised per the fourth independent review (of r5): EXT-R6-01, SCN-R6-01…03, dispositions, re-verified vectors and refreshed dependency evidence in §16)
+- Date: 2026-11-30 (r1 2026-11-29; r2–r6 2026-11-30)
+- Status: READY FOR INDEPENDENT DESIGN REVIEW (resubmitted after r6) — decisions proposed, not yet implemented; implementation belongs to WP-40-B1
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10)
-- Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`). All §2 code facts were re-verified at this SHA for r3 and remain valid for r4; r4 changes are design-only.
-- Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1; Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r4)
+- Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`, r4 `4b5a886`, r5 `1fbc3ce`). All §2 code facts were re-verified at this SHA for r3 and again for r6 (§16.4); r4–r6 changes are design-only.
+- Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1; Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r6)
 - Companion contract: [DESIGN-EXTENT-contract-v0.1.md](DESIGN-EXTENT-contract-v0.1.md) — Map Space, Map Extent, the declared/undeclared extent state and the numeric model of precision are defined there and only referenced here
 
 ## 1. Problem statement
@@ -45,7 +45,7 @@ This contract defines that schema for the first content slice only: **Point, Lin
 | Renderer Contract §4.2 | Every render item: stable ID, kind, optional ObjectId/GeometryComponentId refs, layer/order key, declared coordinate space, bounds in that space, **a content fingerprint sufficient for cache invalidation**; presentation-only items carry an explicit provenance category; a render item ID is not a domain Object ID. |
 | Renderer Contract §5.3, §6.3 | Tolerances are named per space and purpose; camera changes do not rebuild projected geometry but may invalidate screen-space products. |
 | Renderer Contract §4.4 | Batches are optimization boundaries (PRA-05), not semantic groups. |
-| DESIGN-EXTENT V0.1 r4 | Map Extent is complete state per revision (declared / undeclared); scene bounds ≠ Map Extent; the numeric model (quantum, rounding error, per-coordinate decimal → binary64 conversion error, render approximation error) is defined there in §8. |
+| DESIGN-EXTENT V0.1 r6 | Map Extent is complete state per revision (declared / undeclared); scene bounds ≠ Map Extent; the numeric model (quantum as p-grid spacing, rounding error, per-coordinate decimal → binary64 conversion error, render approximation error) is defined there in §8. |
 | ADR-003 | Content state is command-driven single-line playback; the scene is a projection of resolved state. |
 
 ## 4. Design principles
@@ -297,7 +297,7 @@ public readonly struct SceneContentFingerprint : IEquatable<SceneContentFingerpr
 | style block (kinds 1–3 only, after the body) | `u8` fillPresent (0/1) [+ 4 bytes RGBA if 1]; `u8` strokePresent (0/1) [+ 4 bytes RGBA if 1]; strokeWidth as coordinate encoding; markerRadius as coordinate encoding — **all four fields are always encoded** for every content kind; for lines/polygons markerRadius carries the item's stored value (0) |
 | background body (kind 16) | `u32` LE byteLength + UTF-8 token bytes; **no style block** |
 
-Every collection is length-prefixed by its count, so the byte stream is unambiguous under concatenation — no separators or escaping are needed. The digest is `SHA-256` over exactly this byte stream.
+Every collection is length-prefixed by its count, so the byte stream is unambiguous under concatenation — no separators or escaping are needed. Every `u32` field in this table encodes a non-negative value below 2^31 as 4-byte little-endian — the same convention as SCID/1's length rule (§6.2.3) — so signed and unsigned 32-bit decoders read every legal stream identically. The digest is `SHA-256` over exactly this byte stream.
 
 **What is excluded.** `ItemId`, `MapId`, `ObjectIdentityId`, `GeometryComponentId`, `RevisionId`, layer/order keys and bounds are identity, provenance, placement or derived data — not content — and are not encoded. The style block covers every `SceneStyle` field, so any style change that affects rendering changes the fingerprint. Two Assets differing only in envelope metadata but carrying the same geometry body project to items with the same fingerprint — correct, because their renderable content is the same.
 
@@ -305,7 +305,7 @@ Every collection is length-prefixed by its count, so the byte stream is unambigu
 
 | ID | Item | Byte stream (hex) | SHA-256 |
 |---|---|---|---|
-| SCN-V1 | point at (1.5, −2.0); fill none; stroke RGBA(30, 60, 90, 255); width 0.25; radius 1.5 | `0101000000000000000000f83f00000000000000c00001306090ff000000000000d03f000000000000f83f` (43 bytes) | `f966da7501344f8a0bc93e74d14cf42383a0dc0a9793ecff6853fdb904af4070` |
+| SCN-V1 | point at (1.5, −2.0); fill none; stroke RGBA(48, 96, 144, 255) (r6 correction: r5's prose said RGBA(30, 60, 90, 255); the pinned stream's stroke bytes are `306090ff` = 48/96/144/255 — stream and digest unchanged, §16.2); width 0.25; radius 1.5 | `0101000000000000000000f83f00000000000000c00001306090ff000000000000d03f000000000000f83f` (43 bytes) | `f966da7501344f8a0bc93e74d14cf42383a0dc0a9793ecff6853fdb904af4070` |
 | SCN-V2 | background token `builtin-neutral-background/v1` | `10010000001d0000006275696c74696e2d6e65757472616c2d6261636b67726f756e642f7631` (38 bytes) | `e68464f8b7c1e92d92ef9971b9ab7fc899619d60a2228416acfabf0ec16a5d51` |
 | SCN-V3 | line, 1 part, 2 vertices (0,0)→(1,1); fill none; stroke RGBA(0,0,0,255); width 1; radius 0 | `0201000000010000000200000000000000000000000000000000000000000000000000f03f000000000000f03f0001000000ff000000000000f03f0000000000000000` (67 bytes) | `cee855c391292ce5dcea96dbec8fa6b3d1b480187f61a2d1f1ed46e5f8ce8159` |
 
@@ -353,22 +353,31 @@ Rationale: scene content is a projection of Domain-validated, gate-proven formal
 
 #### 6.2.3 SceneContentIdentity — canonical encoding, schema `SCID/1` (r5 — SCN-R5-01)
 
-**Derivation rule.** `SceneContentIdentity = SHA-256(EncodeIdentity(context))`, where `EncodeIdentity` writes **exactly the same fields, in the same order, with the same per-field encodings** as `PresentationContextCanonicalizer` schema 1, with exactly two differences: (a) the stream is prefixed by the domain-separation header `[ASCII "SCID" (4 bytes)][u32 LE identity schema version = 1]` (the canonicalizer instead begins with its `[i32 LE context schema = 1]`); (b) the `ViewportGeneration` field is **omitted**. Because every field encoding is fixed-width or self-delimiting (length-prefixed strings) and independent of stream position, removing one field shortens the stream without changing any other field's bytes — exclusion cannot corrupt the remaining encodings. No string concatenation, no `ToString`-of-objects, no JSON and no undefined serialization participates.
+**Derivation rule.** `SceneContentIdentity = SHA-256(EncodeIdentity(context))`, where `EncodeIdentity` writes **exactly the same fields, in the same order, with the same per-field encodings** as `PresentationContextCanonicalizer` schema 1, with exactly two differences: (a) the stream is prefixed by the domain-separation header `[ASCII "SCID" (4 bytes)][i32 LE identity schema version = 1]` (the canonicalizer instead begins with its `[i32 LE context schema = 1]`); (b) the `ViewportGeneration` field is **omitted**. Because every field encoding is fixed-width or self-delimiting (length-prefixed strings) and independent of stream position, removing one field shortens the stream without changing any other field's bytes — exclusion cannot corrupt the remaining encodings. No string concatenation, no `ToString`-of-objects, no JSON and no undefined serialization participates.
 
 | Field (in stream order) | Encoding |
 |---|---|
-| header | ASCII `S`,`C`,`I`,`D` (4 bytes) + `u32 LE` identity schema version (= 1) |
-| MapId | 16 bytes — `Guid.ToByteArray()` (the exact mixed-endian form the existing canonicalizer pins; the same bytes on Windows/macOS, re-verified cross-platform by the SCN-019/040/043 runs) |
+| header | ASCII `S`,`C`,`I`,`D` (4 bytes) + `i32 LE` identity schema version (= 1) |
+| MapId | 16 bytes — `Guid.ToByteArray()`: for the textual form `d1-d2-d3-d4-d5` (8-4-4-4-12 hex digits) the byte sequence is LE(`d1`) ‖ LE(`d2`) ‖ LE(`d3`) ‖ bytes(`d4`) ‖ bytes(`d5`) — the exact mixed-endian form the existing canonicalizer pins (same bytes on Windows/macOS, re-verified cross-platform by the SCN-019/040/043 runs). Implementations in other languages must reproduce exactly this order, not their platform's native GUID serialization; any other byte order changes the digest and is a contract violation |
 | BranchId | `u8` flag `0x00` = absent (root history) / `0x01` = present + 16 bytes as MapId |
 | RootHistoryId | 16 bytes as MapId |
 | HistoricalTime | `i64 LE` `DayNumber` + `i32 LE` `OffsetSeconds` (canonical domain precision; null never occurs — resolution guarantees a value) |
-| WorldStateRevision | `u8` category `0x01` = `NotEvaluated` (no payload) / `0x02` = `Evaluated` + string = UTF-8 of `MapInitialStateRevisionIdentity.ToString("D")` (exactly 32 lowercase hyphenated hex chars) |
+| WorldStateRevision | `u8` category `0x01` = `NotEvaluated` (no payload) / `0x02` = `Evaluated` + string = UTF-8 of `RevisionIdentity.ToString()` (§6.2.1) — the identity's one text form `Guid.ToString("D")`: **exactly 36 ASCII characters** (32 lowercase hex digits + 4 fixed hyphens), UTF-8 → **exactly 36 bytes**, length prefix **36** (r6 correction of r5's "32 lowercase hyphenated hex chars"; the pinned vectors' streams already carry the 36-byte form and prefix `0x24` — streams and digests unchanged) |
 | Projection | `u8` category `0x01` = `NotConfigured` (no payload) / `0x02` = `Configured` + string DefinitionId + string DefinitionVersion |
 | StyleToken | string |
 | FontToken | string |
 | SceneAssemblerVersion | `i32 LE` |
 
-`string` = `[u32 LE byte length][raw UTF-8 bytes]` — no normalization, no case folding; identity tokens are compared byte-exact. Absent/present states are carried by the flag/category bytes, so a null and a default value can never share an encoding. SHA-256 is computed over the entire stream including the header. This encoding is independent of the Domain's `CanonicalJson` (which is JSON-shaped); the identity is a binary digest contract of its own, defined only by this table.
+**Integer and string conventions (r6 — SCN-R6-01).** All multi-byte integers in this schema are **signed two's-complement little-endian** (`i32` = 4 bytes, `i64` = 8 bytes); the flag/category fields are single raw bytes (`u8`, values `0x00`–`0x02`). The `string` rule is normative: `string` = `[i32 LE byte length][raw UTF-8 bytes]`, where
+
+- the length is the **UTF-8 byte count**, never a character (UTF-16 code unit or code point) count;
+- the length is **non-negative** and, in SCID/1, **bounded**: at most 65,535 UTF-8 bytes — every V1 field is a bounded identity token far below this bound (the pinned vectors' longest string is 36 bytes);
+- because every legal length is non-negative and below 2^31, **the signed (`i32`) and unsigned (`u32`) readings of the length field coincide on every legal stream** — a decoder in another language may read the field either way and accept identical bytes; encoders must emit 4 little-endian bytes of the non-negative count. This is exactly the existing canonicalizer's `int32 LE` prefix; r5's `u32 LE` described the same bytes with a differently typed reading — clarified in r6, **not changed**;
+- **no Unicode normalization** (no NFC/NFD/NFKC/NFKD) and **no case folding** is applied by any encoder or decoder; identity tokens are compared byte-exact, so two visually equal strings with different encodings are different identities by contract;
+- **null, empty and default:** a `null` and an "absent/default" state never reach the string rule — field presence is carried by the flag/category bytes, so a null and a value can never share an encoding. The strings that do reach it (`Evaluated`'s 36-byte identity form, `Configured`'s DefinitionId/DefinitionVersion, StyleToken, FontToken) are non-empty by constructor validation; a zero-length string is therefore produced by no V1 encoder, and an implementation that encounters one must **fail closed** (treat it as a defect), not encode it silently;
+- the same convention governs the `u32` count/length fields of the scene-content encoding (§5.6): non-negative values below 2^31, 4-byte little-endian, signed and unsigned readings coincide.
+
+SHA-256 is computed over the entire stream including the header. This encoding is independent of the Domain's `CanonicalJson` (which is JSON-shaped); the identity is a binary digest contract of its own, defined only by this table. **Reuse boundary (r6):** the identity owns its own schema (`SCID`) but reuses the canonicalizer's per-field encodings field-for-field; it neither invokes nor modifies `PresentationContextCanonicalizer`, whose schema stays 1 and whose ContextFingerprint keeps including `ViewportGeneration`. Any future change to a shared field's encoding must bump the identity schema version and the content assembler version together (§8 rule 4), so two encodings of different schema versions can never meet in a comparison.
 
 **Version and unknown-schema handling.** The identity is never persisted; it exists only to be compared within one process by the coordinator and assembler. The identity schema version is bound to the content assembler version: any change to the field set or encodings bumps both together (§8 rule 4), so two encodings of different schema versions can never meet in a comparison. If an implementation ever holds an identity whose header version it did not emit, that is a defect: fail closed — treat it as a mismatch and reject the assembly; comparing byte streams across schema versions is forbidden.
 
@@ -376,19 +385,42 @@ Rationale: scene content is a projection of Domain-validated, gate-proven formal
 
 **Authorization source.** The `Evaluated` state for the content projection is minted **only by the Application boundary**, sourced verbatim from the authoritative, fail-closed read: `MapInitialStateService.ReadActiveState(projectId, mapId)` → `Snapshot.Revision.RevisionId`. Presentation never constructs one from a string, a query of its own, or a UI selection (the existing "Presentation must not become the authority" rule, unchanged).
 
-**Typed identity — no strings.** A new Application-owned type replaces the raw string:
+**Typed identity — no strings.** A new Application-owned type replaces the raw string (r6 — EXT-R6-01: the type contract, its serialization call and the D-format facts are now stated exactly):
 
 ```csharp
 // WorldView.Application.Abstractions
 public readonly record struct MapInitialStateRevisionIdentity
 {
-    public Guid Value { get; }                             // non-empty; validated in the constructor
-    public MapInitialStateRevisionIdentity(Guid value) { /* value != Guid.Empty or throw */ }
+    public Guid Value { get; }
+
+    public MapInitialStateRevisionIdentity(Guid value)
+    {
+        if (value == Guid.Empty)
+            throw new ArgumentException(
+                "Revision identity cannot be empty.",
+                nameof(value));
+
+        Value = value;
+    }
+
     public override string ToString() => Value.ToString("D");
 }
 ```
 
-`WorldStateRevision.Evaluated`'s constructor changes from `string RevisionIdentity` to `MapInitialStateRevisionIdentity RevisionIdentity`. The canonical encoding is **unchanged** — the canonicalizer writes the same UTF-8 `"D"`-format text (§2 item 5) — so `PresentationContextCanonicalizer` keeps schema version 1 and existing context-fingerprint vectors stay valid. The change is a constructor-signature change in unreleased code, permitted under plan.md §2.3.
+**Serialization form.** The type defines exactly one text form — the parameterless `ToString()`, which returns `Guid.ToString("D")`. Canonical serialization calls exactly that:
+
+```csharp
+WriteString(buffer, evaluated.RevisionIdentity.ToString());
+```
+
+The D-format text has these normative properties (r6 correction: r5's prose said "32 lowercase hyphenated hex chars" — the D format is 32 hexadecimal digits **plus** 4 hyphens):
+
+- **exactly 36 ASCII characters**: 32 hexadecimal digits in the fixed 8-4-4-4-12 groups, separated by exactly 4 hyphens at fixed positions;
+- the hexadecimal digits are **lowercase**;
+- UTF-8 encoding of that text is **exactly 36 bytes** (ASCII), so the string's length prefix in any §6.2.3-family encoding is **36** for every revision identity;
+- implementations in other languages **must not** substitute a different GUID textual form (uppercase, `"N"`/`"B"`/`"P"` formats, or any locale variant) and **must not** change the 16-byte GUID byte order (§6.2.3) — either deviation changes the canonical bytes and therefore the fingerprints, and is a contract violation, not an alternative encoding.
+
+`WorldStateRevision.Evaluated`'s constructor changes from `string RevisionIdentity` to `MapInitialStateRevisionIdentity RevisionIdentity`. The canonical encoding is **unchanged** — the canonicalizer writes the same UTF-8 `"D"`-format text (§2 item 5) — so `PresentationContextCanonicalizer` keeps schema version 1 and existing context-fingerprint vectors stay valid. The pinned SCID vectors already carry the 36-byte `"D"`-form with length prefix `0x24` (§15.2), which is exactly what this section pins; the r5 streams and digests are unaffected. The change is a constructor-signature change in unreleased code, permitted under plan.md §2.3.
 
 **Consistency verification.** The content projection result carries the identity it was computed for; the assembler validates (rule S3) that (a) the result's identity equals the expected context identity and (b) **every content item's `SceneItemSource.RevisionId` equals `identity.Value`** — a per-item cross-check, not just an envelope check.
 
@@ -641,23 +673,26 @@ Base context (all vectors unless a row varies it):
 | SCID-V3 | WorldStateRevision → `NotEvaluated` | `5343494401000000030201000504070608090a0b0c0d0e0f00131211101514171618191a1b1c1d1e1f0000000000000000000000000101160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e74426173656c696e652f763102000000` (111 bytes) | `d9f3b305579927b60d69ea70d8938f2c8f37e42191167175f89fa027f3852b22` | ≠ SCID-V1 |
 | SCID-V4 | Projection → `Configured("map.projection.identity/v1", "1")` | `5343494401000000030201000504070608090a0b0c0d0e0f00131211101514171618191a1b1c1d1e1f000000000000000000000000022400000061616262636364642d656566662d303031312d323233332d343435353636373738383939021a0000006d61702e70726f6a656374696f6e2e6964656e746974792f76310100000031160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e74426173656c696e652f763102000000` (186 bytes) | `0908b9d31372dc7ad808d4cedaec1ef8cde08e9e897931c7dd078013f2bb62a1` | ≠ SCID-V1 |
 
-All digests were computed with an independent SHA-256 implementation over the published hex byte streams and re-verified after the tables were written; the fixture corpus must reproduce them on Windows and macOS, Debug and Release (SCN-019/040 extended to the identity vectors).
+All digests were computed with an independent SHA-256 implementation over the published hex byte streams and re-verified after the tables were written; the fixture corpus must reproduce them on Windows and macOS, Debug and Release (SCN-019/040 extended to the identity vectors). **r6 re-verification (SCN-R6-02, §16.2):** all four byte streams were re-derived field-by-field from the §6.2.3 rules by a second independent implementation (encodings mirrored from the canonicalizer source, including the mixed-endian Guid form cross-checked against real `System.Guid.ToByteArray()` on Windows) and byte-compared against this table — all four match exactly (lengths 151/151/111/186), all four digests re-computed and equal, and the gen-7/gen-8 ContextFingerprint digests of SCID-V1's required relation re-derived from the canonicalizer's schema-1 stream (with the `i64 LE` generation) and equal. The Evaluated string in every stream is 36 bytes with length prefix `0x24`, consistent with the corrected D-format statement of §6.2.1/§6.2.3 — the streams and digests are unchanged by r6.
 
 ### 15.3 FNV-1a fold pin (closes the §14.4 item)
 
 `SceneContentFingerprint.GetHashCode` = FNV-1a 64-bit (offset basis `0xCBF29CE484222325`, prime `0x100000001B3`) over the 32 digest bytes, folded by `u32(h ^ (h >> 32))`, then read as int32. Pinned vector: over SCN-V1's digest `f966da7501344f8a0bc93e74d14cf42383a0dc0a9793ecff6853fdb904af4070` — FNV-64 = `0x8CD347210527CC3D`; folded u32 = `0x89F48B1C`; int32 = `-1980462308`.
 
-### 15.4 Dependency evidence (SCN-R5-02)
+### 15.4 Dependency evidence (SCN-R5-02; re-verified for r6 — SCN-R6-03, §16.4)
 
 Verified from the repository's project files and type definitions — not inferred from namespaces:
 
 | Question | Evidence |
 |---|---|
-| Where is `WorldStateRevision` defined? | `WorldView/src/WorldView.Presentation/Identity/WorldStateRevision.cs` — assembly **WorldView.Presentation**; referenced only by Presentation files (`PresentationContext.cs`, `PresentationContextCanonicalizer.cs`, `PresentationContextFactory.cs`). |
+| Where is `WorldStateRevision` defined? | `WorldView/src/WorldView.Presentation/Identity/WorldStateRevision.cs` — assembly **WorldView.Presentation**; referenced only by Presentation files (`PresentationContext.cs`, `PresentationContextCanonicalizer.cs`, `PresentationContextFactory.cs`). Today (master `be78741`) `Evaluated` still carries `string RevisionIdentity`; the typed identity is this contract's proposal (§6.2.1), not existing code. |
 | Where is `PresentationContext` defined? | `WorldView/src/WorldView.Presentation/Identity/PresentationContext.cs` — same assembly. |
-| Where do `WorldView.Application.Abstractions` types physically live? | In the **WorldView.Application** project: `WorldView/src/WorldView.Application/Abstractions/*.cs` (`IAssetStore.cs`, `IPackageDatabaseFactory.cs`, `IRecentProjectsStore.cs`, …). `PresentationContextFactory` already consumes `ValidatedWorkspaceContext` from that namespace (`using WorldView.Application.Abstractions;`), so the Presentation → Application.Abstractions direction is exercised by shipped code today. |
-| Project references | `WorldView.Presentation.csproj`: `<ProjectReference Include="..\WorldView.Application\WorldView.Application.csproj" />` (its header comment states Presentation consumes only Application-provided, Domain-validated context). `WorldView.Application.csproj`: only `<ProjectReference Include="..\WorldView.Domain\WorldView.Domain.csproj" />`. `WorldView.Domain.csproj`: no project references. |
-| Reverse dependency / cycle? | None: Application's csproj contains no reference to Presentation; Domain references no project. Adding `MapInitialStateRevisionIdentity` to `WorldView.Application.Abstractions` keeps the graph `Domain ← Application ← Presentation` acyclic. |
+| Where is `PresentationContextCanonicalizer` defined, and what does it write? | `WorldView/src/WorldView.Presentation/Identity/PresentationContextCanonicalizer.cs` — same assembly, `internal static`, schema `SchemaVersion = 1`. Its `WriteString` writes `[int32 LE byte length][UTF-8 bytes]`; integers are written as `int32`/`int64` LE via explicit byte loops; Guids via `Guid.ToByteArray()`. These are the encodings §6.2.3 reuses field-for-field. |
+| Where do `WorldView.Application.Abstractions` types physically live? | In the **WorldView.Application** project: `WorldView/src/WorldView.Application/Abstractions/*.cs` (`IAssetStore.cs`, `IPackageDatabaseFactory.cs`, `IRecentProjectsStore.cs`, `IMapQueryService.cs` — which defines `ValidatedWorkspaceContext` —, …). `PresentationContextFactory` already consumes `ValidatedWorkspaceContext` from that namespace (`using WorldView.Application.Abstractions;`), so the Presentation → Application.Abstractions direction is exercised by shipped code today. |
+| Where does `MapInitialStateRevisionIdentity` live today? | **Nowhere** — a full-source search at master `be78741` finds no such type. It is introduced by this contract (§6.2.1) as a design proposal, to be added under `WorldView/src/WorldView.Application/Abstractions/`. |
+| Who is the revision-identity authority? | `MapInitialStateService.ReadActiveState(database, projectId, mapId)` is **Domain** code (`WorldView/src/WorldView.Domain/Objects/MapInitialStateService.cs`), fail-closed and fingerprint-verified, returning the active revision's identity (`Snapshot.Revision.RevisionId`). Application use cases already call it (e.g. `WorldView/src/WorldView.Application/UseCases/AuthorFirstSliceGeometryUseCase.cs`). The Application boundary therefore mints the typed identity from the Domain's authoritative read; Presentation never constructs, guesses or infers one — it only receives it through the context (§6.2.1). |
+| Project references | `WorldView/src/WorldView.Presentation/WorldView.Presentation.csproj`: `<ProjectReference Include="..\WorldView.Application\WorldView.Application.csproj" />` (its header comment states Presentation consumes only Application-provided, Domain-validated context). `WorldView/src/WorldView.Application/WorldView.Application.csproj`: only `<ProjectReference Include="..\WorldView.Domain\WorldView.Domain.csproj" />` (plus NuGet packages; no Presentation reference). `WorldView/src/WorldView.Domain/WorldView.Domain.csproj`: no ProjectReference at all. |
+| Reverse dependency / cycle? | None: Application's csproj contains no reference to Presentation; Domain references no project. The graph is the strict chain `Domain ← Application ← Presentation` (with Presentation's consumers in Desktop, outside these three). Adding `MapInitialStateRevisionIdentity` to `WorldView.Application.Abstractions` keeps the graph acyclic. |
 | Verdict | r4's placement is **legal with zero new projects or abstraction layers**: `WorldStateRevision.Evaluated` (Presentation) can take the typed parameter; the identity authority stays in Application; Presentation only receives it. No change to r4 was needed; this section is the evidence. |
 
 ### 15.5 r5 open items
@@ -677,3 +712,39 @@ Verified from the repository's project files and type definitions — not inferr
 | M1 Profile amendment | soft draft note | WP-40-B1 **hard precondition**, PROPOSED — NOT APPLIED (§12 item 1, §14.3, §15.1/§15.5) |
 | FNV fold | open item | pinned vector; §14.4 row closed (§15.3) |
 | Sections revised under rule 二.8 | — | header, §6.2 (intro + new §6.2.3), §12 (item 1), §14.3, §14.4 (two rows), §14.5 (one row), new §15 — each directly required by SCN-R5-01/02; all other r4 content, including §14 history, untouched |
+
+## 16. r6 revision history and review response
+
+### 16.1 Response to the fourth independent review of r5 (EXT-R6-01, SCN-R6-01…03)
+
+| Review item | Finding | Disposition |
+|---|---|---|
+| **EXT-R6-01** | Three GUID-encoding inconsistencies: the §6.2.1 type defined only a parameterless `ToString()` while §6.2.3 called `ToString("D")`; the documented D-format length was wrong ("32 lowercase hyphenated hex chars" — the D format is 32 hex digits **plus** 4 hyphens = 36 ASCII characters); the cross-language rules for string form and byte order were unstated. | §6.2.1 rewritten to the exact type contract (empty-Guid rejection with typed argument exception; `ToString()` ⇒ `Value.ToString("D")` as the single text form) and to the exact serialization call `WriteString(buffer, evaluated.RevisionIdentity.ToString())`; the D-format facts are stated normatively (36 ASCII characters = 32 lowercase hex digits in fixed 8-4-4-4-12 groups + 4 hyphens; UTF-8 = 36 bytes; length prefix 36; no uppercase, no alternative Guid formats, no byte-order changes by other-language implementations). §6.2.3's WorldStateRevision row corrected to the same facts. **SCID-V1…V4 re-checked against the actual encoding:** every stream already carries the 36-byte `"D"`-form with prefix `0x24`, so no byte changed and all four SHA-256 digests are retained (rule: byte stream unchanged ⇒ digest unchanged). |
+| **SCN-R6-01** | The SCID table said `u32 LE` string lengths while the canonicalizer writes `int32 LE`; length computation, bounds, null/empty handling and Unicode-normalization behavior needed explicit cross-language rules. | §6.2.3 gains a normative "Integer and string conventions" block: multi-byte integers are signed two's-complement LE (`i32`/`i64`); string length = UTF-8 **byte count**, non-negative, bounded (≤ 65,535 bytes in SCID/1), written as 4 LE bytes, with the signed/unsigned readings proven to coincide on every legal stream (identical bytes — r5's `u32` wording described the same bytes and is corrected, **not** an encoding change); no Unicode normalization or case folding anywhere; presence flags distinguish null/absent from values, constructor validation makes V1 strings non-empty, zero-length is a fail-closed decoder defect, and a null can never share an encoding with a value; the same convention is stated for §5.6's `u32` count fields. The reuse boundary is explicit: SCID owns its schema but reuses the canonicalizer's per-field encodings, does not invoke or modify the canonicalizer (schema stays 1), and any shared-field change bumps both schema versions together. **No ContextFingerprint byte changed.** |
+| **SCN-R6-02** | The identity encoding and fixed vectors required full re-verification: field order, Guid byte order, HistoricalTime/WorldStateRevision/Projection encodings, length prefixes, and the four pinned vectors with complete inputs and independent recomputation. | All four SCID streams re-derived field-by-field from §6.2.3 by an independent implementation and byte-compared: **all match exactly** (151/151/111/186 bytes); all four SHA-256 digests re-computed and **equal** to the published values (§15.2 note, §16.2); SCID-V1's required relation re-proven — identity(gen 7) = identity(gen 8) = `239e8413…` while the ContextFingerprints re-derived from the canonicalizer's schema-1 stream (including `i64 LE` generation) equal `9363eb9a…` (gen 7) and `06198519…` (gen 8). The SCN-V1/V2/V3 content vectors were also re-derived: SCN-V2/V3 match exactly; **SCN-V1 exposed a prose defect** — its pinned stream encodes stroke RGBA(48, 96, 144, 255) (`306090ff`), not the documented RGBA(30, 60, 90, 255) (`1e3c5aff`). The stream is self-consistent (its SHA-256 matches) and is the normative artifact, so r6 corrects the prose, keeps the stream and digest, and the §15.3 FNV fold pin (computed over the same digest) remains valid — all three re-verified. Every vector publishes complete inputs (field values + full byte stream + length + digest). |
+| **SCN-R6-03** | Assembly ownership and dependency claims had to be re-verified from the real code, not namespaces; the M1 Profile precondition must stay unapplied. | §15.4 refreshed and extended with the actual paths and facts (§16.4): `WorldStateRevision` and `PresentationContext`/`PresentationContextCanonicalizer` in **WorldView.Presentation** (`src/WorldView.Presentation/Identity/…`); `MapInitialStateRevisionIdentity` **does not exist yet** (full-source search) — it is §6.2.1's proposal, to live in `WorldView/src/WorldView.Application/Abstractions/`; the revision authority is Domain's `MapInitialStateService.ReadActiveState` (`src/WorldView.Domain/Objects/MapInitialStateService.cs`), already called by Application use cases (`AuthorFirstSliceGeometryUseCase`), so Application mints and Presentation only receives; csproj chain re-read — Presentation → Application → Domain, Domain has no ProjectReference, **no cycle and no reverse dependency**. Presentation constructs no revision identity. The M1 Profile §3.2 amendment remains **PROPOSED — NOT APPLIED** and stays a WP-40-B1 hard precondition (§12 item 1, §14.3, §15.5 — unchanged this revision). |
+
+### 16.2 Verification evidence added in r6
+
+Performed for this revision by two independent computations outside the fixture corpus (design-time evidence, not a platform test run):
+
+1. **Exact-integer re-derivation** of every SCID/SCN stream: field encodings mirrored from the canonicalizer source (`i32`/`i64` LE byte loops, `Guid.ToByteArray()` mixed-endian, `int32 LE` UTF-8 length prefixes, category/flag bytes), byte-compared against the published hex tables — SCID-V1…V4, SCN-V1…V3 all match; SHA-256 recomputed and equal; lengths re-measured (151/151/111/186 and 43/38/67).
+2. **Real .NET ground truth on Windows** (`System.Guid`, `System.Decimal`): `[guid]'aabbccdd-eeff-0011-2233-445566778899'.ToString("D")` = the same 36-character lowercase text; UTF-8 byte count 36; `ToByteArray()` of the vectors' MapId/RootHistoryId produces exactly the stream bytes `030201000504070608090a0b0c0d0e0f` / `0c0d0e0f0a0b08090706050403020100` (mixed-endian confirmed); `decimal.MaxValue` = `79228162514264337593543950335` (feeds the companion contract's §18 evidence).
+3. **FNV-1a fold** recomputed over SCN-V1's digest: FNV-64 `0x8CD347210527CC3D`, folded u32 `0x89F48B1C`, int32 `-1980462308` — equal to the §15.3 pin.
+
+**Platform scope:** the byte-stream rules and vector equality are platform-independent by construction (pure integer/byte operations); item 2 used real Windows .NET. The Windows/macOS Debug/Release fixture runs (SCN-019/040/043) remain the contract's platform gate and have not been executed in this design-only revision; nothing in r6 should be read as claiming a completed dual-platform run.
+
+### 16.3 Changes from r5 to r6
+
+| Area | r5 | r6 |
+|---|---|---|
+| Identity type contract | parameterless `ToString()` sketched; `ToString("D")` called elsewhere; D-format length wrong ("32 … chars") | exact type contract + exact serialization call; D-format normative facts (36 ASCII chars / 36 UTF-8 bytes / prefix 36; lowercase; fixed hyphens; no cross-language deviations) (§6.2.1, §6.2.3 — EXT-R6-01) |
+| Length/encoding conventions | `u32 LE` string lengths; normalization/bounds implicit | normative i32/u32-coincidence rule, UTF-8 byte-count lengths, ≤ 65,535 bound, null/empty/zero-length rules, no-Unicode-normalization rule, §5.6 count-field convention, explicit canonicalizer reuse boundary (§6.2.3, §5.6 — SCN-R6-01) |
+| SCID-V1…4 | computed once | byte streams re-derived independently and matched; digests re-computed and equal; **no byte changed** (§15.2, §16.2 — SCN-R6-02) |
+| SCN-V1 | prose RGBA(30, 60, 90, 255) contradicting its stream | prose corrected to RGBA(48, 96, 144, 255); stream + digest retained (§5.6 — SCN-R6-02) |
+| Dependency evidence | r5 snapshot | re-verified at master `be78741`; extended (canonicalizer internals, typed identity's absence, authority chain, csproj paths) (§15.4 — SCN-R6-03) |
+| Sections revised | — | header, §3 (one row), §5.6 (two places), §6.2.1, §6.2.3, §15.2 (one note), §15.4, new §16 — each directly required by EXT-R6-01/SCN-R6-01…03; all other r5 content, including §14/§15 history, untouched |
+
+### 16.4 r6 open items
+
+Carried unchanged from §15.5: the M1 Profile §3.2 amendment (PROPOSED — NOT APPLIED; WP-40-B1 hard precondition), cross-platform `Guid.ToByteArray()` stability (mechanically re-verified by the SCN-019/040/SCID fixture runs when they execute), result reuse across generations (rule S5 + Note 2), per-item degradation policy, and WP-40-B1's application plumbing for the identity type. Nothing new is opened by r6; no parent-contract text is modified by this revision.
