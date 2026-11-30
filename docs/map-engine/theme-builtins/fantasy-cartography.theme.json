@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "identity": {
+    "themeId": "builtin.fantasy-cartography",
+    "themeVersion": 1,
+    "displayName": "Fantasy Cartography"
+  },
+  "background": { "fill": "#efe3c8ff" },
+  "featureRules": [
+    { "match": { "semantic": "building.building", "geometryKind": "point" }, "style": { "markerRadius": 1.5, "stroke": "#4a3826ff", "strokeWidth": 0.6 } },
+    { "match": { "semantic": "building.building", "geometryKind": "line" }, "style": { "stroke": "#4a3826ff", "strokeWidth": 0.6 } },
+    { "match": { "semantic": "building.building", "geometryKind": "polygon" }, "style": { "fill": "#b8926aff", "stroke": "#4a3826ff", "strokeWidth": 0.8 } },
+    { "match": { "semantic": "cave.cave_system", "geometryKind": "point" }, "style": { "markerRadius": 1.5, "stroke": "#3f3226ff", "strokeWidth": 0.6 } },
+    { "match": { "semantic": "cave.cave_system", "geometryKind": "line" }, "style": { "stroke": "#3f3226ff", "strokeWidth": 1.0 } },
+    { "match": { "semantic": "cave.cave_system", "geometryKind": "polygon" }, "style": { "fill": "#a89880ff", "stroke": "#3f3226ff", "strokeWidth": 0.8 } },
+    { "match": { "semantic": "poi.point_of_interest", "geometryKind": "point" }, "style": { "markerRadius": 2.0, "stroke": "#4a3826ff", "strokeWidth": 0.6 } },
+    { "match": { "semantic": "political.political_region", "geometryKind": "polygon" }, "style": { "stroke": "#9c5a44ff", "strokeWidth": 1.2 } },
+    { "match": { "semantic": "relief.landmass", "geometryKind": "polygon" }, "style": { "fill": "#e6d7b0ff", "stroke": "#6d5a3cff", "strokeWidth": 1.2 } },
+    { "match": { "semantic": "relief.mountain_peak", "geometryKind": "point" }, "style": { "markerRadius": 2.5, "stroke": "#4a3826ff", "strokeWidth": 0.8 } },
+    { "match": { "semantic": "relief.mountain_range", "geometryKind": "line" }, "style": { "stroke": "#5f4a2aff", "strokeWidth": 1.6 } },
+    { "match": { "semantic": "relief.mountain_range", "geometryKind": "polygon" }, "style": { "fill": "#cdb98cff", "stroke": "#5f4a2aff", "strokeWidth": 1.0 } },
+    { "match": { "semantic": "settlement.settlement", "geometryKind": "point" }, "style": { "markerRadius": 3.0, "stroke": "#7a1f1fff", "strokeWidth": 1.0 } },
+    { "match": { "semantic": "settlement.settlement", "geometryKind": "polygon" }, "style": { "fill": "#e3cfa8ff", "stroke": "#7a1f1fff", "strokeWidth": 0.8 } },
+    { "match": { "semantic": "transport.road", "geometryKind": "line" }, "style": { "stroke": "#8a6d4aff", "strokeWidth": 1.0 } },
+    { "match": { "semantic": "vegetation.terrain_region", "geometryKind": "polygon" }, "style": { "fill": "#a8b884cc", "stroke": "#5f7a3fff", "strokeWidth": 0.6 } },
+    { "match": { "semantic": "waterbody.lake", "geometryKind": "polygon" }, "style": { "fill": "#a9c6dcff", "stroke": "#4f7fa8ff", "strokeWidth": 0.8 } },
+    { "match": { "semantic": "watercourse.river", "geometryKind": "line" }, "style": { "stroke": "#4f7fa8ff", "strokeWidth": 1.5 } },
+    { "match": { "geometryKind": "point" }, "style": { "markerRadius": 2.5, "stroke": "#4a3826ff", "strokeWidth": 0.6 } },
+    { "match": { "geometryKind": "line" }, "style": { "stroke": "#6d5a3cff", "strokeWidth": 1.0 } },
+    { "match": { "geometryKind": "polygon" }, "style": { "fill": "#e6d7b0ff", "stroke": "#6d5a3cff", "strokeWidth": 1.0 } },
+    { "match": {}, "style": { "stroke": "#4a3826ff", "strokeWidth": 1.0 } }
+  ]
+}

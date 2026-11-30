@@ -1,0 +1,275 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://worldview.local/schemas/map-engine/theme-definition-v1.schema.json",
+  "title": "DESIGN-THEME Theme Definition Schema V1 — JSON Schema",
+  "description": "Strict structural and value-domain schema for World View Theme Definition documents (DESIGN-THEME contract V0.2, section 7). Every constraint node that can fail carries an x-diagnostic annotation naming the stable diagnostic code emitted when that node fails. Diagnostic assignment: a `type` failure is theme_def_type_mismatch; a `required` / `additionalProperties` failure is theme_def_missing_field / theme_def_unknown_field unless the failing node carries x-diagnostic; any other failing keyword reports the failing node's x-diagnostic. Lexical rules (strict UTF-8, duplicate member names, integer literal form) and the cross-rule duplicate-match-key rule are not expressible in JSON Schema and are enforced by the catalog validator with the same code set (contract section 7.8).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "identity", "background", "featureRules"],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1,
+      "description": "Definition structure version. Only 1 is supported by this schema.",
+      "x-diagnostic": "theme_def_schema_version_unsupported"
+    },
+    "identity": { "$ref": "#/$defs/identity" },
+    "background": { "$ref": "#/$defs/background" },
+    "featureRules": { "$ref": "#/$defs/featureRules" }
+  },
+  "$defs": {
+    "color": {
+      "description": "sRGB color, exactly `#` + 8 lowercase hex digits (rr gg bb aa). Alpha 00 is rejected: omit the field instead of declaring an invisible color. The pattern is a full match.",
+      "type": "string",
+      "pattern": "^#[0-9a-f]{6}(?!00)[0-9a-f]{2}(?![\\s\\S])",
+      "x-diagnostic": "theme_def_color_invalid"
+    },
+    "dimension": {
+      "description": "Map-space dimension in binary64; finite, > 0 and <= 1e9 (sanity bound). Written as a JSON number.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1000000000,
+      "x-diagnostic": "theme_def_dimension_out_of_range"
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["themeId", "themeVersion", "displayName"],
+      "properties": {
+        "themeId": {
+          "description": "Stable theme identifier: 1–4 dot-separated labels, each `[a-z][a-z0-9-]*`, at most 64 ASCII bytes. Permanent across versions; never renamed.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*){0,3}(?![\\s\\S])",
+          "maxLength": 64,
+          "x-diagnostic": "theme_def_id_invalid"
+        },
+        "themeVersion": {
+          "description": "Positive integer; incremented whenever the definition's output-affecting content changes.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647,
+          "x-diagnostic": "theme_def_version_invalid"
+        },
+        "displayName": {
+          "description": "Human-readable name; UI metadata only, excluded from the definition fingerprint.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+(?![\\s\\S])",
+          "x-diagnostic": "theme_def_display_name_invalid"
+        }
+      }
+    },
+    "background": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fill"],
+      "properties": {
+        "fill": {
+          "description": "Background color; must be fully opaque (alpha ff).",
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}ff(?![\\s\\S])",
+          "x-diagnostic": "theme_def_color_invalid"
+        }
+      }
+    },
+    "featureRules": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/rule" },
+      "x-diagnostic": "theme_rule_duplicate_match",
+      "description": "x-diagnostic applies to the uniqueItems failure (two byte-identical rules).",
+      "allOf": [
+        {
+          "description": "Exactly one theme-default rule (match = {}) is required.",
+          "contains": {
+            "type": "object",
+            "required": ["match"],
+            "properties": { "match": { "type": "object", "maxProperties": 0 } }
+          },
+          "minContains": 1,
+          "x-diagnostic": "theme_rule_default_missing"
+        },
+        {
+          "not": {
+            "contains": {
+              "type": "object",
+              "required": ["match"],
+              "properties": { "match": { "type": "object", "maxProperties": 0 } }
+            },
+            "minContains": 2
+          },
+          "x-diagnostic": "theme_rule_duplicate_match"
+        },
+        {
+          "description": "Exactly one geometry-kind default rule for `point` is required (totality of point resolution): its match is exactly {geometryKind: point}.",
+          "contains": {
+            "type": "object",
+            "required": ["match"],
+            "properties": {
+              "match": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["geometryKind"],
+                "properties": { "geometryKind": { "const": "point" } }
+              }
+            }
+          },
+          "minContains": 1,
+          "x-diagnostic": "theme_rule_point_default_missing"
+        },
+        {
+          "not": {
+            "contains": {
+              "type": "object",
+              "required": ["match"],
+              "properties": {
+                "match": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["geometryKind"],
+                  "properties": { "geometryKind": { "const": "point" } }
+                }
+              }
+            },
+            "minContains": 2
+          },
+          "x-diagnostic": "theme_rule_duplicate_match"
+        }
+      ]
+    },
+    "match": {
+      "description": "Exactly one of six shapes: {} (theme default); {geometryKind} (geometry-kind default); {semantic}; {semantic, geometryKind}; {category}; {category, geometryKind}. A member carrying geometryKind is a refined rule.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "semantic": {
+          "description": "Exact Presentation Semantic from the Theme Semantic Catalog V1.",
+          "type": "string",
+          "enum": [
+            "relief.landmass",
+            "relief.mountain_range",
+            "relief.mountain_peak",
+            "watercourse.river",
+            "waterbody.lake",
+            "vegetation.terrain_region",
+            "settlement.settlement",
+            "transport.road",
+            "political.political_region",
+            "poi.point_of_interest",
+            "building.building",
+            "cave.cave_system"
+          ],
+          "x-diagnostic": "theme_def_semantic_unknown"
+        },
+        "category": {
+          "description": "Semantic category (the part before the first dot) from the Theme Semantic Catalog V1.",
+          "type": "string",
+          "enum": [
+            "relief",
+            "watercourse",
+            "waterbody",
+            "vegetation",
+            "settlement",
+            "transport",
+            "political",
+            "poi",
+            "building",
+            "cave"
+          ],
+          "x-diagnostic": "theme_def_category_unknown"
+        },
+        "geometryKind": {
+          "description": "Geometry kind this rule applies to.",
+          "type": "string",
+          "enum": ["point", "line", "polygon"],
+          "x-diagnostic": "theme_def_geometry_kind_invalid"
+        }
+      },
+      "allOf": [
+        {
+          "description": "semantic and category are mutually exclusive.",
+          "not": { "required": ["semantic", "category"] },
+          "x-diagnostic": "theme_rule_match_invalid"
+        }
+      ]
+    },
+    "style": {
+      "description": "Rule body. The four fields map one-to-one onto DESIGN-SCENE SceneStyle; kind-dependent legality is enforced on the owning rule.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fill": { "$ref": "#/$defs/color" },
+        "stroke": { "$ref": "#/$defs/color" },
+        "strokeWidth": { "$ref": "#/$defs/dimension" },
+        "markerRadius": { "$ref": "#/$defs/dimension" }
+      },
+      "allOf": [
+        {
+          "description": "stroke and strokeWidth are present together or both absent.",
+          "dependentRequired": { "stroke": ["strokeWidth"], "strokeWidth": ["stroke"] },
+          "x-diagnostic": "theme_rule_style_incomplete"
+        }
+      ]
+    },
+    "ifKindPoint": {
+      "properties": { "match": { "required": ["geometryKind"], "properties": { "geometryKind": { "const": "point" } } } },
+      "required": ["match"]
+    },
+    "ifKindLine": {
+      "properties": { "match": { "required": ["geometryKind"], "properties": { "geometryKind": { "const": "line" } } } },
+      "required": ["match"]
+    },
+    "ifKindPolygon": {
+      "properties": { "match": { "required": ["geometryKind"], "properties": { "geometryKind": { "const": "polygon" } } } },
+      "required": ["match"]
+    },
+    "ifUnrefined": {
+      "properties": { "match": { "not": { "required": ["geometryKind"] } } },
+      "required": ["match"]
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["match", "style"],
+      "properties": {
+        "match": { "$ref": "#/$defs/match" },
+        "style": { "$ref": "#/$defs/style" }
+      },
+      "allOf": [
+        {
+          "if": { "$ref": "#/$defs/ifKindPoint" },
+          "then": { "properties": { "style": { "not": { "required": ["fill"] }, "x-diagnostic": "theme_rule_style_illegal_for_kind" } } }
+        },
+        {
+          "if": { "$ref": "#/$defs/ifKindPoint" },
+          "then": { "properties": { "style": { "required": ["markerRadius"], "x-diagnostic": "theme_rule_style_incomplete" } } }
+        },
+        {
+          "if": { "$ref": "#/$defs/ifKindLine" },
+          "then": { "properties": { "style": { "allOf": [ { "not": { "required": ["fill"] } }, { "not": { "required": ["markerRadius"] } } ], "x-diagnostic": "theme_rule_style_illegal_for_kind" } } }
+        },
+        {
+          "if": { "$ref": "#/$defs/ifKindLine" },
+          "then": { "properties": { "style": { "required": ["stroke"], "x-diagnostic": "theme_rule_style_incomplete" } } }
+        },
+        {
+          "if": { "$ref": "#/$defs/ifKindPolygon" },
+          "then": { "properties": { "style": { "not": { "required": ["markerRadius"] }, "x-diagnostic": "theme_rule_style_illegal_for_kind" } } }
+        },
+        {
+          "if": { "$ref": "#/$defs/ifKindPolygon" },
+          "then": { "properties": { "style": { "anyOf": [ { "required": ["fill"] }, { "required": ["stroke"] } ], "x-diagnostic": "theme_rule_style_incomplete" } } }
+        },
+        {
+          "if": { "$ref": "#/$defs/ifUnrefined" },
+          "then": { "properties": { "style": { "allOf": [ { "not": { "required": ["fill"] } }, { "not": { "required": ["markerRadius"] } } ], "x-diagnostic": "theme_rule_style_illegal_for_kind" } } }
+        },
+        {
+          "if": { "$ref": "#/$defs/ifUnrefined" },
+          "then": { "properties": { "style": { "required": ["stroke"], "x-diagnostic": "theme_rule_style_incomplete" } } }
+        }
+      ]
+    }
+  }
+}

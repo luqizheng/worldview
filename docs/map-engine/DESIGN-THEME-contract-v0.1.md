@@ -2,7 +2,7 @@
 
 - Version: 0.1 (r1, 2026-12-01 — initial design)
 - Date: 2026-12-01
-- Status: READY FOR INDEPENDENT DESIGN REVIEW — design only; no Theme System code, no renderer change, no schema change is authorized by this document
+- Status: **SUPERSEDED by [DESIGN-THEME-contract-v0.2.md](DESIGN-THEME-contract-v0.2.md) (2026-12-01, first independent design review R1-01 … R1-08); retained for traceability only.** Original status: READY FOR INDEPENDENT DESIGN REVIEW — design only; no Theme System code, no renderer change, no schema change is authorized by this document
 - Work package: DESIGN-THEME-01 (design baseline statement: "World View 独立地图主题系统设计基线")
 - Baseline: design branch `design/theme-system-contract`, forked from `design/extent-scene-contracts` @ `d969854` (DESIGN-EXTENT r8 + DESIGN-SCENE r8 + R1 review report). master is `be78741` (PR #58 merged at `20d6c81`). All §2 code facts were verified at this working tree.
 - Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1 (implemented); PRA-01 M1 Implementation Profile V1 (approved); DESIGN-SCENE contract V0.1 r8 (**READY FOR INDEPENDENT DESIGN REVIEW — proposed, not implemented**; implementation belongs to WP-40-B1); DESIGN-EXTENT contract V0.1 r8 (READY FOR INDEPENDENT DESIGN REVIEW); Production Renderer Architecture V0.2; Renderer Contract & Scene Model V0.1; Spatial Chunk & LOD Contract V0.1 (merged PR #41); ME-01-05 Map Object, Geometry & Representation Model V0.1; ME-05-05 Geometry & Field Asset Package and Publication Contract V0.3; ARCH-01 decisions accepted v1.0; ADR-003/ADR-004.

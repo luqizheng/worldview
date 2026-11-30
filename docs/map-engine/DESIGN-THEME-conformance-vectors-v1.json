@@ -1,0 +1,2103 @@
+{
+  "title": "DESIGN-THEME Conformance Vectors V1",
+  "status": "design-only fixtures; executed by theme-conformance/verify_theme_conformance.py at design time (2026-12-01). The implementation's fixture corpus must reproduce every pinned value on Windows and macOS, Debug and Release. Not product code.",
+  "contract": "DESIGN-THEME-contract-v0.2.md",
+  "schema": "DESIGN-THEME-schema-v1.json",
+  "resolverVersion": 1,
+  "pinned": {
+    "overrideFingerprint": "19a5958a4ff06406b1c79acd8555ffe6148b5769fd9c0412e30f6af9be58b409",
+    "builtinThemeIds": [
+      "builtin.neutral",
+      "builtin.natural-geography",
+      "builtin.fantasy-cartography"
+    ]
+  },
+  "positive": [
+    {
+      "id": "POS-01",
+      "name": "built-in Neutral",
+      "file": "theme-builtins/neutral.theme.json"
+    },
+    {
+      "id": "POS-02",
+      "name": "built-in Natural Geography",
+      "file": "theme-builtins/natural-geography.theme.json"
+    },
+    {
+      "id": "POS-03",
+      "name": "built-in Fantasy Cartography",
+      "file": "theme-builtins/fantasy-cartography.theme.json"
+    },
+    {
+      "id": "POS-04",
+      "name": "minimal definition",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "POS-05",
+      "name": "category rules, unrefined semantic rule, marker-only point rule",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.levels",
+          "themeVersion": 1,
+          "displayName": "Levels"
+        },
+        "background": {
+          "fill": "#000000ff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "category": "relief",
+              "geometryKind": "polygon"
+            },
+            "style": {
+              "fill": "#808080ff"
+            }
+          },
+          {
+            "match": {
+              "category": "relief"
+            },
+            "style": {
+              "stroke": "#404040ff",
+              "strokeWidth": 0.5
+            }
+          },
+          {
+            "match": {
+              "semantic": "relief.mountain_range"
+            },
+            "style": {
+              "stroke": "#606060ff",
+              "strokeWidth": 0.25
+            }
+          },
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 2.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "negative": [
+    {
+      "id": "NEG-01",
+      "name": "lone surrogate escape in displayName",
+      "expectCode": "theme_def_encoding_invalid",
+      "source": "{\"schemaVersion\":1,\"identity\":{\"themeId\":\"example.minimal\",\"themeVersion\":1,\"displayName\":\"\\ud800\"},\"background\":{\"fill\":\"#ffffffff\"},\"featureRules\":[{\"match\":{\"geometryKind\":\"point\"},\"style\":{\"markerRadius\":1.0,\"stroke\":\"#000000ff\",\"strokeWidth\":1.0}},{\"match\":{},\"style\":{\"stroke\":\"#000000ff\",\"strokeWidth\":1.0}}]}"
+    },
+    {
+      "id": "NEG-02",
+      "name": "truncated JSON document",
+      "expectCode": "theme_def_json_invalid",
+      "source": "{\"schemaVersion\":1,\"identity\":{\"themeId\""
+    },
+    {
+      "id": "NEG-03",
+      "name": "NaN literal for markerRadius",
+      "expectCode": "theme_def_json_invalid",
+      "source": "{\"schemaVersion\":1,\"identity\":{\"themeId\":\"example.minimal\",\"themeVersion\":1,\"displayName\":\"Minimal\"},\"background\":{\"fill\":\"#ffffffff\"},\"featureRules\":[{\"match\":{\"geometryKind\":\"point\"},\"style\":{\"markerRadius\":NaN,\"stroke\":\"#000000ff\",\"strokeWidth\":1.0}},{\"match\":{},\"style\":{\"stroke\":\"#000000ff\",\"strokeWidth\":1.0}}]}"
+    },
+    {
+      "id": "NEG-04",
+      "name": "duplicate member themeVersion",
+      "expectCode": "theme_def_duplicate_key",
+      "source": "{\"schemaVersion\":1,\"identity\":{\"themeId\":\"example.minimal\",\"themeVersion\":1,\"themeVersion\":2,\"displayName\":\"Minimal\"},\"background\":{\"fill\":\"#ffffffff\"},\"featureRules\":[{\"match\":{\"geometryKind\":\"point\"},\"style\":{\"markerRadius\":1.0,\"stroke\":\"#000000ff\",\"strokeWidth\":1.0}},{\"match\":{},\"style\":{\"stroke\":\"#000000ff\",\"strokeWidth\":1.0}}]}"
+    },
+    {
+      "id": "NEG-05",
+      "name": "UTF-8 BOM prefix",
+      "expectCode": "theme_def_encoding_invalid",
+      "source": "﻿{\"schemaVersion\":1,\"identity\":{\"themeId\":\"example.minimal\",\"themeVersion\":1,\"displayName\":\"Minimal\"},\"background\":{\"fill\":\"#ffffffff\"},\"featureRules\":[{\"match\":{\"geometryKind\":\"point\"},\"style\":{\"markerRadius\":1.0,\"stroke\":\"#000000ff\",\"strokeWidth\":1.0}},{\"match\":{},\"style\":{\"stroke\":\"#000000ff\",\"strokeWidth\":1.0}}]}"
+    },
+    {
+      "id": "NEG-06",
+      "name": "themeVersion written as 1.0",
+      "expectCode": "theme_def_number_lexical_invalid",
+      "source": "{\"schemaVersion\":1,\"identity\":{\"themeId\":\"example.minimal\",\"themeVersion\":1.0,\"displayName\":\"Minimal\"},\"background\":{\"fill\":\"#ffffffff\"},\"featureRules\":[{\"match\":{\"geometryKind\":\"point\"},\"style\":{\"markerRadius\":1.0,\"stroke\":\"#000000ff\",\"strokeWidth\":1.0}},{\"match\":{},\"style\":{\"stroke\":\"#000000ff\",\"strokeWidth\":1.0}}]}"
+    },
+    {
+      "id": "NEG-07",
+      "name": "schemaVersion is a string",
+      "expectCode": "theme_def_type_mismatch",
+      "definition": {
+        "schemaVersion": "1",
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-08",
+      "name": "featureRules is an object",
+      "expectCode": "theme_def_type_mismatch",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": {}
+      }
+    },
+    {
+      "id": "NEG-09",
+      "name": "background missing",
+      "expectCode": "theme_def_missing_field",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-10",
+      "name": "rule without style",
+      "expectCode": "theme_def_missing_field",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-11",
+      "name": "removed field palette",
+      "expectCode": "theme_def_unknown_field",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ],
+        "palette": {}
+      }
+    },
+    {
+      "id": "NEG-12",
+      "name": "removed field typography",
+      "expectCode": "theme_def_unknown_field",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ],
+        "typography": {}
+      }
+    },
+    {
+      "id": "NEG-13",
+      "name": "removed match condition scaleProfile",
+      "expectCode": "theme_def_unknown_field",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point",
+              "scaleProfile": "world"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-14",
+      "name": "removed rule field symbol",
+      "expectCode": "theme_def_unknown_field",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            },
+            "symbol": "symbol.city.capital"
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-15",
+      "name": "schemaVersion 2",
+      "expectCode": "theme_def_schema_version_unsupported",
+      "definition": {
+        "schemaVersion": 2,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-16",
+      "name": "themeId with uppercase and space",
+      "expectCode": "theme_def_id_invalid",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "Natural Geography",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-17",
+      "name": "themeId with five labels",
+      "expectCode": "theme_def_id_invalid",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "a.b.c.d.e",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-18",
+      "name": "themeVersion 0",
+      "expectCode": "theme_def_version_invalid",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 0,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-19",
+      "name": "empty displayName",
+      "expectCode": "theme_def_display_name_invalid",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": ""
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-20",
+      "name": "uppercase hex color",
+      "expectCode": "theme_def_color_invalid",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000FF",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-21",
+      "name": "fully transparent stroke",
+      "expectCode": "theme_def_color_invalid",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#00000000",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-22",
+      "name": "semi-transparent background",
+      "expectCode": "theme_def_color_invalid",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffff80"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-23",
+      "name": "strokeWidth 0",
+      "expectCode": "theme_def_dimension_out_of_range",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-24",
+      "name": "markerRadius above 1e9",
+      "expectCode": "theme_def_dimension_out_of_range",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1000000000000,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-25",
+      "name": "geometryKind curve",
+      "expectCode": "theme_def_geometry_kind_invalid",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "curve"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-26",
+      "name": "semantic outside the catalog",
+      "expectCode": "theme_def_semantic_unknown",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point",
+              "semantic": "Relief.MountainRange"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-27",
+      "name": "category outside the catalog",
+      "expectCode": "theme_def_category_unknown",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point",
+              "category": "terrain"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-28",
+      "name": "match with both semantic and category",
+      "expectCode": "theme_rule_match_invalid",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point",
+              "semantic": "poi.point_of_interest",
+              "category": "poi"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-29",
+      "name": "strokeWidth without stroke",
+      "expectCode": "theme_rule_style_incomplete",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-30",
+      "name": "stroke without strokeWidth",
+      "expectCode": "theme_rule_style_incomplete",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-31",
+      "name": "theme-default rule declares fill",
+      "expectCode": "theme_rule_style_illegal_for_kind",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "fill": "#ffffffff",
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-32",
+      "name": "polygon rule declares markerRadius",
+      "expectCode": "theme_rule_style_illegal_for_kind",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {
+              "geometryKind": "polygon"
+            },
+            "style": {
+              "fill": "#ffffffff",
+              "markerRadius": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-33",
+      "name": "line rule declares fill",
+      "expectCode": "theme_rule_style_illegal_for_kind",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {
+              "geometryKind": "line"
+            },
+            "style": {
+              "fill": "#ffffffff",
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-34",
+      "name": "point rule declares fill",
+      "expectCode": "theme_rule_style_illegal_for_kind",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "fill": "#ffffffff",
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-35",
+      "name": "unrefined semantic rule declares markerRadius",
+      "expectCode": "theme_rule_style_illegal_for_kind",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {
+              "semantic": "poi.point_of_interest"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-36",
+      "name": "point rule without markerRadius",
+      "expectCode": "theme_rule_style_incomplete",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-37",
+      "name": "line rule with empty style",
+      "expectCode": "theme_rule_style_incomplete",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {
+              "geometryKind": "line"
+            },
+            "style": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-38",
+      "name": "polygon rule with empty style",
+      "expectCode": "theme_rule_style_incomplete",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {
+              "geometryKind": "polygon"
+            },
+            "style": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-39",
+      "name": "no theme-default rule",
+      "expectCode": "theme_rule_default_missing",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-40",
+      "name": "two theme-default rules",
+      "expectCode": "theme_rule_duplicate_match",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#ffffffff",
+              "strokeWidth": 2.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-41",
+      "name": "two point geometry-kind default rules",
+      "expectCode": "theme_rule_duplicate_match",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 2.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-42",
+      "name": "two rules with the same semantic match key and different bodies",
+      "expectCode": "theme_rule_duplicate_match",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {
+              "semantic": "poi.point_of_interest",
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0
+            }
+          },
+          {
+            "match": {
+              "semantic": "poi.point_of_interest",
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 2.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-43",
+      "name": "two byte-identical rules",
+      "expectCode": "theme_rule_duplicate_match",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "NEG-44",
+      "name": "no point geometry-kind default rule",
+      "expectCode": "theme_rule_point_default_missing",
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "semantic": "poi.point_of_interest",
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "catalogNegative": [
+    {
+      "id": "CAT-01",
+      "name": "two definitions with the same ThemeId",
+      "expectCode": "theme_catalog_duplicate_id",
+      "entries": [
+        {
+          "origin": "builtin",
+          "definition": {
+            "schemaVersion": 1,
+            "identity": {
+              "themeId": "example.minimal",
+              "themeVersion": 1,
+              "displayName": "Minimal"
+            },
+            "background": {
+              "fill": "#ffffffff"
+            },
+            "featureRules": [
+              {
+                "match": {
+                  "geometryKind": "point"
+                },
+                "style": {
+                  "markerRadius": 1.0,
+                  "stroke": "#000000ff",
+                  "strokeWidth": 1.0
+                }
+              },
+              {
+                "match": {},
+                "style": {
+                  "stroke": "#000000ff",
+                  "strokeWidth": 1.0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "origin": "builtin",
+          "definition": {
+            "schemaVersion": 1,
+            "identity": {
+              "themeId": "example.minimal",
+              "themeVersion": 2,
+              "displayName": "Minimal"
+            },
+            "background": {
+              "fill": "#ffffffff"
+            },
+            "featureRules": [
+              {
+                "match": {
+                  "geometryKind": "point"
+                },
+                "style": {
+                  "markerRadius": 1.0,
+                  "stroke": "#000000ff",
+                  "strokeWidth": 1.0
+                }
+              },
+              {
+                "match": {},
+                "style": {
+                  "stroke": "#000000ff",
+                  "strokeWidth": 1.0
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "CAT-02",
+      "name": "definition from a non-built-in origin",
+      "expectCode": "theme_catalog_origin_not_allowed",
+      "entries": [
+        {
+          "origin": "user",
+          "definition": {
+            "schemaVersion": 1,
+            "identity": {
+              "themeId": "example.minimal",
+              "themeVersion": 1,
+              "displayName": "Minimal"
+            },
+            "background": {
+              "fill": "#ffffffff"
+            },
+            "featureRules": [
+              {
+                "match": {
+                  "geometryKind": "point"
+                },
+                "style": {
+                  "markerRadius": 1.0,
+                  "stroke": "#000000ff",
+                  "strokeWidth": 1.0
+                }
+              },
+              {
+                "match": {},
+                "style": {
+                  "stroke": "#000000ff",
+                  "strokeWidth": 1.0
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "identityVectors": [
+    {
+      "id": "THM-V1",
+      "name": "minimal definition (full byte streams)",
+      "resolverVersion": 1,
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      },
+      "expect": {
+        "tdefHex": "5444454601000000010000000f0000006578616d706c652e6d696e696d616c0100000000000000ffffffff0200000003010001000000ff000000000000f03f000000000000f03f04000001000000ff000000000000f03f0000000000000000",
+        "tdefLength": 95,
+        "definitionFingerprint": "3cc77802c8743f4001813a4db46ba12ed42bc40b815b87b7744d8a77aa23a14a",
+        "thidHex": "54484944010000000f0000006578616d706c652e6d696e696d616c01000000000000003cc77802c8743f4001813a4db46ba12ed42bc40b815b87b7744d8a77aa23a14a0100000019a5958a4ff06406b1c79acd8555ffe6148b5769fd9c0412e30f6af9be58b409",
+        "styleToken": "theme-style/1/4e033ba56de76947e8412569a4e577a29cd3fc05fa88274d28af570915446104",
+        "backgroundToken": "theme-background/1/ffffffff"
+      }
+    },
+    {
+      "id": "THM-V2",
+      "name": "built-in Neutral",
+      "file": "theme-builtins/neutral.theme.json",
+      "resolverVersion": 1,
+      "expect": {
+        "tdefLength": 1014,
+        "definitionFingerprint": "32ce4de608a1db80835aa742cf405e46a76c392e0c3eb6d20181116c4529f214",
+        "styleToken": "theme-style/1/450b92e0a5d47504b5434bd6e137e479b3547504347e40cf0bb2f3f01069ff78",
+        "backgroundToken": "theme-background/1/e8e9ebff"
+      }
+    },
+    {
+      "id": "THM-V3",
+      "name": "built-in Natural Geography",
+      "file": "theme-builtins/natural-geography.theme.json",
+      "resolverVersion": 1,
+      "expect": {
+        "tdefLength": 1024,
+        "definitionFingerprint": "045577d51248233977e0b91f83899ec2ba4139cfb32aad54c6de3e2a2fc1e797",
+        "styleToken": "theme-style/1/cc2a9efe9de8c43d9b0f367d3cf5efd332ebc33bbfc925ea9733d104b7789aa4",
+        "backgroundToken": "theme-background/1/dfeaf0ff"
+      }
+    },
+    {
+      "id": "THM-V4",
+      "name": "built-in Fantasy Cartography",
+      "file": "theme-builtins/fantasy-cartography.theme.json",
+      "resolverVersion": 1,
+      "expect": {
+        "tdefLength": 1026,
+        "definitionFingerprint": "02145c7865450b230f42636a3f95f2698542bdadd459741d4832942dea906cd2",
+        "styleToken": "theme-style/1/67c29bfe80612943f0a5361ad0388f45993e8e2f4c419c2495c0e5415cd5e81d",
+        "backgroundToken": "theme-background/1/efe3c8ff"
+      }
+    },
+    {
+      "id": "THM-V5",
+      "name": "rule array reversed and member order changed",
+      "resolverVersion": 1,
+      "definition": {
+        "identity": {
+          "displayName": "Minimal",
+          "themeVersion": 1,
+          "themeId": "example.minimal"
+        },
+        "featureRules": [
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ],
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "schemaVersion": 1
+      },
+      "expectRelation": {
+        "THM-V1": {
+          "tdefHex": true,
+          "definitionFingerprint": true,
+          "styleToken": true
+        }
+      }
+    },
+    {
+      "id": "THM-V5b",
+      "name": "displayName changed (metadata excluded from identity)",
+      "resolverVersion": 1,
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Renamed Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      },
+      "expectRelation": {
+        "THM-V1": {
+          "tdefHex": true,
+          "definitionFingerprint": true,
+          "styleToken": true
+        }
+      }
+    },
+    {
+      "id": "THM-V6",
+      "name": "background color changed",
+      "resolverVersion": 1,
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#fefefeff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      },
+      "expect": {
+        "definitionFingerprint": "4144f097c359e1fc6197f514bb7e2b119b84a2efb3ffacf4e7d2835544dfeb2c",
+        "styleToken": "theme-style/1/35e5181561e3470e775775e96821e99fa722af5d3d1c9333d9ee5488bd8077b4"
+      },
+      "expectRelation": {
+        "THM-V1": {
+          "definitionFingerprint": false,
+          "styleToken": false
+        }
+      }
+    },
+    {
+      "id": "THM-V7",
+      "name": "themeVersion 2 with unchanged content",
+      "resolverVersion": 1,
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 2,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      },
+      "expect": {
+        "definitionFingerprint": "275c4b190f92382382608e77b7afb1e104ce7dc7b58b69e5b88d81866be25fed",
+        "styleToken": "theme-style/1/3343cbec70546a3cc9fbfd9d81b9c6ffb190e8184b3b84d3d62d7e9a280dbde8"
+      },
+      "expectRelation": {
+        "THM-V1": {
+          "definitionFingerprint": false,
+          "styleToken": false
+        }
+      }
+    },
+    {
+      "id": "THM-V8",
+      "name": "minimal definition under resolver version 2",
+      "resolverVersion": 2,
+      "definition": {
+        "schemaVersion": 1,
+        "identity": {
+          "themeId": "example.minimal",
+          "themeVersion": 1,
+          "displayName": "Minimal"
+        },
+        "background": {
+          "fill": "#ffffffff"
+        },
+        "featureRules": [
+          {
+            "match": {
+              "geometryKind": "point"
+            },
+            "style": {
+              "markerRadius": 1.0,
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          },
+          {
+            "match": {},
+            "style": {
+              "stroke": "#000000ff",
+              "strokeWidth": 1.0
+            }
+          }
+        ]
+      },
+      "expect": {
+        "styleToken": "theme-style/1/f893f61df9cea6dd03d71bcab8b6d34127d72c9c017cf14589a0ffa464684bea"
+      },
+      "expectRelation": {
+        "THM-V1": {
+          "definitionFingerprint": true,
+          "styleToken": false
+        }
+      }
+    }
+  ],
+  "backgroundVectors": [
+    {
+      "id": "THM-BG1",
+      "themeVector": "THM-V2",
+      "expect": {
+        "token": "theme-background/1/e8e9ebff",
+        "sceneContentFingerprint": "efe78052eb0047a118e7bdd055f15f2fedbccf4e2127cf37033af46738961d24"
+      }
+    },
+    {
+      "id": "THM-BG2",
+      "themeVector": "THM-V3",
+      "expect": {
+        "token": "theme-background/1/dfeaf0ff",
+        "sceneContentFingerprint": "456a61c0901d62fbdaa6e6c115f9581b2d226d0d408d350b0ef42b671d5862e1"
+      }
+    },
+    {
+      "id": "THM-BG3",
+      "themeVector": "THM-V4",
+      "expect": {
+        "token": "theme-background/1/efe3c8ff",
+        "sceneContentFingerprint": "4baa355f4cb07b6afa12ae21d9e9617ba149b70882da41b7effc9914fa6cc35d"
+      }
+    }
+  ],
+  "integrationVectors": [
+    {
+      "id": "THM-CTX1",
+      "themeVector": "THM-V2",
+      "expect": {
+        "sceneContentIdentity": "453a785991fd22c7f8d5ab9f5d196b913710c749c913131f8a60087603b4c5bd",
+        "contextFingerprintGeneration7": "b2748faa4f637a76ffaa2fc897ff99838231829a265a699a442db2468d9af36e",
+        "contextFingerprintGeneration8": "dd6b6e14edc76c43f7317c253709bec9e293c39e5b64ca724bb48dfa99bf2187"
+      }
+    },
+    {
+      "id": "THM-CTX2",
+      "themeVector": "THM-V3",
+      "expect": {
+        "sceneContentIdentity": "be09d23c08c2707b869c6eb5624f2c4ca3758f8f6e886d340d9d15e34d8ccedf",
+        "contextFingerprintGeneration7": "1b8cb2ed558808d86679ae26b26ab31b5a932309503de9f2d9f2f0c74bef3968",
+        "contextFingerprintGeneration8": "23b2497f8aa7ce990c78d777a39506c3f9e919b34253f6cf2db29467d086d8e5"
+      }
+    },
+    {
+      "id": "THM-CTX3",
+      "themeVector": "THM-V4",
+      "expect": {
+        "sceneContentIdentity": "ac1bebbc5fdda0a0c1dce34fc730b2106d1eecc2abbca840a846767e9e6d467f",
+        "contextFingerprintGeneration7": "0162919d07de405c6dad265fd0de2dcead5d4298149fb52196e1e0b0062b49a3",
+        "contextFingerprintGeneration8": "71c157b22b3b6bb138b04de641248a2d14a011faa844bf5f6099981612cb5a8c"
+      }
+    }
+  ],
+  "itemVectors": [
+    {
+      "id": "THM-ITM1",
+      "themeVector": "THM-V2",
+      "semantic": "watercourse.river",
+      "kind": "line",
+      "geometry": "SCN-V3 line (0,0)->(1,1)",
+      "expect": {
+        "sceneStyle": {
+          "fill": null,
+          "stroke": "#7a8a99ff",
+          "strokeWidth": 1.0,
+          "markerRadius": 0.0
+        },
+        "sceneContentFingerprint": "236415f033d20eaec214bd0a7e3d307855fb517e93ccd6c82e1f54350d16a09a"
+      }
+    },
+    {
+      "id": "THM-ITM2",
+      "themeVector": "THM-V3",
+      "semantic": "watercourse.river",
+      "kind": "line",
+      "geometry": "SCN-V3 line (0,0)->(1,1)",
+      "expect": {
+        "sceneStyle": {
+          "fill": null,
+          "stroke": "#6f9dc8ff",
+          "strokeWidth": 1.2,
+          "markerRadius": 0.0
+        },
+        "sceneContentFingerprint": "ae3fa4c2e83f81b2fd22f54f18ff6070d1e5491cda64d3858bd7c65d70641abe"
+      }
+    },
+    {
+      "id": "THM-ITM3",
+      "themeVector": "THM-V4",
+      "semantic": "watercourse.river",
+      "kind": "line",
+      "geometry": "SCN-V3 line (0,0)->(1,1)",
+      "expect": {
+        "sceneStyle": {
+          "fill": null,
+          "stroke": "#4f7fa8ff",
+          "strokeWidth": 1.5,
+          "markerRadius": 0.0
+        },
+        "sceneContentFingerprint": "3d59eb8af9a62e86d4a858491780ba7167749f953bad9f675310d0f82edfb52b"
+      }
+    },
+    {
+      "id": "THM-ITM4",
+      "themeVector": "THM-V2",
+      "semantic": "unknown",
+      "kind": "point",
+      "geometry": "point at (0, 0)",
+      "expect": {
+        "sceneStyle": {
+          "fill": null,
+          "stroke": "#6b7075ff",
+          "strokeWidth": 0.5,
+          "markerRadius": 1.5
+        },
+        "sceneContentFingerprint": "73e900307fdd6a5c00c5398e03dbf52653b2cb6acb1960e417d0da16fff154be"
+      }
+    },
+    {
+      "id": "THM-ITM5",
+      "themeVector": "THM-V4",
+      "semantic": "settlement.settlement",
+      "kind": "point",
+      "geometry": "point at (0, 0)",
+      "expect": {
+        "sceneStyle": {
+          "fill": null,
+          "stroke": "#7a1f1fff",
+          "strokeWidth": 1.0,
+          "markerRadius": 3.0
+        },
+        "sceneContentFingerprint": "1040fda1eba967a3975dc6f42fa8613b96ef434b709c9f191128d24ccb34d197"
+      }
+    }
+  ]
+}
