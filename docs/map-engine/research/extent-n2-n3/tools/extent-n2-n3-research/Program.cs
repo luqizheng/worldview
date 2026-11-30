@@ -1,0 +1,751 @@
+// WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH — independent research tool.
+// RESEARCH ONLY: no value computed here is adopted into production (work-package §6).
+// Every decision is exact System.Numerics.BigInteger integer arithmetic over (coefficient, scale)
+// decimal pairs, mirroring DESIGN-EXTENT r9 §8.3 (steps 1–2, B3, B4′).
+// System.Decimal appears ONLY as a cross-check oracle (parse agreement + value equality),
+// never inside a decision. Math.Log10 / any floating-point helper: absent by construction.
+
+using System.Globalization;
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace ExtentN2N3Research;
+
+internal static class Program
+{
+    // ---- fixed constants (exact) --------------------------------------------------------------
+    private const string DecMaxCoeffText = "79228162514264337593543950335"; // 2^96 − 1
+    private static readonly BigInteger DecMaxCoeff = BigInteger.Parse(DecMaxCoeffText, CultureInfo.InvariantCulture);
+    private const int MaxScale = 28; // System.Decimal maximum scale
+    private static readonly BigInteger TwoPow53 = BigInteger.Pow(2, 53);
+
+    private static int _failures;
+    private static int _contractVectorFailures;
+
+    private sealed record Fixt(JsonElement Elm);
+
+    private static int Main(string[] args)
+    {
+        var fixturesPath = args.Length > 0 ? args[0]
+            : FindDefault("fixtures", "derivation-fixtures.json");
+        var outputDir = args.Length > 1 ? args[1]
+            : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(fixturesPath)!, "..", "fixtures"));
+
+        Console.WriteLine($"WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH tool");
+        Console.WriteLine($"fixtures : {Path.GetFullPath(fixturesPath)}");
+        Console.WriteLine($"output   : {Path.GetFullPath(outputDir)}");
+        Console.WriteLine($"runtime  : .NET {Environment.Version}, {RuntimeInformation.OSDescription}, " +
+                          $"64-bit={Environment.Is64BitProcess}");
+        Console.WriteLine();
+
+        var json = File.ReadAllText(fixturesPath, new UTF8Encoding(false));
+        using var doc = JsonDocument.Parse(json);
+        var fixtures = doc.RootElement.GetProperty("fixtures");
+
+        var results = new List<Dictionary<string, object?>>();
+        foreach (var f in fixtures.EnumerateArray())
+        {
+            var id = f.GetProperty("fixture_id").GetString()!;
+            var kind = f.GetProperty("kind").GetString()!;
+            var category = f.GetProperty("category").GetString()!;
+            var (computed, mismatches) = RunFixture(id, kind, f);
+            var pass = mismatches.Count == 0;
+            if (!pass) { _failures++; if (id.StartsWith("CV", StringComparison.Ordinal)) _contractVectorFailures++; }
+            results.Add(new Dictionary<string, object?>
+            {
+                ["fixture_id"] = id,
+                ["kind"] = kind,
+                ["category"] = category,
+                ["pass"] = pass,
+                ["computed"] = computed,
+                ["mismatches"] = mismatches,
+            });
+            Console.WriteLine($"{(pass ? "PASS" : "FAIL")}  {id,-12} {category}");
+            foreach (var m in mismatches) Console.WriteLine($"      mismatch: {m}");
+        }
+
+        Directory.CreateDirectory(outputDir);
+        var resultsPath = Path.Combine(outputDir, "verification-results.json");
+        File.WriteAllText(resultsPath, JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["tool"] = "extent-n2-n3-research (exact BigInteger; no floating point in decisions)",
+            ["environment"] = $".NET {Environment.Version} | {RuntimeInformation.OSDescription} | 64-bit={Environment.Is64BitProcess}",
+            ["fixtures"] = results,
+        }, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
+
+        Console.WriteLine();
+        Console.WriteLine($"total: {results.Count}  pass: {results.Count - _failures}  fail: {_failures}  " +
+                          $"contract-vector failures: {_contractVectorFailures}");
+        Console.WriteLine($"results written: {resultsPath}");
+
+        if (_contractVectorFailures > 0)
+        {
+            Console.WriteLine("FATAL: the tool disagrees with a contract-pinned vector — the implementation, " +
+                              "not the research conclusion, must be investigated first.");
+            return 2;
+        }
+        return _failures == 0 ? 0 : 1;
+    }
+
+    private static string FindDefault(string dirName, string fileName)
+    {
+        // resolve <repo>/docs/map-engine/research/extent-n2-n3/{dirName}/{fileName} relative to the exe
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        for (var i = 0; i < 8 && dir is not null; i++, dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, dirName, fileName);
+            if (File.Exists(candidate)) return candidate;
+        }
+        throw new FileNotFoundException($"fixtures file not found: {fileName}");
+    }
+
+    // =========================================================================================
+    // exact decimal core
+    // =========================================================================================
+
+    internal readonly record struct Dec(BigInteger Coeff, int Scale) // value = Coeff × 10^−Scale
+    {
+        public bool IsLegalDecimal => Scale >= 0 && Scale <= MaxScale && BigInteger.Abs(Coeff) <= DecMaxCoeff;
+        public Dec Normalized()
+        {
+            var (c, s) = (Coeff, Scale);
+            while (s > 0 && c % 10 == 0) { c /= 10; s--; }
+            return new Dec(c, s);
+        }
+        public int LeadingDigit()
+        {
+            var a = BigInteger.Abs(Normalized().Coeff);
+            return a.IsZero ? 0 : a.ToString()[0] - '0';
+        }
+    }
+
+    private static readonly Regex DecimalRegex =
+        new(@"^([+\-]?)(\d+)(?:\.(\d+))?(?:[eE]([+\-]?\d+))?$", RegexOptions.Compiled);
+
+    private static (Dec? value, string? error) ParseExact(string text, bool enforceDecimalLegality = true)
+    {
+        var t = text.Trim();
+        if (t.Length == 0) return (null, "empty");
+        var m = DecimalRegex.Match(t);
+        if (!m.Success) return (null, "unparseable");
+        var sign = m.Groups[1].Value == "-" ? -1 : 1;
+        var intPart = m.Groups[2].Value;
+        var fracPart = m.Groups[3].Value;
+        var digits = intPart + fracPart;
+        var coeff = BigInteger.Parse(digits.Length == 0 ? "0" : digits, CultureInfo.InvariantCulture);
+        var scale = fracPart.Length;
+        if (m.Groups[4].Success)
+        {
+            var e = int.Parse(m.Groups[4].Value, CultureInfo.InvariantCulture);
+            if (e >= 0)
+            {
+                if (scale >= e) scale -= e;
+                else coeff *= BigInteger.Pow(10, e);
+            }
+            else scale += -e;
+        }
+        coeff *= sign;
+        if (!enforceDecimalLegality) return (new Dec(coeff, scale), null); // synthetic rational inputs only (CV-12)
+        if (scale > MaxScale) return (null, "scale_exceeds_28");
+        if (scale < 0) return (null, "negative_scale");
+        if (BigInteger.Abs(coeff) > DecMaxCoeff) return (null, "coefficient_overflow");
+        return (new Dec(coeff, scale), null);
+    }
+
+    private static string Format(Dec d)
+    {
+        var neg = d.Coeff < 0;
+        var digits = BigInteger.Abs(d.Coeff).ToString(CultureInfo.InvariantCulture);
+        string body;
+        if (d.Scale == 0) body = digits;
+        else if (digits.Length > d.Scale) body = digits[..^d.Scale] + "." + digits[^d.Scale..];
+        else body = "0." + new string('0', d.Scale - digits.Length) + digits;
+        return neg ? "-" + body : body;
+    }
+
+    /// exact three-way compare of two decimal rationals (no System.Decimal, no float)
+    private static int Cmp(Dec a, Dec b)
+    {
+        a = a.Normalized(); b = b.Normalized();
+        var s = Math.Max(a.Scale, b.Scale);
+        var lhs = a.Coeff * BigInteger.Pow(10, s - a.Scale);
+        var rhs = b.Coeff * BigInteger.Pow(10, s - b.Scale);
+        return lhs.CompareTo(rhs);
+    }
+
+    /// exact System.Decimal cross-check oracle: parse agreement + value equality
+    private static string? CrossCheckDecimal(string originalText, Dec parsed)
+    {
+        decimal viaNet;
+        try { viaNet = decimal.Parse(originalText, NumberStyles.Float, CultureInfo.InvariantCulture); }
+        catch (Exception ex) { return parsed.IsLegalDecimal ? $"oracle disagreement: .NET rejected ({ex.GetType().Name}) but local parse accepted" : null; }
+        if (!parsed.IsLegalDecimal) return "oracle disagreement: .NET accepted but local parse rejected";
+        decimal viaCanonical;
+        try { viaCanonical = decimal.Parse(Format(parsed), NumberStyles.Float, CultureInfo.InvariantCulture); }
+        catch (Exception ex) { return $"oracle disagreement: canonical re-parse failed ({ex.GetType().Name})"; }
+        return viaCanonical == viaNet ? null : $"oracle disagreement: values differ ({viaCanonical} vs {viaNet})";
+    }
+
+    // =========================================================================================
+    // DESIGN-EXTENT §8.3 derivation model
+    // =========================================================================================
+
+    private const string GateQ1Scale = "gate_q1_q_not_representable";
+    private const string GateQ2Scale = "gate_q2_p_star_exceeds_decimal_scale";
+
+    private static (Dec? q, string? reject) DeriveQ(Dec t)
+    {
+        if (t.Coeff <= 0) return (null, "t_not_positive");
+        if (!t.IsLegalDecimal) return (null, "t_not_decimal_representable");
+        // Step 1: Q = t/10 = (nT, sT + 1) as an exact rational, then normalize (§8.3 step 1)
+        var qExact = new Dec(t.Coeff, t.Scale + 1).Normalized();
+        // Gate Q1 (r5): sQ ≤ 28 ∧ |nQ| ≤ 2^96 − 1 — no truncation, no saturation
+        if (qExact.Scale > MaxScale || BigInteger.Abs(qExact.Coeff) > DecMaxCoeff)
+            return (null, GateQ1Scale);
+        return (qExact, null);
+    }
+
+    /// Step 2 (§8.3): p* = min{ p ≥ 0 : c·10^p ≥ 10^sQ }, c = 2nQ (nearest) | nQ (directed).
+    /// Returns p*, whether the winning comparison is EXACT equality (B1-class boundary),
+    /// and whether Gate Q2 (p* ≤ 28) would reject.
+    private static (int pStar, bool exactAtP, bool gateQ2Rejects) PStar(Dec qNorm, bool nearest, int cap = 40)
+    {
+        var c = nearest ? 2 * qNorm.Coeff : qNorm.Coeff;
+        var rhs = BigInteger.Pow(10, qNorm.Scale);
+        for (var p = 0; p <= cap; p++)
+        {
+            var lhs = c * BigInteger.Pow(10, p);
+            if (lhs >= rhs) return (p, lhs == rhs, p > MaxScale);
+        }
+        return (-1, false, true); // unreachable for Gate-Q1-admissible Q (theorem §17.2.2) — defensive
+    }
+
+    /// B3 (§8.3): x representable at decimal-fixed/p ⇔ normalized scale ≤ p ∧ |n|·10^(p−s) ≤ 2^96−1
+    private static (bool ok, string why) B3Check(Dec x, int p)
+    {
+        if (p < 0 || p > MaxScale) return (false, "p_out_of_range");
+        var xn = x.Normalized();
+        if (xn.Scale > p) return (false, $"off_grid_scale_{xn.Scale}_gt_{p}");
+        var k = BigInteger.Abs(xn.Coeff) * BigInteger.Pow(10, p - xn.Scale);
+        return k <= DecMaxCoeff ? (true, "representable") : (false, "coefficient_exceeds_2pow96_minus_1");
+    }
+
+    /// B4′ (§8.3, r5): accept ⇔ |nX|·10^(p−sX)·10^sQ ≤ nQ·2^53·10^p — exact, equality accepts
+    private static (bool accept, string why) B4Check(Dec x, int p, Dec qNorm)
+    {
+        var xn = x.Normalized();
+        if (xn.Scale > p) return (false, $"off_grid_scale_{xn.Scale}_gt_{p}");
+        var n = BigInteger.Abs(xn.Coeff) * BigInteger.Pow(10, p - xn.Scale);
+        var lhs = n * BigInteger.Pow(10, qNorm.Scale);
+        var rhs = qNorm.Coeff * TwoPow53 * BigInteger.Pow(10, p);
+        return lhs <= rhs ? (true, lhs == rhs ? "accept_at_exact_bound" : "accept") : (false, "reject_beyond_capability_bound");
+    }
+
+    /// Feasibility of a declared extent under a profile (research result — NOT a contract rule):
+    /// every p-grid coordinate with |x| ≤ M is publishable ⇔ u·M ≤ Q ⇔ M ≤ Q·2^53.
+    /// Exact integer form: nM·10^sQ ≤ nQ·2^53·10^sM (equality accepts).
+    private static bool ExtentFeasibleB4(Dec m, Dec qNorm) =>
+        BigInteger.Abs(m.Normalized().Coeff) * BigInteger.Pow(10, qNorm.Normalized().Scale)
+            <= qNorm.Normalized().Coeff * TwoPow53 * BigInteger.Pow(10, m.Normalized().Scale);
+
+    /// B3 at the extent edge: M ≤ M_max(p) = (2^96−1)·10^−p ⇔ nM·10^p ≤ (2^96−1)·10^sM
+    private static bool ExtentFeasibleB3(Dec m, int p)
+    {
+        var mn = m.Normalized();
+        return BigInteger.Abs(mn.Coeff) * BigInteger.Pow(10, Math.Max(0, p)) // p ≥ 0 always here
+               * BigInteger.Pow(10, 0)
+               <= DecMaxCoeff * BigInteger.Pow(10, mn.Scale)
+            && p <= MaxScale;
+    }
+
+    /// t floor implied by B4′ at the extent edge: 10·u·M = (10·|nM|) / (2^53·10^sM), reduced
+    private static string TFloorFraction(Dec m)
+    {
+        var mn = m.Normalized();
+        var num = BigInteger.Abs(10 * mn.Coeff);
+        var den = TwoPow53 * BigInteger.Pow(10, mn.Scale);
+        var g = BigInteger.GreatestCommonDivisor(num, den);
+        return $"{num / g}/{den / g}";
+    }
+
+    private static Dec MaxEdgeMagnitudeValid(JsonElement extent)
+    {
+        Dec? best = null;
+        foreach (var name in new[] { "min_x", "max_x", "min_y", "max_y" })
+        {
+            var (v, err) = ParseExact(extent.GetProperty(name).GetString()!);
+            if (err is not null) throw new InvalidDataException($"bad edge {name}: {err}");
+            var mag = new Dec(BigInteger.Abs(v!.Value.Coeff), v.Value.Scale); // magnitude as a non-negative rational
+            if (best is null || Cmp(mag, best.Value) > 0) best = mag;
+        }
+        return best!.Value;
+    }
+
+    // =========================================================================================
+    // fixture execution
+    // =========================================================================================
+
+    private static (Dictionary<string, object?> computed, List<string> mismatches) RunFixture(
+        string id, string kind, JsonElement f)
+    {
+        var computed = new Dictionary<string, object?>();
+        var mismatches = new List<string>();
+        var expected = f.TryGetProperty("expected", out var expEl) ? expEl : default;
+
+        switch (kind)
+        {
+            case "derivation": RunDerivation(f, computed); break;
+            case "extent-validity": RunExtentValidity(f, computed); break;
+            case "b4-probe": RunB4Probe(f, computed); break;
+            case "b3-probe": RunB3Probe(f, computed); break;
+            case "scale-invariance": RunScaleInvariance(f, computed); break;
+            case "stability": RunStability(f, computed); break;
+            case "sweep-monotonicity": RunSweep(f, expected, computed); break;
+            case "leading-digit-law": RunLeadingDigitLaw(f, computed); break;
+            case "level-classification": RunLevelClassification(f, computed); break;
+            default: computed["outcome"] = $"unknown_kind:{kind}"; break;
+        }
+
+        if (expected.ValueKind is JsonValueKind.Object)
+        {
+            foreach (var prop in expected.EnumerateObject())
+            {
+                var key = prop.Name;
+                if (key is "finding" or "candidate") continue; // informational
+                // anchor objects are pre-compared inside the sweep handler: compare the *_ok boolean
+                if (prop.Value.ValueKind == JsonValueKind.Object && computed.TryGetValue(key + "_ok", out var okVal))
+                {
+                    if (!JsonEq(JsonDocument.Parse("true").RootElement.Clone(), okVal))
+                        mismatches.Add($"{key}: {computed[key]}");
+                    continue;
+                }
+                if (!computed.TryGetValue(key, out var actual))
+                { mismatches.Add($"{key}: expected {JsonVal(prop.Value)} but tool produced nothing"); continue; }
+                if (!JsonEq(prop.Value, actual))
+                    mismatches.Add($"{key}: expected {JsonVal(prop.Value)} got {actual}");
+            }
+        }
+        return (computed, mismatches);
+    }
+
+    private static void RunDerivation(JsonElement f, Dictionary<string, object?> computed)
+    {
+        var input = f.GetProperty("input");
+        var rounding = input.TryGetProperty("rounding", out var r) ? r.GetString() : "both";
+        var hasExtent = input.TryGetProperty("extent", out var extentEl);
+
+        // s is NOT a derivation input (§8.3) — only the profile validator's positivity rule applies.
+        if (input.TryGetProperty("s", out var sEl))
+        {
+            var (sv, serr) = ParseExact(sEl.GetString()!);
+            if (serr is not null) { computed["outcome"] = "reject"; computed["reject_reason"] = $"s_{serr}"; return; }
+            if (sv!.Value.Coeff <= 0)
+            {
+                computed["outcome"] = "reject";
+                computed["reject_reason"] = "s_not_positive";
+                // derivation continues below to prove s does not influence p*
+            }
+        }
+
+        // rounding-mode vocabulary (§8.3 grouping + System.MidpointRounding closed set)
+        if (input.TryGetProperty("rounding_mode_token", out var tokenEl))
+        {
+            var token = tokenEl.GetString();
+            var mapped = token switch
+            {
+                "ToEven" or "AwayFromZero" => "nearest",
+                "ToZero" or "ToPositiveInfinity" or "ToNegativeInfinity" => "directed",
+                _ => null,
+            };
+            if (mapped is null)
+            { computed["outcome"] = "reject"; computed["reject_reason"] = "unknown_rounding_mode"; return; }
+            rounding = mapped;
+        }
+
+        Dec t;
+        if (input.TryGetProperty("synthetic_direct_q", out var sq))
+        {
+            // SYNTHETIC MATHEMATICAL TEST (NUM-1 B / §17.2.2): the direct-Q input deliberately
+            // bypasses Gate Q1, so Decimal legality is not enforced on the input itself.
+            var (qv, qerr) = ParseExact(sq.GetString()!, enforceDecimalLegality: false);
+            if (qerr is not null) { computed["outcome"] = "reject"; computed["reject_reason"] = $"synthetic_q_{qerr}"; return; }
+            computed["outcome"] = "derive";
+            FinishFromQ(qv!.Value.Normalized(), rounding, computed);
+            return;
+        }
+
+        var (tv, terr) = ParseExact(input.GetProperty("t").GetString()!);
+        if (terr is not null) { computed["outcome"] = "reject"; computed["reject_reason"] = $"t_{terr}"; return; }
+        t = tv!.Value;
+        var cc = CrossCheckDecimal(input.GetProperty("t").GetString()!, t);
+        if (cc is not null) { computed["outcome"] = "cross_check_failed"; computed["detail"] = cc; return; }
+
+        if (t.Coeff <= 0) { computed["outcome"] = "reject"; computed["reject_reason"] = "t_not_positive"; return; }
+
+        var (q, qrej) = DeriveQ(t);
+        if (q is null) { computed["outcome"] = "reject"; computed["reject_reason"] = qrej; return; }
+
+        computed["outcome"] = computed.ContainsKey("outcome") ? computed["outcome"] : "derive";
+        FinishFromQ(q.Value, rounding, computed);
+
+        if (hasExtent)
+        {
+            var m = MaxEdgeMagnitudeValid(extentEl);
+            var pn = (int)computed["p_star_nearest"]!;
+            computed["extent_feasible"] = ExtentFeasibleB4(m, q.Value);
+            computed["b3_holds_at_p_star"] = ExtentFeasibleB3(m, pn);
+            computed["extent_edge_magnitude_fraction"] = $"{BigInteger.Abs(m.Normalized().Coeff)}/" + BigInteger.Pow(10, m.Normalized().Scale);
+            computed["b4_floor_fraction"] = TFloorFraction(m);
+        }
+    }
+
+    private static void FinishFromQ(Dec qNorm, string? rounding, Dictionary<string, object?> computed)
+    {
+        computed["q_text"] = Format(qNorm);
+        computed["q_leading_digit"] = qNorm.LeadingDigit();
+        if (rounding is "both" or "nearest")
+        {
+            var (pn, pExactN, q2n) = PStar(qNorm, nearest: true);
+            computed["p_star_nearest"] = pn;
+            computed["b1_exact_boundary"] = pExactN; // B1: 2nQ·10^p* == 10^sQ exactly (contract §8.3 B1)
+            if (q2n) computed["gate_q2_rejects"] = true;
+            computed["e_q_nearest_text"] = Format(new Dec(5, pn + 1)); // 10^-p*/2 exact rational text
+        }
+        if (rounding is "both" or "directed")
+        {
+            var (pd, pExactD, q2d) = PStar(qNorm, nearest: false);
+            computed["p_star_directed"] = pd;
+            computed["directed_exact_boundary"] = pExactD;
+            if (q2d) computed["gate_q2_rejects"] = true;
+            computed["e_q_directed_text"] = Format(new Dec(1, pd));
+        }
+    }
+
+    private static void RunExtentValidity(JsonElement f, Dictionary<string, object?> computed)
+    {
+        var extent = f.GetProperty("input").GetProperty("extent");
+        foreach (var name in new[] { "min_x", "min_y", "max_x", "max_y" })
+        {
+            if (!extent.TryGetProperty(name, out var edgeEl))
+            { computed["outcome"] = "reject"; computed["reject_reason"] = "extent_field_missing"; return; }
+            var text = edgeEl.GetString()!;
+            var (v, err) = ParseExact(text);
+            if (err is "unparseable" or "empty")
+            { computed["outcome"] = "reject"; computed["reject_reason"] = "edge_unparseable"; return; }
+            if (err is not null)
+            { computed["outcome"] = "reject"; computed["reject_reason"] = "edge_not_decimal_representable"; return; }
+            var cc = CrossCheckDecimal(text, v!.Value);
+            if (cc is not null) { computed["outcome"] = "cross_check_failed"; computed["detail"] = cc; return; }
+        }
+        var minX = ParseExact(extent.GetProperty("min_x").GetString()!).value!.Value;
+        var maxX = ParseExact(extent.GetProperty("max_x").GetString()!).value!.Value;
+        var minY = ParseExact(extent.GetProperty("min_y").GetString()!).value!.Value;
+        var maxY = ParseExact(extent.GetProperty("max_y").GetString()!).value!.Value;
+        var cx = Cmp(minX, maxX);
+        if (cx == 0) { computed["outcome"] = "reject"; computed["reject_reason"] = "degenerate_minx_equals_maxx"; return; }
+        if (cx > 0) { computed["outcome"] = "reject"; computed["reject_reason"] = "minx_greater_than_maxx"; return; }
+        var cy = Cmp(minY, maxY);
+        if (cy == 0) { computed["outcome"] = "reject"; computed["reject_reason"] = "degenerate_miny_equals_maxy"; return; }
+        if (cy > 0) { computed["outcome"] = "reject"; computed["reject_reason"] = "miny_greater_than_maxy"; return; }
+        computed["outcome"] = "valid";
+    }
+
+    private static void RunB4Probe(JsonElement f, Dictionary<string, object?> computed)
+    {
+        var input = f.GetProperty("input");
+        var (tv, terr) = ParseExact(input.GetProperty("t").GetString()!);
+        if (terr is not null) { computed["outcome"] = "reject"; computed["reject_reason"] = $"t_{terr}"; return; }
+        var (q, qrej) = DeriveQ(tv!.Value);
+        if (q is null) { computed["outcome"] = "reject"; computed["reject_reason"] = qrej; return; }
+        var p = input.GetProperty("p").GetInt32();
+        var probes = new List<string>();
+        foreach (var probe in input.GetProperty("probes").EnumerateArray())
+        {
+            var (xv, xerr) = ParseExact(probe.GetProperty("x").GetString()!);
+            string res;
+            if (xerr is not null) res = $"parse_error:{xerr}";
+            else res = B4Check(xv!.Value, p, q.Value).accept ? "accept" : "reject";
+            var want = probe.GetProperty("expected").GetString();
+            probes.Add($"{probe.GetProperty("x").GetString()} -> {res} (want {want}){(res == want ? "" : "  MISMATCH")}");
+            if (res != want) { computed["outcome"] = "probe_mismatch"; }
+        }
+        computed["probes"] = string.Join("; ", probes);
+        if (!computed.ContainsKey("outcome")) computed["outcome"] = "derive";
+    }
+
+    private static void RunB3Probe(JsonElement f, Dictionary<string, object?> computed)
+    {
+        var input = f.GetProperty("input");
+        computed["outcome"] = "derive";
+        if (input.TryGetProperty("m_max_expected", out var mm))
+        {
+            var details = new List<string>();
+            foreach (var row in mm.EnumerateObject())
+            {
+                var p = int.Parse(row.Name, CultureInfo.InvariantCulture);
+                var mMax = Format(new Dec(DecMaxCoeff, p));
+                var want = row.Value.GetString();
+                details.Add($"M_max({p}) = {mMax} (want {want}){(mMax == want ? "" : "  MISMATCH")}");
+                if (mMax != want) computed["m_max_mismatch"] = true;
+            }
+            computed["m_max"] = string.Join("; ", details);
+        }
+        if (input.TryGetProperty("probes", out var probesEl))
+        {
+            var probes = new List<string>();
+            foreach (var probe in probesEl.EnumerateArray())
+            {
+                var (xv, xerr) = ParseExact(probe.GetProperty("x").GetString()!);
+                var p = probe.GetProperty("p").GetInt32();
+                string res;
+                if (xerr is not null) res = $"parse_error:{xerr}";
+                else { var (ok, why) = B3Check(xv!.Value, p); res = ok ? "accept" : "reject"; }
+                var want = probe.GetProperty("expected").GetString();
+                probes.Add($"{probe.GetProperty("x").GetString()} @p={p} -> {res} (want {want}){(res == want ? "" : "  MISMATCH")}");
+                if (res != want) computed["probe_mismatch"] = true;
+            }
+            computed["probes"] = string.Join("; ", probes);
+        }
+    }
+
+    private static void RunScaleInvariance(JsonElement f, Dictionary<string, object?> computed)
+    {
+        var input = f.GetProperty("input");
+        var results = new List<string>();
+        int? pn0 = null, pd0 = null;
+        foreach (var tv in input.GetProperty("t_variants").EnumerateArray())
+        {
+            var (q, rej) = DeriveQ(ParseExact(tv.GetString()!).value!.Value);
+            if (q is null) { computed["outcome"] = "reject"; computed["reject_reason"] = rej; return; }
+            var (pn, _, _) = PStar(q.Value, nearest: true);
+            var (pd, _, _) = PStar(q.Value, nearest: false);
+            pn0 ??= pn; pd0 ??= pd;
+            results.Add($"{tv.GetString()} -> {Format(q.Value)} (p*={pn}/{pd})");
+            if (pn != pn0 || pd != pd0) computed["variant_divergence"] = true;
+        }
+        computed["outcome"] = computed.ContainsKey("variant_divergence") ? "diverge" : "derive";
+        computed["p_star_nearest"] = pn0!.Value;
+        computed["p_star_directed"] = pd0!.Value;
+        computed["q_text"] = results.Count > 0 ? results[0].Split(" -> ")[1].Split(" (")[0] : "";
+        computed["variants"] = string.Join("; ", results);
+    }
+
+    private static void RunStability(JsonElement f, Dictionary<string, object?> computed)
+    {
+        var input = f.GetProperty("input");
+        var iterations = input.GetProperty("iterations").GetInt32();
+        var (tv, _) = ParseExact(input.GetProperty("t").GetString()!);
+        var fingerprint = "";
+        var allIdentical = true;
+        for (var i = 0; i < iterations; i++)
+        {
+            var (q, rej) = DeriveQ(tv!.Value);
+            var (pn, pexN, _) = PStar(q!.Value, nearest: true);
+            var (pd, pexD, _) = PStar(q.Value, nearest: false);
+            var fp = $"{rej}|{Format(q.Value)}|{pn}{pexN}|{pd}{pexD}";
+            if (i == 0) fingerprint = fp;
+            else if (fp != fingerprint) allIdentical = false;
+        }
+        computed["outcome"] = "derive";
+        computed["all_iterations_identical"] = allIdentical;
+        computed["iterations_run"] = iterations;
+        var q0 = DeriveQ(tv!.Value).q!.Value;
+        computed["p_star_nearest"] = PStar(q0, true).pStar;
+        computed["p_star_directed"] = PStar(q0, false).pStar;
+    }
+
+    private static void RunSweep(JsonElement f, JsonElement expected, Dictionary<string, object?> computed)
+    {
+        var input = f.GetProperty("input");
+        var seqN = new List<int>(); var seqD = new List<int>();
+        var monotoneN = true; var monotoneD = true;
+        var prevN = int.MaxValue; var prevD = int.MaxValue;
+        foreach (var tvEl in input.GetProperty("t_values").EnumerateArray())
+        {
+            var tText = tvEl.GetString()!;
+            var (tv, terr) = ParseExact(tText);
+            if (terr is not null) { computed["outcome"] = "sweep_parse_error"; computed["detail"] = $"{tText}: {terr}"; return; }
+            var (q, rej) = DeriveQ(tv!.Value);
+            if (q is null) { computed["outcome"] = "sweep_derive_error"; computed["detail"] = $"{tText}: {rej}"; return; }
+            var (pn, _, _) = PStar(q.Value, true);
+            var (pd, _, _) = PStar(q.Value, false);
+            if (pn > prevN) monotoneN = false;
+            if (pd > prevD) monotoneD = false;
+            prevN = pn; prevD = pd;
+            seqN.Add(pn); seqD.Add(pd);
+        }
+        computed["outcome"] = monotoneN && monotoneD ? "sweep" : "sweep_non_monotone";
+        computed["property"] = monotoneN && monotoneD ? "p_star_non_increasing_in_t" : "VIOLATED";
+        computed["p_star_sequence_nearest"] = string.Join(",", seqN);
+        computed["p_star_sequence_directed"] = string.Join(",", seqD);
+        // anchors live under `expected` — they are hand-derived expectations checked against the sequence
+        CheckAnchors(expected, input, "anchor_p_star_nearest", seqN, computed);
+        CheckAnchors(expected, input, "anchor_p_star_directed", seqD, computed);
+    }
+
+    private static void CheckAnchors(JsonElement expected, JsonElement input, string anchorKey, List<int> seq, Dictionary<string, object?> computed)
+    {
+        if (!expected.TryGetProperty(anchorKey, out var anchors)) return;
+        var values = input.GetProperty("t_values").EnumerateArray().Select(v => v.GetString()!).ToList();
+        var details = new List<string>();
+        var allOk = true;
+        foreach (var a in anchors.EnumerateObject())
+        {
+            var idx = values.IndexOf(a.Name);
+            var got = idx >= 0 ? seq[idx] : -999;
+            var want = a.Value.GetInt32();
+            details.Add($"{a.Name} -> {got} (want {want})");
+            if (got != want) allOk = false;
+        }
+        computed[anchorKey] = allOk ? string.Join("; ", details) : "ANCHOR MISMATCH: " + string.Join("; ", details);
+        // expose as comparable plain value: replace with dictionary-style string summary
+        computed[anchorKey + "_ok"] = allOk;
+        // rewrite the anchor entry as a boolean-equivalent so the generic comparator can check it
+        computed[anchorKey] = allOk ? (object)"anchors_match" : "anchors_mismatch";
+    }
+
+    private static void RunLeadingDigitLaw(JsonElement f, Dictionary<string, object?> computed)
+    {
+        var violations = 0; var cases = 0;
+        for (var d = 10; d <= 999; d++)
+        {
+            var t = new Dec(d, 2); // d × 10^-2
+            var (q, rej) = DeriveQ(t);
+            if (q is not null)
+            {
+                cases++;
+                var (pn, _, _) = PStar(q.Value, true);
+                var (pd, _, _) = PStar(q.Value, false);
+                var lead = q.Value.LeadingDigit();
+                var wantDiff = lead >= 5 ? 1 : 0;
+                if (pd - pn != wantDiff) violations++;
+            }
+        }
+        computed["outcome"] = violations == 0 ? "law" : "law_violated";
+        computed["property"] = "directed_minus_nearest_is_1_iff_leading_digit_ge_5";
+        computed["cases_checked"] = cases;
+        computed["violations"] = violations;
+    }
+
+    // ---- illustrative level classification (RESEARCH-ONLY bands from the fixture itself) ------
+
+    private static void RunLevelClassification(JsonElement f, Dictionary<string, object?> computed)
+    {
+        var input = f.GetProperty("input");
+        computed["outcome"] = "classify";
+        if (input.TryGetProperty("extent", out var extentEl))
+        {
+            ClassifyOne(extentEl, input, computed);
+        }
+        else if (input.TryGetProperty("brackets", out var brackets))
+        {
+            var details = new List<string>();
+            var allOk = true;
+            foreach (var b in brackets.EnumerateArray())
+            {
+                var inner = new Dictionary<string, object?>();
+                ClassifyOne(b.GetProperty("extent"), input, inner);
+                var want = b.GetProperty("expected_level").GetString();
+                var got = inner.TryGetValue("level_by_max_dim", out var g) ? g as string ?? "?" : "?";
+                details.Add($"D={Describe(b.GetProperty("extent"))} -> {got} (want {want})");
+                if (got != want) allOk = false;
+            }
+            computed["outcome"] = allOk ? "classify-brackets" : "classify-brackets-mismatch";
+            computed["brackets"] = string.Join("; ", details);
+            computed["brackets_ok"] = allOk;
+        }
+    }
+
+    private static string Describe(JsonElement extent) =>
+        extent.GetProperty("min_x").GetString() + " … " + extent.GetProperty("max_x").GetString();
+
+    private static void ClassifyOne(JsonElement extentEl, JsonElement input, Dictionary<string, object?> into)
+    {
+        var bands = ParseBands(input.GetProperty("illustrative_bands_max_dim"));
+        var minX = ParseExact(extentEl.GetProperty("min_x").GetString()!).value!.Value;
+        var maxX = ParseExact(extentEl.GetProperty("max_x").GetString()!).value!.Value;
+        var minY = ParseExact(extentEl.GetProperty("min_y").GetString()!).value!.Value;
+        var maxY = ParseExact(extentEl.GetProperty("max_y").GetString()!).value!.Value;
+        var widthX = Sub(maxX, minX);
+        var widthY = Sub(maxY, minY);
+        var maxDim = Cmp(widthX, widthY) >= 0 ? widthX : widthY;
+        var minDim = Cmp(widthX, widthY) >= 0 ? widthY : widthX;
+        var area = Mul(widthX, widthY);
+        var maxCoord = MaxEdgeMagnitudeValid(extentEl);
+        into["level_by_max_dim"] = Classify(maxDim, bands);
+        into["level_by_min_dim"] = Classify(minDim, bands);
+        into["level_by_area"] = Classify(area, bands);
+        into["level_by_max_coord"] = Classify(maxCoord, bands);
+    }
+
+    private static List<(string level, Dec lo, Dec? hi)> ParseBands(JsonElement bands)
+    {
+        var list = new List<(string, Dec, Dec?)>();
+        foreach (var b in bands.EnumerateObject())
+        {
+            var text = b.Value.GetString()!.Replace(" ", "");
+            var inner = text.Trim('[', ']');
+            var parts = inner.Split(',');
+            var lo = ParseExact(parts[0]).value!.Value;
+            Dec? hi = parts[1] == "∞" || parts[1] == "INF" ? null : ParseExact(parts[1]).value;
+            list.Add((b.Name, lo, hi));
+        }
+        return list;
+    }
+
+    private static string Classify(Dec value, List<(string level, Dec lo, Dec? hi)> bands)
+    {
+        foreach (var (level, lo, hi) in bands)
+            if (Cmp(value, lo) >= 0 && (hi is null || Cmp(value, hi.Value) < 0))
+                return level;
+        return "unclassified";
+    }
+
+    private static Dec Sub(Dec a, Dec b)
+    {
+        a = a.Normalized(); b = b.Normalized();
+        var s = Math.Max(a.Scale, b.Scale);
+        return new Dec(a.Coeff * BigInteger.Pow(10, s - a.Scale) - b.Coeff * BigInteger.Pow(10, s - b.Scale), s).Normalized();
+    }
+
+    private static Dec Mul(Dec a, Dec b) => new Dec(a.Normalized().Coeff * b.Normalized().Coeff, a.Normalized().Scale + b.Normalized().Scale).Normalized();
+
+    // ---- generic comparison -------------------------------------------------------------------
+
+    private static string JsonVal(JsonElement e) => e.ValueKind switch
+    {
+        JsonValueKind.String => $"\"{e.GetString()}\"",
+        JsonValueKind.Number => e.GetRawText(),
+        JsonValueKind.True => "true",
+        JsonValueKind.False => "false",
+        _ => e.GetRawText(),
+    };
+
+    private static bool JsonEq(JsonElement expectedEl, object? actual)
+    {
+        switch (expectedEl.ValueKind)
+        {
+            case JsonValueKind.String:
+            {
+                var s = expectedEl.GetString()!;
+                if (actual is string a) return s == a;
+                if (actual is bool b && bool.TryParse(s, out var pb)) return pb == b;
+                if (actual is int i && int.TryParse(s, out var pi)) return pi == i;
+                return s == actual?.ToString();
+            }
+            case JsonValueKind.Number:
+            {
+                if (actual is int i2) return expectedEl.GetInt32() == i2;
+                if (actual is bool b2 && (expectedEl.GetInt32() == 1) == b2) return true;
+                if (actual is string s2 && int.TryParse(s2, out var pi2)) return expectedEl.GetInt32() == pi2;
+                return false;
+            }
+            case JsonValueKind.True: return actual is bool tb && tb || "true".Equals(actual?.ToString(), StringComparison.Ordinal);
+            case JsonValueKind.False: return actual is bool fb && !fb || "false".Equals(actual?.ToString(), StringComparison.Ordinal);
+            default: return false;
+        }
+    }
+}

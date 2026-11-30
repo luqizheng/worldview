@@ -1,0 +1,1034 @@
+{
+  "tool": "extent-n2-n3-research (exact BigInteger; no floating point in decisions)",
+  "environment": ".NET 11.0.0 | Microsoft Windows 10.0.26300 | 64-bit=True",
+  "fixtures": [
+    {
+      "fixture_id": "CV-01",
+      "kind": "derivation",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.1",
+        "q_leading_digit": 1,
+        "p_star_nearest": 1,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.05",
+        "p_star_directed": 1,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.1"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-02",
+      "kind": "derivation",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.05",
+        "q_leading_digit": 5,
+        "p_star_nearest": 1,
+        "b1_exact_boundary": true,
+        "e_q_nearest_text": "0.05",
+        "p_star_directed": 2,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "0.01"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-03",
+      "kind": "derivation",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.049",
+        "q_leading_digit": 4,
+        "p_star_nearest": 2,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.005",
+        "p_star_directed": 2,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "0.01"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-04",
+      "kind": "derivation",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.5",
+        "q_leading_digit": 5,
+        "p_star_nearest": 0,
+        "b1_exact_boundary": true,
+        "e_q_nearest_text": "0.5",
+        "p_star_directed": 1,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "0.1"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-05",
+      "kind": "derivation",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.0499",
+        "q_leading_digit": 4,
+        "p_star_nearest": 2,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.005",
+        "p_star_directed": 2,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "0.01"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-06",
+      "kind": "derivation",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.0501",
+        "q_leading_digit": 5,
+        "p_star_nearest": 1,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.05",
+        "p_star_directed": 2,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "0.01"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-07",
+      "kind": "derivation",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "gate_q1_q_not_representable"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-08",
+      "kind": "derivation",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.0000000000000000000000000001",
+        "q_leading_digit": 1,
+        "p_star_nearest": 28,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.00000000000000000000000000005",
+        "p_star_directed": 28,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.0000000000000000000000000001"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-09",
+      "kind": "derivation",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.000000000000000000000000001",
+        "q_leading_digit": 1,
+        "p_star_nearest": 27,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.0000000000000000000000000005",
+        "p_star_directed": 27,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.000000000000000000000000001"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-10",
+      "kind": "derivation",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "7922816251426433759354395033.5",
+        "q_leading_digit": 7,
+        "p_star_nearest": 0,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.5",
+        "p_star_directed": 0,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "1"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-11",
+      "kind": "derivation",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "gate_q1_q_not_representable"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-12",
+      "kind": "derivation",
+      "category": "contract-vector-synthetic",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.00000000000000000000000000001",
+        "q_leading_digit": 1,
+        "p_star_nearest": 29,
+        "b1_exact_boundary": false,
+        "gate_q2_rejects": true,
+        "e_q_nearest_text": "0.000000000000000000000000000005",
+        "p_star_directed": 29,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.00000000000000000000000000001"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-13",
+      "kind": "b4-probe",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "probes": "900719925474099.2 -\u003E accept (want accept); 900719925474099.3 -\u003E reject (want reject)",
+        "outcome": "derive"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-14",
+      "kind": "b3-probe",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "m_max": "M_max(0) = 79228162514264337593543950335 (want 79228162514264337593543950335); M_max(6) = 79228162514264337593543.950335 (want 79228162514264337593543.950335); M_max(28) = 7.9228162514264337593543950335 (want 7.9228162514264337593543950335)",
+        "probe_mismatch": true,
+        "probes": "79228162514264337593543950335 @p=0 -\u003E accept (want accept); 7.9228162514264337593543950336 @p=28 -\u003E parse_error:coefficient_overflow (want reject)  MISMATCH"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "CV-15",
+      "kind": "b3-probe",
+      "category": "contract-vector",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "probe_mismatch": true,
+        "probes": "0.0000000000000000000000000001 @p=28 -\u003E accept (want accept); 0.00000000000000000000000000001 @p=28 -\u003E parse_error:scale_exceeds_28 (want reject)  MISMATCH"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-G-101",
+      "kind": "derivation",
+      "category": "normal-input",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "10",
+        "q_leading_digit": 1,
+        "p_star_nearest": 0,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.5",
+        "p_star_directed": 0,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "1",
+        "extent_feasible": true,
+        "b3_holds_at_p_star": true,
+        "extent_edge_magnitude_fraction": "5000000/1",
+        "b4_floor_fraction": "390625/70368744177664"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-G-102",
+      "kind": "derivation",
+      "category": "normal-input",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "1",
+        "q_leading_digit": 1,
+        "p_star_nearest": 0,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.5",
+        "p_star_directed": 0,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "1",
+        "extent_feasible": true,
+        "b3_holds_at_p_star": true,
+        "extent_edge_magnitude_fraction": "5000000/1",
+        "b4_floor_fraction": "390625/70368744177664"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-G-103",
+      "kind": "derivation",
+      "category": "normal-input",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.1",
+        "q_leading_digit": 1,
+        "p_star_nearest": 1,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.05",
+        "p_star_directed": 1,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.1",
+        "extent_feasible": true,
+        "b3_holds_at_p_star": true,
+        "extent_edge_magnitude_fraction": "50000/1",
+        "b4_floor_fraction": "15625/281474976710656"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-G-104",
+      "kind": "derivation",
+      "category": "normal-input",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.01",
+        "q_leading_digit": 1,
+        "p_star_nearest": 2,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.005",
+        "p_star_directed": 2,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.01",
+        "extent_feasible": true,
+        "b3_holds_at_p_star": true,
+        "extent_edge_magnitude_fraction": "3000/1",
+        "b4_floor_fraction": "1875/562949953421312"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-G-105",
+      "kind": "derivation",
+      "category": "normal-input",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.001",
+        "q_leading_digit": 1,
+        "p_star_nearest": 3,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.0005",
+        "p_star_directed": 3,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.001",
+        "extent_feasible": true,
+        "b3_holds_at_p_star": true,
+        "extent_edge_magnitude_fraction": "25/1",
+        "b4_floor_fraction": "125/4503599627370496"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-G-106",
+      "kind": "derivation",
+      "category": "normal-input",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.01",
+        "q_leading_digit": 1,
+        "p_star_nearest": 2,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.005",
+        "p_star_directed": 2,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.01",
+        "extent_feasible": true,
+        "b3_holds_at_p_star": true,
+        "extent_edge_magnitude_fraction": "25/1",
+        "b4_floor_fraction": "125/4503599627370496"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-M-201",
+      "kind": "derivation",
+      "category": "minimal-input",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.0000000000000000000000000001",
+        "q_leading_digit": 1,
+        "p_star_nearest": 28,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.00000000000000000000000000005",
+        "p_star_directed": 28,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.0000000000000000000000000001",
+        "extent_feasible": true,
+        "b3_holds_at_p_star": true,
+        "extent_edge_magnitude_fraction": "1/10000000000000000000000000000",
+        "b4_floor_fraction": "1/9007199254740992000000000000000000000000000"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-M-202",
+      "kind": "extent-validity",
+      "category": "minimal-input",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "edge_not_decimal_representable"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-M-203",
+      "kind": "derivation",
+      "category": "minimal-input",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.0000000000000000000000000001",
+        "q_leading_digit": 1,
+        "p_star_nearest": 28,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.00000000000000000000000000005",
+        "p_star_directed": 28,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.0000000000000000000000000001",
+        "extent_feasible": false,
+        "b3_holds_at_p_star": false,
+        "extent_edge_magnitude_fraction": "500/1",
+        "b4_floor_fraction": "625/1125899906842624"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-M-204",
+      "kind": "derivation",
+      "category": "minimal-input",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.000000001",
+        "q_leading_digit": 1,
+        "p_star_nearest": 9,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.0000000005",
+        "p_star_directed": 9,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.000000001",
+        "extent_feasible": true,
+        "b3_holds_at_p_star": true,
+        "extent_edge_magnitude_fraction": "1/1000000",
+        "b4_floor_fraction": "1/900719925474099200000"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-X-301",
+      "kind": "derivation",
+      "category": "maximal-input",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "7922816251426433759354395033.5",
+        "q_leading_digit": 7,
+        "p_star_nearest": 0,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.5",
+        "p_star_directed": 0,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "1",
+        "extent_feasible": true,
+        "b3_holds_at_p_star": true,
+        "extent_edge_magnitude_fraction": "79228162514264337593543950335/1",
+        "b4_floor_fraction": "396140812571321687967719751675/4503599627370496"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-X-302",
+      "kind": "extent-validity",
+      "category": "maximal-input",
+      "pass": true,
+      "computed": {
+        "outcome": "valid"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-X-303",
+      "kind": "extent-validity",
+      "category": "maximal-input",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "edge_not_decimal_representable"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-B-401",
+      "kind": "derivation",
+      "category": "threshold-bracket",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.499",
+        "q_leading_digit": 4,
+        "p_star_nearest": 1,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.05",
+        "p_star_directed": 1,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "0.1"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-B-402",
+      "kind": "derivation",
+      "category": "threshold-bracket",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.501",
+        "q_leading_digit": 5,
+        "p_star_nearest": 0,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.5",
+        "p_star_directed": 1,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "0.1"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-B-403",
+      "kind": "derivation",
+      "category": "threshold-bracket",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.005",
+        "q_leading_digit": 5,
+        "p_star_nearest": 2,
+        "b1_exact_boundary": true,
+        "e_q_nearest_text": "0.005",
+        "p_star_directed": 3,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "0.001"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-B-404",
+      "kind": "derivation",
+      "category": "threshold-bracket",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.0049999999",
+        "q_leading_digit": 4,
+        "p_star_nearest": 3,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.0005",
+        "p_star_directed": 3,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "0.001"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-B-405",
+      "kind": "derivation",
+      "category": "threshold-bracket",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.03",
+        "q_leading_digit": 3,
+        "p_star_nearest": 2,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.005",
+        "p_star_directed": 2,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "0.01"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-R-501",
+      "kind": "derivation",
+      "category": "non-square",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.1",
+        "q_leading_digit": 1,
+        "p_star_nearest": 1,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.05",
+        "p_star_directed": 1,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.1",
+        "extent_feasible": true,
+        "b3_holds_at_p_star": true,
+        "extent_edge_magnitude_fraction": "500000000/1",
+        "b4_floor_fraction": "9765625/17592186044416"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-R-502",
+      "kind": "derivation",
+      "category": "extreme-ratio",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.00001",
+        "q_leading_digit": 1,
+        "p_star_nearest": 5,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.000005",
+        "p_star_directed": 5,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.00001",
+        "extent_feasible": true,
+        "b3_holds_at_p_star": true,
+        "extent_edge_magnitude_fraction": "500000000/1",
+        "b4_floor_fraction": "9765625/17592186044416"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-R-503",
+      "kind": "derivation",
+      "category": "extreme-ratio",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.000001",
+        "q_leading_digit": 1,
+        "p_star_nearest": 6,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.0000005",
+        "p_star_directed": 6,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.000001",
+        "extent_feasible": true,
+        "b3_holds_at_p_star": true,
+        "extent_edge_magnitude_fraction": "500000000/1",
+        "b4_floor_fraction": "9765625/17592186044416"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-R-504",
+      "kind": "derivation",
+      "category": "extreme-ratio",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.0000000001",
+        "q_leading_digit": 1,
+        "p_star_nearest": 10,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.00000000005",
+        "p_star_directed": 10,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.0000000001",
+        "extent_feasible": false,
+        "b3_holds_at_p_star": true,
+        "extent_edge_magnitude_fraction": "500000000/1",
+        "b4_floor_fraction": "9765625/17592186044416"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-R-505",
+      "kind": "level-classification",
+      "category": "extreme-ratio",
+      "pass": true,
+      "computed": {
+        "outcome": "classify",
+        "level_by_max_dim": "World",
+        "level_by_min_dim": "Site",
+        "level_by_area": "World",
+        "level_by_max_coord": "World"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-P-601",
+      "kind": "derivation",
+      "category": "precision-boundary",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "gate_q1_q_not_representable"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-P-602",
+      "kind": "derivation",
+      "category": "precision-boundary",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "0.0000000000000000000000000001",
+        "q_leading_digit": 1,
+        "p_star_nearest": 28,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.00000000000000000000000000005",
+        "p_star_directed": 28,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.0000000000000000000000000001"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-P-603",
+      "kind": "derivation",
+      "category": "precision-boundary",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "gate_q1_q_not_representable"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-P-604",
+      "kind": "derivation",
+      "category": "precision-boundary",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "t_coefficient_overflow"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-P-605",
+      "kind": "derivation",
+      "category": "precision-boundary",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "q_text": "10",
+        "q_leading_digit": 1,
+        "p_star_nearest": 0,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.5",
+        "p_star_directed": 0,
+        "directed_exact_boundary": false,
+        "e_q_directed_text": "1"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-P-606",
+      "kind": "scale-invariance",
+      "category": "precision-boundary",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "p_star_nearest": 2,
+        "p_star_directed": 2,
+        "q_text": "0.01",
+        "variants": "0.1 -\u003E 0.01 (p*=2/2); 0.10 -\u003E 0.01 (p*=2/2); 0.1000000 -\u003E 0.01 (p*=2/2)"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-P-607",
+      "kind": "extent-validity",
+      "category": "precision-boundary",
+      "pass": true,
+      "computed": {
+        "outcome": "valid"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-D-701",
+      "kind": "extent-validity",
+      "category": "degenerate",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "degenerate_minx_equals_maxx"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-D-702",
+      "kind": "extent-validity",
+      "category": "degenerate",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "minx_greater_than_maxx"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-D-703",
+      "kind": "extent-validity",
+      "category": "degenerate",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "edge_unparseable"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-D-704",
+      "kind": "extent-validity",
+      "category": "degenerate",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "edge_unparseable"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-D-705",
+      "kind": "derivation",
+      "category": "degenerate",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "t_not_positive"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-D-706",
+      "kind": "derivation",
+      "category": "degenerate",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "t_not_positive"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-D-707",
+      "kind": "derivation",
+      "category": "degenerate",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "s_not_positive",
+        "q_text": "0.1",
+        "q_leading_digit": 1,
+        "p_star_nearest": 1,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.05",
+        "p_star_directed": 1,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.1"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-D-708",
+      "kind": "extent-validity",
+      "category": "degenerate",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "extent_field_missing"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-D-709",
+      "kind": "derivation",
+      "category": "degenerate",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "unknown_rounding_mode"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-D-710",
+      "kind": "derivation",
+      "category": "degenerate",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "s_not_positive",
+        "q_text": "0.1",
+        "q_leading_digit": 1,
+        "p_star_nearest": 1,
+        "b1_exact_boundary": false,
+        "e_q_nearest_text": "0.05",
+        "p_star_directed": 1,
+        "directed_exact_boundary": true,
+        "e_q_directed_text": "0.1"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N3-S-801",
+      "kind": "stability",
+      "category": "stability",
+      "pass": true,
+      "computed": {
+        "outcome": "derive",
+        "all_iterations_identical": true,
+        "iterations_run": 1000,
+        "p_star_nearest": 1,
+        "p_star_directed": 2
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N3-M-802",
+      "kind": "sweep-monotonicity",
+      "category": "monotonicity",
+      "pass": true,
+      "computed": {
+        "outcome": "sweep",
+        "property": "p_star_non_increasing_in_t",
+        "p_star_sequence_nearest": "28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+        "p_star_sequence_directed": "28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+        "anchor_p_star_nearest": "anchors_match",
+        "anchor_p_star_nearest_ok": true,
+        "anchor_p_star_directed": "anchors_match",
+        "anchor_p_star_directed_ok": true
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N3-M-803",
+      "kind": "leading-digit-law",
+      "category": "monotonicity",
+      "pass": true,
+      "computed": {
+        "outcome": "law",
+        "property": "directed_minus_nearest_is_1_iff_leading_digit_ge_5",
+        "cases_checked": 990,
+        "violations": 0
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-L-901",
+      "kind": "level-classification",
+      "category": "level-candidate",
+      "pass": true,
+      "computed": {
+        "outcome": "classify",
+        "level_by_max_dim": "World",
+        "level_by_min_dim": "World",
+        "level_by_area": "World",
+        "level_by_max_coord": "World"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-L-902",
+      "kind": "level-classification",
+      "category": "level-candidate",
+      "pass": true,
+      "computed": {
+        "outcome": "classify",
+        "level_by_max_dim": "Region",
+        "level_by_min_dim": "Region",
+        "level_by_area": "World",
+        "level_by_max_coord": "Region"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-L-903",
+      "kind": "level-classification",
+      "category": "level-candidate",
+      "pass": true,
+      "computed": {
+        "outcome": "classify",
+        "level_by_max_dim": "Locality",
+        "level_by_min_dim": "Locality",
+        "level_by_area": "World",
+        "level_by_max_coord": "Locality"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-L-904",
+      "kind": "level-classification",
+      "category": "level-candidate",
+      "pass": true,
+      "computed": {
+        "outcome": "classify",
+        "level_by_max_dim": "Site",
+        "level_by_min_dim": "Site",
+        "level_by_area": "Locality",
+        "level_by_max_coord": "Site"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-L-905",
+      "kind": "level-classification",
+      "category": "level-candidate",
+      "pass": true,
+      "computed": {
+        "outcome": "classify-brackets",
+        "brackets": "D=-500000 \u2026 500000 -\u003E World (want World); D=-499999.9999999999 \u2026 499999.9999999999 -\u003E Region (want Region); D=-5000 \u2026 5000 -\u003E Region (want Region); D=-50 \u2026 50 -\u003E Locality (want Locality); D=-49.995 \u2026 49.995 -\u003E Site (want Site)",
+        "brackets_ok": true
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "N2-L-906",
+      "kind": "level-classification",
+      "category": "level-candidate",
+      "pass": true,
+      "computed": {
+        "outcome": "classify",
+        "level_by_max_dim": "Region",
+        "level_by_min_dim": "Region",
+        "level_by_area": "World",
+        "level_by_max_coord": "Locality"
+      },
+      "mismatches": []
+    }
+  ]
+}

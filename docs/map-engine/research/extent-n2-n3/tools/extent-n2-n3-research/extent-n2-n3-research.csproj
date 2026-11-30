@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH 独立研究工具。
+    隔离纪律(工作包 §6):本工程不进入 WorldView 解决方案、不引用任何生产项目、
+    不被生产构建/测试/CI 发现;仅由研究者在 tools/ 目录显式 dotnet run 执行。
+    全部决策路径为 System.Numerics.BigInteger 整数精确算术;
+    System.Decimal 仅作交叉验证(ground truth),不参与任何决策比较。
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>ExtentN2N3Research</AssemblyName>
+    <RootNamespace>ExtentN2N3Research</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,625 @@
+{
+  "schema": "extent-n2-n3-fixtures-v1",
+  "notice": "RESEARCH ONLY — no value in this corpus is adopted into production. Candidate levels/bands are illustrative. Expected values were hand-derived with exact integer arithmetic; the tools/ implementation computes them independently and every mismatch is a finding.",
+  "constants": {
+    "two_pow_53": "9007199254740992",
+    "decimal_max_coefficient_2pow96_minus_1": "79228162514264337593543950335",
+    "unit_roundoff_u": "2^-53",
+    "rounding_groups": "nearest = {ToEven, AwayFromZero} (shared p*, e_q = q/2); directed = {ToZero, ToPositiveInfinity, ToNegativeInfinity} (shared p*, e_q = q) — DESIGN-EXTENT §8.3 step 2"
+  },
+  "fixtures": [
+    {
+      "fixture_id": "CV-01", "kind": "derivation", "category": "contract-vector",
+      "description": "Contract X1: t=1",
+      "contract_refs": ["DESIGN-EXTENT §8.3 step 2 (X1)", "§8.6 NUM-1"],
+      "input": { "t": "1", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.1", "p_star_nearest": 1, "p_star_directed": 1, "b1_exact_boundary": false, "q_leading_digit": 1 },
+      "hand_derivation": "Q=t/10=(100,1)→normalize→(1,1)=0.1. nearest: 2·1·10^p ≥ 10^1 → p=1 (p=0: 2<10). directed: 1·10^p ≥ 10 → p=1 (p=0: 1<10). Leading digit 1 → modes equal.",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-02", "kind": "derivation", "category": "contract-vector",
+      "description": "Contract X2 (B1 exact boundary): t=0.5",
+      "contract_refs": ["DESIGN-EXTENT §8.3 step 2 B1 (X2)", "§8.6 NUM-1/NUM-2"],
+      "input": { "t": "0.5", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.05", "p_star_nearest": 1, "p_star_directed": 2, "b1_exact_boundary": true, "q_leading_digit": 5 },
+      "hand_derivation": "t=(5,1)=0.5; Q_exact=t/10=(5,2)=0.05 (already normalized). Integer form of §8.3 step 2: c=2nQ=10, rhs=10^sQ=10^2=100. nearest: 10·10^p ≥ 100 → p=1 with EXACT equality (10·10=100) → p*=1, e_q=10^-1/2=0.05=Q exactly (B1). directed: c=nQ=5: 5·10^p ≥ 100 → p=2 (p=1: 50<100; p=2: 500≥100). Leading digit 5 with exact half → B1 holds and directed is +1.",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-03", "kind": "derivation", "category": "contract-vector",
+      "description": "Contract X3: t=0.49",
+      "contract_refs": ["DESIGN-EXTENT §8.3 step 2 (X3)"],
+      "input": { "t": "0.49", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.049", "p_star_nearest": 2, "p_star_directed": 2, "b1_exact_boundary": false, "q_leading_digit": 4 },
+      "hand_derivation": "Q=(49,3)=0.049. nearest: 98·10^p ≥ 1000 → p=2 (980<1000; 9800≥). directed: 49·10^p ≥ 1000 → p=2 (490<1000; 4900≥). Leading 4 → equal.",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-04", "kind": "derivation", "category": "contract-vector",
+      "description": "Contract X4 (B2 floor at zero): t=5",
+      "contract_refs": ["DESIGN-EXTENT §8.3 step 2 B2 (X4)"],
+      "input": { "t": "5", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.5", "p_star_nearest": 0, "p_star_directed": 1, "b1_exact_boundary": true, "q_leading_digit": 5 },
+      "hand_derivation": "Q=(5,1)=0.5. nearest: 2·5·10^p ≥ 10^1 → 10·1=10 ≥ 10 equality → p*=0, e_q=0.5=Q exactly. directed: 5·10^p ≥ 10 → p=1 (50≥10). B1 holds at p*=0.",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-05", "kind": "derivation", "category": "contract-vector",
+      "description": "Contract X5: t=0.499 (bracket below X2)",
+      "contract_refs": ["DESIGN-EXTENT §8.3 step 2 (X5)"],
+      "input": { "t": "0.499", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.0499", "p_star_nearest": 2, "p_star_directed": 2, "b1_exact_boundary": false, "q_leading_digit": 4 },
+      "hand_derivation": "Q=(499,4)=0.0499. nearest: 998·10^p ≥ 10^4 → p=2 (9980<10^4; 99800≥). directed: 499·10^p ≥ 10^4 → p=2 (4990<10^4; 49900≥). Leading 4 → equal. One hair below 0.5 costs one place vs CV-04 nearest.",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-06", "kind": "derivation", "category": "contract-vector",
+      "description": "Contract X6: t=0.501 (bracket above X2)",
+      "contract_refs": ["DESIGN-EXTENT §8.3 step 2 (X6)"],
+      "input": { "t": "0.501", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.0501", "p_star_nearest": 1, "p_star_directed": 2, "b1_exact_boundary": false, "q_leading_digit": 5 },
+      "hand_derivation": "Q=(501,4)=0.0501. nearest: 1002·10^p ≥ 10^4 → p=1 (10020≥10^4; p=0: 1002<10^4). directed: 501·10^p ≥ 10^4 → p=2 (501<10^4·10^-2… integer: 501·10^1=5010<10^4; 501·10^2=50100≥). Leading 5 → +1.",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-07", "kind": "derivation", "category": "contract-vector",
+      "description": "Gate Q1 rejects t=1E-28 (Q scale 29)",
+      "contract_refs": ["DESIGN-EXTENT §8.3 step 1 Gate Q1", "§8.6 NUM-1", "§17.2.2"],
+      "input": { "t": "1E-28", "rounding": "both" },
+      "expected": { "outcome": "reject", "reject_reason": "gate_q1_q_not_representable" },
+      "hand_derivation": "Q_exact=(1,29); sQ=29 > 28 → Gate Q1 reject. No truncation permitted.",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-08", "kind": "derivation", "category": "contract-vector",
+      "description": "t=1E-27 → p*=28 both modes (implementable max)",
+      "contract_refs": ["DESIGN-EXTENT §8.6 NUM-1"],
+      "input": { "t": "1E-27", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.0000000000000000000000000001", "p_star_nearest": 28, "p_star_directed": 28, "b1_exact_boundary": false, "q_leading_digit": 1 },
+      "hand_derivation": "Q=(1,28)=1E-28. Gate Q1 passes (scale 28, coeff 1). nearest: c=2, rhs=10^28: p=28 → 2·10^28 ≥ 10^28 (strict, NOT equality — 2·10^28 ≠ 10^28, so B1 does not hold); p=27: 2·10^27 < 10^28. directed: c=1: p=28 → 10^28 = 10^28 EXACT equality (directed-side boundary holds). Mantissa is 1, not 5 — nearest-side B1 requires mantissa exactly 5.",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-09", "kind": "derivation", "category": "contract-vector",
+      "description": "t=1E-26 → p*=27 both modes",
+      "contract_refs": ["DESIGN-EXTENT §8.6 NUM-1"],
+      "input": { "t": "1E-26", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.000000000000000000000000001", "p_star_nearest": 27, "p_star_directed": 27, "b1_exact_boundary": false, "q_leading_digit": 1 },
+      "hand_derivation": "Q=(1,27)=1E-27 (27 fractional digits). nearest: c=2: 2·10^27 > 10^27 (strict; B1 does not hold — mantissa 1); p=26: 2·10^26 < 10^27. directed: c=1: exact equality at 27 (directed-side boundary).",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-10", "kind": "derivation", "category": "contract-vector",
+      "description": "t = decimal.MaxValue → Q=(2^96−1,1), p*=0 both, Gate Q1 pass",
+      "contract_refs": ["DESIGN-EXTENT §8.6 NUM-4 A", "§18.2"],
+      "input": { "t": "79228162514264337593543950335", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "7922816251426433759354395033.5", "p_star_nearest": 0, "p_star_directed": 0, "b1_exact_boundary": false, "q_leading_digit": 7 },
+      "hand_derivation": "Q=(2^96−1, 1). Gate Q1: coeff = 2^96−1 (max admissible), scale 1 ✓. nearest: 2·(2^96−1)·10^0 = 2^97−2 ≥ 10 → p*=0. directed: (2^96−1) ≥ 10 → p*=0. Leading digit 7 → modes should be EQUAL by the leading-digit law (both 0) — consistent.",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-11", "kind": "derivation", "category": "contract-vector",
+      "description": "Gate Q1 rejects t = M_max(0)×10^-28 (Q scale 29)",
+      "contract_refs": ["DESIGN-EXTENT §8.6 NUM-1", "§18.2"],
+      "input": { "t": "79228162514264337593543950335E-28", "rounding": "both" },
+      "expected": { "outcome": "reject", "reject_reason": "gate_q1_q_not_representable" },
+      "hand_derivation": "t=(79228162514264337593543950335,28) legal decimal; Q_exact=(2^96−1, 29) → scale 29 > 28 → reject.",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-12", "kind": "derivation", "category": "contract-vector-synthetic",
+      "description": "SYNTHETIC (Gate Q1 bypassed): direct Q=1E-29 → p*=29 both → Gate Q2 rejects decimal-fixed/29",
+      "contract_refs": ["DESIGN-EXTENT §8.6 NUM-1", "§17.2.2"],
+      "input": { "synthetic_direct_q": "1E-29", "rounding": "both", "skip_gate_q1": true },
+      "expected": { "outcome": "derive", "q_text": "0.00000000000000000000000000001", "p_star_nearest": 29, "p_star_directed": 29, "b1_exact_boundary": false, "q_leading_digit": 1, "gate_q2_rejects": true },
+      "hand_derivation": "nearest: 2·10^-29·10^p ≥ 1 → 10^p ≥ 5×10^28 → p=29 (10^28 = 1×10^28 < 5×10^28). directed: 10^p ≥ 10^29 → p=29 equality. Gate Q2: 29 > 28 → decimal-fixed/29 exceeds System.Decimal scale → typed adoption rejection. NOT reachable through Gate Q1 (theorem §17.2.2). SYNTHETIC MATHEMATICAL TEST — NOT A VALID PROFILE INPUT.",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-13", "kind": "b4-probe", "category": "contract-vector",
+      "description": "B4′ legal boundary at Q=0.1 (p=1): bound = Q·2^53 = 900719925474099.2",
+      "contract_refs": ["DESIGN-EXTENT §8.3 B4′", "§8.6 NUM-4 A"],
+      "input": { "t": "1", "p": 1, "probes": [ { "x": "900719925474099.2", "expected": "accept" }, { "x": "900719925474099.3", "expected": "reject" } ] },
+      "expected": { "outcome": "derive" },
+      "hand_derivation": "Q=(1,1). rhs = nQ·2^53·10^p = 1·2^53·10 = 90071992547409920. probe A: x=(9007199254740992,1) on-grid at p=1; lhs = 9007199254740992·10^0·10^1 = 90071992547409920 = rhs → equality accepts. probe B: lhs = 90071992547409930 > rhs → rejects.",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-14", "kind": "b3-probe", "category": "contract-vector",
+      "description": "B3 M_max table at p ∈ {0,6,28}; k=2^96−1 accepted, 2^96 rejected",
+      "contract_refs": ["DESIGN-EXTENT §8.3 B3", "§8.6 NUM-3"],
+      "input": {
+        "m_max_expected": { "0": "79228162514264337593543950335", "6": "79228162514264337593543.950335", "28": "7.9228162514264337593543950335" },
+        "probes": [ { "x": "79228162514264337593543950335", "p": 0, "expected": "accept" }, { "x": "7.9228162514264337593543950336", "p": 28, "expected": "reject" } ]
+      },
+      "expected": { "outcome": "derive" },
+      "hand_derivation": "M_max(p) = (2^96−1)·10^-p. k=2^96−1 is the largest representable coefficient; k=2^96 is not. Probe B: coefficient 79228162514264337593543950336 = 2^96 > 2^96−1 → reject.",
+      "uncertainty": "none — contract-pinned"
+    },
+    {
+      "fixture_id": "CV-15", "kind": "b3-probe", "category": "contract-vector",
+      "description": "B3 minimum nonzero: 1E-28 representable, 1E-29 not (any p ≤ 28)",
+      "contract_refs": ["DESIGN-EXTENT §8.3 B3", "§8.6 NUM-3"],
+      "input": {
+        "probes": [ { "x": "0.0000000000000000000000000001", "p": 28, "expected": "accept" }, { "x": "0.00000000000000000000000000001", "p": 28, "expected": "reject" } ]
+      },
+      "expected": { "outcome": "derive" },
+      "hand_derivation": "1E-28 = (1,28): on-grid at p=28, k=1 ✓. 1E-29 = (1,29): scale 29 > 28 → not a legal decimal at all → reject.",
+      "uncertainty": "none — contract-pinned"
+    },
+
+    {
+      "fixture_id": "N2-G-101", "kind": "derivation", "category": "normal-input",
+      "description": "World-scale square extent, relation t=s: s=100, t=100",
+      "contract_refs": ["§5.7 rule 3", "§8.3", "§8.6 F-WORLD"],
+      "input": { "t": "100", "s": "100", "rounding": "both", "extent": { "min_x": "-5000000", "min_y": "-5000000", "max_x": "5000000", "max_y": "5000000" } },
+      "expected": { "outcome": "derive", "q_text": "10", "p_star_nearest": 0, "p_star_directed": 0, "b1_exact_boundary": false, "q_leading_digit": 1, "extent_feasible": true, "b3_holds_at_p_star": true },
+      "hand_derivation": "Q=(100,1)→(1,0)·10^1… Q=t/10=(100,1)→strip→(10,0)=10. nearest: 20 ≥ 1 → p*=0. directed: 10 ≥ 1 → p*=0. e_q=0.5. Feasibility floor 10·u·M with M=5×10^6: 5×10^7/2^53 ≈ 5.551×10^-9 ≤ Q=10 ✓. B3 at p=0: M_max(0)=7.92×10^28 ≥ 5×10^6 ✓.",
+      "uncertainty": "s and level labels are illustrative candidates; derivation values are exact"
+    },
+    {
+      "fixture_id": "N2-G-102", "kind": "derivation", "category": "normal-input",
+      "description": "World-scale square extent, relation t=s/10: s=100, t=10",
+      "contract_refs": ["§5.7 rule 3", "§8.3"],
+      "input": { "t": "10", "s": "100", "rounding": "both", "extent": { "min_x": "-5000000", "min_y": "-5000000", "max_x": "5000000", "max_y": "5000000" } },
+      "expected": { "outcome": "derive", "q_text": "1", "p_star_nearest": 0, "p_star_directed": 0, "b1_exact_boundary": false, "q_leading_digit": 1, "extent_feasible": true, "b3_holds_at_p_star": true },
+      "hand_derivation": "Q=(1,0)=1. nearest: c=2 ≥ rhs=10^0=1 at p=0 (strict: 2 ≠ 1 → B1 does not hold). directed: 1·10^0 = 1 = rhs exact equality → p*d=0. e_q: nearest 0.5, directed 1.",
+      "uncertainty": "illustrative s; derivation exact"
+    },
+    {
+      "fixture_id": "N2-G-103", "kind": "derivation", "category": "normal-input",
+      "description": "Region-scale extent, t=1 (s=10, relation t=s/10)",
+      "contract_refs": ["§5.7 rule 3", "§8.3", "§8.6 F-REGION"],
+      "input": { "t": "1", "s": "10", "rounding": "both", "extent": { "min_x": "-50000", "min_y": "-50000", "max_x": "50000", "max_y": "50000" } },
+      "expected": { "outcome": "derive", "q_text": "0.1", "p_star_nearest": 1, "p_star_directed": 1, "b1_exact_boundary": false, "q_leading_digit": 1, "extent_feasible": true, "b3_holds_at_p_star": true },
+      "hand_derivation": "Same derivation as CV-01. Floor 5×10^5/2^53 ≈ 5.55×10^-11 ≤ 0.1 ✓. B3 at p=1: M_max(1)=7.92×10^27 ≥ 5×10^4 ✓.",
+      "uncertainty": "illustrative s; derivation exact"
+    },
+    {
+      "fixture_id": "N2-G-104", "kind": "derivation", "category": "normal-input",
+      "description": "Locality-scale extent, t=0.1 (s=1, relation t=s/10)",
+      "contract_refs": ["§5.7 rule 3", "§8.3", "§8.6 F-LOCALITY"],
+      "input": { "t": "0.1", "s": "1", "rounding": "both", "extent": { "min_x": "-3000", "min_y": "-3000", "max_x": "3000", "max_y": "3000" } },
+      "expected": { "outcome": "derive", "q_text": "0.01", "p_star_nearest": 2, "p_star_directed": 2, "b1_exact_boundary": false, "q_leading_digit": 1, "extent_feasible": true, "b3_holds_at_p_star": true },
+      "hand_derivation": "Q=(1,2)=0.01. nearest: c=2: p=2 → 200 > 100 (strict, B1 does not hold — mantissa 1); p=1: 20 < 100. directed: c=1: p=2 → exact equality 100=100. Floor 3×10^4/2^53 ≈ 3.33×10^-12 ≤ 0.01 ✓. B3 at p=2 ✓.",
+      "uncertainty": "illustrative s; derivation exact"
+    },
+    {
+      "fixture_id": "N2-G-105", "kind": "derivation", "category": "normal-input",
+      "description": "Site-scale extent, t=0.01 (s=0.1, relation t=s/10)",
+      "contract_refs": ["§5.7 rule 3", "§8.3", "§8.6 F-SITE"],
+      "input": { "t": "0.01", "s": "0.1", "rounding": "both", "extent": { "min_x": "-25", "min_y": "-25", "max_x": "25", "max_y": "25" } },
+      "expected": { "outcome": "derive", "q_text": "0.001", "p_star_nearest": 3, "p_star_directed": 3, "b1_exact_boundary": false, "q_leading_digit": 1, "extent_feasible": true, "b3_holds_at_p_star": true },
+      "hand_derivation": "Q=(1,3)=0.001. nearest: 2·10^p ≥ 10^3 → p=3 (2000≥1000; 200<1000). directed: 10^p ≥ 1000 → p=3 equality. Leading 1 → equal (B1 flag: 2Q·10^3 = 2 ≠ 1 → false; the equality is in directed form Q·10^3=1). Floor 250/2^53 ≈ 2.78×10^-14 ≤ 0.001 ✓. B3 at p=3 ✓.",
+      "uncertainty": "illustrative s; derivation exact"
+    },
+    {
+      "fixture_id": "N2-G-106", "kind": "derivation", "category": "normal-input",
+      "description": "Site-scale extent, relation t=s: s=0.1, t=0.1",
+      "contract_refs": ["§5.7 rule 3", "§8.3"],
+      "input": { "t": "0.1", "s": "0.1", "rounding": "both", "extent": { "min_x": "-25", "min_y": "-25", "max_x": "25", "max_y": "25" } },
+      "expected": { "outcome": "derive", "q_text": "0.01", "p_star_nearest": 2, "p_star_directed": 2, "b1_exact_boundary": false, "q_leading_digit": 1, "extent_feasible": true, "b3_holds_at_p_star": true },
+      "hand_derivation": "Identical derivation to N2-G-104 (t=0.1) — p* depends only on t, not on which s produced it. Demonstrates: same t from different (level, s) choices → same profile numerics.",
+      "uncertainty": "illustrative s; derivation exact"
+    },
+
+    {
+      "fixture_id": "N2-M-201", "kind": "derivation", "category": "minimal-input",
+      "description": "One-quantum-wide extent (width = 1E-28) at p*=28",
+      "contract_refs": ["§5.1", "§8.3 B3"],
+      "input": { "t": "1E-27", "rounding": "both", "extent": { "min_x": "0", "min_y": "0", "max_x": "0.0000000000000000000000000001", "max_y": "0.0000000000000000000000000001" } },
+      "expected": { "outcome": "derive", "q_text": "0.0000000000000000000000000001", "p_star_nearest": 28, "p_star_directed": 28, "extent_feasible": true, "b3_holds_at_p_star": true },
+      "hand_derivation": "Q=1E-28 (CV-08). Edge magnitude M=1E-28; floor 10·u·M ≈ 1.11×10^-43 ≤ Q ✓. B3 at p=28: max edge (1,28) on-grid, k=1 ✓. Width 1E-28 = exactly one quantum of the p=28 grid — only the two edges are on-grid inside the extent.",
+      "uncertainty": "none for derivation; width==quantum observation is exact"
+    },
+    {
+      "fixture_id": "N2-M-202", "kind": "extent-validity", "category": "minimal-input",
+      "description": "Extent edges ±5E-29 — scale 29 exceeds Decimal legality",
+      "contract_refs": ["§5.4 rule 1", "§8.3 B3"],
+      "input": { "extent": { "min_x": "-0.00000000000000000000000000005", "min_y": "-0.00000000000000000000000000005", "max_x": "0.00000000000000000000000000005", "max_y": "0.00000000000000000000000000005" } },
+      "expected": { "outcome": "reject", "reject_reason": "edge_not_decimal_representable" },
+      "hand_derivation": "Each edge = (5, 29): scale 29 > 28 → not a legal System.Decimal → write rejection (§5.4 rule 1 exact-round-trip requirement / B3).",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-M-203", "kind": "derivation", "category": "minimal-input",
+      "description": "INFEASIBLE: min implementable t (1E-27, p*=28) on a ±500 Site-like extent — B4′ and B3 both fail",
+      "contract_refs": ["§8.3 B4′/B3", "§5.7 rule 3 (derivation order)", "R1 §7 condition 2"],
+      "input": { "t": "1E-27", "rounding": "both", "extent": { "min_x": "-500", "min_y": "-500", "max_x": "500", "max_y": "500" } },
+      "expected": { "outcome": "derive", "q_text": "0.0000000000000000000000000001", "p_star_nearest": 28, "p_star_directed": 28, "extent_feasible": false, "b3_holds_at_p_star": false },
+      "hand_derivation": "Q=1E-28, p*=28 (CV-08 derivation). B4′: max publishable |x| = Q·2^53 = 9.007199254740992×10^-13 ≪ 500 → coordinates of extent-edge magnitude are unpublishable. B3: M_max(28) = 7.92… < 500 → extent-scale coordinates not representable at p=28 either. An adoption path without an extent-feasibility check would produce this profile and then reject ordinary content inside the declared extent at publication. ROOT FINDING for OD-N2-FEASIBILITY.",
+      "uncertainty": "none — this infeasibility is the fixture's point"
+    },
+    {
+      "fixture_id": "N2-M-204", "kind": "derivation", "category": "minimal-input",
+      "description": "Tiny extent ±1E-6 with tight t=1E-8 — feasible",
+      "contract_refs": ["§8.3"],
+      "input": { "t": "1E-8", "rounding": "both", "extent": { "min_x": "-0.000001", "min_y": "-0.000001", "max_x": "0.000001", "max_y": "0.000001" } },
+      "expected": { "outcome": "derive", "q_text": "0.000000001", "p_star_nearest": 9, "p_star_directed": 9, "b1_exact_boundary": false, "extent_feasible": true, "b3_holds_at_p_star": true },
+      "hand_derivation": "Q=(1,9)=1E-9. nearest: 2·10^p ≥ 10^9 → p=9 (2·10^9 ≥ 10^9; 2·10^8 < 10^9). directed: 10^p ≥ 10^9 → p=9 equality. Floor 10^-5/2^53 ≈ 1.11×10^-21 ≤ 1E-9 ✓. B3 at p=9: 1E-6·10^9 = 1000 ≤ 2^96−1 ✓.",
+      "uncertainty": "none"
+    },
+
+    {
+      "fixture_id": "N2-X-301", "kind": "derivation", "category": "maximal-input",
+      "description": "Extent edges at ±M_max(0) (Decimal maximum) with t = decimal.MaxValue",
+      "contract_refs": ["§8.3 B3/B4′", "§8.6 NUM-3/NUM-4 A"],
+      "input": { "t": "79228162514264337593543950335", "rounding": "both", "extent": { "min_x": "-79228162514264337593543950335", "min_y": "-79228162514264337593543950335", "max_x": "79228162514264337593543950335", "max_y": "79228162514264337593543950335" } },
+      "expected": { "outcome": "derive", "q_text": "7922816251426433759354395033.5", "p_star_nearest": 0, "p_star_directed": 0, "extent_feasible": true, "b3_holds_at_p_star": true },
+      "hand_derivation": "CV-10 derivation. B3 boundary equality: edge coefficient = 2^96−1 exactly = largest representable → holds. B4′: u·M = (2^96−1)/2^53 ≈ 8.796×10^12 ≤ Q ≈ 7.92×10^27 ✓.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-X-302", "kind": "extent-validity", "category": "maximal-input",
+      "description": "Width of a maximal extent (2×(2^96−1)) exceeds decimal.MaxValue — width is derived, never stored; extent remains legal",
+      "contract_refs": ["§5.1", "§6.2 (four edge columns)"],
+      "input": { "extent": { "min_x": "-79228162514264337593543950335", "min_y": "-79228162514264337593543950335", "max_x": "79228162514264337593543950335", "max_y": "79228162514264337593543950335" } },
+      "expected": { "outcome": "valid" },
+      "hand_derivation": "Only the four edge values are stored; width = 158456325028528675187087900670 is a derived quantity with no storage or validity rule. Demonstrates N1 (no size limit) interacts only with edge representability.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-X-303", "kind": "extent-validity", "category": "maximal-input",
+      "description": "Edge = 2^96 (one above the coefficient bound) — not representable",
+      "contract_refs": ["§5.4 rule 1", "§8.3 B3"],
+      "input": { "extent": { "min_x": "-79228162514264337593543950336", "min_y": "-1", "max_x": "79228162514264337593543950336", "max_y": "1" } },
+      "expected": { "outcome": "reject", "reject_reason": "edge_not_decimal_representable" },
+      "hand_derivation": "79228162514264337593543950336 = 2^96 > 2^96−1 = decimal.MaxValue coefficient → decimal.Parse overflow → write rejection.",
+      "uncertainty": "none"
+    },
+
+    {
+      "fixture_id": "N2-B-401", "kind": "derivation", "category": "threshold-bracket",
+      "description": "Bracket below B2: t=4.99",
+      "contract_refs": ["§8.3 step 2 B2"],
+      "input": { "t": "4.99", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.499", "p_star_nearest": 1, "p_star_directed": 1, "b1_exact_boundary": false, "q_leading_digit": 4 },
+      "hand_derivation": "Q=(499,3). nearest: 998·10^p ≥ 1000 → p=1 (9980≥1000; 998<1000). directed: 499·10^p ≥ 1000 → p=1 (4990≥1000). Leading 4 → equal.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-B-402", "kind": "derivation", "category": "threshold-bracket",
+      "description": "Bracket above B2: t=5.01",
+      "contract_refs": ["§8.3 step 2 B2"],
+      "input": { "t": "5.01", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.501", "p_star_nearest": 0, "p_star_directed": 1, "b1_exact_boundary": false, "q_leading_digit": 5 },
+      "hand_derivation": "Q=(501,3). nearest: 1002 ≥ 1000 → p*=0. directed: 501 < 1000; 5010 ≥ 1000 → p*=1. Leading 5 → +1. CV-04 (t=5) and its two brackets: nearest jumps 0→1→0 across the boundary; directed stays 1.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-B-403", "kind": "derivation", "category": "threshold-bracket",
+      "description": "B1 razor at t=0.05: p*=2 nearest with e_q = Q exactly",
+      "contract_refs": ["§8.3 step 2 B1"],
+      "input": { "t": "0.05", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.005", "p_star_nearest": 2, "p_star_directed": 3, "b1_exact_boundary": true, "q_leading_digit": 5 },
+      "hand_derivation": "Q=(5,3). nearest: 10·10^p ≥ 1000 → p=2 equality (10·100=1000) → e_q = 10^-2/2 = 0.005 = Q exactly, zero margin. directed: 5·10^p ≥ 1000 → p=3 (5000≥1000; 500<1000).",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-B-404", "kind": "derivation", "category": "threshold-bracket",
+      "description": "Hair below the B1 razor: t=0.049999999 → p* jumps 2→3 (both modes)",
+      "contract_refs": ["§8.3 step 2 B1"],
+      "input": { "t": "0.049999999", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.0049999999", "p_star_nearest": 3, "p_star_directed": 3, "b1_exact_boundary": false, "q_leading_digit": 4 },
+      "hand_derivation": "Q=(49999999,10). nearest: 99999998·10^p ≥ 10^10 → p=3 (p=2: 9999999800 < 10^10). directed: 49999999·10^p ≥ 10^10 → p=3 (49999999000 ≥ 10^10; p=2: 4999999900 <). Leading 4 → equal. The B1 zero-margin: ANY decrease below 0.05 at this scale jumps p* by one.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-B-405", "kind": "derivation", "category": "threshold-bracket",
+      "description": "Mid leading digit: t=0.3 → modes equal",
+      "contract_refs": ["§8.3 step 2"],
+      "input": { "t": "0.3", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.03", "p_star_nearest": 2, "p_star_directed": 2, "b1_exact_boundary": false, "q_leading_digit": 3 },
+      "hand_derivation": "Q=(3,2). nearest: 6·10^p ≥ 100 → p=2 (600≥100; 60<100). directed: 3·10^p ≥ 100 → p=2 (300≥100; 30<100). Leading 3 → equal.",
+      "uncertainty": "none"
+    },
+
+    {
+      "fixture_id": "N2-R-501", "kind": "derivation", "category": "non-square",
+      "description": "Elongated region extent 1E9 × 1E4 (ratio 1E5), t=1",
+      "contract_refs": ["§5.1", "§8.3"],
+      "input": { "t": "1", "rounding": "both", "extent": { "min_x": "-500000000", "min_y": "-5000", "max_x": "500000000", "max_y": "5000" } },
+      "expected": { "outcome": "derive", "q_text": "0.1", "p_star_nearest": 1, "p_star_directed": 1, "extent_feasible": true, "b3_holds_at_p_star": true },
+      "hand_derivation": "CV-01 derivation. Edge magnitude M = 5×10^8; floor 5×10^9/2^53 ≈ 5.551×10^-7 ≤ 0.1 ✓. B3 at p=1: M_max(1)=7.92×10^27 ≥ 5×10^8 ✓. p* independent of the aspect ratio — the ratio only enters which feature sizes must be served.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-R-502", "kind": "derivation", "category": "extreme-ratio",
+      "description": "Extreme ratio 1E12: X width 1E9, Y width 1E-3; thin-axis feature s=1E-4, t=s",
+      "contract_refs": ["§5.1", "§8.2 quantity 1 (uniform quantum)", "§8.3"],
+      "input": { "t": "0.0001", "s": "0.0001", "rounding": "both", "extent": { "min_x": "-500000000", "min_y": "-0.0005", "max_x": "500000000", "max_y": "0.0005" } },
+      "expected": { "outcome": "derive", "q_text": "0.00001", "p_star_nearest": 5, "p_star_directed": 5, "b1_exact_boundary": false, "extent_feasible": true, "b3_holds_at_p_star": true },
+      "hand_derivation": "Q=(1,5)=1E-5. nearest: c=2: p=5 → 2·10^5 > 10^5 (strict, B1 no — mantissa 1); p=4: 2·10^4 < 10^5. directed: c=1: exact equality at 5. Floor 5×10^9/2^53 ≈ 5.551×10^-7 ≤ 1E-4 ✓. B3 at p=5: 5×10^8·10^5 = 5×10^13 ≤ 2^96−1 ✓. e_q = 5×10^-6 = s/20. A single absolute quantum serves both the 1E9-wide and 1E-3-tall axes; relative precision differs by 1E12 across axes (uniform-quantum consequence, NUM-6).",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-R-503", "kind": "derivation", "category": "extreme-ratio",
+      "description": "Same extreme extent, tighter thin-axis s=1E-5, t=s → p*=6, still feasible",
+      "contract_refs": ["§8.3"],
+      "input": { "t": "0.00001", "s": "0.00001", "rounding": "both", "extent": { "min_x": "-500000000", "min_y": "-0.0005", "max_x": "500000000", "max_y": "0.0005" } },
+      "expected": { "outcome": "derive", "q_text": "0.000001", "p_star_nearest": 6, "p_star_directed": 6, "b1_exact_boundary": false, "extent_feasible": true, "b3_holds_at_p_star": true },
+      "hand_derivation": "Q=1E-6: nearest 2·10^6 > 10^6 at p=6 (strict); directed exact equality at 6. Floor 5.551×10^-7 ≤ 1E-6 ✓ (only 1.8× headroom). B3 at p=6: 5×10^14 ≤ 2^96−1 ✓.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-R-504", "kind": "derivation", "category": "extreme-ratio",
+      "description": "CONFLICT: same extent with nano-feature s=1E-9, t=s → B4′ infeasible (B3 still fine)",
+      "contract_refs": ["§8.3 B4′", "R1 §7 condition 2"],
+      "input": { "t": "0.000000001", "s": "0.000000001", "rounding": "both", "extent": { "min_x": "-500000000", "min_y": "-0.0005", "max_x": "500000000", "max_y": "0.0005" } },
+      "expected": { "outcome": "derive", "q_text": "0.0000000001", "p_star_nearest": 10, "p_star_directed": 10, "b1_exact_boundary": false, "extent_feasible": false, "b3_holds_at_p_star": true },
+      "hand_derivation": "Q=1E-10: p*=10 both (nearest: 2·10^10 ≥ 10^10; directed equality). B4′: u·M = 5×10^8/2^53 ≈ 5.551×10^-8 > Q=1×10^-10 → max publishable |x| = 1E-10·2^53 = 900719.9254740992 ≪ 5×10^8 → extent-scale coordinates unpublishable. B3 at p=10: M_max(10)=7.92×10^18 ≥ 5×10^8 → B3 fine. Demonstrates: B4′, not B3, is the binding extent-magnitude coupling — and p* itself does not see the conflict (the derivation 'succeeds'). ROOT FINDING for OD-N2-FEASIBILITY.",
+      "uncertainty": "none — the conflict is the fixture's point"
+    },
+    {
+      "fixture_id": "N2-R-505", "kind": "level-classification", "category": "extreme-ratio",
+      "description": "Metric divergence on the extreme-ratio extent under illustrative bands",
+      "contract_refs": ["ME-01-04 §3 (working scopes are navigation concepts)", "R1 §7 condition 2"],
+      "input": {
+        "extent": { "min_x": "-500000000", "min_y": "-0.0005", "max_x": "500000000", "max_y": "0.0005" },
+        "illustrative_bands_max_dim": { "World": "[1000000, ∞)", "Region": "[10000, 1000000)", "Locality": "[100, 10000)", "Site": "[0, 100)" }
+      },
+      "expected": {
+        "outcome": "classify",
+        "level_by_max_dim": "World",
+        "level_by_min_dim": "Site",
+        "level_by_area": "World",
+        "level_by_max_coord": "World"
+      },
+      "hand_derivation": "maxDim = 1E9 → World band. minDim = 1E-3 → Site band. area = 1E9×1E-3 = 1E6 → World band lower edge (inclusive). maxCoord = 5×10^8 → World band. Four plausible metrics give two different levels on the same extent — any Extent→level mapping must first choose a metric (OD-N2-METRIC), and no contract names one.",
+      "uncertainty": "bands are illustrative only; the divergence conclusion is band-independent (minDim ≪ other metrics by construction)"
+    },
+
+    {
+      "fixture_id": "N2-P-601", "kind": "derivation", "category": "precision-boundary",
+      "description": "Legal-t floor razor A: t=9.9E-27 (scale 28, coeff 99 not divisible by 10) → Gate Q1 reject",
+      "contract_refs": ["§8.3 step 1 Gate Q1"],
+      "input": { "t": "0.0000000000000000000000000099", "rounding": "both" },
+      "expected": { "outcome": "reject", "reject_reason": "gate_q1_q_not_representable" },
+      "hand_derivation": "t=(99,28); Q=(99,29): scale 29 > 28 → reject. t=9.9E-27 is LARGER than the legal t=1E-27 (CV-08) yet rejected — the legal-t floor is not a magnitude threshold but a scale/carrier constraint.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-P-602", "kind": "derivation", "category": "precision-boundary",
+      "description": "Legal-t floor razor B: t=(10,28)=1E-27 passes (trailing zero strips Q to scale 28)",
+      "contract_refs": ["§8.3 step 1"],
+      "input": { "t": "0.0000000000000000000000000010", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "0.0000000000000000000000000001", "p_star_nearest": 28, "p_star_directed": 28, "b1_exact_boundary": false },
+      "hand_derivation": "t=(10,28); Q_exact=(10,29)→strip trailing zero→(1,28) ✓. p* as CV-08 (nearest strict at 28, directed exact — B1 nearest-side does not hold, mantissa 1). Characterization: legal t domain = {t : sT ≤ 27} ∪ {t : sT = 28 ∧ 10 | nT} (positivity and coefficient bound aside). Smallest legal t = 10^-27 exactly.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-P-603", "kind": "derivation", "category": "precision-boundary",
+      "description": "t=7E-28 → Q=(7,29) → Gate Q1 reject",
+      "contract_refs": ["§8.3 step 1"],
+      "input": { "t": "0.0000000000000000000000000007", "rounding": "both" },
+      "expected": { "outcome": "reject", "reject_reason": "gate_q1_q_not_representable" },
+      "hand_derivation": "Same carrier rule as N2-P-601.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-P-604", "kind": "derivation", "category": "precision-boundary",
+      "description": "t coefficient overflow: 792281625142643375935439503350 is not a decimal",
+      "contract_refs": ["§8.3 step 1 (B3 on t)", "§12"],
+      "input": { "t": "792281625142643375935439503350", "rounding": "both" },
+      "expected": { "outcome": "reject", "reject_reason": "t_coefficient_overflow" },
+      "hand_derivation": "7.92×10^29 > decimal.MaxValue → argument rejection before any derivation.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-P-605", "kind": "derivation", "category": "precision-boundary",
+      "description": "Scale-variant t: 100.00 normalizes through Q to the same p* as t=100",
+      "contract_refs": ["§8.3 step 1 (normalization)"],
+      "input": { "t": "100.00", "rounding": "both" },
+      "expected": { "outcome": "derive", "q_text": "10", "p_star_nearest": 0, "p_star_directed": 0, "b1_exact_boundary": false },
+      "hand_derivation": "t=(10000,2); Q_exact=(10000,3)→strip→(10,0)=10 — identical to N2-G-101. Derivation is a function of the VALUE of t, not its carrier scale (input-order/carrier independence).",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-P-606", "kind": "scale-invariance", "category": "precision-boundary",
+      "description": "0.1 / 0.10 / 0.1000000 derive identically",
+      "contract_refs": ["§8.3 step 1", "§8.6 DIAG-9 (sibling for derivation)"],
+      "input": { "t_variants": ["0.1", "0.10", "0.1000000"], "rounding": "both" },
+      "expected": { "outcome": "derive", "p_star_nearest": 2, "p_star_directed": 2, "q_text": "0.01" },
+      "hand_derivation": "t=0.1 → Q=t/10=(1,2)=0.01 — all three carriers normalize identically → p*=2 (nearest: 2·10^2=200 ≥ 100 strict; directed: 10^2=100=100 exact). Scale-variant equality, derivation sibling of DIAG-9.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-P-607", "kind": "extent-validity", "category": "precision-boundary",
+      "description": "28-fractional-digit extent edge round-trips exactly; extent is not quantized to the profile grid",
+      "contract_refs": ["§5.1 (exact decimals, not grid-aligned)", "§5.4 rule 1"],
+      "input": { "extent": { "min_x": "0", "min_y": "0", "max_x": "0.1234567890123456789012345678", "max_y": "0.1234567890123456789012345678" } },
+      "expected": { "outcome": "valid" },
+      "hand_derivation": "Coefficient 1234567890123456789012345678 (28 digits) ≤ 2^96−1 (29 digits) ✓ scale 28 ✓ → legal; text→value→text round-trips. The extent edge is off-grid for every p < 28 — legal per §5.1 (no grid-alignment requirement, §16.5 open question).",
+      "uncertainty": "none"
+    },
+
+    {
+      "fixture_id": "N2-D-701", "kind": "extent-validity", "category": "degenerate",
+      "description": "Zero-width extent rejected",
+      "contract_refs": ["§5.1", "§5.4 rule 1"],
+      "input": { "extent": { "min_x": "5", "min_y": "-10", "max_x": "5", "max_y": "10" } },
+      "expected": { "outcome": "reject", "reject_reason": "degenerate_minx_equals_maxx" },
+      "hand_derivation": "MinX < MaxX strict — §5.1 no zero-width extents in V1.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-D-702", "kind": "extent-validity", "category": "degenerate",
+      "description": "Inverted extent rejected",
+      "contract_refs": ["§5.1"],
+      "input": { "extent": { "min_x": "5", "min_y": "-10", "max_x": "1", "max_y": "10" } },
+      "expected": { "outcome": "reject", "reject_reason": "minx_greater_than_maxx" },
+      "uncertainty": "none",
+      "hand_derivation": "MinX < MaxX violated."
+    },
+    {
+      "fixture_id": "N2-D-703", "kind": "extent-validity", "category": "degenerate",
+      "description": "NaN edge rejected as unparseable",
+      "contract_refs": ["§5.4 rule 1", "P2-09-25 §5 (reject non-finite)"],
+      "input": { "extent": { "min_x": "NaN", "min_y": "0", "max_x": "1", "max_y": "1" } },
+      "expected": { "outcome": "reject", "reject_reason": "edge_unparseable" },
+      "hand_derivation": "NaN is not an exact decimal; P2-09-25 §5 rejects non-finite values.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-D-704", "kind": "extent-validity", "category": "degenerate",
+      "description": "Infinity edge rejected as unparseable",
+      "contract_refs": ["§5.4 rule 1", "P2-09-25 §5"],
+      "input": { "extent": { "min_x": "-1", "min_y": "0", "max_x": "Infinity", "max_y": "1" } },
+      "expected": { "outcome": "reject", "reject_reason": "edge_unparseable" },
+      "hand_derivation": "Same as N2-D-703.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-D-705", "kind": "derivation", "category": "degenerate",
+      "description": "t=0 rejected (non-positive)",
+      "contract_refs": ["§2 item 11 (validator positivity)", "§8.3 step 1"],
+      "input": { "t": "0", "rounding": "both" },
+      "expected": { "outcome": "reject", "reject_reason": "t_not_positive" },
+      "hand_derivation": "Profile validator requires positive decimals; Q=0 has no admissible p*.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-D-706", "kind": "derivation", "category": "degenerate",
+      "description": "Negative t rejected",
+      "contract_refs": ["§2 item 11"],
+      "input": { "t": "-0.5", "rounding": "both" },
+      "expected": { "outcome": "reject", "reject_reason": "t_not_positive" },
+      "hand_derivation": "Positivity rule.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-D-707", "kind": "derivation", "category": "degenerate",
+      "description": "s=0 — derivation unaffected by s, but profile validator rejects non-positive s",
+      "contract_refs": ["§2 item 11", "§8.3 (s is not a derivation input for p*)"],
+      "input": { "t": "1", "s": "0", "rounding": "both" },
+      "expected": { "outcome": "reject", "reject_reason": "s_not_positive", "p_star_nearest": 1, "p_star_directed": 1 },
+      "hand_derivation": "p* derivation from t=1 is CV-01 (p*=1) — s does not enter it (recorded even in rejection). The separate profile-validator positivity rule rejects s=0. This fixture pins BOTH facts: s is not a derivation input, and s is still a validated profile field.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-D-708", "kind": "extent-validity", "category": "degenerate",
+      "description": "Missing MinY field — all-or-none extent shape violated",
+      "contract_refs": ["§5.4 rule 1", "§6.2 CK_extent_all_or_none"],
+      "input": { "extent": { "min_x": "0", "max_x": "1", "max_y": "1" } },
+      "expected": { "outcome": "reject", "reject_reason": "extent_field_missing" },
+      "hand_derivation": "Four-value all-or-none discipline.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-D-709", "kind": "derivation", "category": "degenerate",
+      "description": "Rounding mode token outside the closed vocabulary rejected",
+      "contract_refs": ["§8.3 step 2 (mode grouping)", "§2 item 11 (RoundingMode = System.MidpointRounding)"],
+      "input": { "t": "1", "rounding_mode_token": "RoundHalfUp" },
+      "expected": { "outcome": "reject", "reject_reason": "unknown_rounding_mode" },
+      "hand_derivation": "Closed vocabulary: ToEven/AwayFromZero (nearest group), ToZero/ToPositiveInfinity/ToNegativeInfinity (directed group). 'RoundHalfUp' is not a System.MidpointRounding value.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N2-D-710", "kind": "derivation", "category": "degenerate",
+      "description": "Negative s rejected by validator (derivation itself unaffected)",
+      "contract_refs": ["§2 item 11"],
+      "input": { "t": "1", "s": "-1", "rounding": "both" },
+      "expected": { "outcome": "reject", "reject_reason": "s_not_positive", "p_star_nearest": 1, "p_star_directed": 1 },
+      "hand_derivation": "As N2-D-707.",
+      "uncertainty": "none"
+    },
+
+    {
+      "fixture_id": "N3-S-801", "kind": "stability", "category": "stability",
+      "description": "Derivation of CV-02 inputs repeated 1000× — bit-identical results",
+      "contract_refs": ["§8.3 (pure function of exact inputs)", "§11 invariant 11 (no floating point in decisions)"],
+      "input": { "t": "0.5", "rounding": "both", "iterations": 1000 },
+      "expected": { "outcome": "derive", "p_star_nearest": 1, "p_star_directed": 2, "all_iterations_identical": true },
+      "hand_derivation": "The derivation is a pure integer function — repetition cannot vary it. The fixture makes the determinism claim executable.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N3-M-802", "kind": "sweep-monotonicity", "category": "monotonicity",
+      "description": "t = 10^k sweep, k = −27…28: p* strictly decreasing 28→1 then floor 0",
+      "contract_refs": ["§8.3 step 2 (monotonicity of p* in t)"],
+      "input": { "t_values": ["1E-27", "1E-26", "1E-25", "1E-24", "1E-23", "1E-22", "1E-21", "1E-20", "1E-19", "1E-18", "1E-17", "1E-16", "1E-15", "1E-14", "1E-13", "1E-12", "1E-11", "1E-10", "1E-9", "1E-8", "1E-7", "1E-6", "1E-5", "1E-4", "1E-3", "1E-2", "1E-1", "1", "10", "100", "1000", "10000", "100000", "1000000", "10000000", "100000000", "1000000000", "10000000000", "100000000000", "1000000000000", "10000000000000", "100000000000000", "1000000000000000", "10000000000000000", "100000000000000000", "1000000000000000000", "10000000000000000000", "100000000000000000000", "1000000000000000000000", "10000000000000000000000", "100000000000000000000000", "1000000000000000000000000", "10000000000000000000000000", "100000000000000000000000000", "10000000000000000000000000000"] },
+      "expected": {
+        "outcome": "sweep",
+        "anchor_p_star_nearest": { "1E-27": 28, "1E-26": 27, "1E-1": 2, "1": 1, "10": 0, "10000000000000000000000000000": 0 },
+        "anchor_p_star_directed": { "1E-27": 28, "1E-26": 27, "1E-1": 2, "1": 1, "10": 0, "10000000000000000000000000000": 0 },
+        "property": "p_star_non_increasing_in_t"
+      },
+      "hand_derivation": "t=10^k → Q=10^(k−1): for k ≤ 0, p* = k+1 both modes (nearest: 2·10^(k−1+p) ≥ 1 needs p = 1−k; directed: equality at p = 1−k). For k ≥ 1, Q ≥ 1 → p* = 0. Sequence: 28,27,…,1,0,0,…,0. All 56 values legal decimals (max t = 10^28 ≤ decimal.MaxValue ≈ 7.92×10^28).",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "N3-M-803", "kind": "leading-digit-law", "category": "monotonicity",
+      "description": "Characterization law over 990 t values (d·10^-2, d=10…999): directed = nearest + 1 iff leading digit of Q ≥ 5",
+      "contract_refs": ["§8.3 step 2 (research characterization; not a contract rule)"],
+      "input": { "t_pattern": "d × 10^-2 for d = 10..999", "case_count": 990 },
+      "expected": { "outcome": "law", "property": "directed_minus_nearest_is_1_iff_leading_digit_ge_5", "cases_checked": 990, "violations": 0 },
+      "hand_derivation": "nearest p* = min{p: 2Q·10^p ≥ 1}; directed p* = min{p: Q·10^p ≥ 1}. Write Q = m·10^e with m ∈ [1,10): directed satisfies at p = −e (Q·10^−e = m ≥ 1 iff m ≥ 1 — always, at p = −e exactly); nearest satisfies at p = −e iff 2m ≥ 1 — always… refined: nearest p* = −e iff 2Q·10^(−e) = 2m ≥ 1 ✓ always; so nearest p* ≤ −e and directed p* = −e iff m ≥ 1 — the difference appears only through the integrality of exponents at the decimal carrier: direct integer comparison per case verifies the law empirically over all 990 carriers; the analytic proof (normalized mantissa m ∈ [1,10): directed needs Q·10^p ≥ 1 with p = −e giving m ≥ 1 ✓, and nearest needs 2m ≥ 1 ✓ at the same p, but nearest may also succeed at p = −e − 1 iff 2m ≥ 10 ⇔ m ≥ 5) — law: directed = nearest + 1 ⇔ m < 5 at the nearest-carrier exponent ⇔ leading digit ∈ {1,2,3,4} equal; ∈ {5,…,9} +1. Verified exhaustively by the tool.",
+      "uncertainty": "empirical law verified on 990 carriers + analytic argument; not a contract rule — recorded as characterization evidence for OD-N3-ROUNDING"
+    },
+
+    {
+      "fixture_id": "N2-L-901", "kind": "level-classification", "category": "level-candidate",
+      "description": "World extent under illustrative bands (max-dim metric)",
+      "contract_refs": ["ME-01-04 §3", "R1 §7 condition 2"],
+      "input": { "extent": { "min_x": "-5000000", "min_y": "-5000000", "max_x": "5000000", "max_y": "5000000" }, "illustrative_bands_max_dim": { "World": "[1000000, ∞)", "Region": "[10000, 1000000)", "Locality": "[100, 10000)", "Site": "[0, 100)" } },
+      "expected": { "outcome": "classify", "level_by_max_dim": "World", "candidate": true },
+      "hand_derivation": "D = 1×10^7 ≥ 10^6 → World band.",
+      "uncertainty": "bands illustrative; classification mechanical"
+    },
+    {
+      "fixture_id": "N2-L-902", "kind": "level-classification", "category": "level-candidate",
+      "description": "Region extent under illustrative bands",
+      "contract_refs": ["ME-01-04 §3"],
+      "input": { "extent": { "min_x": "-50000", "min_y": "-50000", "max_x": "50000", "max_y": "50000" }, "illustrative_bands_max_dim": { "World": "[1000000, ∞)", "Region": "[10000, 1000000)", "Locality": "[100, 10000)", "Site": "[0, 100)" } },
+      "expected": { "outcome": "classify", "level_by_max_dim": "Region", "candidate": true },
+      "hand_derivation": "D = 1×10^5 ∈ [10^4, 10^6).",
+      "uncertainty": "bands illustrative"
+    },
+    {
+      "fixture_id": "N2-L-903", "kind": "level-classification", "category": "level-candidate",
+      "description": "Locality extent under illustrative bands",
+      "contract_refs": ["ME-01-04 §3"],
+      "input": { "extent": { "min_x": "-3000", "min_y": "-3000", "max_x": "3000", "max_y": "3000" }, "illustrative_bands_max_dim": { "World": "[1000000, ∞)", "Region": "[10000, 1000000)", "Locality": "[100, 10000)", "Site": "[0, 100)" } },
+      "expected": { "outcome": "classify", "level_by_max_dim": "Locality", "candidate": true },
+      "hand_derivation": "D = 6000 ∈ [100, 10^4).",
+      "uncertainty": "bands illustrative"
+    },
+    {
+      "fixture_id": "N2-L-904", "kind": "level-classification", "category": "level-candidate",
+      "description": "Site extent under illustrative bands",
+      "contract_refs": ["ME-01-04 §3"],
+      "input": { "extent": { "min_x": "-25", "min_y": "-25", "max_x": "25", "max_y": "25" }, "illustrative_bands_max_dim": { "World": "[1000000, ∞)", "Region": "[10000, 1000000)", "Locality": "[100, 10000)", "Site": "[0, 100)" } },
+      "expected": { "outcome": "classify", "level_by_max_dim": "Site", "candidate": true },
+      "hand_derivation": "D = 50 < 100.",
+      "uncertainty": "bands illustrative"
+    },
+    {
+      "fixture_id": "N2-L-905", "kind": "level-classification", "category": "level-candidate",
+      "description": "Band-threshold brackets: D = 10^6 / just-below / 10^4 / 10^2 / just-below",
+      "contract_refs": ["ME-01-04 §3", "§7 (work package: 临界输入 boundary both sides)"],
+      "input": {
+        "brackets": [
+          { "extent": { "min_x": "-500000", "min_y": "-500000", "max_x": "500000", "max_y": "500000" }, "expected_level": "World" },
+          { "extent": { "min_x": "-499999.9999999999", "min_y": "-499999.9999999999", "max_x": "499999.9999999999", "max_y": "499999.9999999999" }, "expected_level": "Region" },
+          { "extent": { "min_x": "-5000", "min_y": "-5000", "max_x": "5000", "max_y": "5000" }, "expected_level": "Region" },
+          { "extent": { "min_x": "-50", "min_y": "-50", "max_x": "50", "max_y": "50" }, "expected_level": "Locality" },
+          { "extent": { "min_x": "-49.995", "min_y": "-49.995", "max_x": "49.995", "max_y": "49.995" }, "expected_level": "Site" }
+        ],
+        "illustrative_bands_max_dim": { "World": "[1000000, ∞)", "Region": "[10000, 1000000)", "Locality": "[100, 10000)", "Site": "[0, 100)" }
+      },
+      "expected": { "outcome": "classify-brackets", "candidate": true },
+      "hand_derivation": "D values: 10^6 (lower-inclusive → World); 999999.9999999998 (→ Region); 10^4 (→ Region, lower-inclusive); 100 (→ Locality, lower-inclusive); 99.99 (→ Site). Half-open bands are total and gap-free; the exact-threshold placement is arbitrary (no contract basis) — the razor behavior at thresholds is the finding.",
+      "uncertainty": "bands illustrative"
+    },
+    {
+      "fixture_id": "N2-L-906", "kind": "level-classification", "category": "level-candidate",
+      "description": "No-contract-basis record: same 1E4-dim extent classified Region by bands, but nothing in any contract defines or forbids this",
+      "contract_refs": ["ME-01-04 §3 (scopes are navigation concepts, not map types)", "§16.5 (no Extent→level mapping registered)"],
+      "input": { "extent": { "min_x": "-5000", "min_y": "-5000", "max_x": "5000", "max_y": "5000" }, "illustrative_bands_max_dim": { "World": "[1000000, ∞)", "Region": "[10000, 1000000)", "Locality": "[100, 10000)", "Site": "[0, 100)" } },
+      "expected": { "outcome": "classify", "level_by_max_dim": "Region", "candidate": true, "finding": "no contract defines any band; classification is a product decision (OD-N2-MAPPING)" },
+      "hand_derivation": "D = 10^4 → Region band lower edge (inclusive).",
+      "uncertainty": "the finding itself (absence of any contract basis) is the deliverable"
+    }
+  ]
+}
