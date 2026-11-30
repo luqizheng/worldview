@@ -68,6 +68,14 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
 
     public List<InitialObjectRecord> InitialStateRevisionMembers { get; } = new();
 
+    /// <summary>
+    /// revision 几何 typed 投影的内存镜像（core_map_initial_state_revision_asset）：
+    /// 「成员引用几何 Asset」的持久化证据行；已 Undo 的旧 revision 行永久保留。
+    /// 仅用于坐标承载内容判定镜像与相关测试，其余端口行为不消费它。
+    /// </summary>
+    public List<(Guid ProjectId, Guid MapId, Guid RevisionId, Guid ObjectIdentityId, Guid AssetId, string GeometryRole)>
+        InitialStateRevisionAssets { get; } = new();
+
     public List<MapInitialStateCursorRecord> InitialStateCursors { get; } = new();
 
     public ProjectRecord? FindProject(Guid projectId) => Projects.FirstOrDefault(p => p.ProjectId == projectId);
@@ -139,6 +147,44 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
         Maps.Remove(map);
         Maps.Add(bound);
         return bound;
+    }
+
+    /// <summary>
+    /// 镜像真实 SQLite 实现的空 Map 采用/重采用（WP-DESIGN-EXTENT-R1 P1-1 方案 B）：
+    /// 事务内前置重读（Map 存在、候选同 Project、身份未占用、当前绑定可读、坐标框架
+    /// 逐项等价、无坐标承载内容）通过后先插入候选定义再更新绑定；任一前置失败抛冲突
+    /// 且不产生任何写入（无孤儿定义、原绑定不变）。内容判定谓词与真实实现一致：
+    /// Map Object 注册 ∪ revision 几何证据行（已 Undo 旧 revision 仍计入）∪ Field Dataset。
+    /// </summary>
+    public MapRecord AdoptMapSpatialReference(SpatialReferenceAdoptionPlan plan)
+    {
+        var candidate = SpatialReferenceRules.Validate(plan.CandidateDefinition);
+        var map = FindMap(plan.ProjectId, plan.MapId)
+            ?? throw new CoreDomainConflictException("Map 不存在或不属于当前 Project。");
+        if (candidate.ProjectId != plan.ProjectId)
+            throw new CoreDomainConflictException("候选 Spatial Reference 与目标 Map 不属于同一 Project。");
+        if (string.IsNullOrEmpty(map.SpatialReferenceId))
+            throw new CoreDomainConflictException(
+                "Map 尚未绑定 Spatial Reference；初始配置必须走 BindMapSpatialReference，不是采用/重采用。");
+        if (FindSpatialReferenceDefinition(plan.ProjectId, candidate.SpatialReferenceId) is not null)
+            throw new CoreDomainConflictException("Spatial Reference identity 已存在且不可覆盖。");
+
+        var current = FindSpatialReferenceDefinition(plan.ProjectId, map.SpatialReferenceId)
+            ?? throw new CoreDomainDataException("Map 当前绑定的 Spatial Reference 定义缺失。");
+        SpatialReferenceRules.ValidateCoordinateFrameEquivalence(current, candidate);
+
+        if (MapObjectRefs.Any(x => x.ProjectId == plan.ProjectId && x.MapId == plan.MapId)
+            || InitialStateRevisionAssets.Any(x => x.ProjectId == plan.ProjectId && x.MapId == plan.MapId)
+            || FieldDatasets.Any(x => x.ProjectId == plan.ProjectId && x.MapId == plan.MapId))
+            throw new CoreDomainConflictException(
+                "Map 已有坐标承载内容（Map Object、引用几何 Asset 的 Initial State 成员或 Field Dataset）；"
+                + "更换 Spatial Reference 必须经过坐标转换流程，空 Map 重采用不适用。");
+
+        SpatialReferenceDefinitions.Add(candidate);
+        var adopted = map with { SpatialReferenceId = candidate.SpatialReferenceId, UpdatedAtUtcMs = plan.NowUtcMs };
+        Maps.Remove(map);
+        Maps.Add(adopted);
+        return adopted;
     }
 
     public IReadOnlyList<MapRecord> ListMaps(Guid projectId) =>

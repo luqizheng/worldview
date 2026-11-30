@@ -44,8 +44,29 @@ public interface ICoreDomainDatabase
     /// <summary>插入不可变 Spatial Reference 定义；重复身份或跨 Project 引用必须拒绝。</summary>
     void InsertSpatialReferenceDefinition(SpatialReferenceDefinitionRecord definition);
 
-    /// <summary>为尚未绑定的 Map 建立初始 Spatial Reference；不提供原位替换路径。</summary>
+    /// <summary>
+    /// 初始配置路径（FOUNDATION-01A）：为尚未绑定、或仍绑定内置默认帧的 Map 绑定一个
+    /// 已注册定义；当前绑定为内置默认时要求 Map 无对象/Initial State 成员/Field Dataset，
+    /// 且旧绑定必须通过内置默认帧校验。它不能替换已携带 Profile 或其他非默认绑定
+    /// （一律拒绝）；空 Map 的 Profile 采用/重采用必须走
+    /// <see cref="AdoptMapSpatialReference"/>（原子创建+重绑），本方法不提供该能力。
+    /// </summary>
     MapRecord BindMapSpatialReference(Guid projectId, Guid mapId, string spatialReferenceId, long nowUtcMs);
+
+    /// <summary>
+    /// 事务：空 Map 的 Spatial Reference 采用/重采用（WP-DESIGN-EXTENT-R1 P1-1 方案 B）——
+    /// 同一事务内创建新的 immutable Map-specific Definition 并更新 Map Binding。全部前置
+    /// 校验在事务内重读完成：Map 存在且属于该 Project；当前绑定非空且其定义可读；候选定义
+    /// 指纹校验通过且身份未被占用；候选与当前绑定坐标框架逐项等价（
+    /// <see cref="WorldView.Domain.Maps.SpatialReferenceRules.ValidateCoordinateFrameEquivalence"/>；
+    /// 框架变化必须走坐标转换流程，此处 fail-closed 拒绝，不实现任何转换）；Map 无坐标承载
+    /// 内容——无 Map Object 注册、任何 Initial State revision 的成员未引用几何 Asset（持久化
+    /// 证据为 revision asset 行；已 Undo 的旧 revision 行永久保留，其几何成员仍阻止采用）、
+    /// 且无 Field Dataset。任一前置不满足抛 <see cref="CoreDomainConflictException"/> 并整体
+    /// 回滚：不产生未被引用的孤儿 Definition，原 Binding 与旧 Definition 原样保留。旧
+    /// Definition 不可修改、不可删除。
+    /// </summary>
+    MapRecord AdoptMapSpatialReference(SpatialReferenceAdoptionPlan plan);
 
     /// <summary>列出指定 Project 的全部 Map（按创建时间、ID 稳定排序）。</summary>
     IReadOnlyList<MapRecord> ListMaps(Guid projectId);

@@ -126,6 +126,39 @@ public static class SpatialReferenceRules
         return validated;
     }
 
+    /// <summary>
+    /// 空 Map 采用/重采用（WP-DESIGN-EXTENT-R1 P1-1 方案 B）的坐标框架等价前置：
+    /// 候选定义必须与 Map 当前绑定的定义在坐标解释框架上逐项一致——Kind、CoordinateUnit、
+    /// AxisOrder、Dimension、WrapBehavior、VerticalReferenceId、ValidDomainJson、
+    /// DefinitionParametersJson、MeasurementCapabilitiesJson。三个 JSON 字段在 Validate
+    /// 时已 canonical 化，序等比较即语义等价（不依赖 Definition ID 或非规范 JSON 文本）。
+    /// 仅身份（SpatialReferenceId）、DefinitionVersion、PrecisionProfile、ProvenanceJson
+    /// 与 CreatedAtUtcMs 允许不同——Profile 及其派生证据正是采用要改变的量。任一框架项
+    /// 不等即抛 <see cref="CoreDomainConflictException"/>（fail-closed：无法证明框架等价
+    /// 必须拒绝；框架变化属坐标转换流程，采用操作不实现转换）。
+    /// </summary>
+    public static void ValidateCoordinateFrameEquivalence(
+        SpatialReferenceDefinitionRecord current,
+        SpatialReferenceDefinitionRecord candidate)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(candidate);
+        if (!Enum.IsDefined(current.Kind) || current.Kind != candidate.Kind
+            || !string.Equals(current.CoordinateUnit, candidate.CoordinateUnit, StringComparison.Ordinal)
+            || current.AxisOrder != candidate.AxisOrder
+            || current.Dimension != candidate.Dimension
+            || current.WrapBehavior != candidate.WrapBehavior
+            || !string.Equals(current.VerticalReferenceId, candidate.VerticalReferenceId, StringComparison.Ordinal)
+            || !string.Equals(current.ValidDomainJson, candidate.ValidDomainJson, StringComparison.Ordinal)
+            || !string.Equals(current.DefinitionParametersJson, candidate.DefinitionParametersJson, StringComparison.Ordinal)
+            || !string.Equals(current.MeasurementCapabilitiesJson, candidate.MeasurementCapabilitiesJson, StringComparison.Ordinal))
+            throw new CoreDomainConflictException(
+                "Spatial Reference adoption requires the candidate definition to be coordinate-frame equivalent "
+                + "to the Map's current binding (kind, unit, axis order, dimension, wrap behavior, vertical "
+                + "reference, valid domain, definition parameters and measurement capabilities must all match); "
+                + "a coordinate-frame change requires the separate coordinate-conversion workflow.");
+    }
+
     public static void ValidateFieldOwnerContext(
         MapRecord map,
         SpatialReferenceDefinitionRecord spatialReference,

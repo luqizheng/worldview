@@ -34,33 +34,7 @@ public sealed partial class SqliteCoreDomainDatabase
                     && x.SpatialReferenceId == validated.SpatialReferenceId))
                     throw new CoreDomainConflictException("Spatial Reference identity 已存在且不可覆盖。");
 
-                db.SpatialReferences.Add(new CoreSpatialReferenceEntity
-                {
-                    ProjectId = validated.ProjectId,
-                    SpatialReferenceId = validated.SpatialReferenceId,
-                    DefinitionVersion = validated.DefinitionVersion,
-                    ReferenceKind = validated.Kind.ToString(),
-                    CoordinateUnit = validated.CoordinateUnit,
-                    AxisOrder = validated.AxisOrder.ToString(),
-                    Dimension = validated.Dimension,
-                    ValidDomainJson = validated.ValidDomainJson,
-                    WrapBehavior = validated.WrapBehavior.ToString(),
-                    VerticalReferenceId = validated.VerticalReferenceId,
-                    PrecisionProfileId = validated.PrecisionProfile?.ProfileId,
-                    PrecisionProfileVersion = validated.PrecisionProfile?.Version,
-                    PrecisionCoordinateUnit = validated.PrecisionProfile?.CoordinateUnit,
-                    PrecisionAxisOrder = validated.PrecisionProfile?.AxisOrder.ToString(),
-                    NumericRepresentation = validated.PrecisionProfile?.NumericRepresentation,
-                    MaximumAbsoluteQuantizationError = validated.PrecisionProfile is null ? null : FormatDecimal(validated.PrecisionProfile.MaximumAbsoluteQuantizationError),
-                    RoundingMode = validated.PrecisionProfile?.RoundingMode.ToString(),
-                    MinimumAuthoringTolerance = validated.PrecisionProfile is null ? null : FormatDecimal(validated.PrecisionProfile.MinimumAuthoringTolerance),
-                    SmallestMeaningfulFeatureSize = validated.PrecisionProfile is null ? null : FormatDecimal(validated.PrecisionProfile.SmallestMeaningfulFeatureSize),
-                    DefinitionParametersJson = validated.DefinitionParametersJson,
-                    MeasurementCapabilitiesJson = validated.MeasurementCapabilitiesJson,
-                    ProvenanceJson = validated.ProvenanceJson,
-                    DefinitionFingerprint = validated.DefinitionFingerprint,
-                    CreatedAtUtcMs = validated.CreatedAtUtcMs,
-                });
+                db.SpatialReferences.Add(CreateSpatialReferenceEntity(validated));
                 db.SaveChanges();
                 transaction.Commit();
             }
@@ -76,6 +50,98 @@ public sealed partial class SqliteCoreDomainDatabase
             }
         });
     }
+
+    /// <inheritdoc cref="ICoreDomainDatabase.AdoptMapSpatialReference" />
+    public MapRecord AdoptMapSpatialReference(SpatialReferenceAdoptionPlan plan)
+    {
+        var candidate = SpatialReferenceRules.Validate(plan.CandidateDefinition);
+        return _ef.Execute(db =>
+        {
+            using var transaction = db.Database.BeginTransaction();
+            try
+            {
+                // 1-2. 事务内重读目标 Map 与当前 Binding（WP 任务书 §5.2 步骤顺序）。
+                var map = db.Maps.SingleOrDefault(x => x.ProjectId == plan.ProjectId && x.MapId == plan.MapId)
+                    ?? throw new CoreDomainConflictException("Map 不存在或不属于当前 Project。");
+                if (candidate.ProjectId != plan.ProjectId)
+                    throw new CoreDomainConflictException("候选 Spatial Reference 与目标 Map 不属于同一 Project。");
+                if (string.IsNullOrEmpty(map.SpatialReferenceId))
+                    throw new CoreDomainConflictException(
+                        "Map 尚未绑定 Spatial Reference；初始配置必须走 BindMapSpatialReference，不是采用/重采用。");
+                if (db.SpatialReferences.Any(x => x.ProjectId == plan.ProjectId
+                    && x.SpatialReferenceId == candidate.SpatialReferenceId))
+                    throw new CoreDomainConflictException("Spatial Reference identity 已存在且不可覆盖。");
+
+                // 3. 坐标框架等价：候选只允许改变 Profile 及其派生证据（身份/版本/Provenance/时间）。
+                var currentEntity = db.SpatialReferences.SingleOrDefault(x =>
+                    x.ProjectId == plan.ProjectId && x.SpatialReferenceId == map.SpatialReferenceId)
+                    ?? throw new CoreDomainDataException("Map 当前绑定的 Spatial Reference 定义缺失。");
+                var current = SpatialReferenceRules.Validate(MapSpatialReference(currentEntity));
+                SpatialReferenceRules.ValidateCoordinateFrameEquivalence(current, candidate);
+
+                // 4. 坐标承载内容检查（与所有权契约 §7 / EXTENT 契约 §20.3 规则 1 同一谓词）：
+                //    Map Object 注册行 ∪ 任何 revision 成员引用几何 Asset（持久化证据为
+                //    revision asset 行；已 Undo 的旧 revision 行永久保留，仍阻止采用）∪ Field Dataset。
+                var hasCoordinateBearingContent =
+                    db.MapObjectRefs.Any(x => x.project_id == plan.ProjectId && x.map_id == plan.MapId)
+                    || db.MapInitialStateRevisionAssets.Any(x => x.project_id == plan.ProjectId && x.map_id == plan.MapId)
+                    || db.FieldDatasets.Any(x => x.ProjectId == plan.ProjectId && x.MapId == plan.MapId);
+                if (hasCoordinateBearingContent)
+                    throw new CoreDomainConflictException(
+                        "Map 已有坐标承载内容（Map Object、引用几何 Asset 的 Initial State 成员或 Field Dataset）；"
+                        + "更换 Spatial Reference 必须经过坐标转换流程，空 Map 重采用不适用。");
+
+                // 5-6. 同一事务：先插候选定义行（FK 依赖），再更新绑定；任一失败整体回滚，
+                //      不产生孤儿 Definition，原 Binding 不变。
+                db.SpatialReferences.Add(CreateSpatialReferenceEntity(candidate));
+                db.SaveChanges();
+                map.SpatialReferenceId = candidate.SpatialReferenceId;
+                map.UpdatedAtUtcMs = plan.NowUtcMs;
+                db.SaveChanges();
+                transaction.Commit();
+                return MapMap(map);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is SqliteException sqlite)
+            {
+                transaction.Rollback();
+                throw sqlite;
+            }
+            catch
+            {
+                transaction.Rollback();
+                throw;
+            }
+        });
+    }
+
+    private static CoreSpatialReferenceEntity CreateSpatialReferenceEntity(SpatialReferenceDefinitionRecord validated) =>
+        new()
+        {
+            ProjectId = validated.ProjectId,
+            SpatialReferenceId = validated.SpatialReferenceId,
+            DefinitionVersion = validated.DefinitionVersion,
+            ReferenceKind = validated.Kind.ToString(),
+            CoordinateUnit = validated.CoordinateUnit,
+            AxisOrder = validated.AxisOrder.ToString(),
+            Dimension = validated.Dimension,
+            ValidDomainJson = validated.ValidDomainJson,
+            WrapBehavior = validated.WrapBehavior.ToString(),
+            VerticalReferenceId = validated.VerticalReferenceId,
+            PrecisionProfileId = validated.PrecisionProfile?.ProfileId,
+            PrecisionProfileVersion = validated.PrecisionProfile?.Version,
+            PrecisionCoordinateUnit = validated.PrecisionProfile?.CoordinateUnit,
+            PrecisionAxisOrder = validated.PrecisionProfile?.AxisOrder.ToString(),
+            NumericRepresentation = validated.PrecisionProfile?.NumericRepresentation,
+            MaximumAbsoluteQuantizationError = validated.PrecisionProfile is null ? null : FormatDecimal(validated.PrecisionProfile.MaximumAbsoluteQuantizationError),
+            RoundingMode = validated.PrecisionProfile?.RoundingMode.ToString(),
+            MinimumAuthoringTolerance = validated.PrecisionProfile is null ? null : FormatDecimal(validated.PrecisionProfile.MinimumAuthoringTolerance),
+            SmallestMeaningfulFeatureSize = validated.PrecisionProfile is null ? null : FormatDecimal(validated.PrecisionProfile.SmallestMeaningfulFeatureSize),
+            DefinitionParametersJson = validated.DefinitionParametersJson,
+            MeasurementCapabilitiesJson = validated.MeasurementCapabilitiesJson,
+            ProvenanceJson = validated.ProvenanceJson,
+            DefinitionFingerprint = validated.DefinitionFingerprint,
+            CreatedAtUtcMs = validated.CreatedAtUtcMs,
+        };
 
     public MapRecord BindMapSpatialReference(Guid projectId, Guid mapId, string spatialReferenceId, long nowUtcMs) =>
         _ef.Execute(db =>
