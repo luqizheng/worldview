@@ -1055,3 +1055,134 @@ N2 and N3 are **CLOSED** for V1. The authoritative product decision register and
 | Implementation | WP-40-B1 frozen | WP-40-B1 remains frozen; no production code/schema/migration changes |
 
 **r10 status: READY FOR INDEPENDENT DESIGN REVIEW.** This is formal contract synchronization only; it is not implementation authorization.
+
+## 23. R10-FIX-01 Profile Adoption gate and provenance schema amendment (2026-12-01)
+
+This section is normative for production Profile Adoption and resolves RV-03/RV-04 from the independent R10 review. It supplements §§8.1, 8.3, 9, 10, 15 and 16. The companion Spatial Reference Ownership Contract V1 §§10–12 defines binding ownership and public-path restrictions; this section owns numeric and provenance semantics.
+
+### 23.1 Profile-bearing definitions remain fail-closed
+
+Until the complete validator and transaction gate in this section are implemented and independently accepted:
+
+- Normal Map creation binds only the built-in LocalCartesian / XY / world-unit definition with no precision profile.
+- Production `RegisterDefinition` rejects definitions with a non-null precision profile.
+- `BindInitial` is unbound-only and rejects profile-bearing candidates.
+- `AdoptDefinition` rejects every profile-bearing candidate. Generic profile presence, positivity, enum, unit and axis validation is insufficient.
+- No other public operation may install a profile. Test-local fixtures may seed profiles only in isolated test databases and are not production command paths.
+- A failed attempt inserts no candidate definition, changes no Map binding and leaves all existing fingerprints unchanged.
+
+After implementation, the only production profile-installation path is the atomic Map-specific Profile Adoption operation. It must complete the numeric validation, provenance validation, active-Extent revision recheck, coordinate-frame equivalence and empty-Map predicate in the committing transaction before inserting the new immutable definition and rebinding the Map.
+
+### 23.2 Canonical decimal text
+
+Every System.Decimal value represented in adoption provenance or the DefinitionFingerprint payload uses a canonical decimal **JSON string**, never a JSON number. The same canonical value is used for SQLite invariant TEXT persistence.
+
+Canonical decimal text is derived from the exact Decimal sign/coefficient/scale tuple and follows these rules:
+
+1. invariant ASCII digits and optional leading minus only;
+2. no leading plus, exponent notation, whitespace or digit separators;
+3. no redundant leading integer zeros (except the single integer digit `0`);
+4. no redundant trailing fractional zeros; omit the decimal point when the fractional part is empty;
+5. negative zero canonicalizes to `"0"`;
+6. no rounding or precision reduction occurs during canonicalization.
+
+Examples: `1.2300` → `"1.23"`; `-0.000` → `"0"`; `100.000` → `"100"`. Parsing and re-encoding must round-trip the exact numeric value. JCS canonicalizes object keys and string structure only; it does not canonicalize profile decimals as JSON numbers.
+
+### 23.3 Versioned provenance schema: `profile-adoption/v1`
+
+The provenance JSON is one object with exactly the following shape. All keys shown are required; additional/unknown keys are rejected in V1. No key may be omitted or represented as null.
+
+```json
+{
+  "schema": "profile-adoption/v1",
+  "source": {
+    "mapId": "<lowercase-guid-D>",
+    "extentRevisionId": "<lowercase-guid-D>",
+    "extent": {
+      "minX": "<canonical-decimal>",
+      "minY": "<canonical-decimal>",
+      "maxX": "<canonical-decimal>",
+      "maxY": "<canonical-decimal>"
+    },
+    "s": {
+      "value": "<canonical-decimal>",
+      "source": "user_input"
+    }
+  },
+  "derivation": {
+    "ruleId": "local-cartesian-l0/v1",
+    "t": "<canonical-decimal>",
+    "q": "<canonical-decimal>",
+    "roundingMode": "ToEven",
+    "decimalPlaces": 0,
+    "numericRepresentation": "decimal-fixed/0"
+  },
+  "gateM": {
+    "m": "<canonical-decimal>",
+    "uNumerator": "1",
+    "uDenominator": "9007199254740992",
+    "multiplier": "10",
+    "comparison": "greater_than_or_equal",
+    "result": "accepted"
+  }
+}
+```
+
+The example's `decimalPlaces` and `numericRepresentation` are illustrative values; the actual integer `decimalPlaces` is the computed `p*` in [0,28], and `numericRepresentation` must equal exactly `decimal-fixed/<p*>`.
+
+**Field semantics and closed vocabularies**
+
+- `schema`: exact token `profile-adoption/v1`.
+- `source.mapId`: the owning Map identity, lowercase canonical GUID D form.
+- `source.extentRevisionId`: identity of the exact active Initial State revision from which the four edges were read, lowercase canonical GUID D form.
+- `source.extent`: the exact active revision's four edges; each is a canonical decimal string and the rectangle must be valid/non-degenerate under §5.1.
+- `source.s.value`: positive author-supplied `s`, canonical decimal string.
+- `source.s.source`: V1 closed enum containing only `user_input`. Imported/derived/defaulted sources are not accepted by this V1 schema.
+- `derivation.ruleId`: exact token `local-cartesian-l0/v1`.
+- `derivation.t`: exact result of `s/2`; no rounding, truncation or correction.
+- `derivation.q`: exact result of `t/10`; it must pass Gate Q1 representability before the profile can be adopted.
+- `derivation.roundingMode`: exact token `ToEven`.
+- `derivation.decimalPlaces`: JSON integer (not a string), equal to the exact computed `p*` in [0,28].
+- `derivation.numericRepresentation`: exact token `decimal-fixed/<p*>`.
+- `gateM.m`: `max(abs(minX), abs(minY), abs(maxX), abs(maxY))`, canonical decimal string.
+- `gateM.uNumerator` / `uDenominator`: exact rational binary64 unit roundoff `1/2^53`, encoded as canonical positive base-10 integer strings; the values are fixed to `"1"` and `"9007199254740992"`.
+- `gateM.multiplier`: exact integer multiplier `"10"`.
+- `gateM.comparison`: exact token `greater_than_or_equal`.
+- `gateM.result`: exact token `accepted`; rejected candidates never produce an adopted definition or persisted adoption provenance.
+
+**Cross-field validation (all mandatory)**
+
+1. All four Extent edges equal the exact values in the active revision identified by `extentRevisionId`; the Map ID equals the owner Map; the revision identity is re-read and compared inside the committing transaction.
+2. The Extent is finite, non-degenerate and valid under §5.1. Extent edges are provenance/Gate M inputs, not a geometry legal domain.
+3. `s` is positive. Recompute `t=s/2` exactly and require byte-equivalent canonical decimal output to `derivation.t`.
+4. Recompute `q=t/10` exactly and require byte-equivalent canonical decimal output to `derivation.q`; enforce Gate Q1 before computing/accepting `p*`.
+5. Recompute `p*` with the exact integer algorithm in §8.3 and require both `decimalPlaces` and `numericRepresentation` to match.
+6. Require `ToEven` and the fixed `local-cartesian-l0/v1` rule; no other rounding or derivation rule is accepted.
+7. Recompute `m` from the four Extent edges. Re-evaluate Gate M exactly as `t ≥ 10 × (1/2^53) × m` using integer/rational arithmetic; require the recorded operands and `accepted` result to match. No binary64 or rounded intermediate is allowed.
+8. Reject duplicate JSON keys, missing keys, nulls, wrong JSON types, unknown keys, non-canonical GUIDs, non-canonical decimal strings, unrecognized enum values and any inconsistent cross-field values.
+9. The provenance is immutable after adoption. Later Extent changes/clear and Undo/Redo never rewrite it.
+
+### 23.4 DefinitionFingerprint payload requirements
+
+- The fingerprint payload includes all three profile Decimal values as canonical decimal JSON strings and includes the complete validated `profile-adoption/v1` provenance object.
+- The profile's three Decimal values and every decimal in provenance use the same canonical formatter as SQLite invariant TEXT persistence.
+- JCS is applied to the surrounding JSON object and strings; no decimal-bearing field is represented as a JSON number.
+- Any change to any profile decimal or any provenance decimal/string fact changes the fingerprint. Two distinct System.Decimal values that collapse to the same binary64 value must produce different canonical payloads and fingerprints; equivalent numeric lexemes such as `1.2300` and `1.23` must canonicalize to the same text and fingerprint.
+- The adoption implementation must add collision and equivalent-lexeme vectors before the production gate can be enabled.
+
+### 23.5 Required fail-closed tests
+
+In addition to the existing §8/§9 numeric fixtures, the implementation package must prove:
+
+- all four production profile-bearing entry paths reject before enablement: RegisterDefinition, RegisterDefinition + BindInitial, direct BindInitial and AdoptDefinition;
+- malformed provenance rejects for duplicate/missing/unknown keys, wrong types, nulls, invalid GUIDs, unsupported source enum, invalid decimal lexical forms and every cross-field mismatch;
+- Extent revision identity or any of its four edges changing between validation and commit rejects atomically;
+- a valid schema object with a stale revision, mismatched Map ID, mismatched `s/t/q/p*`, wrong Gate M operands or rejected Gate M result cannot be adopted;
+- distinct Decimal values with equal binary64 conversions produce different fingerprints; equivalent decimal lexemes produce identical canonical strings and fingerprints;
+- Domain and real-SQLite paths agree on every accept/reject case.
+
+The existing SIGNOFF-01 fixture/mutation/platform evidence remains inherited evidence; this amendment does not claim to rerun it.
+
+### 23.6 Ownership boundary
+
+This section owns the numeric derivation, exact canonical decimal representation, provenance schema and fingerprint requirements. The Spatial Reference Ownership Contract V1 owns which Domain operations may create/bind definitions, the NULL-only BindInitial precondition, coordinate-frame equivalence, the empty-Map predicate and transaction ownership. DESIGN-SCENE consumes the resulting profile/coordinate semantics by reference and defines no duplicate numeric authority.
