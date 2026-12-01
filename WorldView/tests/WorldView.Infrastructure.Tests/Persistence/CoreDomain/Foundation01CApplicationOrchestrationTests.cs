@@ -44,9 +44,6 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-01c-app-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_root);
-        new ApplicationBootstrapper()
-            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
         _core = _database.Core;
     }
 
