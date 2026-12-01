@@ -30,7 +30,7 @@ public sealed class CoreDomainSettingsDocumentRecovery : IProjectSettingsDocumen
             cancellationToken);
     }
 
-    public async Task<SettingsDocumentRecoveryReport> ReconcileAsync(
+    internal async Task<SettingsDocumentRecoveryReport> ReconcileAsync(
         ISettingsDocumentRepository repository,
         string packageRoot,
         Guid projectId,
