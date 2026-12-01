@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text;
 using Microsoft.Data.Sqlite;
@@ -8,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using WorldView.Infrastructure.Persistence.CoreDomain.EfCore;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -24,28 +24,14 @@ public sealed class Foundation01CRevisionAssetMigrationTests : IDisposable
     private const string Pre01CMigration = "20261128042050_CoreMapInitialStateConvergence";
     private const string TargetMigration = "20261128172603_CoreMapInitialStateRevisionAssets";
 
-    private readonly string _root;
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
 
-    public Foundation01CRevisionAssetMigrationTests()
-    {
-        _root = Path.Combine(Path.GetTempPath(), $"wv-01c-schema-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)new SqlitePackageDatabaseFactory()
-            .CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-    }
-
-    public void Dispose()
-    {
+    public void Dispose() =>
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try { Directory.Delete(_root, recursive: true); }
-        catch (IOException) { }
-    }
 
-    private SqliteConnectionAccess Access() => ((ISqliteConnectionProvider)_database).GetAccess();
+    private SqliteConnectionAccess Access() => _database.Access;
 
-    private CoreDomainEfSession Session() => new(((ISqliteConnectionProvider)_database).GetAccess());
+    private CoreDomainEfSession Session() => new(_database.Access);
 
     private void ExecuteRaw(string sql) =>
         Access().Execute(connection =>
