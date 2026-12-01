@@ -667,7 +667,7 @@ The D-format text has these normative properties (r6 correction: r5's prose said
 3. **PRA-04** consumes item layer/order for label-pass integration and is the first likely viewport-dependent subsystem (rule S5 + §14.4 amendment).
 4. **PRA-05** consumes (layer, kind, style) grouping keys, bounds and `ContentFingerprint` for batching/chunks/resource caches; logical order remains authoritative.
 5. **DESIGN-EXTENT** supplies declared/undeclared extent for default framing; the two contracts share the definitions in DESIGN-EXTENT §4 and §8 and this contract's §5.4–§5.6.
-6. **Sequencing dependency:** real formal content can only exist once a precision profile is adopted (the `FirstSliceGeometryInsertionGate` fails closed until then), so WP-40-B1's real-content path depends on the extent contract's implementation package **and** the N2–N4 adoption (companion contract §15 item 6).
+6. **Sequencing dependency:** real formal content can only exist once a precision profile is adopted (the `FirstSliceGeometryInsertionGate` fails closed until then). N2/N3 numeric policy and N4 per-Map ownership decisions are signed off in DESIGN-EXTENT r10, but the production Profile Adoption implementation (exact `s→t→Q→p*`, Gates Q1/Q2/M, immutable provenance and decimal-exact fingerprint encoding) remains a separate prerequisite. Therefore WP-40-B1's real-content path depends on completion and verification of the Profile Adoption implementation package, not on an outstanding N2–N4 product decision.
 
 ## 13. Task design decision records (D4, D5)
 
