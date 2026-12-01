@@ -222,6 +222,28 @@ public sealed class ProfileAdoptionValidatorTests
         Assert.Equal("79228162514264337593543950335", ExactDecimalText.Format(negativeOnly.M));
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    public void Validate_RejectsCurrentDefinitionVersionsBelowOne(int version)
+    {
+        var definition = DefaultDefinition() with { DefinitionVersion = version };
+        var result = ProfileAdoptionValidator.Validate(Facts(definition: definition));
+
+        Assert.Equal(ProfileAdoptionRejection.InvalidDefinition, result.Rejection);
+        Assert.Null(result.Candidate);
+    }
+
+    [Fact]
+    public void Validate_RejectsCurrentDefinitionVersionAtInt32MaxValue()
+    {
+        var definition = DefaultDefinition() with { DefinitionVersion = int.MaxValue };
+        var result = ProfileAdoptionValidator.Validate(Facts(definition: definition));
+
+        Assert.Equal(ProfileAdoptionRejection.InvalidDefinition, result.Rejection);
+        Assert.Null(result.Candidate);
+    }
+
     [Fact]
     public void Validate_RejectsMissingInvalidAndStaleContextFacts()
     {
