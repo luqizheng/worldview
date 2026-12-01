@@ -1061,6 +1061,18 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("baseline_schema_version")
                     .HasColumnType("INTEGER");
 
+                b.Property<string>("extent_max_x")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("extent_max_y")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("extent_min_x")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("extent_min_y")
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("content_fingerprint")
                     .IsRequired()
                     .HasColumnType("TEXT");
@@ -1108,6 +1120,11 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_core_map_initial_state_revision_operation_pair", "(operation_kind IS NULL AND operation_payload_json IS NULL) OR (operation_kind IS NOT NULL AND operation_payload_json IS NOT NULL)");
 
                         t.HasCheckConstraint("CK_core_map_initial_state_revision_root", "(revision_number = 0 AND parent_revision_id IS NULL AND operation_kind IS NULL) OR (revision_number > 0 AND parent_revision_id IS NOT NULL AND operation_kind IS NOT NULL)");
+                        t.HasCheckConstraint("CK_core_map_initial_state_revision_extent_pair", "(extent_min_x IS NULL AND extent_min_y IS NULL AND extent_max_x IS NULL AND extent_max_y IS NULL) OR (extent_min_x IS NOT NULL AND extent_min_y IS NOT NULL AND extent_max_x IS NOT NULL AND extent_max_y IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_core_map_initial_state_revision_extent_version", "(baseline_schema_version IN (1, 2) AND extent_min_x IS NULL AND extent_min_y IS NULL AND extent_max_x IS NULL AND extent_max_y IS NULL) OR (baseline_schema_version = 3 AND extent_min_x IS NOT NULL AND extent_min_y IS NOT NULL AND extent_max_x IS NOT NULL AND extent_max_y IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_core_map_initial_state_revision_schema_version", "baseline_schema_version IN (1, 2, 3)");
                     });
             });
 
