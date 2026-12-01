@@ -1,13 +1,12 @@
 using System;
-using System.IO;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
-using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using WorldView.Infrastructure.Persistence.CoreDomain.EfCore;
 using Xunit;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
 
@@ -24,28 +23,14 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
     /// <summary>The legacy baseline row is seeded as a committed v1 revision (schema version 1).</summary>
     private const long LegacyRowBaselineSchemaVersion = 1;
 
-    private readonly string _root;
-    private readonly SqlitePackageDatabaseFactory _factory = new();
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
 
-    public CoreMapInitialStateConvergenceMigrationTests()
-    {
-        _root = Path.Combine(Path.GetTempPath(), $"wv-convergence-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)_factory.CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-    }
-
-    public void Dispose()
-    {
+    public void Dispose() =>
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try { Directory.Delete(_root, recursive: true); }
-        catch (IOException) { }
-    }
 
-    private SqliteConnectionAccess Access() => ((ISqliteConnectionProvider)_database).GetAccess();
+    private SqliteConnectionAccess Access() => _database.Access;
 
-    private CoreDomainEfSession Session() => new(((ISqliteConnectionProvider)_database).GetAccess());
+    private CoreDomainEfSession Session() => new(_database.Access);
 
     private long CountRows(string table, string? where = null) =>
         Access().Execute(connection =>
