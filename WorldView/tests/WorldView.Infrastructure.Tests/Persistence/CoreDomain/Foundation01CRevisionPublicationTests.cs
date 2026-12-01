@@ -842,4 +842,23 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
                 Extent = extent,
             }));
     }
+
+    [Fact]
+    public void NonCanonicalPersistedExtentCoordinate_ReadFailsClosed()
+    {
+        var (project, mapId) = SeedMap(withPrecisionProfile: true);
+        var initial = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        var declared = MapInitialStateService.DeclareMapExtent(
+            _core, project.ProjectId, mapId,
+            initial.Cursor.ActiveRevisionId, initial.Cursor.CursorVersion,
+            new MapExtent(-12.5m, -20m, 30m, 40m), Now + 10);
+
+        ExecuteRaw("DROP TRIGGER trg_core_map_initial_state_revision_no_update;");
+        ExecuteRaw(
+            $"UPDATE core_map_initial_state_revision SET extent_min_x = '01' "
+            + $"WHERE revision_id = '{declared.Cursor.ActiveRevisionId:D}';");
+
+        Assert.Throws<CoreDomainDataException>(() =>
+            MapInitialStateService.ReadActiveState(_core, project.ProjectId, mapId));
+    }
 }
