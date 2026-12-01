@@ -627,7 +627,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
             core.FindFieldDataset(project.ProjectId, mapId, "elevation")!.CurrentFieldRevisionId);
 
         var recovery = new CoreDomainFieldPayloadRecovery();
-        var report = await recovery.ReconcileAsync(_database, _root, project.ProjectId);
+        var report = await recovery.ReconcileAsync(_database.PackageDatabase, _root, project.ProjectId);
         Assert.Contains(expectedHash, report.CollectedOrphanContentHashes);
         Assert.False(store.Exists(expectedHash));
     }
