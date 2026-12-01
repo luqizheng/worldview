@@ -356,11 +356,11 @@ public static class MapInitialStateService
         long nowUtcMs)
     {
         ArgumentNullException.ThrowIfNull(extent);
-        MapExtentRules.Validate(extent);
         RequireMap(database, projectId, mapId);
 
         var state = ReadActiveState(database, projectId, mapId);
         ValidateExpectedCursor(state, expectedActiveRevisionId, expectedCursorVersion);
+        MapExtentRules.Validate(extent);
         ValidateExtentSpatialReference(database, projectId, mapId);
         var members = ToWrites(state.Snapshot.Members);
         var (fingerprint, payload) = BuildChildContent(
