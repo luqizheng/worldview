@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using WorldView.Application.Abstractions;
 using WorldView.Application.Fields;
+using WorldView.Domain.Persistence;
 using WorldView.Infrastructure.Assets;
 
 namespace WorldView.Infrastructure.Persistence.CoreDomain;
@@ -17,9 +18,22 @@ public sealed class CoreDomainFieldPayloadRecovery : IProjectFieldPayloadRecover
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(database);
+        return ReconcileAsync(
+            new SqliteCoreDomainDatabase(database),
+            packageRoot,
+            projectId,
+            cancellationToken);
+    }
+
+    internal Task<FieldPayloadIntegrityReport> ReconcileAsync(
+        ICoreDomainDatabase core,
+        string packageRoot,
+        Guid projectId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(core);
         ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
         cancellationToken.ThrowIfCancellationRequested();
-        var core = new SqliteCoreDomainDatabase(database);
         var fileStore = new FieldPayloadFileStore(packageRoot);
         var cleanedStagingFiles = fileStore.CleanupStagingFiles();
         var reconciler = new FieldPayloadIntegrityReconciler(core, fileStore);
