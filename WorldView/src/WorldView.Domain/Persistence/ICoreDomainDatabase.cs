@@ -41,11 +41,33 @@ public interface ICoreDomainDatabase
     /// <summary>查找同一 Project 内不可变的 Spatial Reference 定义。</summary>
     SpatialReferenceDefinitionRecord? FindSpatialReferenceDefinition(Guid projectId, string spatialReferenceId);
 
-    /// <summary>插入不可变 Spatial Reference 定义；重复身份或跨 Project 引用必须拒绝。</summary>
+    /// <summary>
+    /// 插入不可变 Spatial Reference 定义；重复身份或跨 Project 引用必须拒绝。
+    /// Profile-bearing 候选一律拒绝（Ownership V1 §11.1/§24：普通注册永远不是 Adoption
+    /// 路径；profile-bearing 定义只允许出现在 <see cref="AdoptMapSpatialReference"/>
+    /// 事务内，且必须先通过完整 r10 验证）。
+    /// </summary>
     void InsertSpatialReferenceDefinition(SpatialReferenceDefinitionRecord definition);
 
-    /// <summary>为尚未绑定的 Map 建立初始 Spatial Reference；不提供原位替换路径。</summary>
+    /// <summary>
+    /// 为尚未绑定的 Map 建立初始 Spatial Reference（Ownership V1 §10.2：严格 NULL-binding-only
+    /// 且仅接受 profile-free 目标；已绑定 Map 即使传入相同 ID 也必须拒绝——既有绑定的唯一
+    /// 变更路径是 <see cref="AdoptMapSpatialReference"/>）。
+    /// </summary>
     MapRecord BindMapSpatialReference(Guid projectId, Guid mapId, string spatialReferenceId, long nowUtcMs);
+
+    /// <summary>
+    /// 唯一允许安装 Precision Profile 的原子 Adoption 事务（Ownership V1 §7/§11/§12，
+    /// DESIGN-EXTENT §23/§24）。实现在同一事务内重读全部权威事实（Project/Map、当前绑定、
+    /// 当前定义、活动 Initial State cursor 与 revision、活动 Extent 四条精确边界、
+    /// MapObjectRefs、全部 Initial State revision Asset 引用、Field Dataset），逐项与
+    /// plan 预期事实比对；用同一 Domain <see cref="Maps.ProfileAdoptionValidator"/>
+    /// 以事务重读事实重验证并与 plan 候选逐项比对；独立执行候选身份唯一性、确定性版本
+    /// 递增、坐标框架等价与 Empty-Map Predicate；全部通过后同一事务插入新 immutable
+    /// 定义并切换绑定。任何前置不满足或写入失败整体回滚：无孤立定义、无绑定半改、
+    /// 无指纹变化。直接调用本端口不得绕过上述约束（与 Domain 服务路径同判）。
+    /// </summary>
+    MapRecord AdoptMapSpatialReference(SpatialReferenceAdoptionPlan plan);
 
     /// <summary>列出指定 Project 的全部 Map（按创建时间、ID 稳定排序）。</summary>
     IReadOnlyList<MapRecord> ListMaps(Guid projectId);

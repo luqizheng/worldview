@@ -54,6 +54,113 @@ public sealed class SpatialReferenceRulesTests
             }).DefinitionFingerprint);
     }
 
+    // ---- DESIGN-EXTENT §23.4 / §8.1 DefinitionFingerprint exactness vectors ----
+
+    [Fact]
+    public void Fingerprint_EncodesProfileDecimalsAsCanonicalStrings_WithBinary64CollisionVectors()
+    {
+        // 两个不同 Decimal 折叠为同一 binary64 值，但 canonical 字符串与指纹必须不同。
+        var collisionFree = SpatialReferenceRules.Create(Candidate());
+        var collision = SpatialReferenceRules.Create(Candidate() with
+        {
+            PrecisionProfile = Candidate().PrecisionProfile! with
+            {
+                SmallestMeaningfulFeatureSize = 1.0000000000000001m,
+            },
+        });
+        var baseline = SpatialReferenceRules.Create(Candidate() with
+        {
+            PrecisionProfile = Candidate().PrecisionProfile! with
+            {
+                SmallestMeaningfulFeatureSize = 1m,
+            },
+        });
+
+        Assert.Equal("1", ExactDecimalText.Format(1m));
+        Assert.Equal("1.0000000000000001", ExactDecimalText.Format(1.0000000000000001m));
+        Assert.NotEqual(
+            ExactDecimalText.Format(1m),
+            ExactDecimalText.Format(1.0000000000000001m));
+        Assert.NotEqual(baseline.DefinitionFingerprint, collision.DefinitionFingerprint);
+        Assert.NotEqual(collisionFree.DefinitionFingerprint, collision.DefinitionFingerprint);
+    }
+
+    [Fact]
+    public void Fingerprint_CollapsesEquivalentDecimalLexemesToOneFingerprint()
+    {
+        // 1.2300 与 1.23 是同一 Decimal 值；canonical 文本与指纹必须一致。
+        var lexemeA = SpatialReferenceRules.Create(Candidate() with
+        {
+            PrecisionProfile = Candidate().PrecisionProfile! with
+            {
+                MinimumAuthoringTolerance = 1.2300m,
+            },
+        });
+        var lexemeB = SpatialReferenceRules.Create(Candidate() with
+        {
+            PrecisionProfile = Candidate().PrecisionProfile! with
+            {
+                MinimumAuthoringTolerance = 1.23m,
+            },
+        });
+
+        Assert.Equal(ExactDecimalText.Format(lexemeA.PrecisionProfile!.MinimumAuthoringTolerance),
+            ExactDecimalText.Format(lexemeB.PrecisionProfile!.MinimumAuthoringTolerance));
+        Assert.Equal(lexemeA.DefinitionFingerprint, lexemeB.DefinitionFingerprint);
+    }
+
+    [Fact]
+    public void Fingerprint_ChangesWhenAnyProfileDecimalOrProvenanceFactChanges()
+    {
+        var baseline = SpatialReferenceRules.Create(Candidate());
+
+        var quantization = SpatialReferenceRules.Create(Candidate() with
+        {
+            PrecisionProfile = Candidate().PrecisionProfile! with
+            {
+                MaximumAbsoluteQuantizationError = 0.000002m,
+            },
+        });
+        var tolerance = SpatialReferenceRules.Create(Candidate() with
+        {
+            PrecisionProfile = Candidate().PrecisionProfile! with
+            {
+                MinimumAuthoringTolerance = 0.002m,
+            },
+        });
+        var featureSize = SpatialReferenceRules.Create(Candidate() with
+        {
+            PrecisionProfile = Candidate().PrecisionProfile! with
+            {
+                SmallestMeaningfulFeatureSize = 0.02m,
+            },
+        });
+        var provenance = SpatialReferenceRules.Create(Candidate() with
+        {
+            ProvenanceJson = """{"source":"explicit-user-definition-v2"}""",
+        });
+
+        foreach (var mutated in new[] { quantization, tolerance, featureSize, provenance })
+        {
+            Assert.NotEqual(baseline.DefinitionFingerprint, mutated.DefinitionFingerprint);
+        }
+    }
+
+    [Fact]
+    public void Fingerprint_ProfileFreeDefinitionsCarryNoNumericFieldAndRemainStable()
+    {
+        var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var mapId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var definition = SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 100);
+
+        // Profile-free 载荷不含任何 decimal 字段；指纹只由既有非 Profile 字段决定。
+        var fingerprint = definition.DefinitionFingerprint;
+        Assert.Equal(fingerprint,
+            SpatialReferenceRules.Create(definition with { DefinitionFingerprint = "" }).DefinitionFingerprint);
+        Assert.Equal(fingerprint,
+            SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 100).DefinitionFingerprint);
+    }
+
     [Fact]
     public void CreateDefaultLocalCartesian_LeavesPrecisionPolicyUnspecified()
     {

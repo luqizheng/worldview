@@ -32,25 +32,51 @@ public sealed class FirstSliceGeometryInsertionGateTests
         ("landmass", "extent", "polygon"),
     ];
 
+    /// <summary>
+    /// r10 fixture：Precision Profile 只能经 Profile Adoption 安装（Ownership V1 §11），
+    /// 因此 Seed 声明 Map Extent 后走 <see cref="MapSpatialReferenceService.AdoptDefinition"/>
+    /// 唯一安装路径；envelope/manifest 必须引用 adopted 定义的 SR/Profile 身份。
+    /// </summary>
     private sealed record Fixture(
         FakeCoreDomainDatabase Db,
         ProjectRecord Project,
         Guid MapId,
-        Dictionary<string, AssetRecord> Assets);
+        Dictionary<string, AssetRecord> Assets,
+        string SpatialReferenceId,
+        string ProfileId);
 
-    private static Fixture Seed(string coordinateUnit = "world-unit")
+    private static Fixture Seed()
     {
         var db = new FakeCoreDomainDatabase();
         var project = ProjectRules.CreateProject("R1", Now);
         db.InsertProject(ProjectCreationPlan.Create(project));
         var mapPlan = MapRules.CreateMap(project, "R1 Map", Now + 1);
         db.CreateMapStructure(mapPlan);
+        var projectId = project.ProjectId;
+        var mapId = mapPlan.Map.MapId;
 
-        _ = SpatialReferenceService.RegisterDefinition(db, TestSpatialReference(project.ProjectId, coordinateUnit));
-        _ = MapSpatialReferenceService.BindInitial(
-            db, project.ProjectId, mapPlan.Map.MapId, SpatialReferenceId, Now + 2);
+        // Declared Extent 是 Adoption 的硬前置（Gate M 输入）；Envelope V1 要求
+        // world-unit/XY/non-wrapping 绑定，与内置默认帧一致（frame-equivalent adoption）。
+        var state = MapInitialStateService.ReadActiveState(db, projectId, mapId);
+        MapInitialStateService.DeclareMapExtent(
+            db, projectId, mapId,
+            state.Cursor.ActiveRevisionId, state.Cursor.CursorVersion,
+            new MapExtent(-1000m, -1000m, 1000m, 1000m), Now + 2);
+        var bound = MapSpatialReferenceService.AdoptDefinition(db, new MapSpatialReferenceAdoptionRequest
+        {
+            ProjectId = projectId,
+            MapId = mapId,
+            SmallestMeaningfulFeatureSize = 0.5m,
+            NowUtcMs = Now + 3,
+        });
+        var adopted = db.FindSpatialReferenceDefinition(projectId, bound.SpatialReferenceId!)
+            ?? throw new InvalidOperationException("fixture adoption failed");
 
-        return new Fixture(db, project, mapPlan.Map.MapId, new Dictionary<string, AssetRecord>(StringComparer.Ordinal));
+        return new Fixture(
+            db, project, mapId,
+            new Dictionary<string, AssetRecord>(StringComparer.Ordinal),
+            adopted.SpatialReferenceId,
+            adopted.PrecisionProfile!.ProfileId);
     }
 
     /// <summary>
@@ -64,7 +90,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
             return cached;
         }
 
-        var bytes = EnvelopeBytes(family);
+        var bytes = EnvelopeBytes(fixture, family);
         var asset = RegisterVerified(fixture, bytes);
         fixture.Db.RecordAssetEnvelopeValidation(
             fixture.Project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
@@ -95,8 +121,9 @@ public sealed class FirstSliceGeometryInsertionGateTests
     }
 
     private static byte[] EnvelopeBytes(
+        Fixture fixture,
         string family,
-        string profileId = ProfileId,
+        string? profileId = null,
         long formatVersion = 1,
         string? spatialReferenceId = null,
         int dimension = 2,
@@ -115,47 +142,15 @@ public sealed class FirstSliceGeometryInsertionGateTests
         {
             format_id = GeometryAssetEnvelope.FormatId,
             format_version = formatVersion,
-            spatial_reference_id = spatialReferenceId ?? SpatialReferenceId,
+            spatial_reference_id = spatialReferenceId ?? fixture.SpatialReferenceId,
             axis_order = axisOrder,
             unit = unit,
-            coordinate_precision_profile_id = profileId,
+            coordinate_precision_profile_id = profileId ?? fixture.ProfileId,
             geometry_family = family,
             dimension,
             body,
         }));
     }
-
-    private static SpatialReferenceDefinitionRecord TestSpatialReference(
-        Guid projectId, string coordinateUnit = "world-unit") => new()
-    {
-        ProjectId = projectId,
-        SpatialReferenceId = SpatialReferenceId,
-        DefinitionVersion = 1,
-        Kind = SpatialReferenceKind.LocalCartesian,
-        CoordinateUnit = coordinateUnit,
-        AxisOrder = SpatialAxisOrder.XY,
-        Dimension = 2,
-        ValidDomainJson = """{"max_x":"1000000","max_y":"1000000","min_x":"-1000000","min_y":"-1000000"}""",
-        WrapBehavior = SpatialWrapBehavior.None,
-        VerticalReferenceId = null,
-        PrecisionProfile = new CoordinatePrecisionProfileRecord
-        {
-            ProfileId = ProfileId,
-            Version = 1,
-            CoordinateUnit = coordinateUnit,
-            AxisOrder = SpatialAxisOrder.XY,
-            NumericRepresentation = "decimal",
-            MaximumAbsoluteQuantizationError = 0.000001m,
-            RoundingMode = MidpointRounding.ToEven,
-            MinimumAuthoringTolerance = 0.001m,
-            SmallestMeaningfulFeatureSize = 0.01m,
-        },
-        DefinitionParametersJson = """{"origin_x":"0","origin_y":"0"}""",
-        MeasurementCapabilitiesJson = """{"area":true,"distance":true}""",
-        ProvenanceJson = """{"source":"test-fixture"}""",
-        DefinitionFingerprint = string.Empty,
-        CreatedAtUtcMs = Now + 1,
-    };
 
     private static string Definition(string typeKey) => typeKey switch
     {
@@ -167,6 +162,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
     };
 
     private static InitialObjectMembership Membership(
+        Fixture fixture,
         AssetRecord asset,
         string role,
         string family) => new()
@@ -181,7 +177,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
                     geometry_role = role,
                     geometry_family = family,
                     dimension = 2,
-                    spatial_reference_id = SpatialReferenceId,
+                    spatial_reference_id = fixture.SpatialReferenceId,
                     geometry_schema_version = 1,
                     asset_id = asset.AssetId.ToString("D"),
                     content_hash = asset.ContentHash,
@@ -264,7 +260,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
             ObjectCreationService.InsertObject(
                 fixture.Db, fixture.Project.ProjectId, reservationId,
                 DefinitionRecord(fixture, identityId, Definition(typeKey)),
-                null, Membership(AssetFor(fixture, family), role, family), Now + 7));
+                null, Membership(fixture, AssetFor(fixture, family), role, family), Now + 7));
 
         AssertStillBound(fixture, reservationId, identityId);
     }
@@ -297,7 +293,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
             ObjectCreationService.InsertObject(
                 fixture.Db, fixture.Project.ProjectId, reservationId,
                 DefinitionRecord(fixture, identityId, Definition("river")),
-                Registration(fixture), Membership(AssetFor(fixture, "line_string"), "reach", "line_string"), Now + 7));
+                Registration(fixture), Membership(fixture, AssetFor(fixture, "line_string"), "reach", "line_string"), Now + 7));
 
         AssertStillBound(fixture, reservationId, identityId);
     }
@@ -313,7 +309,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
         ObjectCreationService.InsertObject(
             fixture.Db, fixture.Project.ProjectId, reservationId,
             DefinitionRecord(fixture, identityId, Definition(typeKey)),
-            Registration(fixture), Membership(AssetFor(fixture, family), role, family), Now + 7);
+            Registration(fixture), Membership(fixture, AssetFor(fixture, family), role, family), Now + 7);
 
         Assert.Equal(
             ReservationState.Inserted,
@@ -323,7 +319,8 @@ public sealed class FirstSliceGeometryInsertionGateTests
             fixture.Db.FindObject(fixture.Project.ProjectId, identityId)!.LifecycleStatus);
         Assert.NotNull(fixture.Db.FindMapObjectRef(fixture.Project.ProjectId, fixture.MapId, identityId));
         var state = MapInitialStateService.ReadActiveState(fixture.Db, fixture.Project.ProjectId, fixture.MapId);
-        Assert.Equal(1, state.Snapshot.Revision.RevisionNumber);
+        // revision 0（空）→ revision 1（Seed 声明 Extent）→ revision 2（本插入）。
+        Assert.Equal(2, state.Snapshot.Revision.RevisionNumber);
         Assert.Contains(state.Snapshot.Members, m => m.ObjectIdentityId == identityId);
     }
 
@@ -357,13 +354,13 @@ public sealed class FirstSliceGeometryInsertionGateTests
     {
         var fixture = Seed();
         var (reservationId, identityId) = Bound(fixture, typeKey);
-        var integrityOnly = IntegrityOnlyAsset(fixture, EnvelopeBytes(family));
+        var integrityOnly = IntegrityOnlyAsset(fixture, EnvelopeBytes(fixture, family));
 
         var error = Assert.Throws<CoreDomainConflictException>(() =>
             ObjectCreationService.InsertObject(
                 fixture.Db, fixture.Project.ProjectId, reservationId,
                 DefinitionRecord(fixture, identityId, Definition(typeKey)),
-                Registration(fixture), Membership(integrityOnly, role, family), Now + 7));
+                Registration(fixture), Membership(fixture, integrityOnly, role, family), Now + 7));
 
         Assert.Contains("envelope", error.Message, StringComparison.OrdinalIgnoreCase);
         AssertStillBound(fixture, reservationId, identityId);
@@ -374,7 +371,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
     {
         var fixture = Seed();
         var (reservationId, identityId) = Bound(fixture, "point_of_interest");
-        var bytes = EnvelopeBytes("point", profileId: "other-precision-profile");
+        var bytes = EnvelopeBytes(fixture, "point", profileId: "other-precision-profile");
         var asset = RegisterVerified(fixture, bytes);
         fixture.Db.RecordAssetEnvelopeValidation(
             fixture.Project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
@@ -383,7 +380,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
             ObjectCreationService.InsertObject(
                 fixture.Db, fixture.Project.ProjectId, reservationId,
                 DefinitionRecord(fixture, identityId, Definition("point_of_interest")),
-                Registration(fixture), Membership(asset, "location", "point"), Now + 7));
+                Registration(fixture), Membership(fixture, asset, "location", "point"), Now + 7));
 
         Assert.Contains("precision profile", error.Message);
         AssertStillBound(fixture, reservationId, identityId);
@@ -401,7 +398,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
             ObjectCreationService.InsertObject(
                 fixture.Db, fixture.Project.ProjectId, reservationId,
                 DefinitionRecord(fixture, identityId, Definition("river")),
-                Registration(fixture), Membership(multiLine, "centerline", "line_string"), Now + 7));
+                Registration(fixture), Membership(fixture, multiLine, "centerline", "line_string"), Now + 7));
 
         Assert.Contains("geometry_family", error.Message);
         AssertStillBound(fixture, reservationId, identityId);
@@ -426,8 +423,8 @@ public sealed class FirstSliceGeometryInsertionGateTests
             Dimension = 2,
             AxisOrder = "XY",
             Unit = "m",
-            CoordinatePrecisionProfileId = ProfileId,
-            SpatialReferenceId = SpatialReferenceId,
+            CoordinatePrecisionProfileId = fixture.ProfileId,
+            SpatialReferenceId = fixture.SpatialReferenceId,
             ValidatorVersion = AssetEnvelopeValidationRules.ValidatorVersion,
             ValidatedAtUtcMs = Now + 4,
         });
@@ -436,7 +433,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
             ObjectCreationService.InsertObject(
                 fixture.Db, fixture.Project.ProjectId, reservationId,
                 DefinitionRecord(fixture, identityId, Definition("point_of_interest")),
-                Registration(fixture), Membership(asset, "location", "point"), Now + 7));
+                Registration(fixture), Membership(fixture, asset, "location", "point"), Now + 7));
 
         Assert.Contains("content_hash", error.Message);
         AssertStillBound(fixture, reservationId, identityId);
@@ -450,7 +447,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
         var fixture = Seed();
         var (reservationId, identityId) = Bound(fixture, "point_of_interest");
         // Structurally valid envelope, but its tuples are YX while the Map frame is XY.
-        var bytes = EnvelopeBytes("point", axisOrder: "YX");
+        var bytes = EnvelopeBytes(fixture, "point", axisOrder: "YX");
         var asset = RegisterVerified(fixture, bytes);
         fixture.Db.RecordAssetEnvelopeValidation(
             fixture.Project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
@@ -459,7 +456,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
             ObjectCreationService.InsertObject(
                 fixture.Db, fixture.Project.ProjectId, reservationId,
                 DefinitionRecord(fixture, identityId, Definition("point_of_interest")),
-                Registration(fixture), Membership(asset, "location", "point"), Now + 7));
+                Registration(fixture), Membership(fixture, asset, "location", "point"), Now + 7));
 
         Assert.Contains("axis_order", error.Message);
         AssertStillBound(fixture, reservationId, identityId);
@@ -468,17 +465,38 @@ public sealed class FirstSliceGeometryInsertionGateTests
     [Fact]
     public void InsertObject_EvidenceUnitMismatch_Rejected()
     {
-        // The Map Spatial Reference declares a physical unit; the envelope is genuinely world-unit.
-        // V1 has no unit conversion, so the pair cannot be published.
-        var fixture = Seed(coordinateUnit: "m");
+        // r10 之后 Map 只能绑定 world-unit 帧（Declared Extent V1 硬前置），因此"SR 单位与
+        // envelope 单位不一致"通过手写损坏证据行复现：除 unit 外与真实证据完全一致，
+        // 授权比较必须拒绝（FOUNDATION-01C-R2.1 语义保持不变）。
+        var fixture = Seed();
         var (reservationId, identityId) = Bound(fixture, "point_of_interest");
         var asset = AssetFor(fixture, "point");
+        fixture.Db.AssetEnvelopeValidations.RemoveAll(x => x.AssetId == asset.AssetId);
+        fixture.Db.AssetEnvelopeValidations.Add(new AssetEnvelopeValidationRecord
+        {
+            ProjectId = fixture.Project.ProjectId,
+            AssetId = asset.AssetId,
+            ContentHash = asset.ContentHash,
+            ByteLength = asset.ByteLength,
+            EnvelopeSchemaId = GeometryAssetEnvelope.FormatId,
+            EnvelopeSchemaVersion = 1,
+            GeometryFamily = "point",
+            Dimension = 2,
+            AxisOrder = "XY",
+            Unit = "m",
+            CoordinatePrecisionProfileId = fixture.ProfileId,
+            SpatialReferenceId = fixture.SpatialReferenceId,
+            ValidatorVersion = AssetEnvelopeValidationRules.ValidatorVersion,
+            ValidatedAtUtcMs = Now + 4,
+        });
 
-        var error = Assert.Throws<CoreDomainConflictException>(() =>
+        // V1 unit 词汇只有 world-unit，因此非词汇 unit 在证据读取边界即数据损坏
+        // （fail-closed）；授权比较分支在单值词汇下不可达，此测试证明损坏证据不能授权发布。
+        var error = Assert.Throws<CoreDomainDataException>(() =>
             ObjectCreationService.InsertObject(
                 fixture.Db, fixture.Project.ProjectId, reservationId,
                 DefinitionRecord(fixture, identityId, Definition("point_of_interest")),
-                Registration(fixture), Membership(asset, "location", "point"), Now + 7));
+                Registration(fixture), Membership(fixture, asset, "location", "point"), Now + 7));
 
         Assert.Contains("unit", error.Message);
         AssertStillBound(fixture, reservationId, identityId);

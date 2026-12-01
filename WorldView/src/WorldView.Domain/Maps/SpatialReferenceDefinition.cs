@@ -233,6 +233,12 @@ public static class SpatialReferenceRules
             throw new ArgumentException($"{name} must be a non-empty, trimmed identifier of at most {maxLength} characters.", name);
     }
 
+    /// <summary>
+    /// DESIGN-EXTENT §23.4 / Ownership V1 §4.2：三个 Profile Decimal 以 canonical decimal
+    /// JSON 字符串进入指纹载荷，绝不作为 JSON 数字——RFC 8785 JCS 的数字模型是 binary64，
+    /// 会把不同 Decimal 折叠为同一值；Provenance 内的 decimal 本身即为 canonical 字符串。
+    /// Profile-free 定义的载荷形状不变（内置默认指纹保持稳定）。
+    /// </summary>
     private static string ComputeFingerprint(SpatialReferenceDefinitionRecord value)
     {
         var profile = value.PrecisionProfile;
@@ -255,10 +261,10 @@ public static class SpatialReferenceRules
                 coordinate_unit = profile.CoordinateUnit,
                 axis_order = profile.AxisOrder.ToString(),
                 numeric_representation = profile.NumericRepresentation,
-                maximum_absolute_quantization_error = profile.MaximumAbsoluteQuantizationError,
+                maximum_absolute_quantization_error = ExactDecimalText.Format(profile.MaximumAbsoluteQuantizationError),
                 rounding_mode = profile.RoundingMode.ToString(),
-                minimum_authoring_tolerance = profile.MinimumAuthoringTolerance,
-                smallest_meaningful_feature_size = profile.SmallestMeaningfulFeatureSize,
+                minimum_authoring_tolerance = ExactDecimalText.Format(profile.MinimumAuthoringTolerance),
+                smallest_meaningful_feature_size = ExactDecimalText.Format(profile.SmallestMeaningfulFeatureSize),
             },
             definition_parameters = JsonDocument.Parse(value.DefinitionParametersJson).RootElement,
             measurement_capabilities = JsonDocument.Parse(value.MeasurementCapabilitiesJson).RootElement,
