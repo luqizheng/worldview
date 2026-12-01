@@ -1,7 +1,7 @@
 {
   "title": "DESIGN-THEME Conformance Vectors V1",
-  "status": "design-only fixtures; executed by theme-conformance/verify_theme_conformance.py at design time (2026-12-01). The implementation's fixture corpus must reproduce every pinned value on Windows and macOS, Debug and Release. Not product code.",
-  "contract": "DESIGN-THEME-contract-v0.2.md",
+  "status": "design-only fixtures; executed by theme-conformance/verify_theme_conformance.py at design time (2026-12-01; R2 re-executed on Windows, macOS NOT RUN). The implementation's fixture corpus must reproduce every pinned value on Windows and macOS, Debug and Release. Not product code.",
+  "contract": "DESIGN-THEME-contract-v0.3.md",
   "schema": "DESIGN-THEME-schema-v1.json",
   "resolverVersion": 1,
   "pinned": {
@@ -10,7 +10,15 @@
       "builtin.neutral",
       "builtin.natural-geography",
       "builtin.fantasy-cartography"
-    ]
+    ],
+    "backgroundItemId": "scene.item.background.neutral.v1",
+    "thrfKindCodes": {
+      "point": 1,
+      "line": 2,
+      "polygon": 3
+    },
+    "applicationSchemaVersionCurrent": 1,
+    "applicationSchemaVersionKey": "application_schema_version"
   },
   "positive": [
     {
@@ -1967,6 +1975,7 @@
     {
       "id": "THM-BG1",
       "themeVector": "THM-V2",
+      "itemId": "scene.item.background.neutral.v1",
       "expect": {
         "token": "theme-background/1/e8e9ebff",
         "sceneContentFingerprint": "efe78052eb0047a118e7bdd055f15f2fedbccf4e2127cf37033af46738961d24"
@@ -1975,6 +1984,7 @@
     {
       "id": "THM-BG2",
       "themeVector": "THM-V3",
+      "itemId": "scene.item.background.neutral.v1",
       "expect": {
         "token": "theme-background/1/dfeaf0ff",
         "sceneContentFingerprint": "456a61c0901d62fbdaa6e6c115f9581b2d226d0d408d350b0ef42b671d5862e1"
@@ -1983,6 +1993,7 @@
     {
       "id": "THM-BG3",
       "themeVector": "THM-V4",
+      "itemId": "scene.item.background.neutral.v1",
       "expect": {
         "token": "theme-background/1/efe3c8ff",
         "sceneContentFingerprint": "4baa355f4cb07b6afa12ae21d9e9617ba149b70882da41b7effc9914fa6cc35d"
@@ -2099,5 +2110,200 @@
         "sceneContentFingerprint": "1040fda1eba967a3975dc6f42fa8613b96ef434b709c9f191128d24ccb34d197"
       }
     }
-  ]
+  ],
+  "resolutionFingerprintVectors": [
+    {
+      "id": "THM-RF1",
+      "name": "Complete THRF/1 vector: known semantic, line, resolverVersion 1",
+      "themeVector": "THM-V1",
+      "semantic": "watercourse.river",
+      "kind": "line",
+      "resolverVersion": 1,
+      "expect": {
+        "resolvedStyle": {
+          "fill": null,
+          "stroke": "#000000ff",
+          "strokeWidth": 1.0,
+          "markerRadius": 0.0
+        },
+        "fieldEncodings": {
+          "header": "54485246",
+          "encodingVersion": "01000000",
+          "resolverVersion": "01000000",
+          "semantic": "110000007761746572636f757273652e7269766572",
+          "kind": "02",
+          "definitionFingerprint": "3cc77802c8743f4001813a4db46ba12ed42bc40b815b87b7744d8a77aa23a14a",
+          "styleBlock": "0001000000ff000000000000f03f0000000000000000"
+        },
+        "streamLength": 88,
+        "streamHex": "544852460100000001000000110000007761746572636f757273652e7269766572023cc77802c8743f4001813a4db46ba12ed42bc40b815b87b7744d8a77aa23a14a0001000000ff000000000000f03f0000000000000000",
+        "resolutionFingerprint": "d1d7b67dc13087e2626762474efd2702b7e9f3b48959e523c3112f731ae27eec"
+      }
+    },
+    {
+      "id": "THM-RF2",
+      "name": "Complete THRF/1 vector: unknown semantic, point, resolverVersion 1",
+      "themeVector": "THM-V1",
+      "semantic": "unknown",
+      "kind": "point",
+      "resolverVersion": 1,
+      "expect": {
+        "resolvedStyle": {
+          "fill": null,
+          "stroke": "#000000ff",
+          "strokeWidth": 1.0,
+          "markerRadius": 1.0
+        },
+        "fieldEncodings": {
+          "header": "54485246",
+          "encodingVersion": "01000000",
+          "resolverVersion": "01000000",
+          "semantic": "07000000756e6b6e6f776e",
+          "kind": "01",
+          "definitionFingerprint": "3cc77802c8743f4001813a4db46ba12ed42bc40b815b87b7744d8a77aa23a14a",
+          "styleBlock": "0001000000ff000000000000f03f000000000000f03f"
+        },
+        "streamLength": 78,
+        "streamHex": "54485246010000000100000007000000756e6b6e6f776e013cc77802c8743f4001813a4db46ba12ed42bc40b815b87b7744d8a77aa23a14a0001000000ff000000000000f03f000000000000f03f",
+        "resolutionFingerprint": "67b6a8e95e26f130bb09cad486be8b0b2a8c7170984f5fcfd4f38cf135471573"
+      }
+    }
+  ],
+  "applicationSchemaVersionVectors": [
+    {
+      "id": "ASV-01",
+      "name": "ledger key absent",
+      "keyPresent": false,
+      "value": null,
+      "expectOutcome": "upgrade",
+      "expectCode": null
+    },
+    {
+      "id": "ASV-02",
+      "name": "canonical zero",
+      "keyPresent": true,
+      "value": "0",
+      "expectOutcome": "upgrade",
+      "expectCode": null
+    },
+    {
+      "id": "ASV-03",
+      "name": "current version",
+      "keyPresent": true,
+      "value": "1",
+      "expectOutcome": "current",
+      "expectCode": null
+    },
+    {
+      "id": "ASV-04",
+      "name": "negative integer",
+      "keyPresent": true,
+      "value": "-1",
+      "expectOutcome": "invalid",
+      "expectCode": "PackageIssueCode.ApplicationSchemaVersionInvalid"
+    },
+    {
+      "id": "ASV-05",
+      "name": "non-integer fraction",
+      "keyPresent": true,
+      "value": "1.0",
+      "expectOutcome": "invalid",
+      "expectCode": "PackageIssueCode.ApplicationSchemaVersionInvalid"
+    },
+    {
+      "id": "ASV-06",
+      "name": "leading whitespace",
+      "keyPresent": true,
+      "value": " 1",
+      "expectOutcome": "invalid",
+      "expectCode": "PackageIssueCode.ApplicationSchemaVersionInvalid"
+    },
+    {
+      "id": "ASV-07",
+      "name": "trailing whitespace",
+      "keyPresent": true,
+      "value": "1 ",
+      "expectOutcome": "invalid",
+      "expectCode": "PackageIssueCode.ApplicationSchemaVersionInvalid"
+    },
+    {
+      "id": "ASV-08",
+      "name": "non-decimal Arabic-Indic digit",
+      "keyPresent": true,
+      "value": "\u0661",
+      "expectOutcome": "invalid",
+      "expectCode": "PackageIssueCode.ApplicationSchemaVersionInvalid"
+    },
+    {
+      "id": "ASV-09",
+      "name": "hex prefix is not decimal text",
+      "keyPresent": true,
+      "value": "0x1",
+      "expectOutcome": "invalid",
+      "expectCode": "PackageIssueCode.ApplicationSchemaVersionInvalid"
+    },
+    {
+      "id": "ASV-10",
+      "name": "empty value is illegal, not absent",
+      "keyPresent": true,
+      "value": "",
+      "expectOutcome": "invalid",
+      "expectCode": "PackageIssueCode.ApplicationSchemaVersionInvalid"
+    },
+    {
+      "id": "ASV-11",
+      "name": "leading zero is not canonical",
+      "keyPresent": true,
+      "value": "01",
+      "expectOutcome": "invalid",
+      "expectCode": "PackageIssueCode.ApplicationSchemaVersionInvalid"
+    },
+    {
+      "id": "ASV-12",
+      "name": "one above current version",
+      "keyPresent": true,
+      "value": "2",
+      "expectOutcome": "unsupported",
+      "expectCode": "PackageIssueCode.ApplicationSchemaUnsupported"
+    },
+    {
+      "id": "ASV-13",
+      "name": "canonical but overflow-sized version",
+      "keyPresent": true,
+      "value": "99999999999999999999999999999999",
+      "expectOutcome": "unsupported",
+      "expectCode": "PackageIssueCode.ApplicationSchemaUnsupported"
+    },
+    {
+      "id": "ASV-14",
+      "name": "trailing newline is illegal",
+      "keyPresent": true,
+      "value": "1\n",
+      "expectOutcome": "invalid",
+      "expectCode": "PackageIssueCode.ApplicationSchemaVersionInvalid"
+    }
+  ],
+  "themeVersionOnlyVector": {
+    "id": "THM-TVO1",
+    "name": "ThemeVersion-only change: identity moves, visuals and Domain do not",
+    "fromThemeVector": "THM-V1",
+    "toThemeVector": "THM-V7",
+    "resolutionFingerprintProbe": {
+      "semantic": "watercourse.river",
+      "kind": "line",
+      "resolverVersion": 1
+    },
+    "expect": {
+      "resolvedStylesIdentical": true,
+      "backgroundTokenIdentical": true,
+      "definitionFingerprintDiffers": true,
+      "styleTokenDiffers": true,
+      "resolutionFingerprintDiffers": true,
+      "visualContentChanged": false,
+      "domainStateChanged": false,
+      "geometryChanged": false,
+      "worldStateChanged": false,
+      "sceneSnapshotRebuilds": 1
+    }
+  }
 }

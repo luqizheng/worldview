@@ -2,7 +2,7 @@
 
 - Version: 0.2 (r1 — 2026-12-01; revision of V0.1 `686e0b2` in response to the first independent design review, findings R1-01 … R1-08; dispositions in §23.2)
 - Date: 2026-12-01
-- Status: READY FOR INDEPENDENT DESIGN REVIEW — design only. No Theme System code, no renderer change, no database change and no plan.md change is authorized by this document; nothing here is accepted or implemented.
+- Status: SUPERSEDED by [DESIGN-THEME-contract-v0.3.md](DESIGN-THEME-contract-v0.3.md) (DESIGN-THEME-01-R2). Retained unchanged as the historical R1 review version; it is not the current design authority. The v0.3 document supersedes it in full.
 - Work package: DESIGN-THEME-01-R1
 - Baseline: branch `design/theme-system-contract`; V0.1 at `686e0b2ae6a73e6b86daaca1110b07780819c207`; forked from `design/extent-scene-contracts` @ `d969854` (DESIGN-EXTENT r8 + DESIGN-SCENE r8 + R1 review report — unchanged since; re-verified 2026-12-01). master is `be78741`. All §2 code facts were verified in that working tree.
 - Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1 (implemented); PRA-01 M1 Implementation Profile V1 (approved); DESIGN-SCENE contract V0.1 r8 (**proposed, not implemented** — every SCENE fact cited here is a proposal citation); DESIGN-EXTENT contract V0.1 r8 (proposed); Production Renderer Architecture V0.2; Renderer Contract & Scene Model V0.1; Spatial Chunk & LOD Contract V0.1; ME-01-05 V0.1; ME-05-05 V0.3; ARCH-01 decisions accepted v1.0; ADR-003/ADR-004.

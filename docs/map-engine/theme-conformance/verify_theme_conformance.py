@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""DESIGN-THEME R1 conformance verifier (design-time evidence tool; not product code).
+"""DESIGN-THEME R1/R2 conformance verifier (design-time evidence tool; not product code).
 
 Executes the design-only conformance vectors in DESIGN-THEME-conformance-vectors-v1.json
 against DESIGN-THEME-schema-v1.json and the data protocol specified in
-DESIGN-THEME-contract-v0.2.md:
+DESIGN-THEME-contract-v0.3.md:
 
   * strict source loading: UTF-8 without BOM, no lone surrogates, no duplicate member
     names, integer-literal form for integer-typed fields;
@@ -13,7 +13,11 @@ DESIGN-THEME-contract-v0.2.md:
   * TDEF/1, TOVR/1 and THID/1 canonical encodings, StyleToken and background token
     (contract 8);
   * the four-level rule resolver (contract 10) and DESIGN-SCENE item/background content
-    fingerprints.
+    fingerprints;
+  * R2-01: the byte-exact THRF/1 ResolutionFingerprint, including full fixed vectors;
+  * R2-02: the four-way Application Schema Version classification and fail-closed codes;
+  * R2-03: background ItemId type-identity semantics across all built-in themes;
+  * R2-04: the ThemeVersion-only version-identity / rebuild policy.
 
 Before any theme vector is evaluated, the SCENE-side encoders are cross-checked against
 values published independently in DESIGN-SCENE r8 (SCN-V2, SCN-V3, SCID-V1 and its
@@ -414,6 +418,65 @@ def scene_point_fingerprint(position, style: dict) -> str:
 
 
 # --------------------------------------------------------------------------------------
+# R2-01: THRF/1 ResolutionFingerprint (contract 10.4)
+# --------------------------------------------------------------------------------------
+
+THRF_FIELD_ORDER = ("header", "encodingVersion", "resolverVersion", "semantic", "kind",
+                    "definitionFingerprint", "styleBlock")
+
+APPLICATION_SCHEMA_INVALID = "PackageIssueCode.ApplicationSchemaVersionInvalid"
+APPLICATION_SCHEMA_UNSUPPORTED = "PackageIssueCode.ApplicationSchemaUnsupported"
+
+
+def encode_thrf_fields(definition_fp: bytes, semantic: str, kind: str,
+                       style: dict, resolver_version: int) -> dict:
+    """The seven byte-exact fields of THRF/1, in stream order (contract 10.4)."""
+    if kind not in KIND_CODE:
+        raise VerificationError(f"unsupported THRF geometry kind: {kind}")
+    return {
+        "header": b"THRF",
+        "encodingVersion": struct.pack("<i", 1),
+        "resolverVersion": struct.pack("<i", resolver_version),
+        "semantic": enc_str(semantic),
+        "kind": bytes([KIND_CODE[kind]]),
+        "definitionFingerprint": definition_fp,
+        "styleBlock": style_block(style),
+    }
+
+
+def encode_thrf(fields: dict) -> bytes:
+    return b"".join(fields[name] for name in THRF_FIELD_ORDER)
+
+
+def resolution_fingerprint(definition_fp: bytes, semantic: str, kind: str,
+                           style: dict, resolver_version: int) -> str:
+    return sha256(encode_thrf(encode_thrf_fields(definition_fp, semantic, kind,
+                                                 style, resolver_version)))
+
+
+def is_canonical_version_text(value) -> bool:
+    """Contract 12.2: `0` or `[1-9][0-9]*` over ASCII digits; no trimming or repair."""
+    if not isinstance(value, str) or not value or not value.isascii():
+        return False
+    if any(not ("0" <= char <= "9") for char in value):
+        return False
+    return value == "0" or value[0] != "0"
+
+
+def classify_application_schema_version(key_present: bool, value, current: int):
+    """Return (outcome, stable code, numeric version); never falls back on illegal text."""
+    if not key_present:
+        return "upgrade", None, 0
+    if not is_canonical_version_text(value):
+        return "invalid", APPLICATION_SCHEMA_INVALID, None
+    current_text = str(current)
+    if len(value) > len(current_text) or (len(value) == len(current_text) and value > current_text):
+        return "unsupported", APPLICATION_SCHEMA_UNSUPPORTED, None
+    numeric = int(value)
+    return ("current" if numeric == current else "upgrade"), None, numeric
+
+
+# --------------------------------------------------------------------------------------
 # PresentationContext / SceneContentIdentity integration (DESIGN-SCENE 6.2.3)
 # --------------------------------------------------------------------------------------
 
@@ -669,6 +732,111 @@ def run() -> int:
                  len(builtin_ids) == len(file_vectors) and builtin_ids == vectors["pinned"]["builtinThemeIds"],
                  ", ".join(builtin_ids) if len(builtin_ids) == len(file_vectors)
                  else "a built-in definition was not admitted")
+
+    print("== K. ResolutionFingerprint fixed vectors (THRF/1, R2-01) ==")
+    pinned_kinds = vectors["pinned"]["thrfKindCodes"]
+    report.check("THRF/1 fixed kind code map", pinned_kinds == {"point": 1, "line": 2, "polygon": 3}
+                 and pinned_kinds == KIND_CODE, str(pinned_kinds))
+    for vector in vectors["resolutionFingerprintVectors"]:
+        theme_vector = vector["themeVector"]
+        if theme_vector not in computed:
+            report.check(vector["id"], False, f"theme vector {theme_vector} missing")
+            continue
+        document = computed[theme_vector][0]
+        semantic, kind = vector["semantic"], vector["kind"]
+        style = resolve_style(document, semantic, kind)
+        style_view = {"fill": style.get("fill"), "stroke": style.get("stroke"),
+                      "strokeWidth": style.get("strokeWidth", 0.0),
+                      "markerRadius": style.get("markerRadius", 0.0)}
+        fields = encode_thrf_fields(definition_fingerprint(document), semantic, kind,
+                                    style, vector["resolverVersion"])
+        expect = vector["expect"]
+        enc_ok = (len(fields) == len(expect["fieldEncodings"])
+                  and all(fields[key].hex() == value for key, value in expect["fieldEncodings"].items()))
+        stream = encode_thrf(fields)
+        declared = bytes.fromhex(expect["streamHex"])
+        declared_reassembly = b"".join(bytes.fromhex(expect["fieldEncodings"][key])
+                                       for key in THRF_FIELD_ORDER)
+        digest = sha256(declared)
+        ok = (style_view == expect["resolvedStyle"] and enc_ok
+              and len(stream) == expect["streamLength"] and stream == declared
+              and declared_reassembly == declared and digest == expect["resolutionFingerprint"])
+        report.check(vector["id"], ok,
+                     f"{semantic}/{kind} -> {digest}" + ("" if ok else " | published bytes do not hash to the pinned fingerprint"))
+
+    print("== L. Application Schema Version classification (R2-02) ==")
+    current_version = vectors["pinned"]["applicationSchemaVersionCurrent"]
+    report.check("ASV ledger key pin", vectors["pinned"]["applicationSchemaVersionKey"]
+                 == "application_schema_version")
+    outcomes = set()
+    for vector in vectors["applicationSchemaVersionVectors"]:
+        outcome, code, numeric = classify_application_schema_version(
+            vector["keyPresent"], vector["value"], current_version)
+        outcomes.add(outcome)
+        ok = outcome == vector["expectOutcome"] and code == vector["expectCode"]
+        report.check(vector["id"], ok,
+                     f"value={ascii(vector['value'])} -> {outcome}/{code} (numeric={numeric})")
+    for outcome in ("upgrade", "current", "invalid", "unsupported"):
+        report.check(f"ASV outcome coverage {outcome}", outcome in outcomes)
+    illegal = [vector for vector in vectors["applicationSchemaVersionVectors"]
+               if vector["expectOutcome"] == "invalid"]
+    report.check("ASV fail-closed: illegal values never fall back to 0 or upgrade",
+                 all(classify_application_schema_version(vector["keyPresent"], vector["value"],
+                                                         current_version)[:2]
+                     == ("invalid", APPLICATION_SCHEMA_INVALID) for vector in illegal),
+                 f"{len(illegal)} illegal vectors")
+    report.check("ASV fail-closed: newer canonical versions are refused, never downgraded",
+                 all(classify_application_schema_version(vector["keyPresent"], vector["value"],
+                                                         current_version)[:2]
+                     == ("unsupported", APPLICATION_SCHEMA_UNSUPPORTED)
+                     for vector in vectors["applicationSchemaVersionVectors"]
+                     if vector["expectOutcome"] == "unsupported"))
+
+    print("== M. Background ItemId type identity (R2-03) ==")
+    item_id = vectors["pinned"]["backgroundItemId"]
+    background_vectors = vectors["backgroundVectors"]
+    report.check("BG ItemId pinned constant and used by all themes",
+                 item_id == "scene.item.background.neutral.v1"
+                 and len(background_vectors) == 3
+                 and all(vector.get("itemId") == item_id for vector in background_vectors),
+                 item_id)
+    tokens = [vector["expect"]["token"] for vector in background_vectors]
+    fingerprints = [vector["expect"]["sceneContentFingerprint"] for vector in background_vectors]
+    report.check("BG same ItemId resolves to different presentations",
+                 len(set(tokens)) == len(set(fingerprints)) == len(background_vectors) == 3)
+    report.check("BG ItemId is not a theme identity",
+                 not any(theme_id in item_id for theme_id in vectors["pinned"]["builtinThemeIds"]))
+
+    print("== N. ThemeVersion-only rebuild policy (R2-04) ==")
+    tvo = vectors["themeVersionOnlyVector"]
+    from_document = computed[tvo["fromThemeVector"]][0]
+    to_document = computed[tvo["toThemeVector"]][0]
+    probe = tvo["resolutionFingerprintProbe"]
+    all_semantics = list(schema["$defs"]["match"]["properties"]["semantic"]["enum"]) + [UNKNOWN_SEMANTIC]
+    styles_equal = all(resolve_style(from_document, semantic, kind)
+                       == resolve_style(to_document, semantic, kind)
+                       for semantic in all_semantics for kind in ("point", "line", "polygon"))
+    background_equal = background_token(from_document) == background_token(to_document)
+    fingerprint_differs = definition_fingerprint(from_document) != definition_fingerprint(to_document)
+    token_differs = style_token(from_document, resolver_version) != style_token(to_document, resolver_version)
+    rf_from = resolution_fingerprint(definition_fingerprint(from_document), probe["semantic"],
+                                     probe["kind"], resolve_style(from_document, probe["semantic"],
+                                                                  probe["kind"]),
+                                     probe["resolverVersion"])
+    rf_to = resolution_fingerprint(definition_fingerprint(to_document), probe["semantic"],
+                                   probe["kind"], resolve_style(to_document, probe["semantic"],
+                                                                probe["kind"]),
+                                   probe["resolverVersion"])
+    policy = tvo["expect"]
+    report.check(f"{tvo['id']} resolved styles identical", styles_equal == policy["resolvedStylesIdentical"])
+    report.check(f"{tvo['id']} background token identical", background_equal == policy["backgroundTokenIdentical"])
+    report.check(f"{tvo['id']} DefinitionFingerprint differs", fingerprint_differs == policy["definitionFingerprintDiffers"])
+    report.check(f"{tvo['id']} StyleToken differs", token_differs == policy["styleTokenDiffers"])
+    report.check(f"{tvo['id']} ResolutionFingerprint differs", (rf_from != rf_to) == policy["resolutionFingerprintDiffers"])
+    report.check(f"{tvo['id']} declared non-visual rebuild policy",
+                 policy["visualContentChanged"] is False and policy["domainStateChanged"] is False
+                 and policy["geometryChanged"] is False and policy["worldStateChanged"] is False
+                 and policy["sceneSnapshotRebuilds"] == 1)
 
     print(f"\n{report.count - report.failures}/{report.count} checks passed.")
     return 1 if report.failures else 0
