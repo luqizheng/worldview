@@ -5,7 +5,8 @@
 - 修订:`SIGNOFF-EVIDENCE-01`(2026-12-01)——`WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01` 落地独立产品 Fixture 语料(29 fixtures,`fixtures/product-signoff-fixtures.json`,独立 schema,71 个研究 Fixture 逐字节未动)、C#/Python 双独立实现先对手推预期再互相交叉验证、负向自检全部检出(10 真实变异 + 控制组)、Windows 本地 Debug/Release 全绿;OD-N3-2 据此关闭。OD-N3-4 保持 Open,直至 Windows/macOS × Debug/Release 四格 CI 工件被查验并接受。
 - 修订:`SIGNOFF-EVIDENCE-01-FIX1`(2026-12-01,PR #59 独立复审)——产品语料 29 → 41(schema v2),Extent 对成功 Adoption 必填 + 矩形有效性先于 M/能力门,负向自检 10 → 13 真实变异全检出。
 - 修订:`SIGNOFF-EVIDENCE-01-FIX2`(2026-12-01,PR #59 第二轮独立复审三项 P2)——产品语料 41 → **46**(schema v3):R1 JSON 类型防御(`s` 为 null/number/boolean/object/array → `s_invalid`;`rounding_mode_token` 非字符串 → `rounding_mode_invalid`;**显式 null ≠ 属性缺失**,SIGN-ROUND-002 钉定缺失 → 默认 ToEven;修复前 C# 对多数类型输入未处理异常崩溃、Python 把显式 null 静默当缺失);R2 token 词法严格 ASCII(SIGN-TOKEN-001 增 6 个 Unicode 数字负向探针;修复前 Python `str.isdigit()`/`int()` 接受 Nd 类 Unicode 数字,与 C# 分歧);R3 报告/登记簿计数与证据统一为 FIX1 后真实数据并区分 PR head SHA 与 merge preview commit SHA;负向自检 13 → **23** 真实变异全检出。OD-N3-2 关闭依据的计数以本修订为准;OD-N3-4 保持 Open,直至最终 head 的四格工件被查验并接受。
-- 状态:OD-N2-1/2/3/4 与 OD-N3-1/2/3 已裁决/关闭;OD-N3-4 等待平台证据验收。本文档是决策记录,最终规范语义须同步进入正式 EXTENT 契约后才可作为实现依据(该同步是独立评审后的显式步骤,不在 SIGNOFF-01 范围内)。
+- 修订:`SIGNOFF-EVIDENCE-01-FIX3`(2026-12-01,独立复审与最终 HEAD 四格工件验收)——基于 PR #59 run `46560136541` @ head `0397a14c01db09ffdcd39b49df463166381b3100`,实际检查 Windows/macOS × Debug/Release 四份工件:研究 71/71、产品 46/46、Python/C# 交叉比对 0 问题、23 mutation 全检出、构建零警告/错误。PR 事件 merge preview SHA=`45cdbb773697486e9ff1e67cf82c2f9c2a13cab3`;四格工件 ID:Windows Debug `15445602013`、Windows Release `15445576986`、macOS Debug `15445317327`、macOS Release `15445606733`。据此 **OD-N3-4 关闭**(平台证据已归档并接受);正式契约同步仍是独立后续步骤。
+- 状态:OD-N2-1/2/3/4 与 OD-N3-1/2/3 已裁决/关闭;OD-N3-4 已关闭(平台证据已验收)。本文档是决策记录,最终规范语义须同步进入正式 EXTENT 契约后才可作为实现依据(该同步是独立评审后的显式步骤,不在 SIGNOFF-01 范围内)。
 - 日期:2026-12-01
 - 阅读顺序建议:OD-N2-1 → OD-N2-4 → OD-N2-3 → OD-N3-1 → OD-N3-2(其余按条件触发)
 
@@ -20,7 +21,7 @@
 | OD-N3-1 | **CLOSED — nearest / ToEven** | 使用 round-to-nearest, ties-to-even (`MidpointRounding.ToEven`)。 |
 | OD-N3-2 | **CLOSED — author-input rule, evidence complete (SIGNOFF-EVIDENCE-01,计数经 FIX1/FIX2 修订)** | L0 下不提供等级表;作者输入 `s`,系统精确派生 `t=s/2`, `Q=s/20`, nearest/ToEven 的 `p*` 与 `decimal-fixed/<p*>`。fixture/双实现/交叉验证/负向自检证据已完整(当前 46 fixtures/C# 46/46 + Python 0 分歧/23 mutation 全检出;演进历程 29 → 41 → 46,见顶部修订记录);平台四格证据归 OD-N3-4,正式契约同步留待独立评审后的显式步骤。 |
 | OD-N3-3 | **CLOSED — exact R7 domain** | `t` 必须为正 System.Decimal,规范化后 scale ≤ 27;等价于 R7 的完整载体特征化。验证器按精确整数/尺度检查,不得只检查 `t ≥ 10^-27`(合法值域存在间隙)。最小可实现值为 `10^-27`。 |
-| OD-N3-4 | OPEN — CI carrier selected; evidence awaiting acceptance | 采用 GitHub Actions macOS runner 执行同一 .NET 11 C# 工具、Python 独立复算和负向自检;只有 Debug/Release 所需证据归档且全通过后才关闭。SIGNOFF-01 workflow(`.github/workflows/extent-n2-n3-signoff-ci.yml`)已建立四格矩阵;run URL 与工件清单见 `WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01-REPORT.md` §CI。 |
+| OD-N3-4 | **CLOSED — Windows/macOS × Debug/Release evidence accepted (SIGNOFF-EVIDENCE-01-FIX3)** | GitHub Actions run `46560136541` @ PR head `0397a14c01db09ffdcd39b49df463166381b3100`;四格工件已实际下载检查并全部通过(研究 71/71、产品 46/46、Python/C# 0 分歧、23 mutation 全检出、0 warning/0 error)。工件 ID 与 merge preview SHA 见本文件顶部 FIX3 修订记录及交付报告 §6。正式契约同步仍留待独立后续步骤。 |
 
 ### Decision rationale
 
@@ -146,8 +147,9 @@
 - **执行方式已选定**:使用 GitHub Actions macOS runner;尚待实际运行并归档证据。
 - **是否阻塞**:阻塞 N2/N3 采纳前的 §8.7 门;不阻塞本报告复审。
 
-- **执行载体裁决(2026-12-01):**采用 GitHub Actions macOS runner,运行与 Windows 相同的 .NET 11 研究工具、Python 交叉验证及负向自检。此为执行方式选择,不是验证完成;OD-N3-4 继续 Open,直至 Debug/Release 证据均已归档且通过。
+- **执行载体裁决(2026-12-01):**采用 GitHub Actions macOS runner,运行与 Windows 相同的 .NET 11 研究工具、Python 交叉验证及负向自检。
+- **证据验收(2026-12-01):CLOSED —** run `46560136541` 的 Windows/macOS × Debug/Release 四格工件均已实际下载并检查,各格研究 71/71、产品 46/46、Python/C# 交叉比对 0 问题、23 个真实 mutation 全检出,Debug/Release 构建零警告零错误。工件 ID 及 SHA 区分见顶部 `SIGNOFF-EVIDENCE-01-FIX3` 修订记录。
 
 ---
 
-**汇总**:本研究结束时,N2/N3 的**数学空间已完全界定**(p* 唯一可计算、可行域封闭、舍入律完备、t 值域完整),剩余全部是**产品决策**(OD-N2-1…4、OD-N3-1…3)与**平台证据**(OD-N3-4)。没有任何数值、模型或措辞被本研究单方面采纳。
+**汇总**:本研究结束时,N2/N3 的**数学空间已完全界定**(p* 唯一可计算、可行域封闭、舍入律完备、t 值域完整),剩余全部是**正式契约同步**这一独立后续工作;产品决策与平台证据均已关闭。没有任何数值、模型或措辞被本研究单方面采纳。

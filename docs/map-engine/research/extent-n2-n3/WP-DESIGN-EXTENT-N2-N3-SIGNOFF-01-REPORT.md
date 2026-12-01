@@ -228,9 +228,11 @@ diff <扩展后研究语料运行输出>/verification-results.json fixtures/veri
 
 ### FIX2 CI 证据
 
+- **最终独立复审基线(文档计数/证据修正后)**:见上方最终权威记录;run `46560136541` @ PR head `0397a14c01db09ffdcd39b49df463166381b3100`,merge preview `45cdbb773697486e9ff1e67cf82c2f9c2a13cab3`,四格工件已下载核验。该轮只包含报告文档变更,代码与 FIX2 实现 `d9dae90` 的差异为零。
+
 - **FIX2 实现 run(push 事件,`GITHUB_SHA` = 分支 head,无 merge 预览歧义)**:`https://github.com/luqizheng/worldview/actions/runs/46558506522`,head `d9dae90`,四 job 全 success。四格工件已下载并逐项核对(工件 ID:**Windows Debug `15444466750`、Windows Release `15444960468`、macOS Debug `15443644996`、macOS Release `15444118798`**):研究语料 **71/71**、产品语料 **46/46**;Python 3.13.17;macOS arm64 / Windows AMD64;钉版 SDK 11.0.100;每格 `summary.json` 的 `commit_sha` = `d9dae90…`(push 事件即 head)。
 - **同 head 的 PR 事件 run(merge 预览)**:`https://github.com/luqizheng/worldview/actions/runs/46558514245`,head `d9dae90`,四 job 全 success;其 `summary.json` 记录的 `GITHUB_SHA` = merge 预览 commit `05c28e1e29c870df4484d735fef5a32a94fb5ff7`(head×`design/extent-n2-n3-product-decisions` 预览树)——与 head SHA 是不同概念,见上方 SHA 概念纪律。
-- **最终权威(文档回填后的最终 HEAD)**:PR #59 checks run [`46558828258`](https://github.com/luqizheng/worldview/actions/runs/46558828258) 四个 Job 全部 success;PR head SHA = `7bcd18b179c3f41b709438c7f897f85297c10234`。该 PR 事件 run 的 `summary.json` / `GITHUB_SHA` 是 merge preview commit `26616c137b6c4ad2c87ecc4872cca69df993ccff`(head × base 预览树),**不是** PR head SHA。最终四格工件均已下载并检查:Windows Debug `15444577111`、Windows Release `15444746675`、macOS Debug `15444149223`、macOS Release `15443794961`;各格研究语料 71/71、产品语料 46/46、Python 独立重导及 C# 交叉比对 0 问题、23 个真实 mutation 全检出且控制组通过。该最终文档回填提交与 FIX2 实现 `d9dae90` 的代码 diff 为零(仅报告文档),workflow 对两者执行相同步骤。
+- **最终权威(最终独立复审基线)**:PR #59 checks run [`46560136541`](https://github.com/luqizheng/worldview/actions/runs/46560136541) 四个 Job 全部 success;PR head SHA = `0397a14c01db09ffdcd39b49df463166381b3100`。该 PR 事件 run 的四格 `summary.json` 均记录 merge preview commit `45cdbb773697486e9ff1e67cf82c2f9c2a13cab3`(head × base 预览树),**不是** PR head SHA。四格工件均已下载并逐项检查:Windows Debug `15445602013`、Windows Release `15445576986`、macOS Debug `15445317327`、macOS Release `15445606733`;各格研究语料 71/71、产品语料 46/46、Python 独立重导 46 组并与 C# 交叉比对 0 问题、23 个真实 mutation 全检出且控制组通过,Debug/Release 构建均为 0 warning / 0 error。四格环境为 Windows Server 2025 AMD64、macOS 26.7.2 arm64、.NET SDK 11.0.100、Python 3.13.17。此前 HEAD `7bcd18b` 的 run `46558828258` 与工件保留为前一轮报告回填证据。
 - 不引用 FIX1 的任何 run(46542402380/46542799432 等)作为 FIX2 的验证证据;FIX1 链仅作历史轨迹保留(见上)。
 
 ## 7. 已知限制与说明
