@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
-using WorldView.Application.Bootstrap;
 using WorldView.Application.UseCases;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Objects;
@@ -27,7 +26,6 @@ public sealed class AssetIntegrityVerificationTests : IDisposable
     private const long Now = 1_000L;
 
     private readonly string _root;
-    private readonly ApplicationBootstrapper _bootstrapper = new();
     private readonly SqliteMemoryDatabase _database = new();
     private readonly FileAssetStore _store;
     private readonly SqliteCoreDomainDatabase _core;
@@ -36,8 +34,6 @@ public sealed class AssetIntegrityVerificationTests : IDisposable
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-g2-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_root);
-        _bootstrapper.InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
         _core = _database.Core;
         _store = new FileAssetStore(_root);
     }
