@@ -122,9 +122,12 @@ Create one canonical formatter from the exact Decimal sign/coefficient/scale tup
 - no rounding or precision reduction.
 
 Use the same formatter for:
-1. SQLite invariant TEXT persistence of all three Profile decimals;
+1. SQLite invariant TEXT persistence of all three Profile decimals and all four Map Extent edges;
 2. all decimal strings in Provenance V1;
-3. the three decimal fields in the DefinitionFingerprint JSON payload.
+3. the three decimal fields in the DefinitionFingerprint JSON payload;
+4. canonical coordinate number tokens emitted by the geometry writer.
+
+Refactor `MapExtentRules.FormatCoordinate` / `ParseCoordinate` to delegate to this shared exact formatter/parser. Existing Extent text must remain byte-identical for every existing decimal value; add cross-vectors proving the shared helper preserves current canonical Extent output.
 
 Persist exactly the `profile-adoption/v1` object from DESIGN-EXTENT §23.3. Reject duplicate, missing, null, unknown or wrongly typed keys; noncanonical GUIDs/decimal strings; unsupported source/rule/rounding tokens; and every cross-field mismatch. Recompute t, Q, p*, M and Gate M from the supplied source facts. Provenance records only successful adoption (`gateM.result = accepted`).
 
@@ -147,7 +150,7 @@ No legacy fingerprint compatibility layer or migration is justified for profile-
 
 The current envelope parser converts every coordinate through binary64 and the repository has no production exact-decimal geometry writer. Before formal geometry publication is enabled:
 1. Add a typed/canonical geometry-envelope writer that emits coordinate values from exact Decimal values as canonical JSON number tokens without routing through `double` or a generic floating-point serializer.
-2. Parse coordinate number tokens from their exact raw JSON text into the Decimal/rational model. Reject exponent/unsupported lexical forms if they cannot be represented exactly under the V1 contract; never silently coerce through `GetDouble()`.
+2. Parse coordinate number tokens from their exact raw JSON text into the Decimal/rational model. Reject exponent/unsupported lexical forms if they cannot be represented exactly under the V1 contract; never silently coerce through `GetDouble()`. Polygon ring closure and any coordinate equality checks must compare exact decimal values, not binary64 values.
 3. Enforce B3 for every coordinate: it must lie on the `p*` decimal grid and its scaled integer coefficient must be within `2^96−1`.
 4. Enforce B4′ for every coordinate individually using the exact integer comparison in DESIGN-EXTENT §8.3. Equality accepts; one quantum beyond rejects.
 5. Coordinates outside the declared Extent remain valid when they pass B3/B4′; Extent is not a geometry fence.
@@ -160,7 +163,8 @@ Keep the existing file-read/hash/JSON work outside the short SQLite transaction.
 Execute serially within this one package; no parallel branches/worktrees.
 
 ### PA-01 — Exact decimal primitives and canonicalization
-- Add a reusable Domain exact-decimal helper for sign/coefficient/scale extraction, normalization, canonical fixed-point formatting, exact half/ten division and rational comparison.
+- Add a reusable Domain exact-decimal helper for sign/coefficient/scale extraction, normalization, canonical fixed-point formatting/parsing, exact half/ten division and rational comparison.
+- Make `MapExtentRules.FormatCoordinate` and `ParseCoordinate` use the shared helper, so Extent TEXT, Profile TEXT, Provenance, fingerprints and geometry tokens have one decimal-text authority.
 - Prove all arithmetic boundaries with table-driven tests, including Decimal min/max, scale 0/27/28, trailing zeros, negative zero, overflow and non-exact half cases.
 - Keep Map Extent's existing rules authoritative; avoid duplicating subtly different formatting algorithms.
 
@@ -244,6 +248,7 @@ Execute serially within this one package; no parallel branches/worktrees.
 
 **Domain**
 - `WorldView/src/WorldView.Domain/Maps/SpatialReferenceDefinition.cs`
+- `WorldView/src/WorldView.Domain/Maps/MapExtent.cs` — delegate Extent formatting/parsing to the shared exact decimal helper
 - `WorldView/src/WorldView.Domain/Maps/SpatialReferenceServices.cs`
 - new exact decimal / Profile Adoption validator source under `WorldView.Domain/Maps` or a clearly owned Numeric subfolder
 - `WorldView/src/WorldView.Domain/Geometry/GeometryAssetEnvelope.cs`
