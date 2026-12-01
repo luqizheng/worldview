@@ -52,7 +52,8 @@ Classification is by current test class/file and intended destination. Files mar
 | Persistence/CoreDomain/Cd02AssetPersistenceTests.cs | L2 | Real Asset SQL, constraints, integrity metadata and transaction behavior; use memory SQLite. |
 | Persistence/CoreDomain/Cd02FieldDatasetPersistenceTests.cs | Split L1/L2/L3 | Extract manifest canonicalization, schema/semantic validation vectors and pure rejection rules to Domain.Tests; keep SQL lineage/constraints in L2; retain managed-file publication, recovery and corruption tests in L3. |
 | Persistence/CoreDomain/Cd02MapEditorIntegrationTests.cs | L2 | Core Domain map-editor integration over real SQL; memory SQLite is sufficient unless a test explicitly proves file reopen. |
-| Persistence/CoreDomain/Cd02ObjectPersistenceTests.cs | L2 | Object, revision and relational SQL tests use memory SQLite; file reopen was extracted. |\n| Persistence/CoreDomain/Cd02ObjectPersistenceFileLifecycleTests.cs | L3 | Preserves the explicit object-database file reopen and package validation test. |
+| Persistence/CoreDomain/Cd02ObjectPersistenceTests.cs | L2 | Object, revision and relational SQL tests use memory SQLite; file reopen was extracted. |
+| Persistence/CoreDomain/Cd02ObjectPersistenceFileLifecycleTests.cs | L3 | Preserves the explicit object-database file reopen and package validation test. |
 | Persistence/CoreDomain/CoreDomainInitialMigrationTests.cs | L2 | Real EF migrations and schema assertions are required, but can run on an isolated in-memory SQLite connection. |
 | Persistence/CoreDomain/CoreDomainModelSnapshotDiagnosticsTests.cs | L2 | EF model diagnostics; already uses SQLite memory. Keep as a reference pattern and consolidate with the common fixture. |
 | Persistence/CoreDomain/CoreDomainPersistenceTests.cs | Split L2/L3 | SQL CRUD, constraints and transaction tests move to memory SQLite; retain only cases that assert database-file reopen or distinct file-backed database behavior in L3. |
