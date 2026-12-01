@@ -344,7 +344,7 @@ public sealed class Foundation01CFingerprintReadIntegrityMemoryTests : IDisposab
 
         // Geometry link rows stay exactly correct; only content_fingerprint drifts (a valid
         // 64-hex value, as if written by a corrupt writer). The read must still fail closed.
-        var storedLinks = ((ISqliteConnectionProvider)_database).GetAccess().Execute(connection =>
+        var storedLinks = _database.Access.Execute(connection =>
         {
             using var command = connection.CreateCommand();
             command.CommandText = $"SELECT COUNT(*) FROM core_map_initial_state_revision_asset WHERE revision_id = '{seed.V2RevisionId:D}';";
