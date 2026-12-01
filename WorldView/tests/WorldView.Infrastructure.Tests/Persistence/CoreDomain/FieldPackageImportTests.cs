@@ -20,6 +20,7 @@ using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Assets;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -34,17 +35,17 @@ public sealed class FieldPackageImportTests : IDisposable
     private const long Now = 5_000L;
 
     private readonly string _root;
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
     private readonly FieldPayloadFileStore _fileStore;
 
     public FieldPackageImportTests()
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-field-import-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)new SqlitePackageDatabaseFactory()
-            .CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        new ApplicationBootstrapper().InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
+        new ApplicationBootstrapper()
+            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
+            .GetAwaiter().GetResult();
+        _ = _database.Core;
         _fileStore = new FieldPayloadFileStore(_root);
     }
 
@@ -55,7 +56,7 @@ public sealed class FieldPackageImportTests : IDisposable
         catch (IOException) { }
     }
 
-    private SqliteCoreDomainDatabase Core() => new(_database);
+    private SqliteCoreDomainDatabase Core() => _database.Core;
 
     /// <summary>The golden fixtures declare golden_fixture_only profiles; tests opt in explicitly.</summary>
     private static FieldPackagePolicy FixturePolicy() => new() { AllowGoldenFixtureOnlyProfiles = true };
