@@ -107,7 +107,7 @@ Given positive author-supplied System.Decimal `s`:
 2. Derive `Q = t/10 = s/20) exactly. Gate Q1 requires normalized scale ≤28 and coefficient magnitude ≤ `2^96−1`; otherwise reject with `gate_q1_q_not_representable`.
 3. Use nearest / ties-to-even only. Derive `p* = min{p ≥ 0 : (2·nQ)·10^p ≥ 10^sQ}` using exact integers. Require `p* ≤ 28` (Gate Q2).
 4. Set `NumericRepresentation = decimal-fixed/<p*>`, `RoundingMode = ToEven`, `MinimumAuthoringTolerance = t`, `MaximumAbsoluteQuantizationError = Q`, and `SmallestMeaningfulFeatureSize = s`.
-5. Compute `M = max(abs(MinX), abs(MinY), abs(MaxX), abs(MaxY))) from the exact active Extent. Gate M accepts iff `t ≥ 10·(1/2^53)·M`; equality is accepted. Use the exact integer comparison in DESIGN-EXTENT §8.3, not Decimal multiplication or binary64.
+5. Compute `M = max(abs(MinX), abs(MinY), abs(MaxX), abs(MaxY)) from the exact active Extent. Gate M accepts iff `t ≥ 10·(1/2^53)·M`; equality is accepted. Use the exact integer comparison in DESIGN-EXTENT §8.3, not Decimal multiplication or binary64.
 6. Keep B3 and B4′ separate from Gate M. Gate M is an adoption coverage precondition only; it does not make Extent a geometry legal domain.
 
 Typed rejection outcomes must be stable and testable. At minimum distinguish missing/invalid Extent, invalid s, half-not-representable t, Q1/Q2 failure, Gate M failure, stale active revision, non-empty Map and frame mismatch. No failed outcome may persist a definition or alter the binding.
