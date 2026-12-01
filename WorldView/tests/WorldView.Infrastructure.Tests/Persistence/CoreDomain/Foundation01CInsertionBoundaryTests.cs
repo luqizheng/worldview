@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
-using WorldView.Application.Bootstrap;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
@@ -35,9 +34,6 @@ public sealed class Foundation01CInsertionBoundaryTests : IDisposable
     public Foundation01CInsertionBoundaryTests()
     {
         _core = _database.Core;
-        new ApplicationBootstrapper()
-            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
     }
 
     public void Dispose() =>
