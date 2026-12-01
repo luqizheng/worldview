@@ -35,21 +35,23 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
 
     private readonly string _root;
     private readonly SqliteMemoryDatabase _database = new();
-    private readonly FieldPayloadFileStore _fileStore;
+    private FieldPayloadFileStore? _FileStore;
+    private FieldPayloadFileStore FileStore => _FileStore ??= new FieldPayloadFileStore(_root);
 
     public FieldPackageImportExportAuthorityTests()
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-field-authority-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
         _ = _database.Core;
-        _fileStore = new FieldPayloadFileStore(_root);
     }
 
     public void Dispose()
     {
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try { Directory.Delete(_root, recursive: true); }
-        catch (IOException) { }
+        if (__fileStore is not null)
+        {
+            try { Directory.Delete(_root, recursive: true); }
+            catch (IOException) { }
+        }
     }
 
     private SqliteCoreDomainDatabase Core() => _database.Core;
@@ -57,10 +59,10 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
     private static FieldPackagePolicy FixturePolicy() => new() { AllowGoldenFixtureOnlyProfiles = true };
 
     private FieldPackageImporter Importer(FieldPackagePolicy? policy = null) =>
-        new(Core(), _fileStore, policy: policy);
+        new(Core(), FileStore, policy: policy);
 
     private FieldPackageExporter Exporter(FieldPackagePolicy? policy = null) =>
-        new(Core(), _fileStore, policy: policy);
+        new(Core(), FileStore, policy: policy);
 
     private (Guid ProjectId, Guid MapId) SeedMap()
     {
@@ -197,7 +199,7 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
         // Two edge tiles (2x2 and 1x2): the stored ManagedFile is exactly their concatenation.
         var expectedPayload = CanonicalPayloadOf(golden);
         Assert.Equal(expectedPayload.LongLength, import.PayloadByteLength);
-        await using var stored = _fileStore.OpenReadAsync(import.Revision.Payload.ContentHash).GetAwaiter().GetResult()!;
+        await using var stored = FileStore.OpenReadAsync(import.Revision.Payload.ContentHash).GetAwaiter().GetResult()!;
         using var storedBytes = new MemoryStream();
         stored.CopyTo(storedBytes);
         Assert.Equal(expectedPayload, storedBytes.ToArray());
