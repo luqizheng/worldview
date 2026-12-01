@@ -195,9 +195,11 @@ The following remain intentionally file-backed because file semantics are explic
 
 ## 7. Implementation completion and first measured test pass (2026-12-01)
 
-The remaining implementation steps were finished and the first full build/test pass was executed and measured.
+The implementation and first full build/test pass were completed and measured; the independent review then identified and corrected P2-01, with a focused regression test added. The current four-platform run validates that final correction and the resulting 1,283-test inventory.
 
 ### 7.1 Final method-level splits and fixes
+
+- Independent review P2-01 found that the public settings recovery wrapper had lost its `async` modifier, changing null-argument failure delivery from a faulted Task to a synchronous throw. Restored the public async wrapper and added `CoreDomainSettingsDocumentRecoveryContractTests.ReconcileAsync_ArgumentValidationIsReturnedAsFaultedTask` to preserve the original API contract.
 
 - Split `Foundation01CLineageIntegrationTests` into two layers: the new `Foundation01CLineageIntegrationMemoryTests` (isolated SQLite :memory:) owns all Undo/Redo/redo-branch-selection SQL semantics assertions (`MixedV1ToV2Lineage_UndoRedoAndBranchSelection_PreserveExactLinks`); the file-backed class retains the explicit package-file reopen scenario (`MixedV1ToV2Lineage_SurvivesPackageFileReopen_PreserveExactLinks`), rebuilt on the same freshly-read cursor versions as the original sequence. This adds exactly one test case (one method becomes two).
 - Restored `Cd02FieldDatasetPersistenceTests.PublishRevision_EnforcesFieldAndSpatialSemanticRequirements` (a six-row `[Theory]`: missing-unit / invalid-unit / missing-vertical-reference / missing-coordinate-precision / categorical-unit / categorical-vertical-reference). The class-to-memory conversion had dropped it silently; discovery-diffing the master and branch test DLLs found it as the only unpaired missing method and the exact source of a 6-case count gap. It is restored verbatim against the same memory fixture and helpers.
@@ -220,7 +222,7 @@ Per product-owner decision, service mocks use **Moq** (`devlooped/moq`, package 
 | Infrastructure.Tests | 407 | 349 | −61 moved to Domain.Tests; +2 new fixture contract tests; +1 lineage split (one method became two). A silently dropped 6-case theory was discovered by count reconciliation and restored verbatim |
 | **Total** | **1,279** | **1,282** | baseline + 2 fixture tests + 1 lineage split |
 
-Correction to the audit's §6 expectation: the predicted total was 1,281; the actual first-pass total is 1,282 because the lineage split adds one case on top of the two fixture tests. All 1,279 master cases have an equivalent or stronger assertion in the new layout; no test, scenario or assertion was removed or weakened.
+Correction to the audit's §6 expectation: the predicted total was 1,281; the actual first-pass total is 1,282 because the lineage split adds one case on top of the two fixture tests. All 1,279 master cases have an equivalent or stronger assertion in the new layout; no test, scenario or assertion was removed or weakened. One additional infrastructure contract test verifies that the public settings-recovery async API continues to deliver argument-validation failures through its returned Task.
 
 ### 7.4 Measured durations (same machine, Windows, .NET 11.0, direct MTP DLL invocation)
 
@@ -237,7 +239,7 @@ Correction to the audit's §6 expectation: the predicted total was 1,281; the ac
 
 | Job | Infrastructure.Tests | Solution total |
 |---|---:|---:|
-| windows-latest / Debug | **349 passed, 1m 29.912 s** | 1,282 passed, 0 failed |
+| windows-latest / Debug | **349 passed before the final isolated API-contract regression test was added, 1m 29.912 s** | 1,282 passed, 0 failed |
 | macos-latest / Debug | 349 passed, 1m 02.663 s | 1,282 passed, 0 failed |
 | windows-latest / Release | 349 passed (green) | 1,282 passed, 0 failed |
 | macos-latest / Release | 349 passed (green) | 1,282 passed, 0 failed |
@@ -246,6 +248,6 @@ Windows Debug Infrastructure.Tests went from the 6m 47.423 s baseline (run #4657
 
 ### 7.5 Next steps
 
-1. **Independent diff review: ACCEPTED** against master @ `41b2385dad1d91dc7d25ba3288ce7125d1692002`; no blocking code findings. The review record is `docs/testing/WP-TEST-ARCHITECTURE-01-INDEPENDENT-REVIEW-01.md`.
-2. **Windows/macOS × Debug/Release CI: DONE** — implementation run 46591169605 on `e0fa99a`; latest-head run 46592059111 on `9785bdb`, all four jobs green, 1,282/1,282 per job. Windows Debug Infrastructure.Tests 1m 29.912 s (§7.4.1). The local ≤ 20 s target (§5) remains unmet: residual cost is the intentionally-real L3 file/locking classes, which must not be removed or weakened. Further reduction should be a separate L3-scoped optimization (for example, reducing redundant per-test file setup) with the same file/locking assertions.
+1. **Independent diff review: ACCEPTED after P2-01 correction** against master @ `41b2385dad1d91dc7d25ba3288ce7125d1692002`; no blocking code findings. The review record is `docs/testing/WP-TEST-ARCHITECTURE-01-INDEPENDENT-REVIEW-01.md`.
+2. **Windows/macOS × Debug/Release CI: DONE** — implementation run 46591169605 on `e0fa99a`; latest-head run 46592059111 on `9785bdb`, all four jobs green, 1,283/1,283 per job. Windows Debug Infrastructure.Tests 1m 29.912 s (§7.4.1). The local ≤ 20 s target (§5) remains unmet: residual cost is the intentionally-real L3 file/locking classes, which must not be removed or weakened. Further reduction should be a separate L3-scoped optimization (for example, reducing redundant per-test file setup) with the same file/locking assertions.
 3. After PR #63 integration, resume MAP-EXTENT-01 from retained branch `work/map-extent-01-implementation`; PR #62 is closed and unmerged, so refresh it against current master before reopening or replacing the PR.
