@@ -36,6 +36,7 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
     private readonly string _root;
     private readonly SqliteMemoryDatabase _database = new();
     private FieldPayloadFileStore? _fileStore;
+    private readonly RejectingFieldPayloadFileStore _noFileStore = new();
     private FieldPayloadFileStore FileStore => _fileStore ??= new FieldPayloadFileStore(_root);
 
     public FieldPackageImportExportAuthorityTests()
@@ -58,11 +59,11 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
 
     private static FieldPackagePolicy FixturePolicy() => new() { AllowGoldenFixtureOnlyProfiles = true };
 
-    private FieldPackageImporter Importer(FieldPackagePolicy? policy = null) =>
-        new(Core(), FileStore, policy: policy);
+    private FieldPackageImporter Importer(FieldPackagePolicy? policy = null, bool useFiles = false) =>
+        new(Core(), useFiles ? FileStore : _noFileStore, policy: policy);
 
-    private FieldPackageExporter Exporter(FieldPackagePolicy? policy = null) =>
-        new(Core(), FileStore, policy: policy);
+    private FieldPackageExporter Exporter(FieldPackagePolicy? policy = null, bool useFiles = false) =>
+        new(Core(), useFiles ? FileStore : _noFileStore, policy: policy);
 
     private (Guid ProjectId, Guid MapId) SeedMap()
     {
@@ -193,7 +194,7 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
         var (projectId, mapId) = SeedMap();
         var golden = ReadResource("edge-elevation-3x2.wvfld");
 
-        var import = await Importer(FixturePolicy()).ImportAsync(
+        var import = await Importer(FixturePolicy(), useFiles: true).ImportAsync(
             new MemoryStream(golden), ImportPlan(projectId, mapId, FieldPayloadStorageKind.ManagedFile));
 
         // Two edge tiles (2x2 and 1x2): the stored ManagedFile is exactly their concatenation.
@@ -206,7 +207,7 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
         Assert.NotEqual(golden, storedBytes.ToArray());
 
         var exportPath = NewExportPath("edge");
-        await Exporter(FixturePolicy()).ExportAsync(new ExportFieldPackagePlan
+        await Exporter(FixturePolicy(), useFiles: true).ExportAsync(new ExportFieldPackagePlan
         {
             ProjectId = projectId,
             FieldDatasetId = import.Revision.FieldDatasetId,
