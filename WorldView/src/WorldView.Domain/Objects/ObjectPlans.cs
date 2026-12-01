@@ -102,7 +102,7 @@ public sealed record ObjectInsertInitialRevisionAppend
     /// <summary>新 revision 身份（Domain 预生成；持久化层不产生身份）。</summary>
     public required Guid NewRevisionId { get; init; }
 
-    /// <summary>新 revision 的 baseline content schema version（01C 新写入恒为 v2）。</summary>
+    /// <summary>新 revision 的 baseline content schema version（extent-less 为 v2，声明 Extent 为 v3）。</summary>
     public required long BaselineSchemaVersion { get; init; }
     /// <summary>Extent inherited from the active parent revision; null means undeclared.</summary>
     public MapExtent? Extent { get; init; }
