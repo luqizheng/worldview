@@ -20,11 +20,14 @@ public sealed class SqliteMemoryDatabaseFixtureTests
                 return Convert.ToString(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture)!;
             }
 
-            using var list = connection.CreateCommand();
-            list.CommandText = "PRAGMA database_list;";
-            using var reader = list.ExecuteReader();
-            Assert.True(reader.Read());
-            var mainDatabaseFile = reader.GetString(2);
+            string mainDatabaseFile;
+            using (var list = connection.CreateCommand())
+            {
+                list.CommandText = "PRAGMA database_list;";
+                using var reader = list.ExecuteReader();
+                Assert.True(reader.Read());
+                mainDatabaseFile = reader.GetString(2);
+            }
 
             return (
                 ForeignKeys: Scalar(connection, "PRAGMA foreign_keys;"),
