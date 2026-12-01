@@ -84,7 +84,7 @@ public sealed class CoreDomainInitialMigrationTests : IDisposable
     public void InitialMigration_CreatesCoreDomainSchemaFromEmptyDatabase()
     {
         _ = new SqliteCoreDomainDatabase(_database.PackageDatabase);
-        var session = new CoreDomainEfSession(((ISqliteConnectionProvider)_database).GetAccess());
+        var session = new CoreDomainEfSession(_database.Access);
 
         var tables = _database.Access.Execute(connection =>
         {
