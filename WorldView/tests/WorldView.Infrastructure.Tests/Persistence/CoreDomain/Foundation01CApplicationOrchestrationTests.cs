@@ -39,27 +39,31 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
     private readonly string _root;
     private readonly SqliteMemoryDatabase _database = new();
     private readonly SqliteCoreDomainDatabase _core;
+    private bool _fileStoreCreated;
 
     public Foundation01CApplicationOrchestrationTests()
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-01c-app-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
         _core = _database.Core;
     }
 
     public void Dispose()
     {
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try
+        if (_fileStoreCreated)
         {
-            Directory.Delete(_root, recursive: true);
-        }
-        catch (IOException)
-        {
+            try { Directory.Delete(_root, recursive: true); }
+            catch (IOException) { }
         }
     }
 
     private SqliteConnectionAccess Access() => _database.Access;
+
+    private FileAssetStore CreateFileAssetStore()
+    {
+        _fileStoreCreated = true;
+        return new FileAssetStore(_root);
+    }
 
     private long CountRows(string table, string? where = null) =>
         Access().Execute(connection =>
@@ -219,7 +223,7 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
         var bytes = EnvelopeBytes(family);
         var hash = AssetRules.Sha256Hex(bytes);
         var componentId = GeometryRules.NewComponentId();
-        await using var store = new FileAssetStore(_root);
+        await using var store = CreateFileAssetStore();
         var useCase = new AuthorFirstSliceGeometryUseCase(_core, store);
 
         var result = await useCase.ExecuteAsync(
@@ -363,7 +367,7 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
     {
         var (project, mapId) = SeedMap(withPrecisionProfile: true);
         var bytes = EnvelopeBytes("point");
-        await using var inner = new FileAssetStore(_root);
+        await using var inner = CreateFileAssetStore();
         await using var store = new CorruptingAssetStore(inner);
         var useCase = new AuthorFirstSliceGeometryUseCase(_core, store);
 
@@ -428,7 +432,7 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
                 ? "[[[1,2],[3,4]]]"
                 : "[[[[0,0],[4,0],[4,4],[0,0]]]]") + "}");
         var componentId = GeometryRules.NewComponentId();
-        await using var store = new FileAssetStore(_root);
+        await using var store = CreateFileAssetStore();
         var useCase = new AuthorFirstSliceGeometryUseCase(_core, store);
 
         var result = await useCase.ExecuteAsync(
