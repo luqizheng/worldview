@@ -1,6 +1,5 @@
 using System;
 using System.Threading.Tasks;
-using WorldView.Application.Abstractions;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 
@@ -12,20 +11,13 @@ namespace WorldView.Infrastructure.Tests.Persistence.Fixtures;
 /// </summary>
 internal sealed class SqliteMemoryDatabase : IAsyncDisposable
 {
-    private readonly InMemorySqlitePackageDatabase _packageDatabase;
-
+    private readonly SqliteConnectionAccess _access = new(":memory:");
     private SqliteCoreDomainDatabase? _core;
 
-    public IPackageDatabase PackageDatabase => _packageDatabase;
-    public SqliteCoreDomainDatabase Core => _core ??= new SqliteCoreDomainDatabase(_packageDatabase);
-    public SqliteConnectionAccess Access { get; }
+    public SqliteConnectionAccess Access => _access;
+    public SqliteCoreDomainDatabase Core => _core ??= new SqliteCoreDomainDatabase(_access);
 
-    public SqliteMemoryDatabase()
-    {
-        _packageDatabase = new InMemorySqlitePackageDatabase();
-        _packageDatabase.OpenAsync().GetAwaiter().GetResult();
-        Access = ((ISqliteConnectionProvider)_packageDatabase).GetAccess();
-    }
+    public SqliteMemoryDatabase() => _access.Open();
 
-    public ValueTask DisposeAsync() => _packageDatabase.DisposeAsync();
+    public ValueTask DisposeAsync() => _access.DisposeAsync();
 }
