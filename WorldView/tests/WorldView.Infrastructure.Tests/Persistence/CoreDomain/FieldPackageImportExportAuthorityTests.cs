@@ -37,7 +37,8 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
     private readonly SqliteMemoryDatabase _database = new();
     private FieldPayloadFileStore? _fileStore;
     private readonly RejectingFieldPayloadFileStore _noFileStore = new();
-    private FieldPayloadFileStore FileStore => _fileStore ??= new FieldPayloadFileStore(_root);
+    private bool _rootCreated;
+    private FieldPayloadFileStore FileStore => _fileStore ??= CreateFileStore();
 
     public FieldPackageImportExportAuthorityTests()
     {
@@ -48,7 +49,7 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
     public void Dispose()
     {
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        if (_fileStore is not null)
+        if (_rootCreated)
         {
             try { Directory.Delete(_root, recursive: true); }
             catch (IOException) { }
@@ -143,7 +144,18 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
         return payload.ToArray();
     }
 
-    private string NewExportPath(string name) => Path.Combine(_root, $"{name}-{Guid.NewGuid():N}.wvfld");
+    private FieldPayloadFileStore CreateFileStore()
+    {
+        _rootCreated = true;
+        return new FieldPayloadFileStore(_root);
+    }
+
+    private string NewExportPath(string name)
+    {
+        _rootCreated = true;
+        Directory.CreateDirectory(_root);
+        return Path.Combine(_root, $"{name}-{Guid.NewGuid():N}.wvfld");
+    }
 
     // ---- Round trip: golden package → import → internal payload → export → golden package ----
 
