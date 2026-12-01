@@ -6,7 +6,7 @@
 - PR: #63
 - Reviewed base: `master` @ `41b2385dad1d91dc7d25ba3288ce7125d1692002`
 - Reviewed implementation: `e0fa99a4c7c02f201cfb3a0e5b21fb97d016a6b8`
-- Latest documentation/evidence head reviewed: `64e998dcaf611e70a8d1dbd2090d1f61b334e77b`
+- Latest documentation/evidence head reviewed: pending final documentation commit after regression-test compile correction
 - Review date: 2026-12-01
 
 ## 1. Review scope
@@ -28,7 +28,7 @@ Reviewed the complete PR file inventory and diff, including:
 
 The refactor changed the public `CoreDomainSettingsDocumentRecovery.ReconcileAsync(IPackageDatabase, ...)` method from `async Task` to a non-async Task-returning wrapper. As a result, `ArgumentNullException.ThrowIfNull(database)` could escape synchronously instead of being represented by the returned faulted Task, changing the observable contract of the public asynchronous API.
 
-**Correction:** restored the public `async Task` wrapper and awaited the injected-repository overload with `ConfigureAwait(false)` in commit `d56c660`. Added `CoreDomainSettingsDocumentRecoveryContractTests.ReconcileAsync_ArgumentValidationIsReturnedAsFaultedTask` in commit `ac93b1d` to lock in the original behavior. The correction is included in the current PR HEAD and is awaiting its four-platform CI run.
+**Correction:** restored the public `async Task` wrapper and awaited the injected-repository overload with `ConfigureAwait(false)` in commit `d56c660`. Added `CoreDomainSettingsDocumentRecoveryContractTests.ReconcileAsync_ArgumentValidationIsReturnedAsFaultedTask` in commit `ac93b1d` to lock in the original behavior. The first CI build caught overload ambiguity for the null argument; the test now casts explicitly to `IPackageDatabase` in commit `c42ad81`. The corrected code is awaiting the final four-platform CI run.
 
 ### Remaining blocking findings
 
@@ -44,7 +44,7 @@ P2-01 was corrected by restoring the public async wrapper and adding a regressio
 2. **Connection defaults:** fixture contract tests verify `foreign_keys=ON`, `busy_timeout=5000`, non-WAL journal mode and an empty main database filename; a separate test proves independent fixture isolation.
 3. **Production boundary:** the new connection-owner constructors are internal. Existing public constructors continue to use the package database and its production connection coordinator. No production PRAGMA, journal, synchronous, WAL, timeout, transaction or lock policy was changed in the reviewed diff.
 4. **Layer separation:** pure aggregate conformance and canonicalizer cases moved to Domain.Tests; SQL/migration/constraint/transaction assertions remain real SQLite tests on memory databases; explicit filesystem/package/reopen/recovery/locking cases remain file-backed.
-5. **Coverage reconciliation:** the recorded discovery reconciliation is 1,279 baseline cases to 1,283 current cases: 61 pure cases moved between projects, two SQLite fixture contract tests added, one lineage scenario split, and one async API contract regression test added into memory-SQL and file-reopen cases. The previously dropped six-case theory was restored. No baseline scenario or assertion is reported removed or weakened.
+5. **Coverage reconciliation:** the recorded discovery reconciliation is 1,279 baseline cases to 1,283 current cases: 61 pure cases moved between projects, two SQLite fixture contract tests added, one lineage scenario split into memory-SQL and file-reopen cases, and one async API contract regression test added. The previously dropped six-case theory was restored. No baseline scenario or assertion is reported removed or weakened.
 6. **Moq scope:** Moq is applied to an existing service port (`IAssetStore`) only. SQL is not mocked; the fail-closed file-store guard and corruption decorator remain explicit hand-written fixtures.
 7. **Cross-platform evidence:** the implementation run #46591169605 passed all four Windows/macOS Debug/Release jobs on `e0fa99a`. The subsequent docs-only HEAD `9785bdb` passed all four jobs in run #46592059111 (1,282 tests per job). The P2-01 correction and its regression test are on current HEAD `64e998d`; run #46608132433 is pending on all four platforms and is the final merge gate.
 8. **Measured CI improvement:** Windows Debug Infrastructure.Tests is recorded at 1m 29.912s versus 6m 47.423s baseline (−78%), meeting the CI target.
