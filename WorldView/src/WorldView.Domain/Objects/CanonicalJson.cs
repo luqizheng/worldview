@@ -144,8 +144,8 @@ public static class InitialStateFingerprint
     public const string CompositionVersionV1 = "initial-state-fingerprint-v1";
 
     /// <summary>
-    /// Baseline content schema version threshold for the geometry-bearing v2 composition
-    /// (FOUNDATION-01C §3.6). Version 1 = v1 composition; version >= 2 = v2 composition.
+    /// Persisted revision schema versions dispatch to immutable v1/v2 compositions or the
+    /// declared-extent v3 composition. Unsupported versions fail closed.
     /// </summary>
     public const long BaselineSchemaVersionV2 = 2;
 
@@ -158,7 +158,7 @@ public static class InitialStateFingerprint
     /// algorithm; geometry-bearing snapshots write with schema version 2 and use v2.
     /// FOUNDATION-01C-CLOSURE read-path contract: any other stored version (0, negative, or a
     /// future composition this build does not know) fails closed instead of silently hashing
-    /// with the wrong algorithm.
+    /// with the wrong algorithm. v1/v2 require null extent; v3 requires a declared rectangle.
     /// </summary>
     public static string Compute(long baselineSchemaVersion, IReadOnlyList<IInitialObjectContent> members)
     {
