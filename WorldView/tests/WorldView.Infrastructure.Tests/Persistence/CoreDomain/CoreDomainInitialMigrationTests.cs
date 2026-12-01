@@ -159,7 +159,7 @@ public sealed class CoreDomainInitialMigrationTests : IDisposable
         }
 
         var migrationIds = session.Execute(db => db.Database.GetAppliedMigrations().ToArray());
-        Assert.Equal(10, migrationIds.Length);
+        Assert.Equal(11, migrationIds.Length);
         Assert.Contains("20261122090235_CoreDomainInitial", migrationIds);
         Assert.Contains("20261122140144_MapSpatialReferenceOwnership", migrationIds);
         Assert.Contains(migrationIds, id => id.EndsWith("_FieldRevisionTypedMetadata", StringComparison.Ordinal));
@@ -169,6 +169,7 @@ public sealed class CoreDomainInitialMigrationTests : IDisposable
         Assert.Contains(migrationIds, id => id.EndsWith("_CoreMapInitialStateConvergence", StringComparison.Ordinal));
         Assert.Contains(migrationIds, id => id.EndsWith("_CoreMapInitialStateRevisionAssets", StringComparison.Ordinal));
         Assert.Contains(migrationIds, id => id.EndsWith("_CoreAssetGeometryValidation", StringComparison.Ordinal));
+        Assert.Contains(migrationIds, id => id.EndsWith("_MapInitialStateRevisionExtent", StringComparison.Ordinal));
 
         var triggerCount = ((ISqliteConnectionProvider)_database).GetAccess().Execute(connection =>
         {
