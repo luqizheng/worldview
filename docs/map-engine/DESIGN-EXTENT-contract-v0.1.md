@@ -2,8 +2,8 @@
 
 - Version: 0.1 (revision **r11**, 2026-12-01 — DESIGN-EXTENT-SCENE-R10-FIX-01: closes profile-bearing fail-closed and provenance-schema review findings in §23; retains r10 numeric decisions; documentation-only)
 - Date: 2026-12-01 (r1 2026-11-29; r2–r9 2026-11-30; r10 2026-12-01)
-- Status: READY FOR INDEPENDENT DESIGN REVIEW (r10) — N2/N3 product decisions and four-platform evidence are accepted; the V1 precision policy is now normative; Map Extent schema/operations, Profile Adoption implementation and WP-40-B1 remain separate, unapproved work packages
-- Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10; r10 = WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01 on branch `docs/extent-n2-n3-contract-sync-r1`)
+- Status: CHANGES REQUESTED — independent review 02 (2026-12-01) found 1 P1 + 3 P2 after r11; N2/N3 product decisions and four-platform evidence remain accepted, but the combined Extent/Scene/Ownership design is not yet accepted; no implementation is authorized
+- Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10; current review branch `docs/extent-n2-n3-contracts-consolidated`; r10 sign-off synchronization originated in WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01)
 - Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`, r4 `4b5a886`, r5 `1fbc3ce`, r6 `96b83f6`, r7 `bafbcfb`, r8+R1 `2641264`, R1 review report at `d969854`). All §2 code facts were re-verified at master `be78741` for r3 and remained valid through r8 (design-only revisions); **r9 changes Core Domain code** — §2 binding-related phrasing reflects the pre-r9 state, and §21 records the post-r9 code facts. The companion R8 work package (HEAD `ba8c8e6`) changed only DESIGN-SCENE; its numbering is a separate document series — this contract's r7→r8 is the DECISIONS-01 revision.
 - Depends on: ME-01-04 V0.1; ME-05-04 V0.1; P2-09-25 V0.1; Map Space and Spatial Reference Ownership Contract V1; FOUNDATION-01 time-zero contract V1.0; FOUNDATION-01A/B/C (implemented); ADR-002/003/004/005; ARCH-01 decisions accepted v1.0
 - Companion contract: [DESIGN-SCENE-contract-v0.1.md](DESIGN-SCENE-contract-v0.1.md) — Geometry/Render Bounds and scene-side consumption of Map Extent are defined there by reference to this document
@@ -1065,13 +1065,13 @@ This section is normative for production Profile Adoption and resolves RV-03/RV-
 Until the complete validator and transaction gate in this section are implemented and independently accepted:
 
 - Normal Map creation binds only the built-in LocalCartesian / XY / world-unit definition with no precision profile.
-- Production `RegisterDefinition` rejects definitions with a non-null precision profile.
-- `BindInitial` is unbound-only and rejects profile-bearing candidates.
-- `AdoptDefinition` rejects every profile-bearing candidate. Generic profile presence, positivity, enum, unit and axis validation is insufficient.
-- No other public operation may install a profile. Test-local fixtures may seed profiles only in isolated test databases and are not production command paths.
+- Production `RegisterDefinition` and the public persistence operation `InsertSpatialReferenceDefinition` reject definitions with a non-null precision profile.
+- `BindInitial` / `BindMapSpatialReference` are NULL-binding-only and reject profile-bearing target definitions, including when called directly through the persistence port.
+- `AdoptDefinition` / `AdoptMapSpatialReference` reject every profile-bearing candidate. Generic profile presence, positivity, enum, unit and axis validation is insufficient. The SQLite committing transaction repeats the rejection independently.
+- No other public operation may install a profile. Test-local fixtures may seed profiles only through an internal test-only helper against isolated test databases; no production persistence-port or runtime API exposes this bypass.
 - A failed attempt inserts no candidate definition, changes no Map binding and leaves all existing fingerprints unchanged.
 
-After implementation, the only production profile-installation path is the atomic Map-specific Profile Adoption operation. It must complete the numeric validation, provenance validation, active-Extent revision recheck, coordinate-frame equivalence and empty-Map predicate in the committing transaction before inserting the new immutable definition and rebinding the Map.
+After implementation, the only production profile-installation path is the atomic Map-specific Profile Adoption operation. The Domain service performs early validation; the SQLite committing transaction re-reads the owning Map and active Extent revision/edges and invokes the same deterministic Domain validator against those persisted facts. It then re-enforces coordinate-frame equivalence, the empty-Map predicate and candidate identity uniqueness before inserting the new immutable definition and rebinding the Map. Direct calls to `InsertSpatialReferenceDefinition`, `BindMapSpatialReference` or `AdoptMapSpatialReference` cannot bypass these rules.
 
 ### 23.2 Canonical decimal text
 
@@ -1112,7 +1112,7 @@ The provenance JSON is one object with exactly the following shape. All keys sho
   "derivation": {
     "ruleId": "local-cartesian-l0/v1",
     "t": "<canonical-decimal>",
-    "q": "<canonical-decimal>",
+    "maximumAbsoluteQuantizationError": "<canonical-decimal>",
     "roundingMode": "ToEven",
     "decimalPlaces": 0,
     "numericRepresentation": "decimal-fixed/0"
@@ -1140,7 +1140,7 @@ The example's `decimalPlaces` and `numericRepresentation` are illustrative value
 - `source.s.source`: V1 closed enum containing only `user_input`. Imported/derived/defaulted sources are not accepted by this V1 schema.
 - `derivation.ruleId`: exact token `local-cartesian-l0/v1`.
 - `derivation.t`: exact result of `s/2`; no rounding, truncation or correction.
-- `derivation.q`: exact result of `t/10`; it must pass Gate Q1 representability before the profile can be adopted.
+- `derivation.maximumAbsoluteQuantizationError`: exact result of `t/10`; it must pass Gate Q1 representability before the profile can be adopted.
 - `derivation.roundingMode`: exact token `ToEven`.
 - `derivation.decimalPlaces`: JSON integer (not a string), equal to the exact computed `p*` in [0,28].
 - `derivation.numericRepresentation`: exact token `decimal-fixed/<p*>`.
@@ -1155,7 +1155,7 @@ The example's `decimalPlaces` and `numericRepresentation` are illustrative value
 1. All four Extent edges equal the exact values in the active revision identified by `extentRevisionId`; the Map ID equals the owner Map; the revision identity is re-read and compared inside the committing transaction.
 2. The Extent is finite, non-degenerate and valid under §5.1. Extent edges are provenance/Gate M inputs, not a geometry legal domain.
 3. `s` is positive. Recompute `t=s/2` exactly and require byte-equivalent canonical decimal output to `derivation.t`.
-4. Recompute `q=t/10` exactly and require byte-equivalent canonical decimal output to `derivation.q`; enforce Gate Q1 before computing/accepting `p*`.
+4. Recompute `Q=t/10` exactly and require byte-equivalent canonical decimal output to `derivation.maximumAbsoluteQuantizationError`; enforce Gate Q1 before computing/accepting `p*`. Lowercase `q` remains exclusively the grid quantum `10^-p*` and is derived from `decimalPlaces`, not stored as the profile error bound.
 5. Recompute `p*` with the exact integer algorithm in §8.3 and require both `decimalPlaces` and `numericRepresentation` to match.
 6. Require `ToEven` and the fixed `local-cartesian-l0/v1` rule; no other rounding or derivation rule is accepted.
 7. Recompute `m` from the four Extent edges. Re-evaluate Gate M exactly as `t ≥ 10 × (1/2^53) × m` using integer/rational arithmetic; require the recorded operands and `accepted` result to match. No binary64 or rounded intermediate is allowed.
@@ -1174,12 +1174,12 @@ The example's `decimalPlaces` and `numericRepresentation` are illustrative value
 
 In addition to the existing §8/§9 numeric fixtures, the implementation package must prove:
 
-- all four production profile-bearing entry paths reject before enablement: RegisterDefinition, RegisterDefinition + BindInitial, direct BindInitial and AdoptDefinition;
+- all public Domain and persistence-port paths reject before enablement: RegisterDefinition / InsertSpatialReferenceDefinition, RegisterDefinition + BindInitial / BindMapSpatialReference, direct BindInitial / BindMapSpatialReference, AdoptDefinition and direct AdoptMapSpatialReference;
 - malformed provenance rejects for duplicate/missing/unknown keys, wrong types, nulls, invalid GUIDs, unsupported source enum, invalid decimal lexical forms and every cross-field mismatch;
 - Extent revision identity or any of its four edges changing between validation and commit rejects atomically;
 - a valid schema object with a stale revision, mismatched Map ID, mismatched `s/t/q/p*`, wrong Gate M operands or rejected Gate M result cannot be adopted;
 - distinct Decimal values with equal binary64 conversions produce different fingerprints; equivalent decimal lexemes produce identical canonical strings and fingerprints;
-- Domain and real-SQLite paths agree on every accept/reject case.
+- Domain and real-SQLite paths agree on every accept/reject case; direct calls to every public persistence-port method are included, and test fixture seeding is isolated behind a non-production helper.
 
 The existing SIGNOFF-01 fixture/mutation/platform evidence remains inherited evidence; this amendment does not claim to rerun it.
 
