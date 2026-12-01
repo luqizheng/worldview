@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using WorldView.Application.Bootstrap;
+using WorldView.Application.UseCases;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Geometry;
 using WorldView.Domain.Maps;
@@ -799,5 +800,46 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
         Assert.Throws<ArgumentOutOfRangeException>(() => _core.AppendMapInitialStateRevision(invalidRectanglePlan));
         Assert.Equal(state.Cursor.ActiveRevisionId,
             _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!.Cursor.ActiveRevisionId);
+    }
+
+    [Fact]
+    public void ApplicationDeclareExtentUseCase_IdenticalRedeclarationIsNoOpButStillChecksCursor()
+    {
+        var (project, mapId) = SeedMap(withPrecisionProfile: true);
+        var initial = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        var extent = new MapExtent(-10m, -20m, 30m, 40m);
+        var useCase = new DeclareMapExtentUseCase(_core);
+
+        var declared = useCase.Execute(new DeclareMapExtentRequest
+        {
+            ProjectId = project.ProjectId,
+            MapId = mapId,
+            ExpectedActiveRevisionId = initial.Cursor.ActiveRevisionId,
+            ExpectedCursorVersion = initial.Cursor.CursorVersion,
+            Extent = extent,
+        });
+        var revisionCount = CountRows("core_map_initial_state_revision", $"WHERE map_id = '{mapId:D}'");
+
+        var noOp = useCase.Execute(new DeclareMapExtentRequest
+        {
+            ProjectId = project.ProjectId,
+            MapId = mapId,
+            ExpectedActiveRevisionId = declared.Cursor.ActiveRevisionId,
+            ExpectedCursorVersion = declared.Cursor.CursorVersion,
+            Extent = extent,
+        });
+        Assert.Equal(declared.Cursor.ActiveRevisionId, noOp.Cursor.ActiveRevisionId);
+        Assert.Equal(revisionCount,
+            CountRows("core_map_initial_state_revision", $"WHERE map_id = '{mapId:D}'"));
+
+        Assert.Throws<CoreDomainConflictException>(() =>
+            useCase.Execute(new DeclareMapExtentRequest
+            {
+                ProjectId = project.ProjectId,
+                MapId = mapId,
+                ExpectedActiveRevisionId = initial.Cursor.ActiveRevisionId,
+                ExpectedCursorVersion = initial.Cursor.CursorVersion,
+                Extent = extent,
+            }));
     }
 }
