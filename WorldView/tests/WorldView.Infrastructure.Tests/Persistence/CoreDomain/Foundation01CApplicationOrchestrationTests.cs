@@ -18,6 +18,7 @@ using WorldView.Domain.Registry;
 using WorldView.Infrastructure.Assets;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -36,18 +37,17 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
     private const string SpatialReferenceId = "test-01c:application-cartesian-v1";
 
     private readonly string _root;
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
     private readonly SqliteCoreDomainDatabase _core;
 
     public Foundation01CApplicationOrchestrationTests()
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-01c-app-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)new SqlitePackageDatabaseFactory()
-            .CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        new ApplicationBootstrapper().InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
-        _core = new SqliteCoreDomainDatabase(_database);
+        new ApplicationBootstrapper()
+            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
+            .GetAwaiter().GetResult();
+        _core = _database.Core;
     }
 
     public void Dispose()
@@ -62,7 +62,7 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
         }
     }
 
-    private SqliteConnectionAccess Access() => ((ISqliteConnectionProvider)_database).GetAccess();
+    private SqliteConnectionAccess Access() => _database.Access;
 
     private long CountRows(string table, string? where = null) =>
         Access().Execute(connection =>
