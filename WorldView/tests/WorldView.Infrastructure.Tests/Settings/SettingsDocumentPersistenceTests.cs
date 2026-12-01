@@ -3,7 +3,6 @@ using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
-using Microsoft.Data.Sqlite;
 using WorldView.Application.Bootstrap;
 using WorldView.Application.Settings;
 using WorldView.Domain.Maps;
@@ -74,7 +73,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
     {
         var project = ProjectRules.CreateProject("Settings Recovery", 2000);
         _core.InsertProject(ProjectCreationPlan.Create(project));
-        var repository = new CoreDomainSettingsDocumentRepository(_database);
+        var repository = new CoreDomainSettingsDocumentRepository(_database.PackageDatabase);
         var fileStore = new SettingsDocumentFileStore(_root);
         var service = new SettingsDocumentService(repository, fileStore);
 
@@ -85,7 +84,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
         var orphan = await fileStore.PutAsync(orphanInput);
 
         var recovery = new CoreDomainSettingsDocumentRecovery();
-        var report = await recovery.ReconcileAsync(_database, _root, project.ProjectId);
+        var report = await recovery.ReconcileAsync(_database.PackageDatabase, _root, project.ProjectId);
 
         Assert.Equal(2, report.VerifiedDocumentCount);
         Assert.Contains(orphan.ContentHash, report.CollectedOrphanContentHashes);
@@ -155,13 +154,8 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
 
         // Force the second SaveChanges (current-pointer UPDATE) to fail after the
         // immutable revision INSERT has already executed inside the same transaction.
-        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        _database.Access.Execute(connection =>
         {
-            DataSource = _database.DatabasePath,
-            Pooling = false,
-        }.ToString()))
-        {
-            connection.Open();
             using var command = connection.CreateCommand();
             command.CommandText = """
                 CREATE TRIGGER TR_test_reject_project_settings_current_update
@@ -171,7 +165,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
                 END;
                 """;
             command.ExecuteNonQuery();
-        }
+        });
 
         var failure = await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(() =>
             service.SaveProjectAsync(project.ProjectId, JObject.Parse("""{"theme":"light"}""")));
