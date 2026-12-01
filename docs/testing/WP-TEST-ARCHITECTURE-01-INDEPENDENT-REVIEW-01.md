@@ -1,0 +1,60 @@
+# WP-TEST-ARCHITECTURE-01 — Independent Review 01
+
+**Disposition: ACCEPTED — no blocking findings**
+
+- Repository: `luqizheng/worldview`
+- PR: #63
+- Reviewed base: `master` @ `41b2385dad1d91dc7d25ba3288ce7125d1692002`
+- Reviewed implementation: `e0fa99a4c7c02f201cfb3a0e5b21fb97d016a6b8`
+- Latest documentation/evidence head reviewed: `9785bdb8e4d3b617b88cb0d104379f78c558e38f`
+- Review date: 2026-12-01
+
+## 1. Review scope
+
+Reviewed the complete PR file inventory and diff, including:
+
+- SQLite in-memory fixture and fixture contract tests.
+- Internal connection-owner construction path for `SqliteCoreDomainDatabase`.
+- Infrastructure adapter/recovery constructor changes.
+- Domain conformance test relocation and embedded-resource linkage.
+- Method-level splits of mixed SQL/file integration test classes.
+- The retained file-backed concurrency, package lifecycle, reopen, recovery and file-store tests.
+- Moq adoption for the existing `IAssetStore` port.
+- Test project package references, audit report and `plan.md`.
+
+## 2. Findings
+
+### Blocking findings
+
+None.
+
+### Non-blocking follow-up
+
+The local Infrastructure.Tests target of less than 20 seconds was not reached: the recorded result is 27.8 seconds Debug / 29.4 seconds Release versus the approximately 44.4-second local baseline. The audit identifies the residual cost as intentionally-real Layer 3 file/locking/reopen tests. These tests must not be removed, mocked or weakened. Any further reduction should be a separately scoped Layer 3 optimization that preserves the file and locking assertions.
+
+## 3. Technical review conclusions
+
+1. **SQLite memory fixture:** `SqliteMemoryDatabase` owns one `SqliteConnectionAccess(":memory:")`, opens it for the fixture lifetime and passes the production coordinator to the real `SqliteCoreDomainDatabase`. It does not fake SQLite or mock SQL behavior.
+2. **Connection defaults:** fixture contract tests verify `foreign_keys=ON`, `busy_timeout=5000`, non-WAL journal mode and an empty main database filename; a separate test proves independent fixture isolation.
+3. **Production boundary:** the new connection-owner constructors are internal. Existing public constructors continue to use the package database and its production connection coordinator. No production PRAGMA, journal, synchronous, WAL, timeout, transaction or lock policy was changed in the reviewed diff.
+4. **Layer separation:** pure aggregate conformance and canonicalizer cases moved to Domain.Tests; SQL/migration/constraint/transaction assertions remain real SQLite tests on memory databases; explicit filesystem/package/reopen/recovery/locking cases remain file-backed.
+5. **Coverage reconciliation:** the recorded discovery reconciliation is 1,279 baseline cases to 1,282 current cases: 61 pure cases moved between projects, two fixture contract tests added, and one lineage scenario split into memory-SQL and file-reopen cases. The previously dropped six-case theory was restored. No baseline scenario or assertion is reported removed or weakened.
+6. **Moq scope:** Moq is applied to an existing service port (`IAssetStore`) only. SQL is not mocked; the fail-closed file-store guard and corruption decorator remain explicit hand-written fixtures.
+7. **Cross-platform evidence:** the implementation run #46591169605 passed all four Windows/macOS Debug/Release jobs on `e0fa99a`. The subsequent docs-only HEAD `9785bdb` also passed all four jobs in run #46592059111. The latest-head check runs all report completed/success and match the exact PR HEAD.
+8. **Measured CI improvement:** Windows Debug Infrastructure.Tests is recorded at 1m 29.912s versus 6m 47.423s baseline (−78%), meeting the CI target.
+
+## 4. Documentation corrections applied during review
+
+- Corrected MAP-EXTENT-01 PR #62 status: it is closed and unmerged; its implementation branch remains retained.
+- Updated `plan.md` to show WP-TEST-ARCHITECTURE-01 review/verification status and the correct next integration/resumption sequence.
+- Updated the audit report to distinguish the implementation timing run from the latest-head CI run and to record the accepted review disposition.
+
+## 5. Verification limits
+
+This review did not execute a local .NET test run. Test execution evidence is taken from the repository's recorded local measurements and the two GitHub Actions runs identified above. The latest PR HEAD has four green checks; the code-bearing implementation commit has the measured per-test timing evidence.
+
+## 6. Acceptance
+
+The three-layer architecture, test fixture, test migration and evidence are accepted for integration. The unmet local <20-second aspiration is recorded as a non-blocking follow-up because the remaining slow cases are genuine filesystem/locking integration tests and must retain their semantics.
+
+**Final disposition: ACCEPTED — PR #63 may be integrated after its latest-head four-platform checks remain green.**
