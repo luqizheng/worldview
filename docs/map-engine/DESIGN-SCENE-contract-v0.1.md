@@ -1,8 +1,8 @@
 # DESIGN-SCENE — Immutable SceneItem and Style Contract V0.1
 
-- Version: 0.1 (revision **r11**, 2026-12-01 — DESIGN-EXTENT-SCENE-R10-FIX-01 pins the theme-independent neutral content palette in §21; SceneItem schema, identity, fingerprint encoding and lifecycle remain unchanged)
+- Version: 0.1 (revision **r12**, 2026-12-01 — DESIGN-EXTENT-SCENE-R10-FIX-02 uses an exactly binary64-representable Polygon stroke width in §21; SceneItem schema, identity, fingerprint encoding and lifecycle remain unchanged)
 - Date: 2026-12-01 (r1 2026-11-29; r2–r8 2026-11-30; r9 2026-12-01)
-- Status: READY FOR INDEPENDENT DESIGN REVIEW (r10 dependency/evidence clarification) — scene decisions remain design-only; WP-40-B1 is gated by Map Extent implementation, Profile Adoption and the M1 Profile §3.2 amendment
+- Status: READY FOR THIRD INDEPENDENT DESIGN REVIEW — FIX-02 resolves the neutral-style numeric representation finding; combined Extent/Scene/Ownership acceptance remains pending; WP-40-B1 is still gated by Map Extent, Profile Adoption and the M1 Profile §3.2 amendment
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10)
 - Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); R7 design HEAD `bafbcfbe90199d0de0a51f6c7207f8158bc02b50`; review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`, r4 `4b5a886`, r5 `1fbc3ce`, r6 `96b83f6`, r7 `bafbcfb`; r8 is delivered on top of `bafbcfb`). All §2 code facts were re-verified at this SHA for r3, again for r6 (§16.4), again for r7 (§17.3) and again for r8 (§18.3); r4–r8 changes are design-only.
 - Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1; Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r10)
@@ -989,7 +989,7 @@ The tuples are literal channel values, not CSS colors or platform-native color o
 
 1. Every Point item receives the Point row exactly: fill and stroke are present, width is 0.25 and marker radius is 1.0.
 2. Every Line item receives the Line row exactly: no fill, stroke is present, width is 0.25 and marker radius is 0.
-3. Every Polygon item receives the Polygon row exactly: fill and stroke are present, width is 0.20 and marker radius is 0.
+3. Every Polygon item receives the Polygon row exactly: fill and stroke are present, width is 0.25 and marker radius is 0.
 4. These are the complete V1 content style defaults. A projection implementation may not substitute its own palette or use an unspecified platform default.
 5. The values are supplied to the existing `SceneStyle` fields and all four fields continue to be encoded in the style block under §5.6. Consequently, the neutral baseline is fingerprint-deterministic.
 6. `BlankBackgroundItem` remains governed by its existing background token and SCN-V2 fingerprint vector. This section does not assign it a `SceneStyle`.
