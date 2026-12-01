@@ -199,6 +199,21 @@ Until the complete DESIGN-EXTENT r10 Profile Adoption validator and active-Exten
 6. Once Profile Adoption is implemented, the only production path that may bind a profile-bearing definition is the single atomic adoption path that validates every r10 numeric rule, the versioned provenance schema, the exact active Extent revision snapshot, coordinate-frame equivalence, empty-Map predicate and transaction recheck before inserting the immutable definition and changing the binding.
 7. Failures are typed validation/precondition failures. They must leave the prior binding, definition set and fingerprints unchanged; no partial candidate definition may remain.
 
+### 11.1 Persistence-port and SQLite enforcement (FIX-02; normative)
+
+The restrictions in §11 apply to **every public entry point**, not only the preferred Domain service call sequence. The persistence port is a public architectural boundary and must not rely on callers having invoked a Domain service first.
+
+1. `ICoreDomainDatabase.InsertSpatialReferenceDefinition` / SQLite `InsertSpatialReferenceDefinition` rejects every profile-bearing production definition while the full r10 Profile Adoption gate is disabled. Generic `SpatialReferenceRules.Create/Validate` checks are not sufficient.
+2. `ICoreDomainDatabase.BindMapSpatialReference` / SQLite `BindMapSpatialReference` independently re-reads the Map binding and candidate definition inside the committing transaction. It accepts only a NULL current binding and a profile-free target definition. It rejects a bound Map even when the requested ID equals the current ID; it rejects replacement of the built-in default; and it rejects a profile-bearing definition even if that definition was inserted through a test fixture or another non-production route.
+3. `ICoreDomainDatabase.AdoptMapSpatialReference` / SQLite `AdoptMapSpatialReference` independently rejects every profile-bearing candidate inside the transaction until the complete r10 gate is enabled. After enablement, the transaction must re-read the active Extent revision and exact edges and invoke the same deterministic Domain Profile Adoption validator against those transaction-read facts before inserting the candidate and changing the binding.
+4. The Domain service must reject invalid profile-bearing operations before invoking persistence. The SQLite transaction must repeat the authoritative checks using transaction-read state. A caller that invokes the persistence port directly must receive the same rejection.
+5. The only exception for profile-bearing fixture data is an internal test-only seeding mechanism scoped to an isolated test database. It must not be exposed on `ICoreDomainDatabase`, a production service, application command or runtime API. Such fixture rows cannot be bound through production operations.
+6. Rejections leave no definition row, no binding update, no orphan candidate and no fingerprint change. Tests must prove rollback for direct port invocation as well as Domain-service invocation.
+
+### 11.2 Transaction validator ownership
+
+The r10 arithmetic and provenance rules remain single-sourced in a deterministic Domain validator (for example, `ProfileAdoptionValidator`). The Domain service validates the caller's candidate and current facts for early feedback. The SQLite transaction re-reads the active Extent revision and owner Map from its own transaction, then invokes the same pure validator with the persisted facts before any insert/update. This avoids a second arithmetic implementation while preserving transaction-level authority. The transaction must additionally re-check binding, frame equivalence, empty-Map predicate and candidate identity uniqueness.
+
 ## 12. R10-FIX-01 acceptance matrix
 
 The following cases are mandatory Domain and real-SQLite tests:
@@ -208,10 +223,10 @@ The following cases are mandatory Domain and real-SQLite tests:
 - `BindInitial` rejects profile-bearing candidates.
 - `RegisterDefinition` rejects profile-bearing production candidates.
 - `AdoptDefinition` rejects profile-bearing candidates until the full r10 gate is enabled; generic-valid but r10-invalid profiles remain rejected.
-- Every public route is covered: RegisterDefinition alone, RegisterDefinition followed by BindInitial, direct BindInitial, and AdoptDefinition.
+- Every public route is covered at both layers: RegisterDefinition / InsertSpatialReferenceDefinition alone; RegisterDefinition followed by BindInitial / BindMapSpatialReference; direct BindInitial / BindMapSpatialReference; AdoptDefinition / AdoptMapSpatialReference called directly through the persistence port.
 - With a declared Extent and no Objects, geometry Assets or Field Datasets, a frame-changing candidate is rejected; the four Extent edges and active revision remain byte/value identical.
 - A frame-equivalent empty-Map adoption preserves the Extent interpretation and remains subject to the full Profile Adoption gate.
 - Injected failure at definition insertion or binding update leaves no orphan definition and leaves the old binding unchanged.
-- All rejection cases are proven at both Domain and real-SQLite transaction boundaries.
+- All rejection cases are proven at both Domain and real-SQLite transaction boundaries, including direct persistence-port calls that bypass Domain services.
 
 These tests supersede the earlier §8 acceptance bullet that described an unbound Map as the normal initial state and the earlier §7 allowance for replacing a built-in-default binding through `BindInitial`.
