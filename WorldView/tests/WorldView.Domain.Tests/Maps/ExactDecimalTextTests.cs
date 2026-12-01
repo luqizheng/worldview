@@ -46,7 +46,7 @@ public sealed class ExactDecimalTextTests
     public void CompareRational_UsesExactCrossMultiplication()
     {
         var huge = System.Numerics.BigInteger.Pow(10, 80);
-        Assert.Equal(0, ExactDecimalText.CompareRational(huge, huge + 1, huge - 1, huge));
+        Assert.True(ExactDecimalText.CompareRational(huge, huge + 1, huge - 1, huge) > 0);
         Assert.True(ExactDecimalText.CompareRational(1, 3, 2, 5) < 0);
         Assert.True(ExactDecimalText.CompareRational(-1, 3, -2, 5) > 0);
     }
