@@ -16,17 +16,30 @@ namespace WorldView.Infrastructure.Settings;
 /// </summary>
 public sealed class CoreDomainSettingsDocumentRecovery : IProjectSettingsDocumentRecovery
 {
-    public async Task<SettingsDocumentRecoveryReport> ReconcileAsync(
+    public Task<SettingsDocumentRecoveryReport> ReconcileAsync(
         IPackageDatabase database,
         string packageRoot,
         Guid projectId,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(database);
+        return ReconcileAsync(
+            new CoreDomainSettingsDocumentRepository(database),
+            packageRoot,
+            projectId,
+            cancellationToken);
+    }
+
+    public async Task<SettingsDocumentRecoveryReport> ReconcileAsync(
+        ISettingsDocumentRepository repository,
+        string packageRoot,
+        Guid projectId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
         ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var repository = new CoreDomainSettingsDocumentRepository(database);
         var fileStore = new SettingsDocumentFileStore(packageRoot);
         var cleanedStaging = fileStore.CleanupStagingFiles();
 
