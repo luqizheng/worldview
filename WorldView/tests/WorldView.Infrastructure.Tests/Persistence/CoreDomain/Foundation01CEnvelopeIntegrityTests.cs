@@ -353,6 +353,48 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
     // ---- R2-NEG-02: envelope precision profile differs from the Map Spatial Reference ----
 
     [Fact]
+    public async Task ValidateUseCase_PersistsEvidenceForEnvelopeBytes_AndRefusesNonEnvelopeBytes()
+    {
+        var (project, _) = SeedMap();
+        await using var store = new FileAssetStore(_root);
+        var useCase = new ValidateGeometryAssetEnvelopeUseCase(_core, store);
+
+        var envelopeBytes = EnvelopeBytes("point");
+        var envelopePut = await store.PutAsync(new MemoryStream(envelopeBytes));
+        Assert.True(envelopePut.Success);
+        var envelopeAsset = AssetService.RegisterAsset(
+            _core, project.ProjectId, Guid.NewGuid(), envelopePut.ContentHash, envelopeBytes.LongLength,
+            "application/json", "1", Now + 3);
+
+        var result = await useCase.ExecuteAsync(project.ProjectId, envelopeAsset.AssetId);
+
+        Assert.Equal("point", result.GeometryFamily);
+        Assert.Equal(ProfileId, result.CoordinatePrecisionProfileId);
+        Assert.Equal(AssetIntegrityState.Verified,
+            _core.FindAsset(project.ProjectId, envelopeAsset.AssetId)!.IntegrityState);
+        var evidence = _core.FindAssetEnvelopeValidation(project.ProjectId, envelopeAsset.AssetId);
+        Assert.NotNull(evidence);
+        Assert.Equal(envelopeAsset.ContentHash, evidence.ContentHash);
+        Assert.Equal(AssetEnvelopeValidationRules.ValidatorVersion, evidence.ValidatorVersion);
+
+        // Arbitrary bytes: integrity verification succeeds, envelope validation does not, so no
+        // evidence exists and the Asset can never authorize geometry publication.
+        var junkBytes = Encoding.UTF8.GetBytes("definitely-not-a-geometry-envelope");
+        var junkPut = await store.PutAsync(new MemoryStream(junkBytes));
+        Assert.True(junkPut.Success);
+        var junkAsset = AssetService.RegisterAsset(
+            _core, project.ProjectId, Guid.NewGuid(), junkPut.ContentHash, junkBytes.LongLength,
+            "application/json", "1", Now + 3);
+
+        await Assert.ThrowsAsync<CoreDomainDataException>(
+            () => useCase.ExecuteAsync(project.ProjectId, junkAsset.AssetId));
+
+        Assert.Null(_core.FindAssetEnvelopeValidation(project.ProjectId, junkAsset.AssetId));
+        Assert.Equal(AssetIntegrityState.Verified,
+            _core.FindAsset(project.ProjectId, junkAsset.AssetId)!.IntegrityState);
+    }
+
+    [Fact]
     public async Task EvidenceAndLinks_SurviveReopenWithoutReparsingBytes()
     {
         var (project, mapId) = SeedMap();
