@@ -2,7 +2,6 @@ using System;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
-using WorldView.Application.Bootstrap;
 using WorldView.Application.Abstractions;
 using WorldView.Application.Fields;
 using WorldView.Application.Packaging;
@@ -31,9 +30,6 @@ public sealed class FieldPackageOwnerContextValidationTests : IDisposable
 
     public FieldPackageOwnerContextValidationTests()
     {
-        new ApplicationBootstrapper()
-            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
         _ = _database.Core;
     }
 
