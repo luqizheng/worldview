@@ -1177,7 +1177,7 @@ In addition to the existing §8/§9 numeric fixtures, the implementation package
 - all public Domain and persistence-port paths reject before enablement: RegisterDefinition / InsertSpatialReferenceDefinition, RegisterDefinition + BindInitial / BindMapSpatialReference, direct BindInitial / BindMapSpatialReference, AdoptDefinition and direct AdoptMapSpatialReference;
 - malformed provenance rejects for duplicate/missing/unknown keys, wrong types, nulls, invalid GUIDs, unsupported source enum, invalid decimal lexical forms and every cross-field mismatch;
 - Extent revision identity or any of its four edges changing between validation and commit rejects atomically;
-- a valid schema object with a stale revision, mismatched Map ID, mismatched `s/t/q/p*`, wrong Gate M operands or rejected Gate M result cannot be adopted;
+- a valid schema object with a stale revision, mismatched Map ID, mismatched `s/t/Q/p*` or `s/t/maximumAbsoluteQuantizationError/p*`, wrong Gate M operands or rejected Gate M result cannot be adopted;
 - distinct Decimal values with equal binary64 conversions produce different fingerprints; equivalent decimal lexemes produce identical canonical strings and fingerprints;
 - Domain and real-SQLite paths agree on every accept/reject case; direct calls to every public persistence-port method are included, and test fixture seeding is isolated behind a non-production helper.
 
