@@ -10,7 +10,6 @@ using WorldView.Domain.Persistence;
 using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
-using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -25,22 +24,36 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
 {
     private const long Now = 1_000L;
 
-    private readonly SqliteMemoryDatabase _database = new();
+    private readonly string _root;
+    private readonly SqlitePackageDatabaseFactory _factory = new();
+    private readonly ApplicationBootstrapper _bootstrapper = new();
+    private readonly SqlitePackageDatabase _database;
 
     public Cd02ObjectPersistenceTests()
     {
-        new ApplicationBootstrapper()
-            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
-        _ = _database.Core;
+        _root = Path.Combine(Path.GetTempPath(), $"wv-cd02-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_root);
+        _database = (SqlitePackageDatabase)_factory.CreateForFile(Path.Combine(_root, "project.sqlite"));
+        _database.OpenAsync().GetAwaiter().GetResult();
+        _bootstrapper.InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
+        _ = new SqliteCoreDomainDatabase(_database);
     }
 
-    public void Dispose() =>
+    public void Dispose()
+    {
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
 
-    private SqliteCoreDomainDatabase Core() => _database.Core;
+    private SqliteCoreDomainDatabase Core() => new(_database);
 
-    private SqliteConnectionAccess Access() => _database.Access;
+    private SqliteConnectionAccess Access() => ((ISqliteConnectionProvider)_database).GetAccess();
 
     private long CountRows(string table, string? where = null)
     {
