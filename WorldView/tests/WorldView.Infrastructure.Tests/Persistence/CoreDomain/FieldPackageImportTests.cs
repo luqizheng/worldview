@@ -36,6 +36,7 @@ public sealed class FieldPackageImportTests : IDisposable
     private readonly string _root;
     private readonly SqliteMemoryDatabase _database = new();
     private FieldPayloadFileStore? _fileStore;
+    private readonly RejectingFieldPayloadFileStore _noFileStore = new();
     private FieldPayloadFileStore FileStore => _fileStore ??= new FieldPayloadFileStore(_root);
 
     public FieldPackageImportTests()
@@ -59,8 +60,8 @@ public sealed class FieldPackageImportTests : IDisposable
     /// <summary>The golden fixtures declare golden_fixture_only profiles; tests opt in explicitly.</summary>
     private static FieldPackagePolicy FixturePolicy() => new() { AllowGoldenFixtureOnlyProfiles = true };
 
-    private FieldPackageImporter Importer(FieldPackagePolicy? policy = null) =>
-        new(Core(), FileStore, policy: policy);
+    private FieldPackageImporter Importer(FieldPackagePolicy? policy = null, bool useFiles = false) =>
+        new(Core(), useFiles ? FileStore : _noFileStore, policy: policy);
 
     private (ProjectRecord Project, Guid MapId) SeedMap()
     {
@@ -270,7 +271,7 @@ public sealed class FieldPackageImportTests : IDisposable
         var payloadHash = Convert.ToHexString(SHA256.HashData(tileBytes)).ToLowerInvariant();
         var packageHash = Convert.ToHexString(SHA256.HashData(packageBytes)).ToLowerInvariant();
 
-        var result = await Importer(FixturePolicy()).ImportAsync(
+        var result = await Importer(FixturePolicy(), useFiles: true).ImportAsync(
             new MemoryStream(packageBytes), Plan(project.ProjectId, mapId, FieldPayloadStorageKind.ManagedFile));
 
         // Package digest and payload digest stay separate.
@@ -389,7 +390,7 @@ public sealed class FieldPackageImportTests : IDisposable
     public async Task Import_ManagedFilePublicationCasFailureRetainsOrphanForReconciliation()
     {
         var (project, mapId) = SeedMap();
-        var importer = Importer(FixturePolicy());
+        var importer = Importer(FixturePolicy(), useFiles: true);
         var first = await importer.ImportAsync(
             new MemoryStream(ValidPackage()), Plan(project.ProjectId, mapId, FieldPayloadStorageKind.ManagedFile));
 
@@ -490,7 +491,7 @@ public sealed class FieldPackageImportTests : IDisposable
         // The staged tile reads are served through the production reader, so the injected
         // I/O failure surfaces typed (WVPK_IO); the staging cleanup semantics are unchanged.
         var error = await Assert.ThrowsAsync<FieldPackageValidationException>(() =>
-            Importer(FixturePolicy()).ImportAsync(
+            Importer(FixturePolicy(), useFiles: true).ImportAsync(
                 failingStream, Plan(project.ProjectId, mapId, FieldPayloadStorageKind.ManagedFile)));
         Assert.Equal(FieldPackageBinaryErrorCodes.Io, error.Code);
 
@@ -566,7 +567,7 @@ public sealed class FieldPackageImportTests : IDisposable
     public async Task Import_PreCancelledTokenProducesNoSideEffects()
     {
         var (project, mapId) = SeedMap();
-        var importer = Importer(FixturePolicy());
+        var importer = Importer(FixturePolicy(), useFiles: true);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             importer.ImportAsync(
@@ -620,7 +621,7 @@ public sealed class FieldPackageImportTests : IDisposable
         using var source = new ThresholdCancellationStream(packageBytes, 2 * packageBytes.LongLength + 5, cts);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Importer(FixturePolicy()).ImportAsync(
+            Importer(FixturePolicy(), useFiles: true).ImportAsync(
                 source, Plan(project.ProjectId, mapId, FieldPayloadStorageKind.ManagedFile), cancellationToken: cts.Token));
 
         var core = Core();
