@@ -319,7 +319,7 @@ Corrections to r2 that remain in force: `10^-p · abs(E)` is not a quantum; "ren
 
 **Step 1 — derive Q and enforce Gate Q1 (exact arithmetic).** `t` is a positive `System.Decimal` with normalized scale `sT ≤ 27`. Given its exact coefficient/scale pair `(nT,sT)`, derive `Q = t/10 = (nT,sT+1)` exactly and normalize by removing trailing coefficient zeros. Under the adopted V1 `t` domain, `Q` has normalized scale ≤28 and coefficient magnitude ≤`2^96−1`; Gate Q1 nevertheless explicitly checks both conditions and rejects if either fails. `Q` is not an author input and is not an arbitrary decimal: it is exactly the image of a legal `t` under division by ten. `Q` = max Decimal is not a legal profile value because no legal `t` can produce it. Values outside this legal domain may appear only in clearly marked synthetic BigInteger comparator-stress tests, never as profile inputs or publishable coordinates.
 
-**Step 2 — decimal places, solved exactly with representability gates (r4 — EXT-R4-05; gates r5 — EXT-R5-02).** The requirement `e_q ≤ Q` translates into an exact integer comparison; **`Math.Log10` or any floating-point helper is forbidden in the decision path**:
+**Step 2 — choose the V1 decimal grid exactly (nearest / ToEven only; exact integer arithmetic).** Since `e_q = q/2` and `q = 10^-p`, the minimum admissible decimal-place count is:
 
 ```
 Gate Q1 (Q representable, r5):  after normalization, require  sQ ≤ 28  AND  |nQ| ≤ 2^96 − 1
@@ -590,7 +590,7 @@ The work-package task statement requires decision records D1–D6. D4 and D5 liv
 | Fingerprint mismatch involving extent | read path rejects (fail-closed) — no silent tolerance |
 | Coordinate beyond the B4′ capability bound at publication | typed rejection at the publication boundary (profile-adoption package, exact integer check); existing content untouched |
 | Advisory input that is not exact decimal text (sourcing-rule violation) | the diagnostic fails; no binary64 fallback, no guess |
-| Invalid or missing author input / Extent, `t=s/2` is not exactly representable, Gate Q1/Q2 fails, or Gate M fails during Profile Adoption | adoption rejects with the fixture-pinned typed reason (`s_missing`, `s_invalid`, `s_not_positive`, `t_half_not_decimal_representable`, `gate_q1_q_not_representable`, `gate_q2_p_star_exceeds_decimal_scale`, `extent_missing`, `extent_invalid`, `extent_edge_missing`, `extent_degenerate`, `extent_inverted`, or `extent_capability_exceeded`); no definition is inserted or bound; no rounding, truncation or saturation |
+| Invalid or missing author input / Extent, `t=s/2` is not exactly representable, Gate Q1/Q2 fails, or Gate M fails during Profile Adoption | adoption rejects with the fixture-pinned typed reason (`s_missing`, `s_invalid`, `s_not_positive`, `rounding_mode_invalid`, `t_half_not_decimal_representable`, `gate_q1_q_not_representable`, `gate_q2_p_star_exceeds_decimal_scale`, `extent_missing`, `extent_invalid`, `extent_edge_missing`, `extent_degenerate`, `extent_inverted`, or `extent_capability_exceeded`); no definition is inserted or bound; no rounding, truncation or saturation |
 
 ## 13. Test scenarios (acceptance matrix)
 
