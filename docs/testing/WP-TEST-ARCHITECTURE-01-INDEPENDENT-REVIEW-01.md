@@ -6,7 +6,7 @@
 - PR: #63
 - Reviewed base: `master` @ `41b2385dad1d91dc7d25ba3288ce7125d1692002`
 - Reviewed implementation: `e0fa99a4c7c02f201cfb3a0e5b21fb97d016a6b8`
-- Latest documentation/evidence head reviewed: `9785bdb8e4d3b617b88cb0d104379f78c558e38f`
+- Latest documentation/evidence head reviewed: `64e998dcaf611e70a8d1dbd2090d1f61b334e77b`
 - Review date: 2026-12-01
 
 ## 1. Review scope
@@ -46,7 +46,7 @@ P2-01 was corrected by restoring the public async wrapper and adding a regressio
 4. **Layer separation:** pure aggregate conformance and canonicalizer cases moved to Domain.Tests; SQL/migration/constraint/transaction assertions remain real SQLite tests on memory databases; explicit filesystem/package/reopen/recovery/locking cases remain file-backed.
 5. **Coverage reconciliation:** the recorded discovery reconciliation is 1,279 baseline cases to 1,283 current cases: 61 pure cases moved between projects, two SQLite fixture contract tests added, one lineage scenario split, and one async API contract regression test added into memory-SQL and file-reopen cases. The previously dropped six-case theory was restored. No baseline scenario or assertion is reported removed or weakened.
 6. **Moq scope:** Moq is applied to an existing service port (`IAssetStore`) only. SQL is not mocked; the fail-closed file-store guard and corruption decorator remain explicit hand-written fixtures.
-7. **Cross-platform evidence:** the implementation run #46591169605 passed all four Windows/macOS Debug/Release jobs on `e0fa99a`. The subsequent docs-only HEAD `9785bdb` also passed all four jobs in run #46592059111. The latest-head check runs all report completed/success and match the exact PR HEAD.
+7. **Cross-platform evidence:** the implementation run #46591169605 passed all four Windows/macOS Debug/Release jobs on `e0fa99a`. The subsequent docs-only HEAD `9785bdb` passed all four jobs in run #46592059111 (1,282 tests per job). The P2-01 correction and its regression test are on current HEAD `64e998d`; run #46608132433 is pending on all four platforms and is the final merge gate.
 8. **Measured CI improvement:** Windows Debug Infrastructure.Tests is recorded at 1m 29.912s versus 6m 47.423s baseline (−78%), meeting the CI target.
 
 ## 4. Documentation corrections applied during review
