@@ -10,6 +10,7 @@ using WorldView.Domain.Persistence;
 using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -25,30 +26,22 @@ public sealed class Foundation01CReadIntegrityTests : IDisposable
     private const string ProfileId = "test-01c:read-integrity-profile";
     private const string SpatialReferenceId = "test-01c:read-integrity-sr";
 
-    private readonly string _root;
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
     private readonly SqliteCoreDomainDatabase _core;
 
     public Foundation01CReadIntegrityTests()
     {
-        _root = Path.Combine(Path.GetTempPath(), $"wv-01c-read-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)new SqlitePackageDatabaseFactory()
-            .CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        new ApplicationBootstrapper().InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
-        _core = new SqliteCoreDomainDatabase(_database);
+        _core = _database.Core;
+        new ApplicationBootstrapper()
+            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
+            .GetAwaiter().GetResult();
     }
 
-    public void Dispose()
-    {
+    public void Dispose() =>
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try { Directory.Delete(_root, recursive: true); }
-        catch (IOException) { }
-    }
 
     private void ExecuteRaw(string sql) =>
-        ((ISqliteConnectionProvider)_database).GetAccess().Execute(connection =>
+        _database.Access.Execute(connection =>
         {
             using var command = connection.CreateCommand();
             command.CommandText = sql;
