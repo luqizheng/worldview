@@ -17,7 +17,7 @@ The taskbook explicitly prohibits creating a PR, merging, changing `master`, or 
 | Base branch | `design/extent-n2-n3-product-decisions` |
 | Base SHA | `967866162f7cf3c72fe53f6f7d9d0b40f7133254` |
 | Work branch | `docs/extent-n2-n3-contract-sync-r1` |
-| Final HEAD | See final branch verification accompanying this report |
+| Final HEAD before report-only verification note | `e19db81f4983f166af39de2de825a4b97a528903` |
 | Scope | Three normative design contracts, taskbook and this report |
 | PR | Not created, as required by taskbook §8 |
 
@@ -106,7 +106,7 @@ SIGNOFF-01 evidence is reused, not rerun by this contract-sync package:
 
 No new CI run was triggered for this package because taskbook §8 explicitly prohibits creating a PR. This is a documentation-only delivery; no application build or production test suite was run.
 
-Static source review checked the N2/N3 decision ledger, SIGNOFF-01 report and fixture results, DESIGN-EXTENT r10, Spatial Reference Ownership V1 §§3/4.2/7/8/9, DESIGN-SCENE r9, ME-05-04 §5.1/§11 and P2-09-25 §§5/7/8/9. The final diff was checked for scope and whitespace before review.
+Static source review checked the N2/N3 decision ledger, SIGNOFF-01 report and fixture results, DESIGN-EXTENT r10, Spatial Reference Ownership V1 §§3/4.2/7/8/9, DESIGN-SCENE r9, ME-05-04 §5.1/§11 and P2-09-25 §§5/7/8/9. GitHub compare against the base branch confirms exactly five changed paths: the three named contracts, this taskbook and this report; no `plan.md`, production source, test source, database, migration, research fixture, verifier or workflow changes. A full-file scan of all five paths found no trailing whitespace or conflict markers, and all Markdown code fences are balanced. A local `git diff --check` command was not run in this remote-only workflow; this limitation is recorded rather than claiming that command ran.
 
 ## 9. Explicit non-goals and next gates
 
