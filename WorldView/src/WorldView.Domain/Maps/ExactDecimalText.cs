@@ -21,7 +21,7 @@ public static class ExactDecimalText
         var coefficient = ((BigInteger)(uint)bits[2] << 64)
             | ((BigInteger)(uint)bits[1] << 32)
             | (uint)bits[0];
-        var scale = (bits[3] >> 16) & 0x7F;
+        var scale = (bits[3] >> 16) & 0xFF;
         var negative = (bits[3] & int.MinValue) != 0;
         Normalize(ref coefficient, ref scale);
         return new Parts(negative && !coefficient.IsZero, coefficient, scale);
@@ -78,6 +78,12 @@ public static class ExactDecimalText
         var parts = GetParts(value);
         var scale = parts.Scale + 1;
         var coefficient = parts.Coefficient;
+        if (coefficient.IsZero)
+        {
+            result = decimal.Zero;
+            return true;
+        }
+
         Normalize(ref coefficient, ref scale);
         return TryCreateDecimal(parts.IsNegative, coefficient, scale, out result);
     }
