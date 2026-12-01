@@ -386,10 +386,12 @@ public sealed class Foundation01CFingerprintReadIntegrityTests : IDisposable
         // hashed with the wrong algorithm.
         var foreignRevisionId = Guid.NewGuid();
         ExecuteRaw(
-            "INSERT INTO core_map_initial_state_revision (revision_id, project_id, map_id, initial_state_id, "
+            "PRAGMA ignore_check_constraints = ON; "
+            + "INSERT INTO core_map_initial_state_revision (revision_id, project_id, map_id, initial_state_id, "
             + "revision_number, parent_revision_id, baseline_schema_version, content_fingerprint, operation_kind, operation_payload_json, created_at_utc_ms) "
             + $"VALUES ('{foreignRevisionId:D}', '{seed.Project.ProjectId:D}', '{seed.MapId:D}', '{state.Cursor.InitialStateId:D}', 2, "
-            + $"'{state.Cursor.ActiveRevisionId:D}', 3, '{new string('0', 64)}', 'snapshot_replace', '{{}}', {Now + 30});");
+            + $"'{state.Cursor.ActiveRevisionId:D}', 4, '{new string('0', 64)}', 'snapshot_replace', '{{}}', {Now + 30}); "
+            + "PRAGMA ignore_check_constraints = OFF;");
 
         Assert.Throws<CoreDomainDataException>(() =>
             MapInitialStateService.ReadRevisionSnapshot(
