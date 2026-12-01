@@ -19,7 +19,7 @@ namespace WorldView.Infrastructure.Tests.Assets;
 /// <summary>
 /// G2 真实字节验证：hash/length 来自实际文件字节；Verified 只能由验证用例写入，
 /// 缺失/长度不符/hash 不符/读取失败分别产生明确结果；过期验证结果不能继续生效。
-/// 全部使用真实临时 SQLite 与临时文件。
+/// 使用真实 SQLite 内存数据库与真实临时 Asset Store 文件。
 /// </summary>
 public sealed class AssetIntegrityVerificationTests : IDisposable
 {
