@@ -1,5 +1,4 @@
 using System;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -1712,7 +1711,7 @@ public sealed partial class SqliteCoreDomainDatabase
 
     private static void ValidateExtentVersionShape(long schemaVersion, MapExtent? extent)
     {
-        if ((schemaVersion is 1 or 2) && extent is null)
+        if (schemaVersion == 2 && extent is null)
             return;
         if (schemaVersion == 3 && extent is not null)
         {

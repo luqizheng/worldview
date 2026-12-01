@@ -70,7 +70,7 @@ public sealed record AppendMapInitialStateRevisionPlan
     public MapExtent? Extent { get; init; }
     /// <summary>
     /// 新 revision 的 baseline content schema version 与指纹 composition version 分派依据。
-    /// 新写入恒为 v2（即使父 revision 是历史 v1）；持久化层按本字段重算并写入，不得读全局配置。
+    /// 新写入为 v2/null-extent 或 v3/declared-extent（即使父 revision 是历史 v1）；持久化层按本字段重算并写入，不得读全局配置。
     /// </summary>
     public required long BaselineSchemaVersion { get; init; }
     /// <summary>Domain 按提交行计算的权威指纹；持久化层事务内重算并拒绝不一致。</summary>
