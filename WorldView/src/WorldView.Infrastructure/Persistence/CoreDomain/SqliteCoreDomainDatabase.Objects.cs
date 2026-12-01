@@ -1738,10 +1738,12 @@ public sealed partial class SqliteCoreDomainDatabase
             ?? throw new CoreDomainDataException(
                 $"Map {mapId:D} has a dangling Spatial Reference binding '{map.SpatialReferenceId}'.");
 
-        if (!string.Equals(reference.CoordinateUnit, "world-unit", StringComparison.Ordinal)
-            || !string.Equals(reference.AxisOrder, "XY", StringComparison.Ordinal)
-            || reference.Dimension != 2
-            || !string.Equals(reference.WrapBehavior, "None", StringComparison.Ordinal))
+        var definition = SpatialReferenceRules.Validate(MapSpatialReference(reference));
+        if (!string.Equals(definition.SpatialReferenceId, map.SpatialReferenceId, StringComparison.Ordinal)
+            || !string.Equals(definition.CoordinateUnit, "world-unit", StringComparison.Ordinal)
+            || definition.AxisOrder != SpatialAxisOrder.XY
+            || definition.Dimension != 2
+            || definition.WrapBehavior != SpatialWrapBehavior.None)
         {
             throw new CoreDomainConflictException(
                 "Map Extent V1 requires the bound Spatial Reference to be 2D world-unit / XY / non-wrapping.");
