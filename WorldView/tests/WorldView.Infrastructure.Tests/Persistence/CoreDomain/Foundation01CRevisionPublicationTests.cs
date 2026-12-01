@@ -98,11 +98,12 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
             Version = 1,
             CoordinateUnit = "world-unit",
             AxisOrder = SpatialAxisOrder.XY,
-            NumericRepresentation = "decimal",
-            MaximumAbsoluteQuantizationError = 0.000001m,
+            // r10 形状：decimal-fixed/2；坐标族 0..1000 全部通过 B3/B4′。
+            NumericRepresentation = "decimal-fixed/2",
+            MaximumAbsoluteQuantizationError = 0.05m,
             RoundingMode = MidpointRounding.ToEven,
-            MinimumAuthoringTolerance = 0.001m,
-            SmallestMeaningfulFeatureSize = 0.01m,
+            MinimumAuthoringTolerance = 0.5m,
+            SmallestMeaningfulFeatureSize = 1m,
         },
         DefinitionParametersJson = """{"origin_x":"0","origin_y":"0"}""",
         MeasurementCapabilitiesJson = """{"area":true,"distance":true}""",
@@ -125,7 +126,7 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
         // FOUNDATION-01C-R2: integrity alone is not publication authorization; the bytes must
         // also carry persisted envelope validation evidence bound to this content hash.
         _core.RecordAssetEnvelopeValidation(
-            projectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
+            projectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes, TestPrecisionEnvelopeProfile.Create("test-01c:coordinate-precision-v1")), Now + 4);
         return asset;
     }
 

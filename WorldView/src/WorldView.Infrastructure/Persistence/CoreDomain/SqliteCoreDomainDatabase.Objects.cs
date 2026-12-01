@@ -1546,8 +1546,12 @@ public sealed partial class SqliteCoreDomainDatabase
                 // FOUNDATION-01C-R2 §6: the transaction re-reads the persisted envelope evidence
                 // and re-applies the same publication rules as the Domain gate. No caller-supplied
                 // assertion is trusted, and no file I/O / JSON parsing / hashing happens here.
+                // PA-05：事务内重读也只接受当前受支持 validator version 的证据；
+                // 历史 v1 行不能授权新规则的正式插入。
                 var validationEntity = db.AssetEnvelopeValidations.AsNoTracking().SingleOrDefault(x =>
-                    x.project_id == projectId && x.asset_id == manifest.AssetId);
+                    x.project_id == projectId
+                    && x.asset_id == manifest.AssetId
+                    && x.validator_version == AssetEnvelopeValidationRules.ValidatorVersion);
 
                 AssetEnvelopeValidationRules.RequirePublicationReady(
                     MapAsset(assetEntity),

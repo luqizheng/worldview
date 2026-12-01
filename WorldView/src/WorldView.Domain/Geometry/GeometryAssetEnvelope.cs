@@ -86,7 +86,16 @@ public static class GeometryAssetEnvelope
     /// takes an expected family/dimension, so evidence records what the bytes say rather than
     /// echoing the caller's intent.
     /// </summary>
-    public static GeometryEnvelopeFacts ValidateAndDescribe(string envelopeJson)
+    public static GeometryEnvelopeFacts ValidateAndDescribe(string envelopeJson) =>
+        ValidateAndDescribe(envelopeJson, precisionProfile: null);
+
+    /// <summary>
+    /// PA-05：结构校验 + 传入可信 Precision Profile 时的逐坐标精确校验（B3/B4′）与
+    /// 精确环闭合。profile 为 null 时保持既有纯结构语义（v1 历史行为不变）。
+    /// </summary>
+    public static GeometryEnvelopeFacts ValidateAndDescribe(
+        string envelopeJson,
+        CoordinatePrecisionProfileRecord? precisionProfile)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(envelopeJson);
 
@@ -155,7 +164,13 @@ public static class GeometryAssetEnvelope
                 throw new CoreDomainDataException("geometry envelope 缺少 body。");
             }
 
-            ValidateBody(family, body);
+            // profile 存在时逐坐标执行 B3/B4′（p* 只来自 NumericRepresentation 的精确解析）。
+            var policy = precisionProfile is null
+                ? null
+                : new CoordinatePolicy(
+                    ExactGeometryCoordinates.ParseDecimalPlaces(precisionProfile.NumericRepresentation),
+                    precisionProfile.MaximumAbsoluteQuantizationError);
+            ValidateBody(family, body, policy);
 
             return new GeometryEnvelopeFacts
             {
@@ -200,24 +215,26 @@ public static class GeometryAssetEnvelope
         }
     }
 
-    private static void ValidateBody(string family, JsonElement body)
+    private sealed record CoordinatePolicy(int PStar, decimal MaximumAbsoluteQuantizationError);
+
+    private static void ValidateBody(string family, JsonElement body, CoordinatePolicy? policy)
     {
         switch (family)
         {
             case "point":
-                ValidatePosition(body);
+                ValidatePosition(body, policy);
                 break;
             case "line_string":
-                ValidateLineString(body);
+                ValidateLineString(body, policy);
                 break;
             case "polygon":
-                ValidatePolygon(body);
+                ValidatePolygon(body, policy);
                 break;
             case "multi_point":
                 RequireMultiMembers(body, "multi_point");
                 foreach (var position in body.EnumerateArray())
                 {
-                    ValidatePosition(position);
+                    ValidatePosition(position, policy);
                 }
 
                 break;
@@ -225,7 +242,7 @@ public static class GeometryAssetEnvelope
                 RequireMultiMembers(body, "multi_line_string");
                 foreach (var line in body.EnumerateArray())
                 {
-                    ValidateLineString(line);
+                    ValidateLineString(line, policy);
                 }
 
                 break;
@@ -233,19 +250,19 @@ public static class GeometryAssetEnvelope
                 RequireMultiMembers(body, "multi_polygon");
                 foreach (var polygon in body.EnumerateArray())
                 {
-                    ValidatePolygon(polygon);
+                    ValidatePolygon(polygon, policy);
                 }
 
                 break;
             case "curve":
-                ValidateCurve(body);
+                ValidateCurve(body, policy);
                 break;
             default:
                 throw new CoreDomainDataException($"geometry family \"{family}\" 不在 V1 词汇内。");
         }
     }
 
-    private static void ValidatePosition(JsonElement position)
+    private static void ValidatePosition(JsonElement position, CoordinatePolicy? policy)
     {
         if (position.ValueKind != JsonValueKind.Array)
         {
@@ -266,15 +283,50 @@ public static class GeometryAssetEnvelope
                 throw new CoreDomainDataException("坐标分量必须为数值（拒绝 NaN/Inf/非数值，P2-09-25 §7）。");
             }
 
-            var value = component.GetDouble();
-            if (!IsFinite(value))
+            if (policy is null)
             {
-                throw new CoreDomainDataException("坐标分量必须为有限数值。");
+                // 纯结构路径（v1 历史行为）：有限性经 binary64 检查，仅服务 v1 证据。
+                var value = component.GetDouble();
+                if (!IsFinite(value))
+                {
+                    throw new CoreDomainDataException("坐标分量必须为有限数值。");
+                }
+
+                continue;
             }
+
+            // 精确路径（PA-05）：从原始 number token 解析为 Decimal，逐分量 B3 + B4′。
+            RequireExactCoordinate(component, policy);
         }
     }
 
-    private static void ValidateLineString(JsonElement lineString)
+    private static void RequireExactCoordinate(JsonElement component, CoordinatePolicy policy)
+    {
+        var rawToken = component.GetRawText();
+        if (!ExactGeometryCoordinates.TryParseNumberToken(rawToken, out var coordinate))
+        {
+            throw new CoreDomainDataException(
+                $"坐标 token \"{rawToken}\" 不是 V1 支持的无指数十进制词法或超出 Decimal 精确表示范围（fail-closed）。");
+        }
+
+        ExactGeometryCoordinates.RequireOnGridWithinCoefficient(coordinate, policy.PStar);
+        ExactGeometryCoordinates.RequireWithinConversionBudget(
+            coordinate, policy.PStar, policy.MaximumAbsoluteQuantizationError);
+    }
+
+    private static decimal ParseExactComponent(JsonElement component)
+    {
+        var rawToken = component.GetRawText();
+        if (!ExactGeometryCoordinates.TryParseNumberToken(rawToken, out var value))
+        {
+            throw new CoreDomainDataException(
+                $"坐标 token \"{rawToken}\" 不是 V1 支持的无指数十进制词法或超出 Decimal 精确表示范围（fail-closed）。");
+        }
+
+        return value;
+    }
+
+    private static void ValidateLineString(JsonElement lineString, CoordinatePolicy? policy)
     {
         RequireArray(lineString, "line_string body");
         if (lineString.GetArrayLength() < 2)
@@ -284,11 +336,11 @@ public static class GeometryAssetEnvelope
 
         foreach (var position in lineString.EnumerateArray())
         {
-            ValidatePosition(position);
+            ValidatePosition(position, policy);
         }
     }
 
-    private static void ValidatePolygon(JsonElement polygon)
+    private static void ValidatePolygon(JsonElement polygon, CoordinatePolicy? policy)
     {
         RequireArray(polygon, "polygon body");
         if (polygon.GetArrayLength() < 1)
@@ -304,23 +356,40 @@ public static class GeometryAssetEnvelope
                 throw new CoreDomainDataException("环至少需要 4 个位置（闭合）。");
             }
 
-            var positions = new List<(double X, double Y)>();
-            foreach (var position in ring.EnumerateArray())
+            if (policy is null)
             {
-                ValidatePosition(position);
-                positions.Add((position[0].GetDouble(), position[1].GetDouble()));
+                // 纯结构路径：binary64 相等判断（v1 历史行为不变）。
+                var structural = new List<(double X, double Y)>();
+                foreach (var position in ring.EnumerateArray())
+                {
+                    ValidatePosition(position, policy);
+                    structural.Add((position[0].GetDouble(), position[1].GetDouble()));
+                }
+
+                if (structural[0].X != structural[^1].X || structural[0].Y != structural[^1].Y)
+                {
+                    throw new CoreDomainDataException("polygon 环未闭合（首尾坐标不一致）。");
+                }
+
+                continue;
             }
 
-            var first = positions[0];
-            var last = positions[^1];
-            if (first.X != last.X || first.Y != last.Y)
+            // 精确路径：环闭合用精确 Decimal 相等，不因 binary64 碰撞把不同坐标视为相等。
+            var exact = new List<(decimal X, decimal Y)>();
+            foreach (var position in ring.EnumerateArray())
+            {
+                ValidatePosition(position, policy);
+                exact.Add((ParseExactComponent(position[0]), ParseExactComponent(position[1])));
+            }
+
+            if (exact[0].X != exact[^1].X || exact[0].Y != exact[^1].Y)
             {
                 throw new CoreDomainDataException("polygon 环未闭合（首尾坐标不一致）。");
             }
         }
     }
 
-    private static void ValidateCurve(JsonElement curve)
+    private static void ValidateCurve(JsonElement curve, CoordinatePolicy? policy)
     {
         if (curve.ValueKind != JsonValueKind.Object || !curve.TryGetProperty("segments", out var segments))
         {
@@ -357,7 +426,7 @@ public static class GeometryAssetEnvelope
 
                     foreach (var position in points.EnumerateArray())
                     {
-                        ValidatePosition(position);
+                        ValidatePosition(position, policy);
                     }
 
                     break;
@@ -375,7 +444,7 @@ public static class GeometryAssetEnvelope
 
                     foreach (var position in controlPoints.EnumerateArray())
                     {
-                        ValidatePosition(position);
+                        ValidatePosition(position, policy);
                     }
 
                     break;

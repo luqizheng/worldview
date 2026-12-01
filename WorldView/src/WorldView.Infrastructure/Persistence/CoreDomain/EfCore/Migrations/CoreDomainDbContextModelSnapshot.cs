@@ -14,7 +14,7 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129014816_CoreAssetGeometryValidation";
+    public override string LastMigrationId => "20261201190728_AssetGeometryValidationEvidenceVersion";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -101,6 +101,9 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("asset_id")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("validator_version")
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("axis_order")
                     .IsRequired()
                     .HasColumnType("TEXT");
@@ -141,11 +144,7 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("validated_at_utc_ms")
                     .HasColumnType("INTEGER");
 
-                b.Property<string>("validator_version")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.HasKey("project_id", "asset_id");
+                b.HasKey("project_id", "asset_id", "validator_version");
 
                 b.HasIndex("project_id", "content_hash");
 
@@ -171,7 +170,7 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_core_asset_geometry_validation_unit", "unit = 'world-unit'");
 
-                        t.HasCheckConstraint("CK_core_asset_geometry_validation_validator", "length(validator_version) > 0");
+                        t.HasCheckConstraint("CK_core_asset_geometry_validation_validator", "validator_version IN ('worldview.geometry-envelope-validator/v1', 'worldview.geometry-envelope-validator/v2')");
                     });
             });
 
@@ -1061,6 +1060,13 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("baseline_schema_version")
                     .HasColumnType("INTEGER");
 
+                b.Property<string>("content_fingerprint")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("created_at_utc_ms")
+                    .HasColumnType("INTEGER");
+
                 b.Property<string>("extent_max_x")
                     .HasColumnType("TEXT");
 
@@ -1072,13 +1078,6 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("extent_min_y")
                     .HasColumnType("TEXT");
-
-                b.Property<string>("content_fingerprint")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
-
-                b.Property<long>("created_at_utc_ms")
-                    .HasColumnType("INTEGER");
 
                 b.Property<string>("initial_state_id")
                     .IsRequired()
@@ -1113,6 +1112,10 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("core_map_initial_state_revision", t =>
                     {
+                        t.HasCheckConstraint("CK_core_map_initial_state_revision_extent_pair", "(extent_min_x IS NULL AND extent_min_y IS NULL AND extent_max_x IS NULL AND extent_max_y IS NULL) OR (extent_min_x IS NOT NULL AND extent_min_y IS NOT NULL AND extent_max_x IS NOT NULL AND extent_max_y IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_core_map_initial_state_revision_extent_version", "(baseline_schema_version IN (1, 2) AND extent_min_x IS NULL AND extent_min_y IS NULL AND extent_max_x IS NULL AND extent_max_y IS NULL) OR (baseline_schema_version = 3 AND extent_min_x IS NOT NULL AND extent_min_y IS NOT NULL AND extent_max_x IS NOT NULL AND extent_max_y IS NOT NULL)");
+
                         t.HasCheckConstraint("CK_core_map_initial_state_revision_fingerprint", "length(content_fingerprint) = 64 AND content_fingerprint NOT GLOB '*[^0-9a-f]*'");
 
                         t.HasCheckConstraint("CK_core_map_initial_state_revision_number", "revision_number >= 0");
@@ -1120,9 +1123,6 @@ partial class CoreDomainDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_core_map_initial_state_revision_operation_pair", "(operation_kind IS NULL AND operation_payload_json IS NULL) OR (operation_kind IS NOT NULL AND operation_payload_json IS NOT NULL)");
 
                         t.HasCheckConstraint("CK_core_map_initial_state_revision_root", "(revision_number = 0 AND parent_revision_id IS NULL AND operation_kind IS NULL) OR (revision_number > 0 AND parent_revision_id IS NOT NULL AND operation_kind IS NOT NULL)");
-                        t.HasCheckConstraint("CK_core_map_initial_state_revision_extent_pair", "(extent_min_x IS NULL AND extent_min_y IS NULL AND extent_max_x IS NULL AND extent_max_y IS NULL) OR (extent_min_x IS NOT NULL AND extent_min_y IS NOT NULL AND extent_max_x IS NOT NULL AND extent_max_y IS NOT NULL)");
-
-                        t.HasCheckConstraint("CK_core_map_initial_state_revision_extent_version", "(baseline_schema_version IN (1, 2) AND extent_min_x IS NULL AND extent_min_y IS NULL AND extent_max_x IS NULL AND extent_max_y IS NULL) OR (baseline_schema_version = 3 AND extent_min_x IS NOT NULL AND extent_min_y IS NOT NULL AND extent_max_x IS NOT NULL AND extent_max_y IS NOT NULL)");
 
                         t.HasCheckConstraint("CK_core_map_initial_state_revision_schema_version", "baseline_schema_version IN (1, 2, 3)");
                     });

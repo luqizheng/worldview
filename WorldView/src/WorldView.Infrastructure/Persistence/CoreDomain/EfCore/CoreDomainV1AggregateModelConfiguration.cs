@@ -320,10 +320,11 @@ internal static class CoreDomainV1AggregateModelConfiguration
                 t.HasCheckConstraint("CK_core_asset_geometry_validation_spatial_reference",
                     "length(spatial_reference_id) > 0");
                 t.HasCheckConstraint("CK_core_asset_geometry_validation_validator",
-                    "length(validator_version) > 0");
+                    GeometryEnvelopeVocabularySql.ValidatorVersionCheck("validator_version"));
             });
-            // One immutable evidence row per Asset; the Asset identity is (project_id, asset_id).
-            e.HasKey(x => new { x.project_id, x.asset_id });
+            // PA-05: one immutable evidence row per (Asset, validator version); v1 rows remain
+            // as historical non-authorizing evidence, v2 is the only publication authorization.
+            e.HasKey(x => new { x.project_id, x.asset_id, x.validator_version });
             e.HasOne<CoreAssetEntity>().WithMany()
                 .HasForeignKey(x => new { x.project_id, x.asset_id })
                 .HasPrincipalKey(x => new { x.ProjectId, x.AssetId })

@@ -70,11 +70,12 @@ public sealed class Foundation01CReadIntegrityTests : IDisposable
                 Version = 1,
                 CoordinateUnit = "world-unit",
                 AxisOrder = SpatialAxisOrder.XY,
-                NumericRepresentation = "decimal",
-                MaximumAbsoluteQuantizationError = 0.000001m,
+                // r10 形状：decimal-fixed/2；坐标族 0..1000 全部通过 B3/B4′。
+                NumericRepresentation = "decimal-fixed/2",
+                MaximumAbsoluteQuantizationError = 0.05m,
                 RoundingMode = MidpointRounding.ToEven,
-                MinimumAuthoringTolerance = 0.001m,
-                SmallestMeaningfulFeatureSize = 0.01m,
+                MinimumAuthoringTolerance = 0.5m,
+                SmallestMeaningfulFeatureSize = 1m,
             },
             DefinitionParametersJson = "{}",
             MeasurementCapabilitiesJson = "{}",
@@ -105,7 +106,7 @@ public sealed class Foundation01CReadIntegrityTests : IDisposable
             asset.AssetId,
             AssetByteDigest.MeasureAsync(new MemoryStream(bytes)).GetAwaiter().GetResult(), Now + 4);
         _core.RecordAssetEnvelopeValidation(
-            project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
+            project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes, TestPrecisionEnvelopeProfile.Create("test-01c:read-integrity-profile")), Now + 4);
 
         var componentId = Guid.NewGuid();
         var membership = CanonicalJson.Canonicalize(JsonSerializer.Serialize(new

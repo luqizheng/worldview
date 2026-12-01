@@ -43,7 +43,11 @@ public sealed class FirstSliceGeometryInsertionGateTests
         Guid MapId,
         Dictionary<string, AssetRecord> Assets,
         string SpatialReferenceId,
-        string ProfileId);
+        string ProfileId)
+    {
+        /// <summary>Adoption 安装的可信 Precision Profile（validator v2 精确坐标验证输入）。</summary>
+        public CoordinatePrecisionProfileRecord TrustedProfile => Db.FindSpatialReferenceDefinition(Project.ProjectId, SpatialReferenceId)!.PrecisionProfile!;
+    }
 
     private static Fixture Seed()
     {
@@ -93,7 +97,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
         var bytes = EnvelopeBytes(fixture, family);
         var asset = RegisterVerified(fixture, bytes);
         fixture.Db.RecordAssetEnvelopeValidation(
-            fixture.Project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
+            fixture.Project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes, fixture.TrustedProfile), Now + 4);
         fixture.Assets[family] = asset;
         return asset;
     }
@@ -374,7 +378,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
         var bytes = EnvelopeBytes(fixture, "point", profileId: "other-precision-profile");
         var asset = RegisterVerified(fixture, bytes);
         fixture.Db.RecordAssetEnvelopeValidation(
-            fixture.Project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
+            fixture.Project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes, fixture.TrustedProfile), Now + 4);
 
         var error = Assert.Throws<CoreDomainConflictException>(() =>
             ObjectCreationService.InsertObject(
@@ -450,7 +454,7 @@ public sealed class FirstSliceGeometryInsertionGateTests
         var bytes = EnvelopeBytes(fixture, "point", axisOrder: "YX");
         var asset = RegisterVerified(fixture, bytes);
         fixture.Db.RecordAssetEnvelopeValidation(
-            fixture.Project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
+            fixture.Project.ProjectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes, fixture.TrustedProfile), Now + 4);
 
         var error = Assert.Throws<CoreDomainConflictException>(() =>
             ObjectCreationService.InsertObject(

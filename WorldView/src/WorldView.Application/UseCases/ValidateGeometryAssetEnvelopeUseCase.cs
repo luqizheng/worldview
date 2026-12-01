@@ -105,7 +105,42 @@ public sealed class ValidateGeometryAssetEnvelopeUseCase
 
         // Bytes are proven to be exactly the Asset's immutable content, so the semantic facts can
         // now be bound to the Asset identity without any caller-supplied claim.
-        var proof = GeometryEnvelopeValidator.Validate(bytes);
+
+        // PA-05：先做一次轻量结构解析拿到 envelope 声明的身份事实，再解析同 Project 内的
+        // Map-specific Spatial Reference，要求其 Precision Profile 存在且与 envelope 声明的
+        // profile ID 完全一致；可信 Profile 随后传入精确坐标验证器（B3/B4′ 逐坐标）。
+        // 客户端不得自行声明"已通过 B3/B4′"，也不允许只检查 header 而不检查实际坐标。
+        string envelopeJson;
+        try
+        {
+            envelopeJson = System.Text.Encoding.UTF8.GetString(bytes);
+        }
+        catch (System.Text.DecoderFallbackException ex)
+        {
+            throw new CoreDomainConflictException(
+                $"Asset {assetId} 的字节不是合法 UTF-8 文本，拒绝 envelope 语义验证。", ex);
+        }
+
+        var declared = GeometryAssetEnvelope.ValidateAndDescribe(envelopeJson);
+        var spatialReference = _database.FindSpatialReferenceDefinition(projectId, declared.SpatialReferenceId)
+            ?? throw new CoreDomainConflictException(
+                $"envelope 声明的 Spatial Reference \"{declared.SpatialReferenceId}\" 在 Project {projectId} "
+                + $"内不存在；拒绝 envelope 语义验证（envelope 只能引用所属 Project 的 Map-specific Spatial Reference）。");
+
+        var trustedProfile = spatialReference.PrecisionProfile
+            ?? throw new CoreDomainConflictException(
+                $"Spatial Reference \"{spatialReference.SpatialReferenceId}\" 尚未通过 Profile Adoption 安装 "
+                + "Precision Profile；精确坐标验证（B3/B4′）无法进行，拒绝 envelope 语义验证。");
+
+        if (!string.Equals(declared.CoordinatePrecisionProfileId, trustedProfile.ProfileId, StringComparison.Ordinal))
+        {
+            throw new CoreDomainConflictException(
+                $"envelope 声明的 coordinate_precision_profile_id \"{declared.CoordinatePrecisionProfileId}\" "
+                + $"与 Spatial Reference 的权威 profile \"{trustedProfile.ProfileId}\" 不一致；"
+                + "envelope 不得伪造 Profile 身份，拒绝 envelope 语义验证。");
+        }
+
+        var proof = GeometryEnvelopeValidator.Validate(bytes, trustedProfile);
         _database.RecordAssetEnvelopeValidation(projectId, assetId, proof, nowUtcMs);
 
         return new ValidateGeometryAssetEnvelopeResult
