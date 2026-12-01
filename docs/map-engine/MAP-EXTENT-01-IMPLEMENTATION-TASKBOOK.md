@@ -1,7 +1,7 @@
 # MAP-EXTENT-01 — Implementation Taskbook
 
 - **Work package:** MAP-EXTENT-01
-- **Status:** DESIGN TASKBOOK — READY FOR INDEPENDENT REVIEW
+- **Status:** TASKBOOK ACCEPTED — INDEPENDENT REVIEW 01 PASSED
 - **Date:** 2026-12-01
 - **Repository:** `luqizheng/worldview`
 - **Base branch:** `master`
