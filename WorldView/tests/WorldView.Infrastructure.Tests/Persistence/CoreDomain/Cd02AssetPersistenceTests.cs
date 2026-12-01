@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using WorldView.Application.Bootstrap;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Geometry;
 using WorldView.Domain.Maps;
