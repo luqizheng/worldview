@@ -81,9 +81,9 @@ The following accepted contracts are binding. Where an earlier paragraph differs
 ### 4.2 Adoption API and immutable identity
 
 1. Add a single `MapSpatialReferenceService.AdoptDefinition` path and a matching `ICoreDomainDatabase.AdoptMapSpatialReference` port operation.
-2. The caller supplies only the positive author input `s` (smallest meaningful feature size) plus the target Map identity. It must not be able to author `t`, Q, p*, the profile record or raw Provenance JSON.
-3. The Domain service reads the Map's current binding and active Extent state, validates early, and builds an adoption plan containing the expected current Spatial Reference ID, active Extent revision ID/cursor version, `s`, candidate identity/version and timestamp.
-4. The SQLite transaction re-reads the Map, current binding, active cursor and active revision/Extent facts. It rejects if the binding, active revision, cursor version or any Extent edge differs from the expected plan.
+2. The caller supplies only the positive author input `s` (smallest meaningful feature size) plus the target Map identity. It must not be able to author `t`, Q, p*, the profile record or raw Provenance JSON. Do not add a runtime feature flag or staged bypass: the pre-implementation behavior remains fail-closed, and the integrated implementation accepts only requests that pass the complete validator.
+3. The Domain service reads the Map's current binding and active Extent state, validates early, and builds an adoption plan containing the expected current Spatial Reference ID, active Extent revision ID/cursor version and all four exact Extent edges, `s`, candidate identity/version and timestamp.
+4. The SQLite transaction re-reads the Map, current binding, active cursor and active revision/Extent facts. It rejects if the binding, active revision, cursor version or any of the four Extent edges differs from the expected plan.
 5. The same pure Domain validator is invoked with transaction-read facts. Persistence must not implement a second arithmetic/provenance algorithm.
 6. The transaction independently enforces candidate identity uniqueness, coordinate-frame equivalence and the empty-Map predicate before it inserts the new immutable definition and updates the Map binding in the same transaction.
 7. Candidate identity is Map-specific and versioned. Each successful re-adoption creates a new immutable definition identity/version; prior definitions are retained unchanged. The implementation must define deterministic version progression and prove that repeated adoption cannot collide with a prior identity.
@@ -186,7 +186,7 @@ Execute serially within this one package; no parallel branches/worktrees.
 
 ### PA-05 — Exact geometry serialization and publication checks
 - Add the canonical decimal geometry writer and exact raw-token reader.
-- In `ValidateGeometryAssetEnvelopeUseCase`, resolve the envelope's Map-specific Spatial Reference, require its profile ID to match the envelope, and pass the immutable profile into the trusted byte validator. The validator traverses every coordinate token and applies exact B3/B4′ checks before producing evidence.
+- In `ValidateGeometryAssetEnvelopeUseCase`, after the Asset bytes are hash-verified, parse the envelope's structural identity facts, resolve its Map-specific Spatial Reference within the same Project, require a non-null immutable profile and exact profile-ID match, then pass that profile into the trusted byte validator. The validator traverses every coordinate token and applies exact B3/B4′ checks before producing evidence.
 - Add B3/B4′ validation to the trusted envelope-validation path; the existing Domain and SQLite publication gates then require current validator-version evidence and matching immutable profile/SR identities.
 - Bump `AssetEnvelopeValidationRules.ValidatorVersion` (v2). The current evidence table is write-once with primary key `(project_id, asset_id)`; `AssetService.RegisterAsset` is content-addressed/idempotent, so a duplicate Asset cannot refresh evidence for the same bytes. Re-key immutable evidence by `(project_id, asset_id, validator_version)` with a forward SQLite migration. Preserve old v1 rows as historical/non-authorizing evidence, allow one immutable v2 row for the same Asset, and have current reads select only the supported v2 record.
 - Add exact coordinate boundary, round-trip, out-of-Extent and mutation tests.
@@ -203,7 +203,7 @@ Execute serially within this one package; no parallel branches/worktrees.
 
 ### Domain numeric and provenance
 - valid baseline and worked fixture cases; B1/B2 boundaries; p* transitions around 0.0499 / 0.05 / 0.0501; p*=28 boundary;
-- s null/zero/negative/out-of-range and all wrong input types at API boundaries;
+- s zero/negative/out-of-range; if an Application DTO accepts nullable or untyped input, null/wrong JSON types reject before the Domain call;
 - t exact half success, non-exact/scale-28 half rejection;
 - Q1 scale/coefficient boundaries and Q2 defensive rejection;
 - Gate M equality accepted, one rational step below rejected, zero-M Extent and very large M;
@@ -214,7 +214,7 @@ Execute serially within this one package; no parallel branches/worktrees.
 ### Domain service and persistence ports
 - Register/Insert rejects profile-bearing candidates regardless of generic validity;
 - BindInitial/Bind rejects an already-bound Map, same-ID attempt, and profile-bearing target;
-- Adopt rejects until the complete gate is enabled; after enablement, only valid r10 candidate succeeds;
+- no runtime bypass/feature flag exists: before this package is integrated, production remains fail-closed; after integration, only a valid r10 request succeeds;
 - direct persistence calls and service-mediated calls have identical outcomes;
 - stale active revision, changed cursor version, changed Extent edge, changed binding and duplicate candidate identity all reject atomically;
 - Map with any coordinate-bearing content rejects, including an inactive/undone revision's geometry Asset reference;
