@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using WorldView.Application.Abstractions;
 using WorldView.Infrastructure.Settings;
 using Xunit;
 
@@ -14,7 +15,7 @@ public sealed class CoreDomainSettingsDocumentRecoveryContractTests
 
         // The public async API historically captures argument validation failures in its Task.
         // This call must not throw synchronously before returning the operation.
-        var operation = recovery.ReconcileAsync(null!, "unused", Guid.Empty);
+        var operation = recovery.ReconcileAsync((IPackageDatabase)null!, "unused", Guid.Empty);
 
         await Assert.ThrowsAsync<ArgumentNullException>(() => operation);
     }
