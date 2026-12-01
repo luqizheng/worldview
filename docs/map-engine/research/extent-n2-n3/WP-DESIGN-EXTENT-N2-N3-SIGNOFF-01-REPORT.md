@@ -153,9 +153,10 @@ diff <扩展后研究语料运行输出>/verification-results.json fixtures/veri
 
 ### 四格矩阵结果
 
-**SIGNOFF-01-FIX1 后的权威证据链(以最新为准;历史 run 保留作审查轨迹):**
+**SIGNOFF-01-FIX1 后的权威证据链(最终;历史 run 保留作审查轨迹):**
 
-- **FIX1 最终 head run**:push 后在本节回填(四 job 全绿 + 四格工件);该 run 对应的 head SHA 即本报告所在提交,是当前**唯一权威**证据。
+- **FIX1 实现内容 run(四格工件已下载并逐项核对)**:`https://github.com/luqizheng/worldview/actions/runs/46542402380`(push 事件),head `cf262bf22eded0ea121ab876de397cdcebfcef44`,**四 job 全 success**。四格 `summary.json` 核对记录:研究语料 **71/71**、产品语料 **41/41**;Python 3.13.17;macOS 26.7.2 arm64 / Windows Server 10.0.26100;钉版 SDK 11.0.100。(同 head 另有同 PR 事件的 merge 预览 run `46542408199`,四 job 亦全绿。)
+- **最终权威规则(吸取 0e40d90 教训,不再引用过期中间提交)**:本报告所在提交即分支最终 head(以 `git ls-remote origin refs/heads/research/extent-n2-n3-signoff-01` 核对);**最终权威 CI 证据 = PR #59 checks 页与该 head SHA 相同的绿 run**。最终提交与 `cf262bf` 的差异仅为本文档回填,验证矩阵对两者执行完全相同步骤;文档回填之后不再有后续 push,checks 页该 SHA 的 run 即终态。工件命名 `extent-n2-n3-signoff-<os>-<configuration>`(保留 90 天)。
 - **复审基线 run(69fdacc,本轮修复的审查基线)**:`https://github.com/luqizheng/worldview/actions/runs/46482458178`,head `69fdacc3d3762222c5be05aad3a87aea08c32c67`,四 job 全 success(同 SHA 另有手动 dispatch run `46483587820` 亦全绿)。此为独立复审时的活体验证;其验证步骤不含 FIX1 的 Extent 必填/矩形有效性语义,不作为修复后的权威。
 
 **历史 run(实现期,已被上链取代)**:
@@ -163,19 +164,19 @@ diff <扩展后研究语料运行输出>/verification-results.json fixtures/veri
 - **实现提交 run**:`https://github.com/luqizheng/worldview/actions/runs/46473249362`,head `72d2cf6d16cb5688b4c14aca5656c5004373b66f`,四 job 全 success。
 - **文档回填 run**:`https://github.com/luqizheng/worldview/actions/runs/46476436127`,head `0e40d9008d394186f285f1597a78830996ed0f5b`,四 job 全 success。~~本报告此前将其标为"最终权威"~~——该 run 的 head(`0e40d90`)并非分支最新提交,不能作为最终权威 CI 证据;权威以"与分支最终 head SHA 相同的 run"为准。
 
-| OS | Configuration | 72d2cf6(实现) | 0e40d90(文档回填) | 69fdacc(复审基线,run 46482458178) | FIX1 最终 head(回填中) |
+| OS | Configuration | 72d2cf6 | 0e40d90 | 69fdacc(复审基线) | cf262bf(FIX1 实现,run 46542402380) |
 |---|---|---|---|---|---|
-| windows-latest | Debug | success(45s) | success | success | 待回填 |
-| windows-latest | Release | success(38s) | success | success | 待回填 |
-| macos-latest | Debug | success(16s) | success(第 3 次尝试) | success | 待回填 |
-| macos-latest | Release | success(第 2 次尝试) | success(24s) | success | 待回填 |
+| windows-latest | Debug | success(45s) | success | success | success(工件已核对) |
+| windows-latest | Release | success(38s) | success | success | success(工件已核对) |
+| macos-latest | Debug | success(16s) | success(第 3 次尝试) | success | success(工件已核对) |
+| macos-latest | Release | success(第 2 次尝试) | success(24s) | success | success(工件已核对) |
 
-每格通过环境(各 run 一致):Python 3.13.17、macOS 26.7.2 arm64 / Windows x64、钉版 SDK 11.0.100;研究语料 71/71;产品语料 FIX1 前 29/29、FIX1 后 41/41。
+每格通过环境(各 run 一致):Python 3.13.17、macOS 26.7.2 arm64 / Windows(Server 10.0.26100 / latest)x64、钉版 SDK 11.0.100;研究语料 71/71;产品语料 FIX1 前 29/29、FIX1 后 41/41。说明:`summary.json` 记录的语料 SHA-256 按格自含(Windows 检出为 CRLF、macOS 为 LF,同内容不同字节摘要——逐格记录恰好如实反映"该格实际执行的字节");仓库内语料 blob 的规范 SHA 以 `git hash-object` 为准,跨格一致性由 git 内容寻址保证。
 
 **基础设施排队失败的诚实记录(全部为 runner 接管失败,非测试失败;被取消实例均为零步骤执行)**:Run A 的 macOS Release 首跑与 Run B 的 macOS Debug 第 1/2 次尝试均因 GitHub hosted arm64 runner 容量约束未获 runner 接管(等待 15 分钟后取消;GitHub 注解原文 "The job was not acquired by Runner of type hosted even after multiple attempts"/"Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times")。均以 `gh run rerun --failed` 在同 run 内重跑成功。macOS Debug 与 Release 的验证步骤在实际获得 runner 的运行中各自完整通过(含匹配 configuration 二进制的负向自检与工件上传)。
 
 - 每格 `summary.json` 记录:commit SHA、runner OS、平台/架构(macOS 为 arm64)、.NET SDK/runtime(`dotnet --info` 全文)、Python 版本、configuration、两语料 SHA-256、两套件 pass/fail 计数;并附全部机器可读 results JSON 与人读日志(构建/运行/交叉验证/负向自检)。
-- 审查者核对基准:~~最终 head `0e40d9008d394186f285f1597a78830996ed0f5b`~~(已过期,见上)→ **复审基线 `69fdacc3d3762222c5be05aad3a87aea08c32c67`(run 46482458178),FIX1 后以 §6 顶部回填的最终 head run 为准**;语料 SHA-256:`derivation-fixtures.json` = `4920b11283673b954f4f71a04e3f075e8108f83a768a491a9fc99e8c1ab3d2ab`(FIX1 未改动),`product-signoff-fixtures.json` @0e40d90 = `0a19d5be4440effa48ef1e6b209da06a0ad9de60445cde352a962bae6ce8b69f`(历史值;FIX1 后语料 41 fixtures,SHA 以最终 head 的 `summary.json` 工件为准)。
+- 审查者核对基准:~~最终 head `0e40d9008d394186f285f1597a78830996ed0f5b`~~(已过期)~~复审基线 `69fdacc…`(run 46482458178,修复前语义)~~ → **FIX1 后:`cf262bf22eded0ea121ab876de397cdcebfcef44`(run 46542402380,四格工件已核对 71/71 + 41/41)+ 本报告所在最终提交(权威 = checks 页该 SHA 的绿 run,见上)**;语料 SHA-256:`derivation-fixtures.json` = `4920b11283673b954f4f71a04e3f075e8108f83a768a491a9fc99e8c1ab3d2ab`(FIX1 未改动),`product-signoff-fixtures.json` @0e40d90 = `0a19d5be4440effa48ef1e6b209da06a0ad9de60445cde352a962bae6ce8b69f`(历史值;FIX1 后语料 41 fixtures,规范 blob SHA 以 `git hash-object` 为准,逐格 working-copy SHA 见各 `summary.json` 工件)。
 - OD-N3-4 保持 Open,直至四格工件被查验并接受(工件已齐全可查验)。
 
 ## 7. 已知限制与说明
