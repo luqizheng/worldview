@@ -199,7 +199,7 @@ diff <扩展后研究语料运行输出>/verification-results.json fixtures/veri
 
 **SIGNOFF-01-FIX2 后的权威证据链(最终;历史 run 保留作审查轨迹):**
 
-- **FIX2 实现内容 run**:见本节末尾"FIX2 CI 证据(推送后回填)"。
+- **FIX2 实现内容 run**:见本节"FIX2 CI 证据"小节(run 46558506522,四格工件已核对)。
 - **SHA 概念纪律(第二轮复审 R3 明确要求;对全部 PR 事件 run 适用)**:GitHub 对 `pull_request` 事件的 run 检出的是 **PR head × base 的 merge 预览树**——API 的 `head_sha` 是 PR head,而 workflow 内 `GITHUB_SHA`(即 `ci-evidence-summary.py` 记录进 `summary.json` 的 `commit_sha`)是 **merge 预览 commit**。两者是不同概念、不同 SHA,报告中不得混写。实证样例(FIX1 最终权威 run):PR head `e12b0dc4f8e75076a85da2a4762ae64221c59f75`,同一 run `summary.json` 记录的 merge 预览 commit `fcb8dd42d0c543050efdb9a0c70c79b9a94d79ce`。push 事件的 run 则二者同为分支 head。
 - **最终权威规则(吸取 0e40d90 教训,不再引用过期中间提交)**:**最终权威 CI 证据 = PR #59 checks 页与分支最终 head SHA 相同的绿 run**;每个修复轮次的实现内容由其实现提交的 run 证明,文档回填提交与其实现提交的代码 diff 为零(仅文档),验证矩阵对两者执行完全相同步骤。
 - **FIX1 权威证据(上一轮复审的实际验证基线;已被 FIX2 链条取代,保留作审查轨迹)**:PR head `e12b0dc4f8e75076a85da2a4762ae64221c59f75`,PR 事件 run `https://github.com/luqizheng/worldview/actions/runs/46542799432` 四 job 全 success,四格工件已下载并逐项核对(研究 71/71、产品 41/41,Python 3.13.17,Windows Server 10.0.26100 x64 / macOS arm64,钉版 SDK 11.0.100);该 run `summary.json` 记录的 merge 预览 commit 为 `fcb8dd42d0c543050efdb9a0c70c79b9a94d79ce`(概念区分见上)。四格工件 ID:**Windows Debug `15436932832`、macOS Debug `15436912950`、macOS Release `15436739283`、Windows Release `15436564602`**(命名 `extent-n2-n3-signoff-<os>-<configuration>`,保留 90 天)。
@@ -211,12 +211,12 @@ diff <扩展后研究语料运行输出>/verification-results.json fixtures/veri
 - **实现提交 run**:`https://github.com/luqizheng/worldview/actions/runs/46473249362`,head `72d2cf6d16cb5688b4c14aca5656c5004373b66f`,四 job 全 success。
 - **文档回填 run**:`https://github.com/luqizheng/worldview/actions/runs/46476436127`,head `0e40d9008d394186f285f1597a78830996ed0f5b`,四 job 全 success。~~本报告此前将其标为"最终权威"~~——该 run 的 head(`0e40d90`)并非分支最新提交,不能作为最终权威 CI 证据;权威以"与分支最终 head SHA 相同的 run"为准。
 
-| OS | Configuration | 72d2cf6 | 0e40d90 | 69fdacc(复审基线) | cf262bf(FIX1 实现) | e12b0dc(FIX1 最终,run 46542799432) | FIX2 实现(见回填小节) |
+| OS | Configuration | 72d2cf6 | 0e40d90 | 69fdacc(复审基线) | cf262bf(FIX1 实现) | e12b0dc(FIX1 最终,run 46542799432) | d9dae90(FIX2 实现,run 46558506522;工件已核对) |
 |---|---|---|---|---|---|---|---|
-| windows-latest | Debug | success(45s) | success | success | success(工件已核对) | success(工件 `15436932832` 已核对) | 待回填 |
-| windows-latest | Release | success(38s) | success | success | success(工件已核对) | success(工件 `15436564602` 已核对) | 待回填 |
-| macos-latest | Debug | success(16s) | success(第 3 次尝试) | success | success(工件已核对) | success(工件 `15436912950` 已核对) | 待回填 |
-| macos-latest | Release | success(第 2 次尝试) | success(24s) | success | success(工件已核对) | success(工件 `15436739283` 已核对) | 待回填 |
+| windows-latest | Debug | success(45s) | success | success | success(工件已核对) | success(工件 `15436932832` 已核对) | success(工件 `15444466750` 已核对,71/71+46/46) |
+| windows-latest | Release | success(38s) | success | success | success(工件已核对) | success(工件 `15436564602` 已核对) | success(工件 `15444960468` 已核对,71/71+46/46) |
+| macos-latest | Debug | success(16s) | success(第 3 次尝试) | success | success(工件已核对) | success(工件 `15436912950` 已核对) | success(工件 `15443644996` 已核对,71/71+46/46) |
+| macos-latest | Release | success(第 2 次尝试) | success(24s) | success | success(工件已核对) | success(工件 `15436739283` 已核对) | success(工件 `15444118798` 已核对,71/71+46/46) |
 
 每格通过环境(各 run 一致):Python 3.13.17、macOS 26.7.2 arm64 / Windows(Server 10.0.26100 / latest)x64、钉版 SDK 11.0.100;研究语料 71/71;产品语料 FIX1 前 29/29、FIX1 后 41/41、FIX2 后 46/46。说明:`summary.json` 记录的语料 SHA-256 按格自含(Windows 检出为 CRLF、macOS 为 LF,同内容不同字节摘要——逐格记录恰好如实反映"该格实际执行的字节");仓库内语料 blob 的规范 SHA 以 `git hash-object` 为准,跨格一致性由 git 内容寻址保证。
 
@@ -226,11 +226,12 @@ diff <扩展后研究语料运行输出>/verification-results.json fixtures/veri
 - 审查者核对基准:~~`0e40d90`~~(已过期)~~`69fdacc`(修复前语义)~~ → FIX1:`cf262bf`(run 46542402380)与 `e12b0dc`(run 46542799432,四格工件已核对 71/71 + 41/41)→ **FIX2 后:见下方"FIX2 CI 证据(推送后回填)"小节的最终 head 与四格 run/工件**;语料 SHA-256:`derivation-fixtures.json` = `4920b11283673b954f4f71a04e3f075e8108f83a768a491a9fc99e8c1ab3d2ab`(FIX1/FIX2 均未改动),`product-signoff-fixtures.json` @0e40d90 = `0a19d5be4440effa48ef1e6b209da06a0ad9de60445cde352a962bae6ce8b69f`(历史值;当前 v3 语料 46 fixtures,规范 blob SHA 以 `git hash-object` 为准,逐格 working-copy SHA 见各 `summary.json` 工件)。
 - OD-N3-4 保持 Open,直至最终 head 的四格工件被查验并接受(工件已齐全可查验)。
 
-### FIX2 CI 证据(推送后回填)
+### FIX2 CI 证据
 
-- **FIX2 实现内容 run**:推送后由 `gh` 核对四 job 状态与工件并回填本小节(run URL、head SHA、四格 `summary.json` 核对记录:研究 71/71、产品 46/46)。
-- **最终 head 与权威 run**:以 `git ls-remote origin refs/heads/research/extent-n2-n3-signoff-01` 核对的分支最终 head SHA,及 PR #59 checks 页该 SHA 的绿 run(含四格工件 ID)——回填于此。
-- 不引用 FIX1 的任何 run 作为 FIX2 的验证证据;本小节回填前,上表 FIX2 列保持"待回填"。
+- **FIX2 实现 run(push 事件,`GITHUB_SHA` = 分支 head,无 merge 预览歧义)**:`https://github.com/luqizheng/worldview/actions/runs/46558506522`,head `d9dae90`,四 job 全 success。四格工件已下载并逐项核对(工件 ID:**Windows Debug `15444466750`、Windows Release `15444960468`、macOS Debug `15443644996`、macOS Release `15444118798`**):研究语料 **71/71**、产品语料 **46/46**;Python 3.13.17;macOS arm64 / Windows AMD64;钉版 SDK 11.0.100;每格 `summary.json` 的 `commit_sha` = `d9dae90…`(push 事件即 head)。
+- **同 head 的 PR 事件 run(merge 预览)**:`https://github.com/luqizheng/worldview/actions/runs/46558514245`,head `d9dae90`,四 job 全 success;其 `summary.json` 记录的 `GITHUB_SHA` = merge 预览 commit `05c28e1e29c870df4484d735fef5a32a94fb5ff7`(head×`design/extent-n2-n3-product-decisions` 预览树)——与 head SHA 是不同概念,见上方 SHA 概念纪律。
+- **最终权威**:本报告所在文档回填提交与 FIX2 实现(`d9dae90`)的代码 diff 为零(仅本文档/README/登记簿回填),验证矩阵对两者执行完全相同步骤;**最终权威 CI 证据 = PR #59 checks 页与分支最终 head SHA 相同的绿 run**。最终 head SHA 以 `git ls-remote origin refs/heads/research/extent-n2-n3-signoff-01` 为准。
+- 不引用 FIX1 的任何 run(46542402380/46542799432 等)作为 FIX2 的验证证据;FIX1 链仅作历史轨迹保留(见上)。
 
 ## 7. 已知限制与说明
 
