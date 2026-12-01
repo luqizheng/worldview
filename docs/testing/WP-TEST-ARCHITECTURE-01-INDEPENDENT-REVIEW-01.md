@@ -36,7 +36,7 @@ None.
 
 ### Non-blocking follow-up
 
-The local Infrastructure.Tests target of less than 20 seconds was not reached: the recorded result is 27.8 seconds Debug / 29.4 seconds Release versus the approximately 44.4-second local baseline. The audit identifies the residual cost as intentionally-real Layer 3 file/locking/reopen tests. These tests must not be removed, mocked or weakened. Any further reduction should be a separately scoped Layer 3 optimization that preserves the file and locking assertions.
+P2-01 was corrected by restoring the public async wrapper and adding a regression test that asserts null-argument validation is delivered through the returned Task. The local Infrastructure.Tests target of less than 20 seconds was not reached: the recorded result is 27.8 seconds Debug / 29.4 seconds Release versus the approximately 44.4-second local baseline. The audit identifies the residual cost as intentionally-real Layer 3 file/locking/reopen tests. These tests must not be removed, mocked or weakened. Any further reduction should be a separately scoped Layer 3 optimization that preserves the file and locking assertions.
 
 ## 3. Technical review conclusions
 
@@ -44,7 +44,7 @@ The local Infrastructure.Tests target of less than 20 seconds was not reached: t
 2. **Connection defaults:** fixture contract tests verify `foreign_keys=ON`, `busy_timeout=5000`, non-WAL journal mode and an empty main database filename; a separate test proves independent fixture isolation.
 3. **Production boundary:** the new connection-owner constructors are internal. Existing public constructors continue to use the package database and its production connection coordinator. No production PRAGMA, journal, synchronous, WAL, timeout, transaction or lock policy was changed in the reviewed diff.
 4. **Layer separation:** pure aggregate conformance and canonicalizer cases moved to Domain.Tests; SQL/migration/constraint/transaction assertions remain real SQLite tests on memory databases; explicit filesystem/package/reopen/recovery/locking cases remain file-backed.
-5. **Coverage reconciliation:** the recorded discovery reconciliation is 1,279 baseline cases to 1,282 current cases: 61 pure cases moved between projects, two fixture contract tests added, and one lineage scenario split into memory-SQL and file-reopen cases. The previously dropped six-case theory was restored. No baseline scenario or assertion is reported removed or weakened.
+5. **Coverage reconciliation:** the recorded discovery reconciliation is 1,279 baseline cases to 1,283 current cases: 61 pure cases moved between projects, two SQLite fixture contract tests added, one lineage scenario split, and one async API contract regression test added into memory-SQL and file-reopen cases. The previously dropped six-case theory was restored. No baseline scenario or assertion is reported removed or weakened.
 6. **Moq scope:** Moq is applied to an existing service port (`IAssetStore`) only. SQL is not mocked; the fail-closed file-store guard and corruption decorator remain explicit hand-written fixtures.
 7. **Cross-platform evidence:** the implementation run #46591169605 passed all four Windows/macOS Debug/Release jobs on `e0fa99a`. The subsequent docs-only HEAD `9785bdb` also passed all four jobs in run #46592059111. The latest-head check runs all report completed/success and match the exact PR HEAD.
 8. **Measured CI improvement:** Windows Debug Infrastructure.Tests is recorded at 1m 29.912s versus 6m 47.423s baseline (−78%), meeting the CI target.
@@ -61,6 +61,6 @@ This review did not execute a local .NET test run. Test execution evidence is ta
 
 ## 6. Acceptance
 
-The three-layer architecture, test fixture, test migration and evidence are accepted for integration after P2-01 was corrected. Final integration remains gated on the current HEAD's four-platform checks. The unmet local <20-second aspiration is recorded as a non-blocking follow-up because the remaining slow cases are genuine filesystem/locking integration tests and must retain their semantics.
+The three-layer architecture, test fixture, test migration and evidence are accepted for integration after P2-01 was corrected. The final four-platform run must confirm the current 1,283-test inventory before integration. The unmet local <20-second aspiration is recorded as a non-blocking follow-up because the remaining slow cases are genuine filesystem/locking integration tests and must retain their semantics.
 
 **Final disposition: ACCEPTED AFTER CORRECTION — PR #63 may be integrated after the current-head four-platform checks remain green.**
