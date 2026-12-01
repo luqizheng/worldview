@@ -229,8 +229,8 @@ public static class MapRegistrationService
 public static class MapInitialStateService
 {
     /// <summary>
-    /// 当前 baseline content schema 版本。FOUNDATION-01C 起，新建 revision（含 revision zero
-    /// 与首次几何修订）以 version 2 写入并使用 initial-state-fingerprint-v2 composition。
+    /// 当前 extent-less baseline content schema 版本。Revision zero 与未声明 Extent 的
+    /// child revision 使用 version 2；声明矩形的 revision 单独使用 version 3。
     /// </summary>
     public const long StructuralBaselineSchemaVersion = InitialStateFingerprint.BaselineSchemaVersionV2;
 
@@ -241,8 +241,8 @@ public static class MapInitialStateService
     public const long LegacyV1BaselineSchemaVersion = 1;
 
     /// <summary>
-    /// 空 revision zero 快照的确定性指纹（当前 composition + 结构层 schema 版本 + 空成员集）。
-    /// Map 创建与迁移（FOUNDATION-01B §5/§9；01C §3.6 v2 常量）共用同一常量，保证无时钟/顺序依赖。
+    /// 空 revision zero 快照的确定性 v2 指纹（extent-less + 空成员集）。Map 创建与迁移
+    /// 共用同一常量，保证无时钟/顺序依赖；不得随声明 Extent 而升级。
     /// </summary>
     public static string EmptySnapshotFingerprint { get; } =
         InitialStateFingerprint.Compute(StructuralBaselineSchemaVersion, []);
