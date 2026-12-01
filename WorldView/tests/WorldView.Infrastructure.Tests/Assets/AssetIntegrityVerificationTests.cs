@@ -12,6 +12,7 @@ using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Assets;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Assets;
@@ -26,9 +27,8 @@ public sealed class AssetIntegrityVerificationTests : IDisposable
     private const long Now = 1_000L;
 
     private readonly string _root;
-    private readonly SqlitePackageDatabaseFactory _factory = new();
     private readonly ApplicationBootstrapper _bootstrapper = new();
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
     private readonly FileAssetStore _store;
     private readonly SqliteCoreDomainDatabase _core;
 
@@ -36,10 +36,9 @@ public sealed class AssetIntegrityVerificationTests : IDisposable
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-g2-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)_factory.CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        _bootstrapper.InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
-        _core = new SqliteCoreDomainDatabase(_database);
+        _bootstrapper.InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
+            .GetAwaiter().GetResult();
+        _core = _database.Core;
         _store = new FileAssetStore(_root);
     }
 
