@@ -1,14 +1,13 @@
 using System;
-using System.IO;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
-using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using WorldView.Infrastructure.Persistence.CoreDomain.EfCore;
 using WorldView.Infrastructure.Persistence.CoreDomain.EfCore.Migrations;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -19,29 +18,15 @@ namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
 /// </summary>
 public sealed class CoreDomainInitialMigrationTests : IDisposable
 {
-    private readonly string _root;
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
 
-    public CoreDomainInitialMigrationTests()
-    {
-        _root = Path.Combine(Path.GetTempPath(), $"wv-efcore-v1-empty-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)new SqlitePackageDatabaseFactory()
-            .CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-    }
-
-    public void Dispose()
-    {
+    public void Dispose() =>
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try { Directory.Delete(_root, recursive: true); }
-        catch (IOException) { }
-    }
 
     [Fact]
     public void EfModel_HasNoPendingMigrationChanges()
     {
-        var session = new CoreDomainEfSession(((ISqliteConnectionProvider)_database).GetAccess());
+        var session = new CoreDomainEfSession(_database.Access);
         var result = session.Execute(db =>
         {
             var connection = db.Database.GetDbConnection();
@@ -86,7 +71,7 @@ public sealed class CoreDomainInitialMigrationTests : IDisposable
     [Fact]
     public void CoreDomainMigrations_RunOnlyOncePerPhysicalConnection()
     {
-        var access = ((ISqliteConnectionProvider)_database).GetAccess();
+        var access = _database.Access;
         var invocationCount = 0;
 
         access.ApplyCoreDomainMigrationsOnce(() => invocationCount++);
@@ -98,10 +83,10 @@ public sealed class CoreDomainInitialMigrationTests : IDisposable
     [Fact]
     public void InitialMigration_CreatesCoreDomainSchemaFromEmptyDatabase()
     {
-        _ = new SqliteCoreDomainDatabase(_database);
+        _ = new SqliteCoreDomainDatabase(_database.PackageDatabase);
         var session = new CoreDomainEfSession(((ISqliteConnectionProvider)_database).GetAccess());
 
-        var tables = ((ISqliteConnectionProvider)_database).GetAccess().Execute(connection =>
+        var tables = _database.Access.Execute(connection =>
         {
             using var command = connection.CreateCommand();
             command.CommandText = """
