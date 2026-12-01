@@ -1,8 +1,8 @@
 # DESIGN-SCENE — Immutable SceneItem and Style Contract V0.1
 
-- Version: 0.1 (revision **r9**, 2026-12-01 — aligns the companion dependency with DESIGN-EXTENT V0.1 r10 after N2/N3 sign-off; no SceneItem schema, identity, fingerprint vector, rendering or lifecycle semantics changed; §3 and dependency references updated; §19 added)
+- Version: 0.1 (revision **r10**, 2026-12-01 — clarifies the Map Extent → Profile Adoption → WP-40-B1 dependency chain and corrects the cross-platform Guid verification status; no SceneItem schema, identity, fingerprint vector, rendering or lifecycle semantics changed; §3 and dependency references remain aligned with DESIGN-EXTENT r10; §20 added)
 - Date: 2026-12-01 (r1 2026-11-29; r2–r8 2026-11-30; r9 2026-12-01)
-- Status: READY FOR INDEPENDENT DESIGN REVIEW (r9 dependency alignment) — scene decisions remain design-only; WP-40-B1 is gated by Map Extent implementation, Profile Adoption and the M1 Profile §3.2 amendment
+- Status: READY FOR INDEPENDENT DESIGN REVIEW (r10 dependency/evidence clarification) — scene decisions remain design-only; WP-40-B1 is gated by Map Extent implementation, Profile Adoption and the M1 Profile §3.2 amendment
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10)
 - Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); R7 design HEAD `bafbcfbe90199d0de0a51f6c7207f8158bc02b50`; review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`, r4 `4b5a886`, r5 `1fbc3ce`, r6 `96b83f6`, r7 `bafbcfb`; r8 is delivered on top of `bafbcfb`). All §2 code facts were re-verified at this SHA for r3, again for r6 (§16.4), again for r7 (§17.3) and again for r8 (§18.3); r4–r8 changes are design-only.
 - Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1; Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r10)
@@ -954,3 +954,11 @@ Carried unchanged: the M1 Profile §3.2 amendment remains **PROPOSED — NOT APP
 - DESIGN-SCENE continues to consume Map Extent and the numeric model by reference; it does not duplicate or redefine `s`, `t`, `Q`, rounding, `p*`, Gate M, B3 or B4′.
 - No SceneItem schema, source/provenance rule, SCID/SCN/ContextFingerprint byte stream, digest, vector, rendering behavior or lifecycle rule changed. All existing vectors remain byte-identical.
 - The implementation dependency is now explicit: Map Extent schema/operations and active read projection → Profile Adoption → WP-40-B1; the M1 Profile §3.2 amendment remains an additional hard precondition. This dependency-only revision changes no SceneItem schema, identity encoding or lifecycle semantics and does not authorize WP-40-B1.
+
+## 20. r10 — dependency sequence and verification-state clarification
+
+- The implementation dependency is explicit and sequential: Map Extent persistence/schema, Domain operations and active-state read projection → Profile Adoption → WP-40-B1. The M1 Profile §3.2 amendment remains an additional hard precondition to WP-40-B1; its position relative to Profile Adoption is a roadmap sequencing decision.
+- The Guid.ToByteArray mixed-endian byte encoding remains unchanged. Its deterministic cross-platform requirement is normative, but Windows/macOS Debug/Release execution of SCN-019/040/043 remains outstanding; this document does not claim that those platform runs have already passed.
+- No SceneItem schema, ItemId semantics, SceneStyle, SceneBounds, SCID/SCN/ContextFingerprint byte stream, digest, pinned vector, rendering behavior or lifecycle rule changed.
+- Theme coordination C-13 remains OPEN: this revision does not ratify scene.item.background.neutral.v1 as a theme-agnostic Item type identity and does not declare DESIGN-THEME V0.3 accepted.
+- This dependency/evidence clarification does not authorize WP-40-B1.
