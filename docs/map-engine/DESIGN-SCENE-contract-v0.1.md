@@ -1,11 +1,11 @@
 # DESIGN-SCENE — Immutable SceneItem and Style Contract V0.1
 
-- Version: 0.1 (revision **r8**, 2026-11-30 — revised per the sixth independent design review (of r7): R8-01…R8-04 — move `MapInitialStateRevisionIdentity`'s creation authority from a documentation convention to an enforced Application-assembly boundary, define `Evaluated` as presentation-state wrapping only, and pin the full authority-to-scene data flow; dispositions and unchanged-vector evidence in §18)
-- Date: 2026-11-30 (r1 2026-11-29; r2–r8 2026-11-30)
-- Status: READY FOR INDEPENDENT DESIGN REVIEW (resubmitted after r8) — decisions proposed, not yet implemented; implementation belongs to WP-40-B1
+- Version: 0.1 (revision **r9**, 2026-12-01 — aligns the companion dependency with DESIGN-EXTENT V0.1 r10 after N2/N3 sign-off; no SceneItem schema, identity, fingerprint vector, rendering or lifecycle semantics changed; §3 and dependency references updated; §19 added)
+- Date: 2026-12-01 (r1 2026-11-29; r2–r8 2026-11-30; r9 2026-12-01)
+- Status: READY FOR INDEPENDENT DESIGN REVIEW (r9 dependency alignment) — scene decisions remain design-only; implementation belongs to WP-40-B1
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10)
 - Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); R7 design HEAD `bafbcfbe90199d0de0a51f6c7207f8158bc02b50`; review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`, r4 `4b5a886`, r5 `1fbc3ce`, r6 `96b83f6`, r7 `bafbcfb`; r8 is delivered on top of `bafbcfb`). All §2 code facts were re-verified at this SHA for r3, again for r6 (§16.4), again for r7 (§17.3) and again for r8 (§18.3); r4–r8 changes are design-only.
-- Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1; Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r7)
+- Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1; Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r10)
 - Companion contract: [DESIGN-EXTENT-contract-v0.1.md](DESIGN-EXTENT-contract-v0.1.md) — Map Space, Map Extent, the declared/undeclared extent state and the numeric model of precision are defined there and only referenced here
 
 ## 1. Problem statement
@@ -45,7 +45,7 @@ This contract defines that schema for the first content slice only: **Point, Lin
 | Renderer Contract §4.2 | Every render item: stable ID, kind, optional ObjectId/GeometryComponentId refs, layer/order key, declared coordinate space, bounds in that space, **a content fingerprint sufficient for cache invalidation**; presentation-only items carry an explicit provenance category; a render item ID is not a domain Object ID. |
 | Renderer Contract §5.3, §6.3 | Tolerances are named per space and purpose; camera changes do not rebuild projected geometry but may invalidate screen-space products. |
 | Renderer Contract §4.4 | Batches are optimization boundaries (PRA-05), not semantic groups. |
-| DESIGN-EXTENT V0.1 r7 | Map Extent is complete state per revision (declared / undeclared); scene bounds ≠ Map Extent; the numeric model (quantum as p-grid spacing with an on-grid-only adjacent-coordinate rule and explicit off-grid-boundary handling, rounding error, per-coordinate decimal → binary64 conversion error, render approximation error) is defined there in §8. |
+| DESIGN-EXTENT V0.1 r10 | Map Extent is complete state per revision (declared / undeclared); scene bounds ≠ Map Extent; the numeric model (quantum as p-grid spacing with an on-grid-only adjacent-coordinate rule and explicit off-grid-boundary handling, rounding error, per-coordinate decimal → binary64 conversion error, render approximation error) is defined there in §8. |
 | ADR-003 | Content state is command-driven single-line playback; the scene is a projection of resolved state. |
 
 ## 4. Design principles
@@ -946,3 +946,11 @@ The CLR-enforced boundary is the `WorldView.Application` assembly; a stricter pe
 Carried unchanged: the M1 Profile §3.2 amendment remains **PROPOSED — NOT APPLIED** and a WP-40-B1 hard precondition; cross-platform `Guid.ToByteArray()` stability awaits the fixture runs; result reuse across generations (rule S5 + §14.3 Note 2) belongs to the first viewport-dependent package; per-item degradation policy awaits real content. Narrowed, not newly opened: WP-40-B1's "application plumbing" item now covers only use-case wiring — the identity's home, creation entry and authority path are fixed by r8. No parent contract is modified; no new contradiction is introduced; the modification scope is limited to the SCENE contract plus the required delivery report.
 
 **r8 status: READY FOR INDEPENDENT REVIEW.** WP-40-B1 remains unapproved.
+
+
+## 19. r9 — DESIGN-EXTENT dependency alignment
+
+- Updated the companion dependency from DESIGN-EXTENT V0.1 r7 to r10, which now normatively closes N2/N3 and defines the V1 precision policy and Extent capability-coverage adoption gate.
+- DESIGN-SCENE continues to consume Map Extent and the numeric model by reference; it does not duplicate or redefine `s`, `t`, `Q`, rounding, `p*`, Gate M, B3 or B4′.
+- No SceneItem schema, source/provenance rule, SCID/SCN/ContextFingerprint byte stream, digest, vector, rendering behavior or lifecycle rule changed. All existing vectors remain byte-identical.
+- This dependency-only revision does not authorize WP-40-B1.
