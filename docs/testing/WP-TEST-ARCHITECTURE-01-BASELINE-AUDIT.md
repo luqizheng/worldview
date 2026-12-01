@@ -60,7 +60,7 @@ Classification is by current test class/file and intended destination. Files mar
 | Persistence/CoreDomain/CoreDomainPersistenceTests.cs | Split L2/L3 | SQL CRUD, constraints and transaction tests move to memory SQLite; retain only cases that assert database-file reopen or distinct file-backed database behavior in L3. |
 | Persistence/CoreDomain/CoreMapInitialStateConvergenceMigrationTests.cs | L2 | Migration and schema convergence can run against memory SQLite. |
 | Persistence/CoreDomain/FieldPackageImportExportAuthorityTests.cs | Split L2/L3 | SQL authority/immutability assertions use memory SQLite; destination file creation, no-overwrite, atomic output and filesystem cleanup remain L3. |
-| Persistence/CoreDomain/FieldPackageImportTests.cs | L2, review file I/O | Import authority and SQL publication should use memory SQLite; preserve any actual package-file ingestion scenario in L3 only if it asserts filesystem behavior rather than stream parsing. |
+| Persistence/CoreDomain/FieldPackageImportTests.cs | Split L2/L3 | Stream parsing and SQL publication use memory SQLite; managed-file import, publication and cleanup scenarios retain real Field Payload files. |
 | Persistence/CoreDomain/FieldPackageOwnerContextValidationTests.cs | L2; extract pure rules to L1 | Current owner-context integration is database-backed. Move standalone schema/semantic decisions to Domain/Application tests only where a production pure rule exists. |
 | Persistence/CoreDomain/Foundation01CApplicationOrchestrationTests.cs | Split L1/L2/L3 | Test orchestration decisions at the Application boundary with a fake only if an existing Asset Store port supports it; real SQL atomic publication remains L2; actual managed-file publication/reconciliation remains L3. Do not invent an interface just to mock SQLite. |
 | Persistence/CoreDomain/Foundation01CEnvelopeIntegrityTests.cs | Split L2/L3 | Trigger, FK, CHECK and evidence integrity tests are L2; any database reopen test remains L3. |
@@ -79,7 +79,7 @@ Classification is by current test class/file and intended destination. Files mar
 | Persistence/RealPackageFlowTests.cs | L3 | Project package directory/database/assets/staging/backup layout and recovery are filesystem integration. |
 | Persistence/SqlitePackageDatabaseTests.cs | L3 | File creation, corruption, reopen and file lifecycle are explicitly the subject. |
 | Settings/SettingsDocumentFileStoreTests.cs | L3 | File path, staging cleanup, corruption and symlink/path behavior. |
-| Settings/SettingsDocumentPersistenceTests.cs | L3 (split SQL-only cases to L2) | Immutable document file publication, orphan recovery, missing/corrupt document and pointer/rollback behavior span SQL and real files. Split only metadata-only SQL assertions to L2. |
+| Settings/SettingsDocumentPersistenceTests.cs | L3 with memory SQLite | Every scenario exercises immutable settings document files, hash verification, recovery or SQL/file rollback; keep real files and use memory SQLite for metadata. |
 
 ### 3.1 Initial count of disk-backed fixtures
 
