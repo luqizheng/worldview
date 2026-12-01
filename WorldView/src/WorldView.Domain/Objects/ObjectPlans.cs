@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using WorldView.Domain.Maps;
 
 namespace WorldView.Domain.Objects;
 
@@ -103,6 +104,8 @@ public sealed record ObjectInsertInitialRevisionAppend
 
     /// <summary>新 revision 的 baseline content schema version（01C 新写入恒为 v2）。</summary>
     public required long BaselineSchemaVersion { get; init; }
+    /// <summary>Extent inherited from the active parent revision; null means undeclared.</summary>
+    public MapExtent? Extent { get; init; }
 
     /// <summary>子快照（父快照 + 新成员）的权威指纹。</summary>
     public required string ContentFingerprint { get; init; }
