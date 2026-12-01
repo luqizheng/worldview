@@ -158,3 +158,60 @@ Implemented EF migration: `20261122140144_MapSpatialReferenceOwnership`. It was 
 8. **Required predecessor to Profile Adoption:** implement the Map Extent persistence/schema, Domain declare/change/clear operations and active-state read projection defined by DESIGN-EXTENT §§6.1–6.3. The current baseline has no authoritative Extent revision fact or read model; Profile Adoption cannot read, validate or snapshot Gate M inputs until this separate work package is complete.
 9. **Required before Profile Adoption ships:** change the three Profile Decimal values in the DefinitionFingerprint payload from JSON numbers to canonical decimal strings, include complete canonical-string ProvenanceJson, and pass the binary64-collision/equivalent-lexeme tests. This is a code-level prerequisite; the present revision records the contract only.
 10. **Other outstanding Core Domain persistence work:** typed Field Revision scalar/child metadata persistence, followed by Field Payload BLOB/managed-file storage and package writer fixtures. This work remains separately sequenced and does not waive the Profile Adoption gate before WP-40-B1.
+
+
+## 10. R10-FIX-01 binding lifecycle amendment (2026-12-01)
+
+This section is a normative amendment to §§3, 7 and 8. Where earlier wording in those sections differs, this section takes precedence. It resolves RV-01 and RV-02 from `DESIGN-EXTENT-SCENE-R10-INDEPENDENT-REVIEW-01.md`.
+
+### 10.1 Normal Map creation
+
+1. Normal Map creation **atomically creates and binds** the built-in immutable LocalCartesian definition: two-dimensional, `XY`, `world-unit`, `WrapBehavior.None`, empty `valid_domain`, and **no Coordinate Precision Profile**. The Map's `spatial_reference_id` is therefore non-NULL immediately after successful normal creation.
+2. This is the existing FOUNDATION-01A creation path. It is not a call to `BindInitial`; Map creation owns the atomic Map + default-definition + binding transaction.
+3. A NULL `spatial_reference_id` is reserved for an explicitly supported, deliberately unconfigured/import-staging state. It is not the normal newly-created Map state. No ordinary Map-creation UI or command may produce that state implicitly.
+4. A Map with NULL binding cannot declare Map Extent, publish coordinate-bearing content, or publish a Field Revision until a valid initial binding has been established.
+
+### 10.2 BindInitial is strictly unbound-only
+
+1. `BindInitial` is permitted only when the Map's current `spatial_reference_id` is NULL.
+2. It must reject every already-bound Map, including a Map bound to the built-in default. The previous "built-in-default replacement" behavior is withdrawn.
+3. `BindInitial` is not a profile-installation or profile-adoption route. A candidate carrying a non-null Coordinate Precision Profile is rejected. Initial configuration establishes a coordinate frame only; a production profile can be installed only through the Profile Adoption gate in §11.
+4. The Domain service and committing SQLite transaction must independently re-read and enforce the NULL-binding precondition. No candidate definition insert or binding update may survive a failed precondition.
+5. No coordinate-frame equivalence exception is needed for this path: there is no prior coordinate frame to replace. A later change to an existing binding is never an initial bind.
+
+### 10.3 Existing-binding changes
+
+1. Any change to a non-NULL binding must use the atomic `AdoptDefinition` / `AdoptMapSpatialReference` operation, never `BindInitial`.
+2. Before Profile Adoption is implemented, `AdoptDefinition` must reject all profile-bearing candidates (see §11). It may not be used as a generic binding replacement escape hatch.
+3. Once the complete Profile Adoption gate is implemented, adoption remains limited to an empty Map and a candidate coordinate frame proven equivalent to the current binding. The frame comparison includes kind, unit, axis order, dimension, wrap behavior, vertical-reference identity, valid domain, definition parameters and measurement capabilities.
+4. A declared Map Extent is **not** a geometry-bearing Asset and is not included in the existing coordinate-bearing-content predicate. However, it is a coordinate-interpretation fact: any operation that changes an existing binding must preserve its frame. Because the only permitted adoption is frame-equivalent, the four Extent edges retain exactly the same interpretation. A frame-changing replacement is rejected even when the Map contains only an Extent and no Object/Asset/Field Dataset.
+5. If a future workflow intentionally changes coordinate frame, it must be a separately designed conversion/re-declaration operation that atomically handles every affected coordinate-bearing fact, including the active Extent. It is not authorized by this contract.
+
+## 11. Profile-bearing definition fail-closed gate (RV-03)
+
+Until the complete DESIGN-EXTENT r10 Profile Adoption validator and active-Extent transaction recheck are implemented and independently accepted:
+
+1. The normal Map-creation default remains profile-free.
+2. `RegisterDefinition` rejects a non-null precision profile for production Domain operations. A registered definition cannot be used to stage or smuggle a profile into a Map.
+3. `BindInitial` rejects a candidate with a non-null precision profile, even for a genuinely unbound Map.
+4. `AdoptDefinition` rejects every profile-bearing candidate before persistence. It must not accept a profile merely because generic presence, positive-value, enum, unit or axis checks pass.
+5. No public binding path may install a profile. The only exception is test-local fixture setup against isolated test databases; such fixtures are not production API behavior and must not be exposed by application commands.
+6. Once Profile Adoption is implemented, the only production path that may bind a profile-bearing definition is the single atomic adoption path that validates every r10 numeric rule, the versioned provenance schema, the exact active Extent revision snapshot, coordinate-frame equivalence, empty-Map predicate and transaction recheck before inserting the immutable definition and changing the binding.
+7. Failures are typed validation/precondition failures. They must leave the prior binding, definition set and fingerprints unchanged; no partial candidate definition may remain.
+
+## 12. R10-FIX-01 acceptance matrix
+
+The following cases are mandatory Domain and real-SQLite tests:
+
+- Normal Map creation creates and binds exactly one built-in LocalCartesian / XY / world-unit definition with no profile; the binding is non-NULL.
+- `BindInitial` succeeds only for a deliberately unbound Map; it rejects a Map already bound to the built-in default and rejects any other already-bound Map without inserting a candidate.
+- `BindInitial` rejects profile-bearing candidates.
+- `RegisterDefinition` rejects profile-bearing production candidates.
+- `AdoptDefinition` rejects profile-bearing candidates until the full r10 gate is enabled; generic-valid but r10-invalid profiles remain rejected.
+- Every public route is covered: RegisterDefinition alone, RegisterDefinition followed by BindInitial, direct BindInitial, and AdoptDefinition.
+- With a declared Extent and no Objects, geometry Assets or Field Datasets, a frame-changing candidate is rejected; the four Extent edges and active revision remain byte/value identical.
+- A frame-equivalent empty-Map adoption preserves the Extent interpretation and remains subject to the full Profile Adoption gate.
+- Injected failure at definition insertion or binding update leaves no orphan definition and leaves the old binding unchanged.
+- All rejection cases are proven at both Domain and real-SQLite transaction boundaries.
+
+These tests supersede the earlier §8 acceptance bullet that described an unbound Map as the normal initial state and the earlier §7 allowance for replacing a built-in-default binding through `BindInitial`.
