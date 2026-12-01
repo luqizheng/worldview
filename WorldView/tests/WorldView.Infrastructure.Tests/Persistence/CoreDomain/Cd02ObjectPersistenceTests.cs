@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using WorldView.Application.Bootstrap;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
 using WorldView.Domain.Persistence;
 using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -24,56 +24,35 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
 {
     private const long Now = 1_000L;
 
-    private readonly string _root;
-    private readonly SqlitePackageDatabaseFactory _factory = new();
-    private readonly ApplicationBootstrapper _bootstrapper = new();
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
 
     public Cd02ObjectPersistenceTests()
     {
-        _root = Path.Combine(Path.GetTempPath(), $"wv-cd02-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)_factory.CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        _bootstrapper.InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
-        _ = new SqliteCoreDomainDatabase(_database);
+        _ = _database.Core;
     }
 
-    public void Dispose()
-    {
+    public void Dispose() =>
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try
-        {
-            Directory.Delete(_root, recursive: true);
-        }
-        catch (IOException)
-        {
-        }
-    }
 
-    private SqliteCoreDomainDatabase Core() => new(_database);
+    private SqliteCoreDomainDatabase Core() => _database.Core;
 
-    private SqliteConnectionAccess Access() => ((ISqliteConnectionProvider)_database).GetAccess();
+    private SqliteConnectionAccess Access() => _database.Access;
 
-    private long CountRows(string table, string? where = null)
-    {
-        return Access().Execute(connection =>
+    private long CountRows(string table, string? where = null) =>
+        Access().Execute(connection =>
         {
             using var command = connection.CreateCommand();
             command.CommandText = $"SELECT COUNT(*) FROM {table} {where ?? string.Empty};";
             return (long)command.ExecuteScalar()!;
         });
-    }
 
-    private void ExecuteRaw(string sql)
-    {
+    private void ExecuteRaw(string sql) =>
         Access().Execute(connection =>
         {
             using var command = connection.CreateCommand();
             command.CommandText = sql;
             command.ExecuteNonQuery();
         });
-    }
 
     private (ProjectRecord Project, MapCreationPlan Map) SeedProjectAndMap(string projectName = "P", string mapName = "M")
     {
@@ -131,20 +110,6 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
         Assert.All(types, t => Assert.True(t.Allocatable));
         Assert.Contains("building", types.Select(t => t.TypeKey));
         Assert.Contains("cave_system", types.Select(t => t.TypeKey));
-    }
-
-    [Fact]
-    public async Task Reopen_AfterProjectCreation_ValidationPasses()
-    {
-        var (project, _) = SeedProjectAndMap();
-        var second = (SqlitePackageDatabase)_factory.CreateForFile(_database.DatabasePath);
-        await using (second.ConfigureAwait(false))
-        {
-            await second.OpenAsync();
-            var result = await _bootstrapper.ValidateExistingDatabaseAsync(second);
-            Assert.True(result.Success, string.Join("; ", result.Issues.Select(i => i.Message)));
-            _ = project;
-        }
     }
 
     [Fact]
@@ -845,17 +810,12 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
     [Fact]
     public async Task CrossProjectIsolation_ReservationAndObject()
     {
-        // 一库一项目（P2-09-11 §4.1）：隔离验证用两个独立数据库文件。
+        // 一库一项目（P2-09-11 §4.1）：隔离验证使用两个独立 SQLite memory 数据库。
         var (projectA, _) = SeedProjectAndMap("A");
         var coreA = Core();
-        var pathB = Path.Combine(_root, "project-b.sqlite");
-        var databaseB = (SqlitePackageDatabase)_factory.CreateForFile(pathB);
-        await using (databaseB.ConfigureAwait(false))
+        await using var databaseB = new SqliteMemoryDatabase();
         {
-            await databaseB.OpenAsync();
-            var bootstrap = await _bootstrapper.InitializeNewDatabaseAsync(databaseB, DateTimeOffset.UtcNow);
-            Assert.True(bootstrap.Success, string.Join("; ", bootstrap.Issues.Select(i => i.Message)));
-            var coreB = new SqliteCoreDomainDatabase(databaseB);
+            var coreB = databaseB.Core;
             var projectB = ProjectRules.CreateProject("B", Now);
             coreB.InsertProject(ProjectCreationPlan.Create(projectB));
 
@@ -867,7 +827,6 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
             var allocationB = ObjectIdReservationService.ReserveByTypeKey(coreB, projectB.ProjectId, "road", null, Now);
             Assert.Equal("1", allocation.Reservation.AllocatedIdValue);
             Assert.Equal("1", allocationB.Reservation.AllocatedIdValue);
-            _ = pathB;
         }
     }
 

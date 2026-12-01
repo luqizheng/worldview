@@ -6,7 +6,6 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
-using WorldView.Application.Bootstrap;
 using WorldView.Application.Abstractions;
 using WorldView.Application.Fields;
 using WorldView.Application.Packaging;
@@ -18,6 +17,7 @@ using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Assets;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -34,36 +34,37 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
     private const long Now = 9_000L;
 
     private readonly string _root;
-    private readonly SqlitePackageDatabase _database;
-    private readonly FieldPayloadFileStore _fileStore;
+    private readonly SqliteMemoryDatabase _database = new();
+    private FieldPayloadFileStore? _fileStore;
+    private readonly RejectingFieldPayloadFileStore _noFileStore = new();
+    private bool _rootCreated;
+    private FieldPayloadFileStore FileStore => _fileStore ??= CreateFileStore();
 
     public FieldPackageImportExportAuthorityTests()
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-field-authority-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)new SqlitePackageDatabaseFactory()
-            .CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        new ApplicationBootstrapper().InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
-        _fileStore = new FieldPayloadFileStore(_root);
+        _ = _database.Core;
     }
 
     public void Dispose()
     {
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try { Directory.Delete(_root, recursive: true); }
-        catch (IOException) { }
+        if (_rootCreated)
+        {
+            try { Directory.Delete(_root, recursive: true); }
+            catch (IOException) { }
+        }
     }
 
-    private SqliteCoreDomainDatabase Core() => new(_database);
+    private SqliteCoreDomainDatabase Core() => _database.Core;
 
     private static FieldPackagePolicy FixturePolicy() => new() { AllowGoldenFixtureOnlyProfiles = true };
 
-    private FieldPackageImporter Importer(FieldPackagePolicy? policy = null) =>
-        new(Core(), _fileStore, policy: policy);
+    private FieldPackageImporter Importer(FieldPackagePolicy? policy = null, bool useFiles = false) =>
+        new(Core(), useFiles ? FileStore : _noFileStore, policy: policy);
 
-    private FieldPackageExporter Exporter(FieldPackagePolicy? policy = null) =>
-        new(Core(), _fileStore, policy: policy);
+    private FieldPackageExporter Exporter(FieldPackagePolicy? policy = null, bool useFiles = false) =>
+        new(Core(), useFiles ? FileStore : _noFileStore, policy: policy);
 
     private (Guid ProjectId, Guid MapId) SeedMap()
     {
@@ -143,7 +144,18 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
         return payload.ToArray();
     }
 
-    private string NewExportPath(string name) => Path.Combine(_root, $"{name}-{Guid.NewGuid():N}.wvfld");
+    private FieldPayloadFileStore CreateFileStore()
+    {
+        _rootCreated = true;
+        return new FieldPayloadFileStore(_root);
+    }
+
+    private string NewExportPath(string name)
+    {
+        _rootCreated = true;
+        Directory.CreateDirectory(_root);
+        return Path.Combine(_root, $"{name}-{Guid.NewGuid():N}.wvfld");
+    }
 
     // ---- Round trip: golden package → import → internal payload → export → golden package ----
 
@@ -194,20 +206,20 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
         var (projectId, mapId) = SeedMap();
         var golden = ReadResource("edge-elevation-3x2.wvfld");
 
-        var import = await Importer(FixturePolicy()).ImportAsync(
+        var import = await Importer(FixturePolicy(), useFiles: true).ImportAsync(
             new MemoryStream(golden), ImportPlan(projectId, mapId, FieldPayloadStorageKind.ManagedFile));
 
         // Two edge tiles (2x2 and 1x2): the stored ManagedFile is exactly their concatenation.
         var expectedPayload = CanonicalPayloadOf(golden);
         Assert.Equal(expectedPayload.LongLength, import.PayloadByteLength);
-        await using var stored = _fileStore.OpenReadAsync(import.Revision.Payload.ContentHash).GetAwaiter().GetResult()!;
+        await using var stored = FileStore.OpenReadAsync(import.Revision.Payload.ContentHash).GetAwaiter().GetResult()!;
         using var storedBytes = new MemoryStream();
         stored.CopyTo(storedBytes);
         Assert.Equal(expectedPayload, storedBytes.ToArray());
         Assert.NotEqual(golden, storedBytes.ToArray());
 
         var exportPath = NewExportPath("edge");
-        await Exporter(FixturePolicy()).ExportAsync(new ExportFieldPackagePlan
+        await Exporter(FixturePolicy(), useFiles: true).ExportAsync(new ExportFieldPackagePlan
         {
             ProjectId = projectId,
             FieldDatasetId = import.Revision.FieldDatasetId,
@@ -265,7 +277,7 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
     {
         var (projectId, mapId) = SeedMap();
         var golden = ReadResource("edge-elevation-3x2.wvfld");
-        var import = await Importer(FixturePolicy()).ImportAsync(
+        var import = await Importer(FixturePolicy(), useFiles: true).ImportAsync(
             new MemoryStream(golden), ImportPlan(projectId, mapId, FieldPayloadStorageKind.ManagedFile));
 
         var pathOne = NewExportPath("det-a");
@@ -277,8 +289,8 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
             FieldRevisionId = import.Revision.FieldRevisionId,
             DestinationPath = pathOne,
         };
-        var first = await Exporter(FixturePolicy()).ExportAsync(plan with { DestinationPath = pathOne });
-        var second = await Exporter(FixturePolicy()).ExportAsync(plan with { DestinationPath = pathTwo });
+        var first = await Exporter(FixturePolicy(), useFiles: true).ExportAsync(plan with { DestinationPath = pathOne });
+        var second = await Exporter(FixturePolicy(), useFiles: true).ExportAsync(plan with { DestinationPath = pathTwo });
 
         Assert.Equal(File.ReadAllBytes(pathOne), File.ReadAllBytes(pathTwo));
         Assert.Equal(first.PackageSha256, second.PackageSha256);
@@ -476,7 +488,7 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
     // still fail closed, must never rebuild the manifest from typed metadata to mask the
     // tampering, and must leave the database and payload exactly as they were.
 
-    private SqliteConnectionAccess Access() => ((ISqliteConnectionProvider)_database).GetAccess();
+    private SqliteConnectionAccess Access() => _database.Access;
 
     private void DropRevisionImmutabilityTrigger() =>
         Access().Execute(connection =>

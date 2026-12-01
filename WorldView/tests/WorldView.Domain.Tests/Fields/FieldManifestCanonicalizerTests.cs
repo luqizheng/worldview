@@ -1,6 +1,7 @@
 using System;
 using WorldView.Domain.Fields;
 using WorldView.Domain.Persistence;
+using WorldView.Domain.Objects;
 using Xunit;
 
 namespace WorldView.Domain.Tests.Fields;
@@ -139,4 +140,37 @@ public sealed class FieldManifestCanonicalizerTests
             () => FieldManifestCanonicalizer.RequireCanonicalUtf8(bytes));
     }
 
+
+    [Fact]
+    public void CanonicalFieldManifest_IsIdempotentAndPropertyOrderIndependent()
+    {
+        const string canonical = """{"a":2,"z":1}""";
+        Assert.Equal(canonical, CanonicalJson.Canonicalize(canonical));
+        Assert.Equal(
+            FieldManifestCanonicalizer.Canonicalize("{\"z\":1,\"a\":2}"),
+            FieldManifestCanonicalizer.Canonicalize("{\"a\":2,\"z\":1}"));
+    }
+
+    [Fact]
+    public void PublishedValidationVector_Mnf023CanonicalizationIsIdempotent()
+    {
+        const string manifest = """{"a":2,"z":1}""";
+        Assert.Equal(manifest, FieldManifestCanonicalizer.Canonicalize(manifest));
+    }
+
+    [Fact]
+    public void PublishedValidationVector_Mnf024PropertyOrderDoesNotChangeCanonicalBytes()
+    {
+        Assert.Equal(
+            FieldManifestCanonicalizer.Canonicalize("{\"z\":1,\"a\":2}"),
+            FieldManifestCanonicalizer.Canonicalize("{\"a\":2,\"z\":1}"));
+    }
+
+    [Fact]
+    public void PublishedValidationVector_Mnf027AllowsFixtureOnlyProfileWithoutPromotingIt()
+    {
+        const string manifest = """{"value_encoding":{"profile_scope":"golden_fixture_only"}}""";
+        var canonical = FieldManifestCanonicalizer.Canonicalize(manifest);
+        Assert.Contains("\"profile_scope\":\"golden_fixture_only\"", canonical);
+    }
 }

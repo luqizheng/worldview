@@ -23,10 +23,23 @@ public sealed class CoreDomainSettingsDocumentRecovery : IProjectSettingsDocumen
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(database);
+        return await ReconcileAsync(
+            new CoreDomainSettingsDocumentRepository(database),
+            packageRoot,
+            projectId,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    internal async Task<SettingsDocumentRecoveryReport> ReconcileAsync(
+        ISettingsDocumentRepository repository,
+        string packageRoot,
+        Guid projectId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
         ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var repository = new CoreDomainSettingsDocumentRepository(database);
         var fileStore = new SettingsDocumentFileStore(packageRoot);
         var cleanedStaging = fileStore.CleanupStagingFiles();
 

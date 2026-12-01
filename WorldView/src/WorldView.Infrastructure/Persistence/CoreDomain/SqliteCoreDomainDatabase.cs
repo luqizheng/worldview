@@ -56,6 +56,18 @@ public sealed partial class SqliteCoreDomainDatabase : ICoreDomainDatabase
     }
 
     /// <summary>
+    /// Internal connection-owner entry point for isolated in-memory SQLite tests.
+    /// Production package creation continues to use the IPackageDatabase constructor.
+    /// </summary>
+    internal SqliteCoreDomainDatabase(SqliteConnectionAccess access)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        _access = access;
+        _ef = new CoreDomainEfSession(_access);
+        _access.ApplyCoreDomainMigrationsOnce(_ef.ApplyMigrations);
+    }
+
+    /// <summary>
     /// 在统一临界区内执行一段多步 Core Domain 工作（CD-01-F1）。
     /// <see cref="SqliteConnectionAccess.Execute{T}"/> 的 Monitor 锁同线程可重入：
     /// work 内经本实例的嵌套读写调用安全且仍被同一临界区覆盖，因此

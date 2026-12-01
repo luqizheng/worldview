@@ -5,7 +5,6 @@ using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Threading;
 using Microsoft.Data.Sqlite;
-using WorldView.Application.Bootstrap;
 using WorldView.Application.Abstractions;
 using WorldView.Application.Fields;
 using WorldView.Domain.Fields;
@@ -16,6 +15,7 @@ using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Assets;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -31,29 +31,31 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     private const string Fingerprint2 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
     private readonly string _root;
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
+    private FieldPayloadFileStore? _fileStore;
+    private readonly RejectingFieldPayloadFileStore _noFileStore = new();
 
     public Cd02FieldDatasetPersistenceTests()
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-field-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)new SqlitePackageDatabaseFactory()
-            .CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        new ApplicationBootstrapper().InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
-        _ = new SqliteCoreDomainDatabase(_database);
+        _ = _database.Core;
     }
 
     public void Dispose()
     {
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try { Directory.Delete(_root, recursive: true); }
-        catch (IOException) { }
+        if (_fileStore is not null)
+        {
+            try { Directory.Delete(_root, recursive: true); }
+            catch (IOException) { }
+        }
     }
 
-    private SqliteCoreDomainDatabase Core() => new(_database);
+    private SqliteCoreDomainDatabase Core() => _database.Core;
 
-    private SqliteConnectionAccess Access() => ((ISqliteConnectionProvider)_database).GetAccess();
+    private FieldPayloadFileStore CreateFileStore() => _fileStore ??= new FieldPayloadFileStore(_root);
+
+    private SqliteConnectionAccess Access() => _database.Access;
 
     private (ProjectRecord Project, Guid MapId) SeedMap()
     {
@@ -379,16 +381,6 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     }
 
     [Fact]
-    public void CanonicalFieldManifest_IsIdempotentAndPropertyOrderIndependent()
-    {
-        var canonical = BuildManifest("elevation", "world-view.field.elevation.v1");
-        Assert.Equal(canonical, CanonicalJson.Canonicalize(canonical));
-        Assert.Equal(
-            FieldManifestCanonicalizer.Canonicalize("{\"z\":1,\"a\":2}"),
-            FieldManifestCanonicalizer.Canonicalize("{\"a\":2,\"z\":1}"));
-    }
-
-    [Fact]
     public void PublishRevision_PreservesExactDecimalStringPrecision()
     {
         const string originX = "0.12345678901234567890123456789";
@@ -481,6 +473,65 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
             core.FindFieldDataset(project.ProjectId, mapId, "land_water")!.FieldKey);
     }
 
+    [Theory]
+    [InlineData("missing-unit")]
+    [InlineData("invalid-unit")]
+    [InlineData("missing-vertical-reference")]
+    [InlineData("missing-coordinate-precision")]
+    [InlineData("categorical-unit")]
+    [InlineData("categorical-vertical-reference")]
+    public void PublishRevision_EnforcesFieldAndSpatialSemanticRequirements(string scenario)
+    {
+        var (project, mapId) = SeedMap();
+        var core = Core();
+        var root = JsonNode.Parse(BuildManifest("elevation", "world-view.field.elevation.v1"))!.AsObject();
+        var fieldKey = "elevation";
+        var semanticsId = "world-view.field.elevation.v1";
+
+        switch (scenario)
+        {
+            case "missing-unit":
+                root["field"]!.AsObject().Remove("unit");
+                break;
+            case "invalid-unit":
+                root["field"]!["unit"] = "cm";
+                break;
+            case "missing-vertical-reference":
+                root["spatial"]!.AsObject().Remove("vertical_reference_id");
+                break;
+            case "missing-coordinate-precision":
+                root["spatial"]!.AsObject().Remove("coordinate_precision_profile_id");
+                break;
+            case "categorical-unit":
+            case "categorical-vertical-reference":
+                fieldKey = "land_water";
+                semanticsId = "world-view.field.land_water.v1";
+                root["field"]!["field_key"] = fieldKey;
+                root["field"]!["semantics_id"] = semanticsId;
+                root["field"]!.AsObject().Remove("unit");
+                if (scenario == "categorical-unit")
+                {
+                    root["field"]!["unit"] = "m";
+                    root["spatial"]!.AsObject().Remove("vertical_reference_id");
+                }
+                else
+                {
+                    root["spatial"]!["vertical_reference_id"] = "fixture:vertical-reference-local-v1";
+                }
+                break;
+        }
+
+        var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
+            null, Fingerprint1, Now + 4) with
+        {
+            FieldKey = fieldKey,
+            SemanticsId = semanticsId,
+            ManifestJson = root.ToJsonString(),
+        };
+        Assert.Throws<CoreDomainConflictException>(() => FieldDatasetService.PublishRevision(core, plan));
+        Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, fieldKey));
+    }
+
     [Fact]
     public void PublishRevision_RejectsManifestMissingRequiredSchema()
     {
@@ -563,7 +614,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
         Assert.Equal(expectedBytes, core.ReadFieldPayloadBlob(project.ProjectId, revision.FieldRevisionId));
         Assert.Equal(payload.FieldPayloadId, revision.Payload.FieldPayloadId);
 
-        var reader = new FieldPayloadReader(core, new FieldPayloadFileStore(_root));
+        var reader = new FieldPayloadReader(core, _noFileStore);
         await using var opened = await reader.OpenReadAsync(project.ProjectId, revision.FieldRevisionId);
         Assert.NotNull(opened);
         using var copy = new MemoryStream();
@@ -576,7 +627,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     {
         var (project, mapId) = SeedMap();
         var core = Core();
-        var store = new FieldPayloadFileStore(_root);
+        var store = CreateFileStore();
         var bytes = Enumerable.Range(0, 256 * 1024).Select(i => (byte)(i % 251)).ToArray();
         var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
             null, Fingerprint1, Now + 4);
@@ -600,7 +651,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
             null, Fingerprint1, Now + 4);
         var firstRevision = FieldDatasetService.PublishRevision(core, firstPlan);
 
-        var store = new FieldPayloadFileStore(_root);
+        var store = CreateFileStore();
         var secondPlan = Plan(project.ProjectId, mapId, firstPlan.FieldDatasetId, Guid.NewGuid(),
             firstRevision.FieldRevisionId, Fingerprint2, Now + 5);
         // Force the payload primary-key constraint to fail after the external file has
@@ -627,7 +678,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
             core.FindFieldDataset(project.ProjectId, mapId, "elevation")!.CurrentFieldRevisionId);
 
         var recovery = new CoreDomainFieldPayloadRecovery();
-        var report = await recovery.ReconcileAsync(_database, _root, project.ProjectId);
+        var report = await recovery.ReconcileAsync(_database.Core, _root, project.ProjectId);
         Assert.Contains(expectedHash, report.CollectedOrphanContentHashes);
         Assert.False(store.Exists(expectedHash));
     }
@@ -637,7 +688,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     {
         var (project, mapId) = SeedMap();
         var core = Core();
-        var store = new FieldPayloadFileStore(_root);
+        var store = CreateFileStore();
         var bytes = new byte[] { 0x57, 0x56, 0x46, 0x50 };
         var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
             null, Fingerprint1, Now + 4);
@@ -668,7 +719,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     {
         var (project, mapId) = SeedMap();
         var core = Core();
-        var store = new FieldPayloadFileStore(_root);
+        var store = CreateFileStore();
         var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
             null, Fingerprint1, Now + 4);
         var publisher = new FieldPayloadPublisher(core, store);
@@ -690,7 +741,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     {
         var (project, mapId) = SeedMap();
         var core = Core();
-        var store = new FieldPayloadFileStore(_root);
+        var store = CreateFileStore();
         var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
             null, Fingerprint1, Now + 4);
         var publisher = new FieldPayloadPublisher(core, store);
@@ -701,7 +752,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
         await File.WriteAllTextAsync(staleStagingPath, "partial");
 
         var recovery = new CoreDomainFieldPayloadRecovery();
-        var report = await recovery.ReconcileAsync(_database, _root, project.ProjectId);
+        var report = await recovery.ReconcileAsync(_database.Core, _root, project.ProjectId);
 
         Assert.Equal(1, report.VerifiedPayloadCount);
         Assert.Empty(report.MissingPayloadIds);
@@ -718,7 +769,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     {
         var (project, mapId) = SeedMap();
         var core = Core();
-        var store = new FieldPayloadFileStore(_root);
+        var store = CreateFileStore();
         var bytes = new byte[] { 0x57, 0x56, 0x46, 0x50 };
         var stored = await store.PutAsync(new MemoryStream(bytes));
         var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
@@ -1141,91 +1192,9 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     }
 
     [Fact]
-    public void PublishedValidationVector_Mnf023CanonicalizationIsIdempotent()
-    {
-        var manifest = BuildManifest("elevation", "world-view.field.elevation.v1");
-        Assert.Equal(manifest, FieldManifestCanonicalizer.Canonicalize(manifest));
-    }
-
-    [Fact]
-    public void PublishedValidationVector_Mnf024PropertyOrderDoesNotChangeCanonicalBytes()
-    {
-        Assert.Equal(
-            FieldManifestCanonicalizer.Canonicalize("{\"z\":1,\"a\":2}"),
-            FieldManifestCanonicalizer.Canonicalize("{\"a\":2,\"z\":1}"));
-    }
-
-    [Fact]
     public void PublishedValidationVector_Mnf025PreservesDecimalLexicalPrecision()
     {
         PublishRevision_PreservesExactDecimalStringPrecision();
-    }
-
-    [Fact]
-    public void PublishedValidationVector_Mnf027AllowsFixtureOnlyProfileWithoutPromotingIt()
-    {
-        var manifest = BuildManifest("elevation", "world-view.field.elevation.v1");
-        Assert.Contains("\"profile_scope\":\"golden_fixture_only\"", manifest);
-    }
-
-
-    [Theory]
-    [InlineData("missing-unit")]
-    [InlineData("invalid-unit")]
-    [InlineData("missing-vertical-reference")]
-    [InlineData("missing-coordinate-precision")]
-    [InlineData("categorical-unit")]
-    [InlineData("categorical-vertical-reference")]
-    public void PublishRevision_EnforcesFieldAndSpatialSemanticRequirements(string scenario)
-    {
-        var (project, mapId) = SeedMap();
-        var core = Core();
-        var root = JsonNode.Parse(BuildManifest("elevation", "world-view.field.elevation.v1"))!.AsObject();
-        var fieldKey = "elevation";
-        var semanticsId = "world-view.field.elevation.v1";
-
-        switch (scenario)
-        {
-            case "missing-unit":
-                root["field"]!.AsObject().Remove("unit");
-                break;
-            case "invalid-unit":
-                root["field"]!["unit"] = "cm";
-                break;
-            case "missing-vertical-reference":
-                root["spatial"]!.AsObject().Remove("vertical_reference_id");
-                break;
-            case "missing-coordinate-precision":
-                root["spatial"]!.AsObject().Remove("coordinate_precision_profile_id");
-                break;
-            case "categorical-unit":
-            case "categorical-vertical-reference":
-                fieldKey = "land_water";
-                semanticsId = "world-view.field.land_water.v1";
-                root["field"]!["field_key"] = fieldKey;
-                root["field"]!["semantics_id"] = semanticsId;
-                root["field"]!.AsObject().Remove("unit");
-                if (scenario == "categorical-unit")
-                {
-                    root["field"]!["unit"] = "m";
-                    root["spatial"]!.AsObject().Remove("vertical_reference_id");
-                }
-                else
-                {
-                    root["spatial"]!["vertical_reference_id"] = "fixture:vertical-reference-local-v1";
-                }
-                break;
-        }
-
-        var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
-            null, Fingerprint1, Now + 4) with
-        {
-            FieldKey = fieldKey,
-            SemanticsId = semanticsId,
-            ManifestJson = root.ToJsonString(),
-        };
-        Assert.Throws<CoreDomainConflictException>(() => FieldDatasetService.PublishRevision(core, plan));
-        Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, fieldKey));
     }
 
     [Fact]
@@ -1320,7 +1289,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     {
         var (project, mapId) = SeedMap();
         var core = Core();
-        var innerStore = new FieldPayloadFileStore(_root);
+        var innerStore = CreateFileStore();
         using var cancellation = new CancellationTokenSource();
         var faultingStore = new CancelAfterPutFileStore(innerStore, cancellation);
         var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
@@ -1338,7 +1307,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
 
         var recovery = new CoreDomainFieldPayloadRecovery();
-        var report = await recovery.ReconcileAsync(_database, _root, project.ProjectId);
+        var report = await recovery.ReconcileAsync(_database.Core, _root, project.ProjectId);
 
         Assert.Contains(expectedHash, report.CollectedOrphanContentHashes);
         Assert.False(innerStore.Exists(expectedHash));

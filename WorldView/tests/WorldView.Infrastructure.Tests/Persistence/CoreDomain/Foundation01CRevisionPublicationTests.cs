@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
-using WorldView.Application.Bootstrap;
 using WorldView.Application.UseCases;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Geometry;
@@ -15,6 +13,7 @@ using WorldView.Domain.Persistence;
 using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -31,29 +30,15 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
     private const string ProfileId = "test-01c:coordinate-precision-v1";
     private const string SpatialReferenceId = "test-01c:local-cartesian-v1";
 
-    private readonly string _root;
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
     private readonly SqliteCoreDomainDatabase _core;
 
-    public Foundation01CRevisionPublicationTests()
-    {
-        _root = Path.Combine(Path.GetTempPath(), $"wv-01c-publish-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)new SqlitePackageDatabaseFactory()
-            .CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        new ApplicationBootstrapper().InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
-        _core = new SqliteCoreDomainDatabase(_database);
-    }
+    public Foundation01CRevisionPublicationTests() => _core = _database.Core;
 
-    public void Dispose()
-    {
+    public void Dispose() =>
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try { Directory.Delete(_root, recursive: true); }
-        catch (IOException) { }
-    }
 
-    private SqliteConnectionAccess Access() => ((ISqliteConnectionProvider)_database).GetAccess();
+    private SqliteConnectionAccess Access() => _database.Access;
 
     private long CountRows(string table, string? where = null) =>
         Access().Execute(connection =>
@@ -76,7 +61,7 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
 
     private (ProjectRecord Project, Guid MapId) SeedMap(bool withPrecisionProfile)
     {
-        var core = new SqliteCoreDomainDatabase(_database);
+        var core = _core;
         var project = SeedProject();
         core.InsertProject(ProjectCreationPlan.Create(project));
         var mapPlan = MapRules.CreateMap(project, "01C Map", Now + 1);

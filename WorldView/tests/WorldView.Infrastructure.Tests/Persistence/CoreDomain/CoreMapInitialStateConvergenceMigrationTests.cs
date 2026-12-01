@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using WorldView.Domain.Maps;
@@ -8,6 +7,7 @@ using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using WorldView.Infrastructure.Persistence.CoreDomain.EfCore;
 using Xunit;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
 
@@ -24,28 +24,14 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
     /// <summary>The legacy baseline row is seeded as a committed v1 revision (schema version 1).</summary>
     private const long LegacyRowBaselineSchemaVersion = 1;
 
-    private readonly string _root;
-    private readonly SqlitePackageDatabaseFactory _factory = new();
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
 
-    public CoreMapInitialStateConvergenceMigrationTests()
-    {
-        _root = Path.Combine(Path.GetTempPath(), $"wv-convergence-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)_factory.CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-    }
-
-    public void Dispose()
-    {
+    public void Dispose() =>
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try { Directory.Delete(_root, recursive: true); }
-        catch (IOException) { }
-    }
 
-    private SqliteConnectionAccess Access() => ((ISqliteConnectionProvider)_database).GetAccess();
+    private SqliteConnectionAccess Access() => _database.Access;
 
-    private CoreDomainEfSession Session() => new(((ISqliteConnectionProvider)_database).GetAccess());
+    private CoreDomainEfSession Session() => new(_database.Access);
 
     private long CountRows(string table, string? where = null) =>
         Access().Execute(connection =>
@@ -110,7 +96,7 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
             """);
 
         // 3) 前滚到最新 schema（执行收敛迁移）。
-        _ = new SqliteCoreDomainDatabase(_database);
+        _ = _database.Core;
 
         // 4) 旧存储彻底退役；revision/member/cursor 全部就位。
         Assert.True(CountRows("sqlite_master", "WHERE type = 'table' AND name = 'core_map_initial_object'") == 0);
@@ -122,7 +108,7 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
         Assert.Equal(1, CountRows("core_map_initial_state_revision_member"));
 
         // 5) 有 baseline 的 Map：成员原样保留为 revision zero 成员；指纹原样携带（不是重算/占位）。
-        var core = new SqliteCoreDomainDatabase(_database);
+        var core = _database.Core;
         var state = core.FindMapInitialStateRevisionState(projectId, mapWithBaselineId);
         Assert.NotNull(state);
         Assert.Equal(0, state!.Snapshot.Revision.RevisionNumber);
@@ -211,7 +197,7 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
         ExecuteRaw(sb.ToString());
 
         // 3) 执行完整收敛 migration（真实 SQLite migration，含修复后的身份生成路径）。
-        _ = new SqliteCoreDomainDatabase(_database);
+        _ = _database.Core;
 
         // 4) migration 成功完成：三个存储全部按 Map 数量就位。
         Assert.Equal(mapCount, CountRows("core_map_initial_state"));
@@ -219,7 +205,7 @@ public sealed class CoreMapInitialStateConvergenceMigrationTests : IDisposable
         Assert.Equal(mapCount, CountRows("core_map_initial_state_cursor"));
 
         // 5) 每个 Map 恰一条 baseline identity；全部非空且两两不同。
-        var core = new SqliteCoreDomainDatabase(_database);
+        var core = _database.Core;
         var baselineIds = new List<Guid>();
         foreach (var mapId in mapIds)
         {
