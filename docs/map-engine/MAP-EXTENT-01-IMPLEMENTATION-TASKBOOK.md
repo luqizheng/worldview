@@ -72,6 +72,7 @@ The accepted design contract is normative. The following is the implementation c
 - Revision zero remains v2/null and `EmptySnapshotFingerprint` remains unchanged.
 - A revision with a declared extent uses v3. A child after Clear uses v2. Member edits after a declaration inherit the rectangle and use v3; member edits while undeclared use v2.
 - Extend the canonical `snapshot_replace` operation descriptor with optional `extent: { from, to }` only when the extent changes. Absence means inherited unchanged. This payload remains descriptive audit metadata, never replay input and never part of the content fingerprint.
+- **Exact descriptor encoding:** `from` and `to` are either `null` or objects whose `minX`, `minY`, `maxX`, `maxY` values are canonical invariant decimal **strings**, not JSON numeric tokens. The current `CanonicalJson.Canonicalize` path routes JSON numbers through `double`; serializing extent coordinates as JSON numbers would reintroduce precision loss even though the descriptor is non-authoritative. Pin this with a high-precision descriptor golden test.
 
 ### 3.3 Domain operations
 
