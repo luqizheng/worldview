@@ -73,9 +73,8 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
 
         if (withPrecisionProfile)
         {
-            _ = SpatialReferenceService.RegisterDefinition(core, TestSpatialReference(project.ProjectId));
-            _ = MapSpatialReferenceService.BindInitial(
-                core, project.ProjectId, mapPlan.Map.MapId, SpatialReferenceId, Now + 2);
+            _ = SpatialReferenceFixtureSeed.SeedDefinition(Access(), TestSpatialReference(project.ProjectId));
+            SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, mapPlan.Map.MapId, SpatialReferenceId, Now + 2);
         }
 
         return (project, mapPlan.Map.MapId);
@@ -925,7 +924,7 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
             DefinitionFingerprint = string.Empty,
         });
         SpatialReferenceService.RegisterDefinition(_core, unsupportedUnit);
-        MapSpatialReferenceService.BindInitial(_core, project.ProjectId, unitMapId, unsupportedUnitId, Now + 5);
+        SpatialReferenceFixtureSeed.SeedBinding(Access(), project.ProjectId, unitMapId, unsupportedUnitId, Now + 5);
 
         var unitState = _core.FindMapInitialStateRevisionState(project.ProjectId, unitMapId)!;
         var extent = new MapExtent(0m, 0m, 10m, 10m);
@@ -944,7 +943,7 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
             DefinitionFingerprint = string.Empty,
         });
         SpatialReferenceService.RegisterDefinition(_core, unsupportedAxis);
-        MapSpatialReferenceService.BindInitial(_core, project.ProjectId, axisMapId, unsupportedAxisId, Now + 7);
+        SpatialReferenceFixtureSeed.SeedBinding(Access(), project.ProjectId, axisMapId, unsupportedAxisId, Now + 7);
 
         var axisState = _core.FindMapInitialStateRevisionState(project.ProjectId, axisMapId)!;
         var fingerprint = InitialStateFingerprint.Compute(3, Array.Empty<InitialObjectWrite>(), extent);

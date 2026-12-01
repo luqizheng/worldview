@@ -52,7 +52,7 @@ public sealed class Foundation01CReadIntegrityTests : IDisposable
         var mapPlan = MapRules.CreateMap(project, "Map", Now + 1);
         mapPlan = mapPlan with { Map = mapPlan.Map with { MapSpaceId = Guid.NewGuid().ToString("N") } };
         _core.CreateMapStructure(mapPlan);
-        _ = SpatialReferenceService.RegisterDefinition(_core, new SpatialReferenceDefinitionRecord
+        SpatialReferenceFixtureSeed.SeedDefinition(_database.Access, new SpatialReferenceDefinitionRecord
         {
             ProjectId = project.ProjectId,
             SpatialReferenceId = SpatialReferenceId,
@@ -82,8 +82,7 @@ public sealed class Foundation01CReadIntegrityTests : IDisposable
             DefinitionFingerprint = string.Empty,
             CreatedAtUtcMs = Now + 1,
         });
-        _ = MapSpatialReferenceService.BindInitial(
-            _core, project.ProjectId, mapPlan.Map.MapId, SpatialReferenceId, Now + 2);
+        SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, mapPlan.Map.MapId, SpatialReferenceId, Now + 2);
 
         var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
         {

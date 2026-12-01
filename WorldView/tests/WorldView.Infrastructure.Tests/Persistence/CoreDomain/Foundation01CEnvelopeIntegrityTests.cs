@@ -15,6 +15,7 @@ using WorldView.Domain.Persistence;
 using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Assets;
 using WorldView.Infrastructure.Persistence;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using Xunit;
 
@@ -98,10 +99,8 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
 
         if (profileId is not null)
         {
-            _ = SpatialReferenceService.RegisterDefinition(
-                _core, TestSpatialReference(project.ProjectId, spatialReferenceId, profileId, coordinateUnit, axisOrder));
-            _ = MapSpatialReferenceService.BindInitial(
-                _core, project.ProjectId, mapPlan.Map.MapId, spatialReferenceId, Now + 2);
+            SpatialReferenceFixtureSeed.SeedDefinition(((ISqliteConnectionProvider)_database).GetAccess(),  TestSpatialReference(project.ProjectId, spatialReferenceId, profileId, coordinateUnit, axisOrder));
+            SpatialReferenceFixtureSeed.SeedBinding(((ISqliteConnectionProvider)_database).GetAccess(),  project.ProjectId, mapPlan.Map.MapId, spatialReferenceId, Now + 2);
         }
 
         return (project, mapPlan.Map.MapId);

@@ -69,7 +69,7 @@ public sealed class Foundation01CReconciliationTests : IDisposable
     {
         var project = ProjectRules.CreateProject("01C reconciliation", Now);
         _core.InsertProject(ProjectCreationPlan.Create(project));
-        _ = SpatialReferenceService.RegisterDefinition(_core, TestSpatialReference(project.ProjectId));
+        SpatialReferenceFixtureSeed.SeedDefinition(Access(), TestSpatialReference(project.ProjectId));
         return project;
     }
 
@@ -79,8 +79,7 @@ public sealed class Foundation01CReconciliationTests : IDisposable
         var plan = MapRules.CreateMap(project, name, Now + 1);
         plan = plan with { Map = plan.Map with { MapSpaceId = Guid.NewGuid().ToString("N") } };
         _core.CreateMapStructure(plan);
-        _ = MapSpatialReferenceService.BindInitial(
-            _core, projectId, plan.Map.MapId, SpatialReferenceId, Now + 2);
+        SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  projectId, plan.Map.MapId, SpatialReferenceId, Now + 2);
         return plan.Map.MapId;
     }
 

@@ -62,9 +62,8 @@ public sealed class Foundation01CInsertionBoundaryTests : IDisposable
 
         if (withPrecisionProfile)
         {
-            _ = SpatialReferenceService.RegisterDefinition(_core, TestSpatialReference(project.ProjectId));
-            _ = MapSpatialReferenceService.BindInitial(
-                _core, project.ProjectId, mapPlan.Map.MapId, SpatialReferenceId, Now + 2);
+            SpatialReferenceFixtureSeed.SeedDefinition(Access(), TestSpatialReference(project.ProjectId));
+            SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, mapPlan.Map.MapId, SpatialReferenceId, Now + 2);
         }
 
         return (project, mapPlan.Map.MapId);

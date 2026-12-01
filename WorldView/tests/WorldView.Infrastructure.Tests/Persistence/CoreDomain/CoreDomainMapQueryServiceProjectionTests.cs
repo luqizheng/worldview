@@ -49,11 +49,9 @@ public sealed class CoreDomainMapQueryServiceProjectionTests : IDisposable
 
         var declaredMap = CreateMap(project, "map-query-declared");
         var plainMap = CreateMap(project, "map-query-plain");
-        _ = SpatialReferenceService.RegisterDefinition(_core, TestSpatialReference(project.ProjectId));
-        MapSpatialReferenceService.BindInitial(
-            _core, project.ProjectId, declaredMap, SpatialReferenceId, Now + 2);
-        MapSpatialReferenceService.BindInitial(
-            _core, project.ProjectId, plainMap, SpatialReferenceId, Now + 3);
+        SpatialReferenceFixtureSeed.SeedDefinition(Access(), TestSpatialReference(project.ProjectId));
+        SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, declaredMap, SpatialReferenceId, Now + 2);
+        SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, plainMap, SpatialReferenceId, Now + 3);
 
         return (project, declaredMap, plainMap);
     }

@@ -78,7 +78,7 @@ public sealed class Foundation01CLineageIntegrationMemoryTests : IDisposable
     {
         var project = ProjectRules.CreateProject("01C lineage", Now);
         _core.InsertProject(ProjectCreationPlan.Create(project));
-        _ = SpatialReferenceService.RegisterDefinition(_core, TestSpatialReference(project.ProjectId));
+        SpatialReferenceFixtureSeed.SeedDefinition(Access(), TestSpatialReference(project.ProjectId));
 
         var mapId = Guid.NewGuid();
         var initialStateId = Guid.NewGuid();
@@ -98,8 +98,7 @@ public sealed class Foundation01CLineageIntegrationMemoryTests : IDisposable
             VALUES ('{initialStateId:D}', '{project.ProjectId:D}', '{mapId:D}', {Now});
             """);
 
-        _ = MapSpatialReferenceService.BindInitial(
-            _core, project.ProjectId, mapId, SpatialReferenceId, Now + 1);
+        SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, mapId, SpatialReferenceId, Now + 1);
 
         var member = new InitialObjectRecord
         {

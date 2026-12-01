@@ -12,6 +12,7 @@ using WorldView.Domain.Persistence;
 using WorldView.Domain.Projects;
 using WorldView.Domain.Registry;
 using WorldView.Infrastructure.Persistence;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using Xunit;
 
@@ -97,7 +98,7 @@ public sealed class Foundation01CLineageIntegrationTests : IDisposable
     {
         var project = ProjectRules.CreateProject("01C lineage", Now);
         _core.InsertProject(ProjectCreationPlan.Create(project));
-        _ = SpatialReferenceService.RegisterDefinition(_core, TestSpatialReference(project.ProjectId));
+        SpatialReferenceFixtureSeed.SeedDefinition(Access(), TestSpatialReference(project.ProjectId));
 
         var mapId = Guid.NewGuid();
         var initialStateId = Guid.NewGuid();
@@ -117,8 +118,7 @@ public sealed class Foundation01CLineageIntegrationTests : IDisposable
             VALUES ('{initialStateId:D}', '{project.ProjectId:D}', '{mapId:D}', {Now});
             """);
 
-        _ = MapSpatialReferenceService.BindInitial(
-            _core, project.ProjectId, mapId, SpatialReferenceId, Now + 1);
+        SpatialReferenceFixtureSeed.SeedBinding(((ISqliteConnectionProvider)_database).GetAccess(),  project.ProjectId, mapId, SpatialReferenceId, Now + 1);
 
         var member = new InitialObjectRecord
         {

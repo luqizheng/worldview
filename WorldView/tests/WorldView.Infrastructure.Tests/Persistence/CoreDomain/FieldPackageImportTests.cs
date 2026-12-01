@@ -71,7 +71,7 @@ public sealed class FieldPackageImportTests : IDisposable
         var mapPlan = MapRules.CreateMap(project, "Map A", Now + 1);
         mapPlan = mapPlan with { Map = mapPlan.Map with { MapSpaceId = "fixture-map-space-001" } };
         core.CreateMapStructure(mapPlan);
-        _ = SpatialReferenceService.RegisterDefinition(core, new SpatialReferenceDefinitionRecord
+        SpatialReferenceFixtureSeed.SeedDefinition(_database.Access, new SpatialReferenceDefinitionRecord
         {
             ProjectId = project.ProjectId,
             SpatialReferenceId = "fixture:local-cartesian-v1",
@@ -101,8 +101,7 @@ public sealed class FieldPackageImportTests : IDisposable
             DefinitionFingerprint = "",
             CreatedAtUtcMs = Now + 1,
         });
-        _ = MapSpatialReferenceService.BindInitial(
-            core, project.ProjectId, mapPlan.Map.MapId, "fixture:local-cartesian-v1", Now + 2);
+        SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, mapPlan.Map.MapId, "fixture:local-cartesian-v1", Now + 2);
         return (project, mapPlan.Map.MapId);
     }
 

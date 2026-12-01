@@ -114,10 +114,8 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
 
         if (profileId is not null)
         {
-            _ = SpatialReferenceService.RegisterDefinition(
-                _core, TestSpatialReference(project.ProjectId, spatialReferenceId, profileId, coordinateUnit, axisOrder));
-            _ = MapSpatialReferenceService.BindInitial(
-                _core, project.ProjectId, mapPlan.Map.MapId, spatialReferenceId, Now + 2);
+            SpatialReferenceFixtureSeed.SeedDefinition(_database.Access,  TestSpatialReference(project.ProjectId, spatialReferenceId, profileId, coordinateUnit, axisOrder));
+            SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, mapPlan.Map.MapId, spatialReferenceId, Now + 2);
         }
 
         return (project, mapPlan.Map.MapId);
@@ -572,18 +570,15 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
             Map = mapPlan.Map with { MapSpaceId = Guid.NewGuid().ToString("N") },
         };
         _core.CreateMapStructure(mapPlan);
-        _ = SpatialReferenceService.RegisterDefinition(
-            _core, TestSpatialReference(project.ProjectId, SpatialReferenceId, ProfileId));
-        _ = SpatialReferenceService.RegisterDefinition(
-            _core, TestSpatialReference(project.ProjectId, OtherSpatialReferenceId, OtherProfileId));
+        SpatialReferenceFixtureSeed.SeedDefinition(_database.Access,  TestSpatialReference(project.ProjectId, SpatialReferenceId, ProfileId));
+        SpatialReferenceFixtureSeed.SeedDefinition(_database.Access,  TestSpatialReference(project.ProjectId, OtherSpatialReferenceId, OtherProfileId));
 
         // Evidence is produced against the first Spatial Reference...
         var asset = RegisterValidated(
             project.ProjectId, EnvelopeBytes("point", ProfileId, SpatialReferenceId));
 
         // ...but the Map is bound to the second one, so the evidence must not authorize anything.
-        _ = MapSpatialReferenceService.BindInitial(
-            _core, project.ProjectId, mapPlan.Map.MapId, OtherSpatialReferenceId, Now + 2);
+        SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, mapPlan.Map.MapId, OtherSpatialReferenceId, Now + 2);
 
         var (reservationId, identityId) = Bind(project.ProjectId, "point_of_interest");
         var before = ReadFormalState(project.ProjectId, mapPlan.Map.MapId);
