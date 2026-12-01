@@ -3,7 +3,6 @@ using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
-using WorldView.Application.Bootstrap;
 using WorldView.Application.Settings;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
@@ -25,9 +24,6 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
     public SettingsDocumentPersistenceTests()
     {
         Directory.CreateDirectory(_root);
-        new ApplicationBootstrapper()
-            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
         _core = _database.Core;
     }
 
@@ -45,7 +41,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
         _core.InsertProject(ProjectCreationPlan.Create(project));
         var map = MapService.CreateMap(_core, project.ProjectId, "Settings Map", 1001).Map;
 
-        var repository = new CoreDomainSettingsDocumentRepository(_database.PackageDatabase);
+        var repository = new CoreDomainSettingsDocumentRepository(_database.Access);
         var fileStore = new SettingsDocumentFileStore(_root);
         var service = new SettingsDocumentService(repository, fileStore);
 
@@ -84,7 +80,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
         var orphan = await fileStore.PutAsync(orphanInput);
 
         var recovery = new CoreDomainSettingsDocumentRecovery();
-        var report = await recovery.ReconcileAsync(_database.PackageDatabase, _root, project.ProjectId);
+        var report = await recovery.ReconcileAsync(new CoreDomainSettingsDocumentRepository(_database.Access), _root, project.ProjectId);
 
         Assert.Equal(2, report.VerifiedDocumentCount);
         Assert.Contains(orphan.ContentHash, report.CollectedOrphanContentHashes);
