@@ -221,6 +221,13 @@ public static class ProfileAdoptionValidator
             return false;
         }
 
+        if (definition.DefinitionVersion < 1)
+        {
+            rejection = ProfileAdoptionRejection.InvalidDefinition;
+            detail = "Current Spatial Reference definition version must be >= 1.";
+            return false;
+        }
+
         if (facts.ActiveRevisionId == Guid.Empty)
         {
             rejection = ProfileAdoptionRejection.InvalidRevisionIdentity;
