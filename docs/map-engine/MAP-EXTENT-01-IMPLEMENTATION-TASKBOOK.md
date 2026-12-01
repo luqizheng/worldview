@@ -60,7 +60,7 @@ The accepted design contract is normative. The following is the implementation c
 
 ### 3.2 Complete revision state and fingerprint
 
-- Add `MapExtent? Extent` to `MapInitialStateRevisionRecord` and `MapInitialStateRevisionSnapshot`.
+- Add `MapExtent? Extent` to `MapInitialStateRevisionRecord` and `MapInitialStateRevisionSnapshot`. The snapshot's extent must be the same value as `Snapshot.Revision.Extent` (prefer a derived/read-only projection or construct both from the same validated row; never maintain two independently mutable facts).
 - Add `MapExtent? Extent` to `AppendMapInitialStateRevisionPlan` and `ObjectInsertInitialRevisionAppend`.
 - Exact persisted schema-version/shape matrix:
   - v1 + null extent: existing v1 composition, immutable read-only lineage.
@@ -155,6 +155,7 @@ ClearMapExtent(
 | ME-020A | Direct persistence-port validation | invalid rectangle, missing/unbound Spatial Reference, unsupported unit/axis and invalid version/shape are rejected even when the caller bypasses `MapInitialStateService` |
 | ME-021 | Existing invariants | geometry link integrity, immutable revision triggers, branch Map-owned baseline semantics and all existing migration tests remain green | Include a migration-from-pre-extent database fixture that proves trigger preservation after the migration's actual SQLite DDL path.
 | ME-022 | Cross-platform | Windows Debug/Release and macOS Debug/Release build/test matrix passes |
+| ME-023 | Snapshot consistency | active and historical snapshots expose `Extent` identical to their embedded revision record; revision listing reports the same persisted value |
 
 No test may assert that content outside the declared extent is invalid, clipped, deleted or excluded from rendering; that behavior is explicitly rejected by the accepted contract.
 
