@@ -5,7 +5,6 @@ using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Threading;
 using Microsoft.Data.Sqlite;
-using WorldView.Application.Bootstrap;
 using WorldView.Application.Abstractions;
 using WorldView.Application.Fields;
 using WorldView.Domain.Fields;
@@ -38,9 +37,6 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-field-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_root);
-        new ApplicationBootstrapper()
-            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
         _ = _database.Core;
     }
 
@@ -627,7 +623,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
             core.FindFieldDataset(project.ProjectId, mapId, "elevation")!.CurrentFieldRevisionId);
 
         var recovery = new CoreDomainFieldPayloadRecovery();
-        var report = await recovery.ReconcileAsync(_database.PackageDatabase, _root, project.ProjectId);
+        var report = await recovery.ReconcileAsync(_database.Core, _root, project.ProjectId);
         Assert.Contains(expectedHash, report.CollectedOrphanContentHashes);
         Assert.False(store.Exists(expectedHash));
     }
