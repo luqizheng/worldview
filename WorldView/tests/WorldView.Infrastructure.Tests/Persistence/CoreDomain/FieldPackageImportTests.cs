@@ -7,7 +7,6 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
-using WorldView.Application.Bootstrap;
 using WorldView.Application.Abstractions;
 using WorldView.Application.Fields;
 using WorldView.Application.Packaging;
@@ -42,9 +41,6 @@ public sealed class FieldPackageImportTests : IDisposable
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-field-import-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_root);
-        new ApplicationBootstrapper()
-            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
         _ = _database.Core;
         _fileStore = new FieldPayloadFileStore(_root);
     }
