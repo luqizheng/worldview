@@ -28,7 +28,6 @@ public sealed class DeclareMapExtentUseCase(
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Extent);
-        MapExtentRules.Validate(request.Extent);
 
         var state = MapInitialStateService.ReadActiveState(database, request.ProjectId, request.MapId);
         if (state.Cursor.ActiveRevisionId != request.ExpectedActiveRevisionId
@@ -38,6 +37,7 @@ public sealed class DeclareMapExtentUseCase(
                 "Initial State cursor changed before the Map Extent declaration was applied.");
         }
 
+        MapExtentRules.Validate(request.Extent);
         if (Equals(state.Snapshot.Extent, request.Extent))
         {
             return state;
