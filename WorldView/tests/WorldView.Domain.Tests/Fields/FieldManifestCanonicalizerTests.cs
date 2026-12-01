@@ -165,4 +165,12 @@ public sealed class FieldManifestCanonicalizerTests
             FieldManifestCanonicalizer.Canonicalize("{\"z\":1,\"a\":2}"),
             FieldManifestCanonicalizer.Canonicalize("{\"a\":2,\"z\":1}"));
     }
+
+    [Fact]
+    public void PublishedValidationVector_Mnf027AllowsFixtureOnlyProfileWithoutPromotingIt()
+    {
+        const string manifest = """{"value_encoding":{"profile_scope":"golden_fixture_only"}}""";
+        var canonical = FieldManifestCanonicalizer.Canonicalize(manifest);
+        Assert.Contains("\"profile_scope\":\"golden_fixture_only\"", canonical);
+    }
 }
