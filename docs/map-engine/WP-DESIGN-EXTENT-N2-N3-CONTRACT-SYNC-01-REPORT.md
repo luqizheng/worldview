@@ -51,7 +51,7 @@ The taskbook explicitly prohibits creating a PR, merging, changing `master`, or 
 | File | Change |
 |---|---|
 | `docs/map-engine/DESIGN-EXTENT-contract-v0.1.md` | r10: adopted L0, exact `s→t→Q→p*`, ToEven, Gates Q1/Q2/M; corrected N4's Extent role; clarified upstream supersession, normative status, error handling and downstream implementation gates. |
-| `docs/architecture/core-domain/map-spatial-reference-ownership-contract-v1.md` | Recorded r10 alignment; clarified Map-specific immutable provenance, Gate M, canonical decimal-string fingerprint requirements and the outstanding implementation gate; ordered the implementation prerequisites. Existing empty-Map adoption/readoption lifecycle remains unchanged. |
+| `docs/architecture/core-domain/map-spatial-reference-ownership-contract-v1.md` | Recorded r10 alignment; clarified Map-specific immutable provenance, Gate M and canonical decimal-string fingerprint requirements; explicitly made Map Extent state/schema/operations a prerequisite to Profile Adoption. Existing empty-Map adoption/readoption lifecycle remains unchanged. |
 | `docs/map-engine/DESIGN-SCENE-contract-v0.1.md` | r9: updated dependency to DESIGN-EXTENT r10 and clarified that N2/N3/N4 decisions are signed off while production Profile Adoption remains a separate prerequisite. Scene schema, identity and vectors unchanged. |
 | `docs/map-engine/WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01.md` | Governing execution taskbook. |
 | `docs/map-engine/WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01-REPORT.md` | This delivery report. |
@@ -117,6 +117,6 @@ Static source review checked the N2/N3 decision ledger, SIGNOFF-01 report and fi
 - Do not modify `master`, `plan.md`, production code, database, migrations, research fixtures, verifiers or CI workflows.
 - Do not add compatibility paths for unreleased implementations.
 
-After independent acceptance, reconcile `plan.md` in a separately scoped plan update, then define and execute PROFILE-ADOPTION-01. That implementation package must include the decimal-string fingerprint fix and its required vectors. Only after PROFILE-ADOPTION-01 is independently verified may WP-40-B1 be considered.
+After independent acceptance, reconcile `plan.md` in a separately scoped plan update. The implementation sequence must then be: (1) complete the separate Map Extent persistence/schema, Domain declare/change/clear operations and active-state read projection package; (2) define and execute PROFILE-ADOPTION-01, which depends on the completed Extent state and must include the decimal-string fingerprint fix and its required vectors; (3) only after both packages are independently verified may WP-40-B1 be considered. The current `plan.md` does not yet schedule these two prerequisite packages, so no implementation start is authorized until the roadmap is updated and approved.
 
 **Final status: READY FOR INDEPENDENT DESIGN REVIEW.** No PR or merge is part of this taskbook. WP-40-B1 remains unauthorized.
