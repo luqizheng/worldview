@@ -186,8 +186,9 @@ Execute serially within this one package; no parallel branches/worktrees.
 
 ### PA-05 — Exact geometry serialization and publication checks
 - Add the canonical decimal geometry writer and exact raw-token reader.
-- Add B3/B4′ validation to the trusted envelope-validation path and publication authorization path.
-- Bump the envelope validator semantic version and version immutable evidence by `(project_id, asset_id, validator_version)`. The current table has only `(project_id, asset_id)` as its primary key and evidence is write-once; `AssetService.RegisterAsset` is content-addressed/idempotent, so re-registering the same bytes cannot create a new Asset identity. Add a forward SQLite migration that preserves old v1 evidence rows as historical but non-authorizing, permits a new validator-version row for the same Asset, and retains no-update/no-delete guarantees. Current reads must resolve only the supported validator version.
+- In `ValidateGeometryAssetEnvelopeUseCase`, resolve the envelope's Map-specific Spatial Reference, require its profile ID to match the envelope, and pass the immutable profile into the trusted byte validator. The validator traverses every coordinate token and applies exact B3/B4′ checks before producing evidence.
+- Add B3/B4′ validation to the trusted envelope-validation path; the existing Domain and SQLite publication gates then require current validator-version evidence and matching immutable profile/SR identities.
+- Bump `AssetEnvelopeValidationRules.ValidatorVersion` (v2). The current evidence table is write-once with primary key `(project_id, asset_id)`; `AssetService.RegisterAsset` is content-addressed/idempotent, so a duplicate Asset cannot refresh evidence for the same bytes. Re-key immutable evidence by `(project_id, asset_id, validator_version)` with a forward SQLite migration. Preserve old v1 rows as historical/non-authorizing evidence, allow one immutable v2 row for the same Asset, and have current reads select only the supported v2 record.
 - Add exact coordinate boundary, round-trip, out-of-Extent and mutation tests.
 
 ### PA-06 — Integration, independent review and cross-platform acceptance
@@ -236,6 +237,7 @@ Execute serially within this one package; no parallel branches/worktrees.
 - large positive/negative coordinate, negative zero and canonical formatting;
 - coordinates outside Extent accepted when B3/B4′ pass;
 - decimal values that collide after binary64 conversion remain distinct in serialized bytes and validation;
+- migration preserves old validator-v1 evidence without authorizing it; a new validator-v2 evidence row for the same Asset is insertable, immutable and selected by current reads; old v1 evidence remains unchanged;
 - stale validator-version evidence cannot authorize publication.
 
 ## 7. Expected file ownership (initial; refresh after implementation baseline)
@@ -253,10 +255,11 @@ Execute serially within this one package; no parallel branches/worktrees.
 - `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/SqliteCoreDomainDatabase.SpatialReferences.cs`
 - `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/SqliteCoreDomainDatabase.Objects.cs` only if a narrowly justified shared transaction read helper is required
 - `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/EfCore/CoreDomainInitialSql.cs` — update the fresh-install evidence-table key to include validator version;
+- `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/SqliteCoreDomainDatabase.Assets.cs` — version-aware immutable evidence insert/read and current-version selection;
 - Core Asset Geometry Validation entity / DbContext mapping and a forward SQLite migration that rebuilds the existing write-once evidence table, preserves old rows, adds validator-version identity and recreates immutable triggers/indexes.
 
 **Application**
-- `WorldView/src/WorldView.Application/UseCases/ValidateGeometryAssetEnvelopeUseCase.cs` and the existing Asset validation flow, only where profile lookup / validation context must be wired
+- `WorldView/src/WorldView.Application/UseCases/ValidateGeometryAssetEnvelopeUseCase.cs` — resolve the envelope Spatial Reference and pass its immutable profile into exact coordinate validation before recording evidence
 - Add an adoption use case only if the existing Application boundary requires it; do not create redundant service layers
 
 **Tests**
@@ -266,7 +269,7 @@ Execute serially within this one package; no parallel branches/worktrees.
 - `WorldView/tests/WorldView.Infrastructure.Tests/Persistence/CoreDomain` new real-SQLite adoption/rollback/direct-port tests
 - `WorldView/tests/WorldView.Domain.Tests/Geometry/AssetEnvelopeValidationTests.cs` and related geometry tests
 
-No UI, renderer, Theme, schema migration or compatibility layer is in scope unless the refreshed audit proves a concrete dependency.
+No UI, renderer, Theme or compatibility layer is in scope. The only planned schema migration is the required versioned immutable geometry-evidence migration described in PA-05; no Spatial Reference/Profile columns or legacy Profile-bearing data migration is planned.
 
 ## 8. Explicit non-goals
 
