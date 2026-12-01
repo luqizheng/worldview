@@ -945,16 +945,23 @@ public sealed partial class SqliteCoreDomainDatabase
 
                 var parentMembers = ListRevisionMembersInDbContext(db, plan.ProjectId, plan.MapId, parent.revision_id);
                 var childMembers = CanonicalizeChildMembers(db, plan.ProjectId, plan.MapId, plan.Members);
+                var parentExtent = ReadRevisionExtent(parent);
+                ValidateExtentVersionShape(plan.BaselineSchemaVersion, plan.Extent);
+                if (parentExtent is not null || plan.Extent is not null)
+                {
+                    ValidateExtentSpatialReferenceInDbContext(db, plan.ProjectId, plan.MapId);
+                }
 
-                // 按提交行重算指纹与操作描述并拒绝不一致（FOUNDATION-01B §7）。
-                // 01C §3.6: 新 revision 的 composition version 来自 plan 中持久化的 schema version，
-                // 必须支持 v1 parent → v2 child 混合 lineage，绝不读取全局配置。
-                var childFingerprint = InitialStateFingerprint.Compute(plan.BaselineSchemaVersion, childMembers);
+                // The transaction re-reads the immutable parent and recomputes the complete
+                // child fingerprint and descriptive extent transition from persisted facts.
+                var childFingerprint = InitialStateFingerprint.Compute(
+                    plan.BaselineSchemaVersion, childMembers, plan.Extent);
                 RequireComputedContent(
                     "fingerprint", plan.ContentFingerprint, childFingerprint,
                     $"Map {plan.MapId} revision {plan.RevisionId:D}");
                 var operationPayload = InitialStateRevisionRules.BuildOperationPayload(
-                    parent.content_fingerprint, childFingerprint, parentMembers, childMembers);
+                    parent.content_fingerprint, childFingerprint, parentMembers, childMembers,
+                    parentExtent, plan.Extent);
                 RequireComputedContent(
                     "operation payload", plan.OperationPayloadJson, operationPayload,
                     $"Map {plan.MapId} revision {plan.RevisionId:D}");
@@ -964,6 +971,7 @@ public sealed partial class SqliteCoreDomainDatabase
                     parentRevisionId: parent.revision_id,
                     newRevisionId: plan.RevisionId,
                     baselineSchemaVersion: plan.BaselineSchemaVersion,
+                    extent: plan.Extent,
                     contentFingerprint: childFingerprint,
                     operationPayloadJson: operationPayload,
                     members: childMembers,
@@ -1216,12 +1224,27 @@ public sealed partial class SqliteCoreDomainDatabase
             .Append(newMember)
             .ToArray();
 
-        var childFingerprint = InitialStateFingerprint.Compute(append.BaselineSchemaVersion, childMembers);
+        var parentExtent = ReadRevisionExtent(parent);
+        if (!Equals(parentExtent, append.Extent))
+        {
+            throw new CoreDomainConflictException(
+                "Object insertion must inherit the active parent's Map Extent unchanged.");
+        }
+
+        ValidateExtentVersionShape(append.BaselineSchemaVersion, append.Extent);
+        if (append.Extent is not null)
+        {
+            ValidateExtentSpatialReferenceInDbContext(db, plan.ProjectId, mapId);
+        }
+
+        var childFingerprint = InitialStateFingerprint.Compute(
+            append.BaselineSchemaVersion, childMembers, append.Extent);
         RequireComputedContent(
             "fingerprint", append.ContentFingerprint, childFingerprint,
             $"Map {mapId} revision {append.NewRevisionId:D}");
         var operationPayload = InitialStateRevisionRules.BuildOperationPayload(
-            parent.content_fingerprint, childFingerprint, parentMembers, childMembers);
+            parent.content_fingerprint, childFingerprint, parentMembers, childMembers,
+            parentExtent, append.Extent);
         RequireComputedContent(
             "operation payload", append.OperationPayloadJson, operationPayload,
             $"Map {mapId} revision {append.NewRevisionId:D}");
@@ -1231,6 +1254,7 @@ public sealed partial class SqliteCoreDomainDatabase
             parentRevisionId: parent.revision_id,
             newRevisionId: append.NewRevisionId,
             baselineSchemaVersion: append.BaselineSchemaVersion,
+            extent: append.Extent,
             contentFingerprint: childFingerprint,
             operationPayloadJson: operationPayload,
             members: childMembers,
@@ -1364,6 +1388,7 @@ public sealed partial class SqliteCoreDomainDatabase
         Guid parentRevisionId,
         Guid newRevisionId,
         long baselineSchemaVersion,
+        MapExtent? extent,
         string contentFingerprint,
         string operationPayloadJson,
         IReadOnlyList<InitialObjectWrite> members,
@@ -1388,6 +1413,10 @@ public sealed partial class SqliteCoreDomainDatabase
             revision_number = nextRevisionNumber,
             parent_revision_id = parentRevisionId,
             baseline_schema_version = baselineSchemaVersion,
+            extent_min_x = extent is null ? null : MapExtentRules.Format(extent).MinX,
+            extent_min_y = extent is null ? null : MapExtentRules.Format(extent).MinY,
+            extent_max_x = extent is null ? null : MapExtentRules.Format(extent).MaxX,
+            extent_max_y = extent is null ? null : MapExtentRules.Format(extent).MaxY,
             content_fingerprint = contentFingerprint,
             operation_kind = InitialStateRevisionRules.SnapshotReplaceOperationKind,
             operation_payload_json = operationPayloadJson,
@@ -1649,6 +1678,76 @@ public sealed partial class SqliteCoreDomainDatabase
     /// so the Domain read methods (<c>ReadRevisionSnapshot</c> / <c>ReadActiveState</c>) inherit
     /// the same rule without a second implementation.
     /// </summary>
+    private static MapExtent? ReadRevisionExtent(CoreMapInitialStateRevisionEntity revision)
+    {
+        var coordinates = new[]
+        {
+            revision.extent_min_x, revision.extent_min_y, revision.extent_max_x, revision.extent_max_y,
+        };
+        var populated = coordinates.Count(value => value is not null);
+        if (revision.baseline_schema_version is 1 or 2)
+        {
+            if (populated != 0)
+                throw new CoreDomainDataException($"revision {revision.revision_id:D} has an invalid extent/schema-version shape.");
+            return null;
+        }
+
+        if (revision.baseline_schema_version != 3 || populated != 4)
+            throw new CoreDomainDataException($"revision {revision.revision_id:D} has an unsupported or incomplete extent/schema-version shape.");
+
+        try
+        {
+            return MapExtentRules.Parse(
+                revision.extent_min_x!, revision.extent_min_y!,
+                revision.extent_max_x!, revision.extent_max_y!);
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or ArgumentOutOfRangeException)
+        {
+            throw new CoreDomainDataException(
+                $"revision {revision.revision_id:D} contains a non-canonical or invalid Map Extent (fail-closed).", ex);
+        }
+    }
+
+    private static void ValidateExtentVersionShape(long schemaVersion, MapExtent? extent)
+    {
+        if ((schemaVersion is 1 or 2) && extent is null)
+            return;
+        if (schemaVersion == 3 && extent is not null)
+        {
+            MapExtentRules.Validate(extent);
+            return;
+        }
+
+        throw new CoreDomainConflictException(
+            $"Map Extent/schema version shape is invalid (schema={schemaVersion}, declared={extent is not null}).");
+    }
+
+    private static void ValidateExtentSpatialReferenceInDbContext(
+        CoreDomainDbContext db,
+        Guid projectId,
+        Guid mapId)
+    {
+        var map = db.Maps.AsNoTracking().SingleOrDefault(x =>
+            x.ProjectId == projectId && x.MapId == mapId)
+            ?? throw new CoreDomainConflictException($"Map {mapId:D} does not exist in Project {projectId:D}.");
+        if (string.IsNullOrWhiteSpace(map.SpatialReferenceId))
+            throw new CoreDomainConflictException("A Map must have a bound Spatial Reference before it can carry a declared Map Extent.");
+
+        var reference = db.SpatialReferences.AsNoTracking().SingleOrDefault(x =>
+            x.ProjectId == projectId && x.SpatialReferenceId == map.SpatialReferenceId)
+            ?? throw new CoreDomainDataException(
+                $"Map {mapId:D} has a dangling Spatial Reference binding '{map.SpatialReferenceId}'.");
+
+        if (!string.Equals(reference.CoordinateUnit, "world-unit", StringComparison.Ordinal)
+            || !string.Equals(reference.AxisOrder, "XY", StringComparison.Ordinal)
+            || reference.Dimension != 2
+            || !string.Equals(reference.WrapBehavior, "None", StringComparison.Ordinal))
+        {
+            throw new CoreDomainConflictException(
+                "Map Extent V1 requires the bound Spatial Reference to be 2D world-unit / XY / non-wrapping.");
+        }
+    }
+
     private static void ValidateRevisionContentFingerprintInDbContext(
         CoreMapInitialStateRevisionEntity revision,
         IReadOnlyList<InitialObjectRecord> members)
@@ -1656,12 +1755,13 @@ public sealed partial class SqliteCoreDomainDatabase
         string computed;
         try
         {
-            computed = InitialStateFingerprint.Compute(revision.baseline_schema_version, members);
+            computed = InitialStateFingerprint.Compute(
+                revision.baseline_schema_version, members, ReadRevisionExtent(revision));
         }
         catch (CoreDomainDataException ex)
         {
             throw new CoreDomainDataException(
-                $"revision {revision.revision_id:D} 的成员 payload 无法按其持久化 baseline schema version "
+                $"revision {revision.revision_id:D} 的成员/extent payload 无法按其持久化 baseline schema version "
                 + $"{revision.baseline_schema_version} 规范化（数据损坏，fail-closed）：{ex.Message}", ex);
         }
 
@@ -1880,6 +1980,7 @@ public sealed partial class SqliteCoreDomainDatabase
         RevisionNumber = entity.revision_number,
         ParentRevisionId = entity.parent_revision_id,
         BaselineSchemaVersion = entity.baseline_schema_version,
+        Extent = ReadRevisionExtent(entity),
         ContentFingerprint = entity.content_fingerprint,
         OperationKind = entity.operation_kind,
         OperationPayloadJson = entity.operation_payload_json,
