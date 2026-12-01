@@ -53,6 +53,22 @@ public static class ExactDecimalText
         return parts.IsNegative ? "-" + number : number;
     }
 
+    /// <summary>Compare two rational values exactly; denominators must be positive.</summary>
+    public static int CompareRational(
+        BigInteger leftNumerator,
+        BigInteger leftDenominator,
+        BigInteger rightNumerator,
+        BigInteger rightDenominator)
+    {
+        if (leftDenominator <= BigInteger.Zero)
+            throw new ArgumentOutOfRangeException(nameof(leftDenominator), "Denominator must be positive.");
+        if (rightDenominator <= BigInteger.Zero)
+            throw new ArgumentOutOfRangeException(nameof(rightDenominator), "Denominator must be positive.");
+
+        return (leftNumerator * rightDenominator)
+            .CompareTo(rightNumerator * leftDenominator);
+    }
+
     /// <summary>Divide by two without rounding; false means the exact result is not a System.Decimal.</summary>
     public static bool TryDivideByTwo(decimal value, out decimal result)
     {
