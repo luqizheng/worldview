@@ -1,6 +1,6 @@
 # Map Space and Spatial Reference Ownership Contract V1
 
-- Status: Implemented in PR #11: Domain records/rules, SQLite adapter, EF mapping and generated migration; V1 LocalCartesian precision policy is adopted by DESIGN-EXTENT V0.1 r10, while production Profile Adoption remains an implementation gate
+- Status: Implemented baseline in PR #11 (Domain records/rules, SQLite adapter, EF mapping and migration); R10-FIX-01/FIX-02 lifecycle and persistence-boundary amendments are READY FOR THIRD INDEPENDENT DESIGN REVIEW; production Profile Adoption remains fail-closed and unimplemented
 - Date: 2026-11-22
 - Revised: 2026-12-01 — §4.2 / §7 / §8 / §9: aligns ownership and adoption lifecycle with DESIGN-EXTENT V0.1 r10; adds immutable exact-decimal provenance and canonical-string fingerprint requirements. The existing empty-Map adoption/readoption lifecycle remains unchanged.
 - Scope: Map Space identity, Map-to-Spatial-Reference binding, immutable project-scoped Spatial Reference definitions, and Field Revision validation
