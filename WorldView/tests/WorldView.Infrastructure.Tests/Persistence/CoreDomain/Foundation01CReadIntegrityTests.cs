@@ -1,7 +1,6 @@
 using System;
 using System.Text;
 using System.Text.Json;
-using WorldView.Application.Bootstrap;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Geometry;
 using WorldView.Domain.Maps;
@@ -32,9 +31,6 @@ public sealed class Foundation01CReadIntegrityTests : IDisposable
     public Foundation01CReadIntegrityTests()
     {
         _core = _database.Core;
-        new ApplicationBootstrapper()
-            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
     }
 
     public void Dispose() =>
