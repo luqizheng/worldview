@@ -191,7 +191,7 @@ diff <扩展后研究语料运行输出>/verification-results.json fixtures/veri
 
 - Workflow:`.github/workflows/extent-n2-n3-signoff-ci.yml`(仅此研究包;不进入生产解决方案/生产构建图;不改动 `dotnet-ci.yml`)。
 - 钉版:.NET SDK `11.0.100`(与仓库 `global.json` 一致),Python `3.13`(本地另记录 3.15.2;两实现仅 stdlib)。
-- 每格步骤:钉版工具链 → 警告即错构建 → 研究语料(71)→ 产品语料(41,FIX1 后)→ 两个 Python 独立交叉验证 → 两个负向自检(**匹配 configuration 的二进制**)→ `summary.json`(OS/arch/SDK/runtime/Python/configuration/commit SHA/语料 SHA-256/计数)+ 全部日志上传工件(保留 90 天)。
+- 每格步骤:钉版工具链 → 警告即错构建 → 研究语料(71)→ 产品语料(**46,FIX2 后;41 仅为 FIX1 历史计数**)→ 两个 Python 独立交叉验证 → 两个负向自检(**匹配 configuration 的二进制**)→ `summary.json`(OS/arch/SDK/runtime/Python/configuration/commit SHA/语料 SHA-256/计数)+ 全部日志上传工件(保留 90 天)。
 - 工件命名:`extent-n2-n3-signoff-<os>-<configuration>`。
 - 触发:push 至 `design/extent-n2-n3-product-decisions` / `research/extent-n2-n3-signoff-01`;PR → `design/extent-n2-n3-product-decisions`;手动 dispatch。
 
@@ -230,7 +230,7 @@ diff <扩展后研究语料运行输出>/verification-results.json fixtures/veri
 
 - **FIX2 实现 run(push 事件,`GITHUB_SHA` = 分支 head,无 merge 预览歧义)**:`https://github.com/luqizheng/worldview/actions/runs/46558506522`,head `d9dae90`,四 job 全 success。四格工件已下载并逐项核对(工件 ID:**Windows Debug `15444466750`、Windows Release `15444960468`、macOS Debug `15443644996`、macOS Release `15444118798`**):研究语料 **71/71**、产品语料 **46/46**;Python 3.13.17;macOS arm64 / Windows AMD64;钉版 SDK 11.0.100;每格 `summary.json` 的 `commit_sha` = `d9dae90…`(push 事件即 head)。
 - **同 head 的 PR 事件 run(merge 预览)**:`https://github.com/luqizheng/worldview/actions/runs/46558514245`,head `d9dae90`,四 job 全 success;其 `summary.json` 记录的 `GITHUB_SHA` = merge 预览 commit `05c28e1e29c870df4484d735fef5a32a94fb5ff7`(head×`design/extent-n2-n3-product-decisions` 预览树)——与 head SHA 是不同概念,见上方 SHA 概念纪律。
-- **最终权威**:本报告所在文档回填提交与 FIX2 实现(`d9dae90`)的代码 diff 为零(仅本文档/README/登记簿回填),验证矩阵对两者执行完全相同步骤;**最终权威 CI 证据 = PR #59 checks 页与分支最终 head SHA 相同的绿 run**。最终 head SHA 以 `git ls-remote origin refs/heads/research/extent-n2-n3-signoff-01` 为准。
+- **最终权威(文档回填后的最终 HEAD)**:PR #59 checks run [`46558828258`](https://github.com/luqizheng/worldview/actions/runs/46558828258) 四个 Job 全部 success;PR head SHA = `7bcd18b179c3f41b709438c7f897f85297c10234`。该 PR 事件 run 的 `summary.json` / `GITHUB_SHA` 是 merge preview commit `26616c137b6c4ad2c87ecc4872cca69df993ccff`(head × base 预览树),**不是** PR head SHA。最终四格工件均已下载并检查:Windows Debug `15444577111`、Windows Release `15444746675`、macOS Debug `15444149223`、macOS Release `15443794961`;各格研究语料 71/71、产品语料 46/46、Python 独立重导及 C# 交叉比对 0 问题、23 个真实 mutation 全检出且控制组通过。该最终文档回填提交与 FIX2 实现 `d9dae90` 的代码 diff 为零(仅报告文档),workflow 对两者执行相同步骤。
 - 不引用 FIX1 的任何 run(46542402380/46542799432 等)作为 FIX2 的验证证据;FIX1 链仅作历史轨迹保留(见上)。
 
 ## 7. 已知限制与说明
