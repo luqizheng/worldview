@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
@@ -14,6 +13,7 @@ using WorldView.Domain.Persistence;
 using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -27,27 +27,20 @@ public sealed class FieldPackageOwnerContextValidationTests : IDisposable
 {
     private const long Now = 3_000L;
 
-    private readonly string _root;
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
 
     public FieldPackageOwnerContextValidationTests()
     {
-        _root = Path.Combine(Path.GetTempPath(), $"wv-owner-ctx-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)new SqlitePackageDatabaseFactory()
-            .CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        new ApplicationBootstrapper().InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
+        new ApplicationBootstrapper()
+            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
+            .GetAwaiter().GetResult();
+        _ = _database.Core;
     }
 
-    public void Dispose()
-    {
+    public void Dispose() =>
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try { Directory.Delete(_root, recursive: true); }
-        catch (IOException) { }
-    }
 
-    private SqliteCoreDomainDatabase Core() => new(_database);
+    private SqliteCoreDomainDatabase Core() => _database.Core;
 
     private FieldPackageOwnerContextValidator Validator() => new(Core());
 
