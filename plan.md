@@ -573,7 +573,7 @@ This queue is updated after BASELINE-01 and PR #41. Statuses below are grounded 
 | 7 | FOUNDATION-01 — Close only blocking Core Domain/Application gaps | IN REVIEW — 01A/01B integrated; 01C implementation complete on `foundation-01c-geometry-asset-publication`, ready for independent review | Complete revision-scoped Geometry Asset publication and required verification before moving to dependent authoring slices |
 | 8 | PRA-01 — Immutable Presentation Context and Scene Snapshot | COMPLETE — verified by BASELINE-01 | Snapshot, freshness, cancellation and publication tests pass |
 | 9 | PRA-02 / WP-30C — Viewport lifecycle, interaction and camera transforms | COMPLETE — PR #58 merged (`20d6c81`, 2026-11-30) | Camera transforms, right-button pan (5 DIP threshold, no-jump activation), pointer-anchored wheel zoom, camera frame capture/generation invalidation, lifecycle-safe pointer capture, tab workspace and Presentation loading state machine integrated. Deterministic in-memory Demo fixture remains diagnostic-only and is not formal Domain geometry. WP-30C-REVIEW-FIX-01 closed both independent-review findings: project creation→open is one non-reentrant in-flight operation; rejected `OpenMapAsync(MapSummary)` requests do not mutate `SelectedMap`. Added deterministic TaskCompletionSource-gated regression tests A–F. Windows/macOS × Debug/Release CI passed on head `4d36eea`; user manual GUI acceptance passed. Merge commit: `20d6c81e5feba004ff7d879ebed8e7c698b71c3c` |
-| 10 | DESIGN-EXTENT + DESIGN-SCENE — Map bounds and immutable SceneItem/style contract | PENDING | Freeze authoritative spatial extent and the minimal point/line/polygon scene schema |
+| 10 | DESIGN-EXTENT + DESIGN-SCENE — Map Extent / Scene contracts incl. N2/N3 | DESIGN ACCEPTED — independent review 03 passed; documentation PR integration pending | Accepted Extent/Scene/Ownership contracts; integrate to master before MAP-EXTENT-01 |
 | 11 | WP-40-B1 — Time-zero content projection and minimal geometry rendering | PENDING | Real Domain map content becomes immutable scene items and visible Skia geometry |
 | 12 | PRA-03 — Projection, spatial index and geometry interaction | PENDING | Coordinate transforms, broad/narrow phase, hit-test/snap correctness |
 | 13 | PRA-04 — Text shaping, glyph drawing and viewport-wide labels | PENDING | HarfBuzz/package proof, CJK/mixed-script shaping and deterministic label layout |
@@ -583,6 +583,29 @@ This queue is updated after BASELINE-01 and PR #41. Statuses below are grounded 
 | 17 | GENERATION-01 / AI-01 / OUTPUT-01 / RELEASE-01 | PENDING | Guided generation, optional AI, export/recovery and Windows/macOS release acceptance |
 
 No work package may bypass a failed prerequisite. PR #41 being merged closes only the PRA-05 design-input gate; it does not authorize PRA-05 implementation.
+
+## 10.1 Extent and Theme execution queue update (2026-12-01)
+
+Extent/N2/N3 work accumulated across multiple branches and is now treated as one sequential dependency chain. The consolidated branch is based on the current master baseline and contains the five normative contract/taskbook/report files plus the isolated sign-off evidence workflow. It deliberately excludes the unreviewed Spatial Reference Adoption production implementation.
+
+**Required sequential order:**
+
+1. Complete independent review and acceptance of DESIGN-EXTENT r10, DESIGN-SCENE r10 and Spatial Reference Ownership alignment. Design readiness alone does not authorize implementation or WP-40-B1.
+2. **MAP-EXTENT-01** — implement authoritative Map Extent state in Initial State revisions: schema/persistence, declare/change/clear Domain operations, active-revision read projection, Undo/Redo and failure/atomicity tests. This is a mandatory predecessor to Profile Adoption.
+3. **PROFILE-ADOPTION-01** — implement the r10 adoption validator and transaction gate: exact s→t→Q→p* derivation, Gate M, canonical decimal text for SQLite, canonical decimal JSON strings in fingerprints/provenance, structured provenance validation, active Extent revision recheck and real-SQLite rollback tests. Adoption remains fail-closed until all gates pass.
+4. Apply and independently review the M1 Profile §3.2 amendment required by the design contract.
+5. Only after steps 1–4 are independently accepted and integrated may WP-40-B1 be admitted.
+6. Continue PRA-03 only after the accepted Extent/precision/Scene contracts and WP-40-B1 dependencies are satisfied.
+
+**Theme System queue:** design/theme-system-contract is deferred. Do not continue its implementation or create a parallel worktree/PR. Re-admit it as one future work package only after the Extent/Scene contracts are accepted and the WP-40-B1/PRA-03 scene-consumption boundary is stable. Before admission, isolate Theme-specific files from its stale bundled Extent/Scene R8 copies, resolve Theme↔Scene owner decision C-13, and obtain Windows + macOS verification. Theme is not a dependency that may delay or run concurrently with MAP-EXTENT-01, PROFILE-ADOPTION-01 or WP-40-B1.
+
+**Branch policy:** keep research branches read-only until the consolidated contract review and source-code audit are complete. Do not merge the old 72-commit mixed branch into master. Do not delete a branch merely to reduce branch count; deletion is permitted only after its unique commits and artifacts are proven preserved in the consolidated record.
+
+## 10.2 Independent review 01 disposition (2026-12-01)
+
+The consolidated r10 contracts were independently reviewed against the master source baseline and the r9 adoption implementation branch. Review 01 returned **CHANGES REQUESTED — 3 P1, 2 P2**. The serial documentation fix package `DESIGN-EXTENT-SCENE-R10-FIX-01` has now amended Ownership V1 §§10–12, DESIGN-EXTENT §23 and DESIGN-SCENE §21. All five findings are closed at the contract level and the branch is **READY FOR SECOND INDEPENDENT DESIGN REVIEW**; this is not independent acceptance.
+
+Second independent review 02 is recorded in `docs/map-engine/DESIGN-EXTENT-SCENE-R10-INDEPENDENT-REVIEW-02.md` and returned **CHANGES REQUESTED — 1 P1 + 3 P2**. RV2-01 found that public persistence-port / SQLite paths can bypass the Domain-level profile gate; RV2-02 found Polygon width 0.20 is not exactly binary64-representable; RV2-03 found the `derivation.q` key conflates Q with the grid quantum q; RV2-04 found stale r11 header metadata. The serial documentation package `DESIGN-EXTENT-SCENE-R10-FIX-02` has amended Ownership V1 §§11–12, DESIGN-EXTENT §§23–24 and DESIGN-SCENE §21. It is recorded in `docs/map-engine/DESIGN-EXTENT-SCENE-R10-FIX-02.md`; all four review-02 findings are closed in design text, pending independent verification. The branch is READY FOR THIRD INDEPENDENT DESIGN REVIEW. No PR/merge to master and no MAP-EXTENT-01 implementation is authorized until review 03 accepts the revised design. The mixed 72-commit branch remains unmerged. Theme System remains deferred.
 
 ## 11. Change control and status reporting
 
@@ -600,4 +623,30 @@ PR #56 completed FOUNDATION-01C and is integrated at `f9a1c961277f16096bdce79b19
 
 PRA-02 / WP-30C is now fully integrated by PR #58 (merge commit `20d6c81e5feba004ff7d879ebed8e7c698b71c3c`, 2026-11-30). The final merged head is `4d36eea69e0da893442836703a99711548d3e98b`. This includes the independent-review fixes for the create-project→open lifecycle and MapSummary selection consistency. Windows/macOS × Debug/Release CI passed, and user manual GUI acceptance passed. The merged deterministic Demo fixture remains transient presentation-only data; it is not formal map geometry and does not advance WP-40-B1.
 
-**Next work package: DESIGN-EXTENT + DESIGN-SCENE.** Start with a fresh audit at the current master SHA. Review the existing design baseline and all referenced contracts before deciding D1–D6. Resolve numeric precision/tolerance policy using representative fixtures; define time-zero extent semantics and the minimal immutable Point/Line/Polygon SceneItem contract, including identity, coordinate frame, bounds derivation, invalid-scene behavior and style ownership. Record accepted decisions in the authoritative design documents and update this plan before authorizing WP-40-B1. Do not implement geometry rendering as part of the design package. Keep PRA-03 dependent on the accepted extent/precision and scene contracts; do not start PRA-05 optimization before correctness and representative fixtures are proven.
+**Immediate next action: INTEGRATE THE ACCEPTED EXTENT / SCENE CONTRACT BASELINE.** Independent review 03 is recorded in `docs/map-engine/DESIGN-EXTENT-SCENE-R10-INDEPENDENT-REVIEW-03.md` with result ACCEPTED — no blocking findings. Create and integrate the documentation-only PR from `docs/extent-n2-n3-contracts-consolidated` to master. After integration, refresh master and start MAP-EXTENT-01 as the next serial work package. Do not start PROFILE-ADOPTION-01 before MAP-EXTENT-01 is complete. Theme System remains deferred. Do not merge the mixed 72-commit source branch or start MAP-EXTENT-01 until the design baseline is accepted. After acceptance, execute MAP-EXTENT-01, then PROFILE-ADOPTION-01, then the M1 Profile §3.2 amendment; only then may WP-40-B1 be admitted. Theme System remains deferred until the Extent/Scene and WP-40-B1/PRA-03 consumption boundary is stable. Do not start PRA-05 optimization before correctness and representative fixtures are proven.
+
+
+## 10.3 Independent review 02 disposition (2026-12-01)
+
+The second independent review of FIX-01 is **CHANGES REQUESTED — 1 P1 + 3 P2**. The full source-backed findings are in `docs/map-engine/DESIGN-EXTENT-SCENE-R10-INDEPENDENT-REVIEW-02.md`. The main P1 is a remaining fail-closed boundary gap: public persistence-port methods and their SQLite transactions must reject profile-bearing definitions directly, not rely solely on Domain service checks. The P2 findings are the non-exact binary64 Polygon stroke width, the Provenance `q` / numeric `Q` naming collision, and stale DESIGN-EXTENT r11 header metadata.
+
+**Immediate next package: DESIGN-EXTENT-SCENE-R10-FIX-02.** No implementation package, PR, merge or Theme work is admitted until the subsequent independent review accepts the contracts.
+
+
+## 10.4 FIX-02 disposition (2026-12-01)
+
+`DESIGN-EXTENT-SCENE-R10-FIX-02` is complete as a documentation-only contract correction. It closes review-02 findings in the design text:
+
+- RV2-01: Ownership V1 §§11.1–11.2 and DESIGN-EXTENT §§23.1/23.5/24 explicitly enforce profile rejection/installation rules at both Domain and public persistence-port/SQLite transaction boundaries. `InsertSpatialReferenceDefinition` is never a profile installation path; `BindMapSpatialReference` is NULL-only and profile-free; only `AdoptMapSpatialReference` can insert a profile after the complete transaction-time validator.
+- RV2-02: DESIGN-SCENE §21 uses Polygon StrokeWidth 0.25, an exactly representable binary64 dyadic value.
+- RV2-03: DESIGN-EXTENT §23 uses `derivation.maximumAbsoluteQuantizationError` for Q and reserves lowercase q for `10^-p*`.
+- RV2-04: DESIGN-EXTENT r12 header now identifies the consolidated review branch and current third-review gate.
+
+FIX-02 changes contracts and plan only; it does not implement the persistence checks or run tests. It is **READY FOR THIRD INDEPENDENT DESIGN REVIEW**, not accepted. No merge, MAP-EXTENT-01, PROFILE-ADOPTION-01 or Theme work is authorized before review 03 accepts the exact branch HEAD.
+
+
+## 10.5 Independent review 03 acceptance (2026-12-01)
+
+The third independent review of FIX-02 is **ACCEPTED — no blocking findings**. The source-backed review report is `docs/map-engine/DESIGN-EXTENT-SCENE-R10-INDEPENDENT-REVIEW-03.md`. It accepts the closure of RV-01…RV-05 and RV2-01…RV2-04, including the public persistence-port/SQLite transaction boundary, the `profile-adoption/v1` provenance schema, exact decimal/fingerprint rules and deterministic neutral Scene style.
+
+The accepted design baseline is ready for documentation-only PR integration. This is not implementation completion: no Map Extent schema/operations or Profile Adoption validator has been implemented. After the documentation PR is merged, MAP-EXTENT-01 is the next serial work package. PROFILE-ADOPTION-01 remains dependent on MAP-EXTENT-01; WP-40-B1 remains gated by the subsequent Profile Adoption and M1 Profile §3.2 amendment. Theme remains deferred.
