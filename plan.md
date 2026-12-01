@@ -1,6 +1,6 @@
 # World View — Product Development Roadmap
 
-- Version: 2.3
+- Version: 2.4
 - Date: 2026-11-29
 - Status: Project-level execution baseline; phase details are refined through versioned design contracts before implementation
 - Product: World View — local-first desktop software for creating, editing, reconstructing and presenting fictional or historical worlds and maps
@@ -619,6 +619,21 @@ The merged master baseline `98163279265d7d9ed8d508fbb7fdd75d773a3e94` was inspec
 
 The implementation taskbook is `docs/map-engine/MAP-EXTENT-01-IMPLEMENTATION-TASKBOOK.md` on branch `work/map-extent-01`. It fixes the implementation scope, v3 fingerprint/version-shape matrix, four TEXT columns, single forward migration, both child-append paths, fail-closed reads, test matrix and explicit non-goals. **Current status: TASKBOOK ACCEPTED — Independent Review 01** (report: `docs/map-engine/MAP-EXTENT-01-TASKBOOK-INDEPENDENT-REVIEW-01.md`). PR #61 integration and its CI remain pending. No production code or database schema has been changed. Do not start PROFILE-ADOPTION-01 or WP-40-B1 until MAP-EXTENT-01 is implemented, independently accepted, verified and integrated.
 
+## 10.8 WP-TEST-ARCHITECTURE-01 admission and MAP-EXTENT-01 pause (2026-12-01)
+
+The user has reprioritized test performance and architecture ahead of further MAP-EXTENT-01 testing. MAP-EXTENT-01 implementation is paused and preserved in Draft PR #62 on branch work/map-extent-01-implementation; it is not merged and must not receive further commits or test runs until WP-TEST-ARCHITECTURE-01 has passed its acceptance gate. The latest 100 Actions runs associated with that branch were checked and all are completed/cancelled; no queued or in-progress runs remained at the time of this update.
+
+**Current work package: WP-TEST-ARCHITECTURE-01 — Test Layering and Infrastructure.Tests Acceleration.**
+
+- Baseline audit and class-level migration inventory: docs/testing/WP-TEST-ARCHITECTURE-01-BASELINE-AUDIT.md.
+- Baseline master: 41b2385dad1d91dc7d25ba3288ce7125d1692002.
+- Latest successful master Windows Debug CI: run #46577061572. Solution total: 1,279 tests. Infrastructure.Tests: 407 tests, 6m 47.423s. Application: 190 / 5.000s; Desktop: 182 / 6.688s; Domain: 389 / 5.136s; Presentation: 111 / 1.465s. User-provided local Infrastructure baseline is approximately 44.4s and requires same-machine remeasurement.
+- Initial source scan found disk-backed temp roots/file SQLite setup in approximately 30 of 33 Infrastructure test files. The audit classifies pure conformance tests for Layer 1, real SQL/migrations/constraints for Layer 2 in isolated SQLite :memory: fixtures, and actual file/package/reopen/recovery/locking behavior for Layer 3. Mixed classes must be split by test method; do not mechanically move whole classes.
+- Preserve all scenarios/assertions, real SQLite FK/CHECK/UNIQUE/trigger/transaction semantics, and genuine filesystem behavior. Do not change production SQLite settings, enable WAL or synchronous=OFF, skip tests, or introduce broad mock interfaces.
+- Execute serially in branch refactor/test-architecture-layering with one PR. First finish the per-test migration map and fixture design, then implement and measure. Acceptance requires all five test projects, Windows/macOS Debug/Release CI, unchanged/equivalent solution-wide test coverage, independent diff review, and measured speedup.
+
+**Required sequence after this package:** resume MAP-EXTENT-01 from its preserved PR/branch, refresh against the then-current master and complete implementation tests, independent review and four-platform CI. Do not start Profile Adoption, WP-40-B1 or Theme work ahead of the existing dependency gates.
+
 ## 11. Change control and status reporting
 
 - This file controls the overall sequence; domain contracts control detailed semantics within their scope.
@@ -635,30 +650,4 @@ PR #56 completed FOUNDATION-01C and is integrated at `f9a1c961277f16096bdce79b19
 
 PRA-02 / WP-30C is now fully integrated by PR #58 (merge commit `20d6c81e5feba004ff7d879ebed8e7c698b71c3c`, 2026-11-30). The final merged head is `4d36eea69e0da893442836703a99711548d3e98b`. This includes the independent-review fixes for the create-project→open lifecycle and MapSummary selection consistency. Windows/macOS × Debug/Release CI passed, and user manual GUI acceptance passed. The merged deterministic Demo fixture remains transient presentation-only data; it is not formal map geometry and does not advance WP-40-B1.
 
-**Immediate next action: INDEPENDENTLY REVIEW THE MAP-EXTENT-01 TASKBOOK, THEN IMPLEMENT.** The accepted DESIGN-EXTENT / DESIGN-SCENE / Spatial Reference Ownership baseline is integrated by PR #60 at `4ef8d1e00799286dc9ec326c36baa0afb4fe712f`, with all Windows/macOS Debug/Release CI jobs passing. A source-backed MAP-EXTENT-01 taskbook is now on `work/map-extent-01`, based on master `98163279265d7d9ed8d508fbb7fdd75d773a3e94`. The independent taskbook review is accepted with no blocking findings. After PR #61 is integrated and the branch is refreshed from master, implement the complete per-revision extent state, v3 fingerprint, Declare/Change/Clear operations, inherited member/Object-insertion edits, forward migration, active read projection, Undo/Redo and real-SQLite atomicity tests. Complete independent code review and Windows/macOS verification before starting PROFILE-ADOPTION-01. Then execute PROFILE-ADOPTION-01 and the M1 Profile §3.2 amendment; only after those are accepted and integrated may WP-40-B1 be admitted. Theme System remains deferred until the Extent/Scene and WP-40-B1/PRA-03 consumption boundary is stable. Do not start PRA-05 optimization before correctness and representative fixtures are proven.
-
-
-## 10.3 Independent review 02 disposition (2026-12-01)
-
-The second independent review of FIX-01 is **CHANGES REQUESTED — 1 P1 + 3 P2**. The full source-backed findings are in `docs/map-engine/DESIGN-EXTENT-SCENE-R10-INDEPENDENT-REVIEW-02.md`. The main P1 is a remaining fail-closed boundary gap: public persistence-port methods and their SQLite transactions must reject profile-bearing definitions directly, not rely solely on Domain service checks. The P2 findings are the non-exact binary64 Polygon stroke width, the Provenance `q` / numeric `Q` naming collision, and stale DESIGN-EXTENT r11 header metadata.
-
-**Immediate next package: DESIGN-EXTENT-SCENE-R10-FIX-02.** No implementation package, PR, merge or Theme work is admitted until the subsequent independent review accepts the contracts.
-
-
-## 10.4 FIX-02 disposition (2026-12-01)
-
-`DESIGN-EXTENT-SCENE-R10-FIX-02` is complete as a documentation-only contract correction. It closes review-02 findings in the design text:
-
-- RV2-01: Ownership V1 §§11.1–11.2 and DESIGN-EXTENT §§23.1/23.5/24 explicitly enforce profile rejection/installation rules at both Domain and public persistence-port/SQLite transaction boundaries. `InsertSpatialReferenceDefinition` is never a profile installation path; `BindMapSpatialReference` is NULL-only and profile-free; only `AdoptMapSpatialReference` can insert a profile after the complete transaction-time validator.
-- RV2-02: DESIGN-SCENE §21 uses Polygon StrokeWidth 0.25, an exactly representable binary64 dyadic value.
-- RV2-03: DESIGN-EXTENT §23 uses `derivation.maximumAbsoluteQuantizationError` for Q and reserves lowercase q for `10^-p*`.
-- RV2-04: DESIGN-EXTENT r12 header now identifies the consolidated review branch and current third-review gate.
-
-FIX-02 changes contracts and plan only; it does not implement the persistence checks or run tests. It is **READY FOR THIRD INDEPENDENT DESIGN REVIEW**, not accepted. No merge, MAP-EXTENT-01, PROFILE-ADOPTION-01 or Theme work is authorized before review 03 accepts the exact branch HEAD.
-
-
-## 10.5 Independent review 03 acceptance (2026-12-01)
-
-The third independent review of FIX-02 is **ACCEPTED — no blocking findings**. The source-backed review report is `docs/map-engine/DESIGN-EXTENT-SCENE-R10-INDEPENDENT-REVIEW-03.md`. It accepts the closure of RV-01…RV-05 and RV2-01…RV2-04, including the public persistence-port/SQLite transaction boundary, the `profile-adoption/v1` provenance schema, exact decimal/fingerprint rules and deterministic neutral Scene style.
-
-The accepted design baseline was integrated by PR #60 (squash merge `4ef8d1e00799286dc9ec326c36baa0afb4fe712f`) after all four Windows/macOS Debug/Release CI jobs passed on PR head `0ee3b7097193cd4e8f085968d8d0e36d559ae337`. This is design-contract integration, not implementation completion: no Map Extent schema/operations or Profile Adoption validator has been implemented. **MAP-EXTENT-01 is now the next serial work package.** PROFILE-ADOPTION-01 remains dependent on MAP-EXTENT-01; WP-40-B1 remains gated by the subsequent Profile Adoption and M1 Profile §3.2 amendment. Theme remains deferred.
+**Immediate next action: execute WP-TEST-ARCHITECTURE-01** on branch refactor/test-architecture-layering. The baseline audit is recorded at docs/testing/WP-TEST-ARCHITECTURE-01-BASELINE-AUDIT.md. Complete the method-level classification and shared SQLite in-memory fixture design before moving tests. Preserve all test coverage and real file/SQLite semantics, measure against the recorded master baseline, complete independent review and Windows/macOS Debug/Release CI, then resume the paused MAP-EXTENT-01 PR #62.
