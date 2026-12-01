@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using WorldView.Domain.Geometry;
+using WorldView.Domain.Maps;
 using WorldView.Domain.Persistence;
 
 namespace WorldView.Domain.Objects;
@@ -148,6 +149,9 @@ public static class InitialStateFingerprint
     /// </summary>
     public const long BaselineSchemaVersionV2 = 2;
 
+    /// <summary>Declared Map Extent composition version.</summary>
+    public const long BaselineSchemaVersionV3 = 3;
+
     /// <summary>
     /// Version dispatch is a function of the persisted revision's baseline schema version,
     /// never of global configuration. Existing v1 fixtures compute with the original v1
@@ -163,6 +167,30 @@ public static class InitialStateFingerprint
         {
             1 => ComputeV1(baselineSchemaVersion, members),
             BaselineSchemaVersionV2 => InitialStateFingerprintV2.Compute(baselineSchemaVersion, members),
+            _ => throw new CoreDomainDataException(
+                $"baseline schema version {baselineSchemaVersion} 没有对应的 fingerprint composition（数据损坏或不受支持，fail-closed）。"),
+        };
+    }
+
+    /// <summary>
+    /// Compute a complete revision fingerprint when its persisted schema version and extent
+    /// state are both known. Versions 1 and 2 retain their original byte composition.
+    /// </summary>
+    public static string Compute(
+        long baselineSchemaVersion,
+        IReadOnlyList<IInitialObjectContent> members,
+        MapExtent? extent)
+    {
+        ArgumentNullException.ThrowIfNull(members);
+        return baselineSchemaVersion switch
+        {
+            1 when extent is null => ComputeV1(baselineSchemaVersion, members),
+            BaselineSchemaVersionV2 when extent is null => InitialStateFingerprintV2.Compute(baselineSchemaVersion, members),
+            BaselineSchemaVersionV3 when extent is not null => InitialStateFingerprintV3.Compute(baselineSchemaVersion, members, extent),
+            1 or BaselineSchemaVersionV2 => throw new CoreDomainDataException(
+                $"baseline schema version {baselineSchemaVersion} 不允许声明 Map Extent。"),
+            BaselineSchemaVersionV3 => throw new CoreDomainDataException(
+                "baseline schema version 3 必须包含 Map Extent。"),
             _ => throw new CoreDomainDataException(
                 $"baseline schema version {baselineSchemaVersion} 没有对应的 fingerprint composition（数据损坏或不受支持，fail-closed）。"),
         };
