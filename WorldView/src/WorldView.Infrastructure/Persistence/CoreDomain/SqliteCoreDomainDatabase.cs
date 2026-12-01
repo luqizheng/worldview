@@ -50,7 +50,22 @@ public sealed partial class SqliteCoreDomainDatabase : ICoreDomainDatabase
                 nameof(database));
         }
 
-        _access = provider.GetAccess();
+        Initialize(provider.GetAccess());
+    }
+
+    /// <summary>
+    /// Internal connection-owner entry point for isolated in-memory SQLite tests.
+    /// Production package creation continues to use the IPackageDatabase constructor.
+    /// </summary>
+    internal SqliteCoreDomainDatabase(SqliteConnectionAccess access)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        Initialize(access);
+    }
+
+    private void Initialize(SqliteConnectionAccess access)
+    {
+        _access = access;
         _ef = new CoreDomainEfSession(_access);
         _access.ApplyCoreDomainMigrationsOnce(_ef.ApplyMigrations);
     }
