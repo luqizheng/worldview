@@ -75,15 +75,17 @@ The upstream documents were not modified. Taskbook §5 requires product-owner ap
 
 The normative contract requires the existing `SpatialReferenceDefinitionRecord.ProvenanceJson` to carry the source Map identity, source Extent revision and exact four edges, author-supplied `s`, derived `t/Q`, rounding mode, `p*`, NumericRepresentation, derivation-rule identity and Gate M inputs/result. It is immutable and bound to the new Map-specific definition identity.
 
-All System.Decimal values in provenance and fingerprint payloads must use canonical decimal JSON strings, not JSON numbers. The canonical form is invariant fixed-point text derived from the exact sign/coefficient/scale tuple, with redundant zeros removed, no exponent, no leading plus and negative zero represented as `"0"`. JCS canonicalizes the surrounding JSON structure; SHA-256 covers the canonical UTF-8 bytes.
+All System.Decimal values in provenance, fingerprint payloads and invariant TEXT persistence must use canonical decimal JSON strings / canonical fixed-point text, not JSON numbers or runtime-dependent numeric formatting. The canonical form is derived from the exact sign/coefficient/scale tuple, with redundant zeros removed, no exponent, no leading plus and negative zero represented as `"0"`. JCS canonicalizes the surrounding JSON structure; SHA-256 covers the canonical UTF-8 bytes.
 
-**Important implementation gap remains open:** the current `SpatialReferenceRules.ComputeFingerprint` path serializes Profile decimals as JSON numbers before JCS. The current production code therefore does not yet meet the new exact-decimal identity requirement. Profile Adoption must remain blocked until:
-1. the three Profile Decimal values are encoded as canonical decimal JSON strings;
-2. the complete ProvenanceJson is included in the fingerprint;
-3. distinct Decimal values that collapse to the same binary64 value produce different fingerprints; and
-4. equivalent decimal lexemes (for example `1.2300` and `1.23`) normalize to the same fingerprint.
+**Important implementation gaps remain open:** source review of master confirms that `SpatialReferenceRules.ComputeFingerprint` already includes the complete `ProvenanceJson` object in the fingerprint payload, but serializes the three Profile Decimal members as JSON numbers before JCS. The SQLite adapter's current `FormatDecimal` helper uses `decimal.ToString("G29", CultureInfo.InvariantCulture)`, not the explicit fixed-point canonical formatter required by DESIGN-EXTENT §8.1. Profile Adoption must remain blocked until:
 
-No code was changed in this package and no claim is made that this implementation gap has already been fixed. There is no legacy fingerprint compatibility path because the project has no production Profile-bearing data.
+1. The three Profile Decimal values are encoded as canonical decimal JSON strings.
+2. Every decimal-bearing provenance value is validated and encoded as a canonical decimal JSON string (the complete ProvenanceJson remains included in the fingerprint; it is not a missing payload member).
+3. SQLite invariant TEXT persistence uses the same dedicated exact fixed-point formatter defined in DESIGN-EXTENT §8.1.
+4. Distinct Decimal values that collapse to the same binary64 value produce different fingerprints.
+5. Equivalent decimal lexemes (for example `1.2300` and `1.23`) normalize to the same fingerprint and persisted text.
+
+No code was changed in this package and no claim is made that these implementation gaps have already been fixed. There is no legacy fingerprint compatibility path because the project has no production Profile-bearing data.
 
 ## 7. Spatial Reference ownership and Scene alignment
 
