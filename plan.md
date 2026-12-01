@@ -573,7 +573,7 @@ This queue is updated after BASELINE-01 and PR #41. Statuses below are grounded 
 | 7 | FOUNDATION-01 — Close only blocking Core Domain/Application gaps | IN REVIEW — 01A/01B integrated; 01C implementation complete on `foundation-01c-geometry-asset-publication`, ready for independent review | Complete revision-scoped Geometry Asset publication and required verification before moving to dependent authoring slices |
 | 8 | PRA-01 — Immutable Presentation Context and Scene Snapshot | COMPLETE — verified by BASELINE-01 | Snapshot, freshness, cancellation and publication tests pass |
 | 9 | PRA-02 / WP-30C — Viewport lifecycle, interaction and camera transforms | COMPLETE — PR #58 merged (`20d6c81`, 2026-11-30) | Camera transforms, right-button pan (5 DIP threshold, no-jump activation), pointer-anchored wheel zoom, camera frame capture/generation invalidation, lifecycle-safe pointer capture, tab workspace and Presentation loading state machine integrated. Deterministic in-memory Demo fixture remains diagnostic-only and is not formal Domain geometry. WP-30C-REVIEW-FIX-01 closed both independent-review findings: project creation→open is one non-reentrant in-flight operation; rejected `OpenMapAsync(MapSummary)` requests do not mutate `SelectedMap`. Added deterministic TaskCompletionSource-gated regression tests A–F. Windows/macOS × Debug/Release CI passed on head `4d36eea`; user manual GUI acceptance passed. Merge commit: `20d6c81e5feba004ff7d879ebed8e7c698b71c3c` |
-| 10 | DESIGN-EXTENT + DESIGN-SCENE — Map bounds and immutable SceneItem/style contract | PENDING | Freeze authoritative spatial extent and the minimal point/line/polygon scene schema |
+| 10 | DESIGN-EXTENT + DESIGN-SCENE — Map Extent / Scene contracts incl. N2/N3 | IN REVIEW — consolidated on docs/extent-n2-n3-contracts-consolidated; independent design review still required | Accept r10 numeric policy, Extent ownership and Scene dependencies before implementation |
 | 11 | WP-40-B1 — Time-zero content projection and minimal geometry rendering | PENDING | Real Domain map content becomes immutable scene items and visible Skia geometry |
 | 12 | PRA-03 — Projection, spatial index and geometry interaction | PENDING | Coordinate transforms, broad/narrow phase, hit-test/snap correctness |
 | 13 | PRA-04 — Text shaping, glyph drawing and viewport-wide labels | PENDING | HarfBuzz/package proof, CJK/mixed-script shaping and deterministic label layout |
@@ -583,6 +583,23 @@ This queue is updated after BASELINE-01 and PR #41. Statuses below are grounded 
 | 17 | GENERATION-01 / AI-01 / OUTPUT-01 / RELEASE-01 | PENDING | Guided generation, optional AI, export/recovery and Windows/macOS release acceptance |
 
 No work package may bypass a failed prerequisite. PR #41 being merged closes only the PRA-05 design-input gate; it does not authorize PRA-05 implementation.
+
+## 10.1 Extent and Theme execution queue update (2026-12-01)
+
+Extent/N2/N3 work accumulated across multiple branches and is now treated as one sequential dependency chain. The consolidated branch is based on the current master baseline and contains the five normative contract/taskbook/report files plus the isolated sign-off evidence workflow. It deliberately excludes the unreviewed Spatial Reference Adoption production implementation.
+
+**Required sequential order:**
+
+1. Complete independent review and acceptance of DESIGN-EXTENT r10, DESIGN-SCENE r10 and Spatial Reference Ownership alignment. Design readiness alone does not authorize implementation or WP-40-B1.
+2. **MAP-EXTENT-01** — implement authoritative Map Extent state in Initial State revisions: schema/persistence, declare/change/clear Domain operations, active-revision read projection, Undo/Redo and failure/atomicity tests. This is a mandatory predecessor to Profile Adoption.
+3. **PROFILE-ADOPTION-01** — implement the r10 adoption validator and transaction gate: exact s→t→Q→p* derivation, Gate M, canonical decimal text for SQLite, canonical decimal JSON strings in fingerprints/provenance, structured provenance validation, active Extent revision recheck and real-SQLite rollback tests. Adoption remains fail-closed until all gates pass.
+4. Apply and independently review the M1 Profile §3.2 amendment required by the design contract.
+5. Only after steps 1–4 are independently accepted and integrated may WP-40-B1 be admitted.
+6. Continue PRA-03 only after the accepted Extent/precision/Scene contracts and WP-40-B1 dependencies are satisfied.
+
+**Theme System queue:** design/theme-system-contract is deferred. Do not continue its implementation or create a parallel worktree/PR. Re-admit it as one future work package only after the Extent/Scene contracts are accepted and the WP-40-B1/PRA-03 scene-consumption boundary is stable. Before admission, isolate Theme-specific files from its stale bundled Extent/Scene R8 copies, resolve Theme↔Scene owner decision C-13, and obtain Windows + macOS verification. Theme is not a dependency that may delay or run concurrently with MAP-EXTENT-01, PROFILE-ADOPTION-01 or WP-40-B1.
+
+**Branch policy:** keep research branches read-only until the consolidated contract review and source-code audit are complete. Do not merge the old 72-commit mixed branch into master. Do not delete a branch merely to reduce branch count; deletion is permitted only after its unique commits and artifacts are proven preserved in the consolidated record.
 
 ## 11. Change control and status reporting
 
