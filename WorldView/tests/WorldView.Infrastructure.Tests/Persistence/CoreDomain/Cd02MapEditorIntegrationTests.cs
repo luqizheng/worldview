@@ -31,9 +31,6 @@ public sealed class Cd02MapEditorIntegrationTests : IDisposable
 
     public Cd02MapEditorIntegrationTests()
     {
-        new ApplicationBootstrapper()
-            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
         _ = _database.Core;
     }
 
