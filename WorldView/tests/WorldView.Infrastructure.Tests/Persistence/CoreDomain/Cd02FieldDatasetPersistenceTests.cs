@@ -32,6 +32,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
 
     private readonly string _root;
     private readonly SqliteMemoryDatabase _database = new();
+    private FieldPayloadFileStore? _fileStore;
 
     public Cd02FieldDatasetPersistenceTests()
     {
@@ -42,7 +43,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     public void Dispose()
     {
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        if (__fileStore is not null)
+        if (_fileStore is not null)
         {
             try { Directory.Delete(_root, recursive: true); }
             catch (IOException) { }
@@ -50,6 +51,8 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     }
 
     private SqliteCoreDomainDatabase Core() => _database.Core;
+
+    private FieldPayloadFileStore CreateFileStore() => _fileStore ??= new FieldPayloadFileStore(_root);
 
     private SqliteConnectionAccess Access() => _database.Access;
 
@@ -551,7 +554,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
         Assert.Equal(expectedBytes, core.ReadFieldPayloadBlob(project.ProjectId, revision.FieldRevisionId));
         Assert.Equal(payload.FieldPayloadId, revision.Payload.FieldPayloadId);
 
-        var reader = new FieldPayloadReader(core, new FieldPayloadFileStore(_root));
+        var reader = new FieldPayloadReader(core, CreateFileStore());
         await using var opened = await reader.OpenReadAsync(project.ProjectId, revision.FieldRevisionId);
         Assert.NotNull(opened);
         using var copy = new MemoryStream();
@@ -564,7 +567,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     {
         var (project, mapId) = SeedMap();
         var core = Core();
-        var store = new FieldPayloadFileStore(_root);
+        var store = CreateFileStore();
         var bytes = Enumerable.Range(0, 256 * 1024).Select(i => (byte)(i % 251)).ToArray();
         var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
             null, Fingerprint1, Now + 4);
@@ -588,7 +591,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
             null, Fingerprint1, Now + 4);
         var firstRevision = FieldDatasetService.PublishRevision(core, firstPlan);
 
-        var store = new FieldPayloadFileStore(_root);
+        var store = CreateFileStore();
         var secondPlan = Plan(project.ProjectId, mapId, firstPlan.FieldDatasetId, Guid.NewGuid(),
             firstRevision.FieldRevisionId, Fingerprint2, Now + 5);
         // Force the payload primary-key constraint to fail after the external file has
@@ -625,7 +628,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     {
         var (project, mapId) = SeedMap();
         var core = Core();
-        var store = new FieldPayloadFileStore(_root);
+        var store = CreateFileStore();
         var bytes = new byte[] { 0x57, 0x56, 0x46, 0x50 };
         var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
             null, Fingerprint1, Now + 4);
@@ -656,7 +659,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     {
         var (project, mapId) = SeedMap();
         var core = Core();
-        var store = new FieldPayloadFileStore(_root);
+        var store = CreateFileStore();
         var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
             null, Fingerprint1, Now + 4);
         var publisher = new FieldPayloadPublisher(core, store);
@@ -678,7 +681,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     {
         var (project, mapId) = SeedMap();
         var core = Core();
-        var store = new FieldPayloadFileStore(_root);
+        var store = CreateFileStore();
         var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
             null, Fingerprint1, Now + 4);
         var publisher = new FieldPayloadPublisher(core, store);
@@ -706,7 +709,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     {
         var (project, mapId) = SeedMap();
         var core = Core();
-        var store = new FieldPayloadFileStore(_root);
+        var store = CreateFileStore();
         var bytes = new byte[] { 0x57, 0x56, 0x46, 0x50 };
         var stored = await store.PutAsync(new MemoryStream(bytes));
         var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
@@ -1226,7 +1229,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     {
         var (project, mapId) = SeedMap();
         var core = Core();
-        var innerStore = new FieldPayloadFileStore(_root);
+        var innerStore = CreateFileStore();
         using var cancellation = new CancellationTokenSource();
         var faultingStore = new CancelAfterPutFileStore(innerStore, cancellation);
         var plan = Plan(project.ProjectId, mapId, Guid.NewGuid(), Guid.NewGuid(),
