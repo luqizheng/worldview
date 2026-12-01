@@ -35,7 +35,7 @@ public sealed class SqliteMemoryDatabaseFixtureTests
 
         Assert.Equal("1", settings.ForeignKeys);
         Assert.Equal("5000", settings.BusyTimeout);
-        Assert.NotEqual("wal", settings.JournalMode, ignoreCase: true);
+        Assert.NotEqual("wal", settings.JournalMode.ToLowerInvariant());
         Assert.Equal(string.Empty, settings.MainDatabaseFile);
     }
 
