@@ -1,0 +1,129 @@
+# WP-TEST-ARCHITECTURE-01 — Baseline Audit and Test Classification
+
+**Status:** Baseline audit recorded; implementation not started  
+**Baseline:** master @ 41b2385dad1d91dc7d25ba3288ce7125d1692002  
+**Working branch:** refactor/test-architecture-layering  
+**Related paused work:** MAP-EXTENT-01 PR #62 remains open as Draft; no merge or further commits are authorized while this package is active.
+
+## 1. Scope and execution constraints
+
+This audit is read-only with respect to production and test source. It establishes the current project/test inventory before implementation. WP-TEST-ARCHITECTURE-01 proceeds serially, in one branch and one PR.
+
+Target layers:
+1. **Pure logic:** no SQLite, disk or migration. Domain/Application rules use existing boundaries and narrowly scoped fakes only where a real port already exists or is justified by production architecture.
+2. **Data access:** real SQLite SQL, constraints and transactions against isolated :memory: connections; migrations run against memory databases. No filesystem database unless the behavior under test is explicitly file-dependent.
+3. **Infrastructure integration:** only tests whose assertion requires actual OS file/package/database-file behavior, such as reopen, atomic file publication, recovery, corruption, cross-connection locking or lifecycle.
+
+Do not weaken assertions, remove scenarios, hide slow tests, or change production SQLite defaults. Keep foreign_keys=ON, current connection coordination, busy_timeout=5000, journal mode and synchronous defaults unchanged. No WAL and no test-wide synchronous=OFF.
+
+## 2. Repository and test inventory
+
+- Master baseline: 41b2385dad1d91dc7d25ba3288ce7125d1692002.
+- Open PRs at audit time: PR #62 only (Draft MAP-EXTENT-01).
+- Test projects: 5.
+- Test source files: 108 C# files across the five test projects.
+- Infrastructure.Tests: 33 C# test files and 407 test cases in the latest successful Windows Debug CI.
+- Test totals from that CI run:
+
+| Test project | Passed | Duration |
+|---|---:|---:|
+| Application.Tests | 190 | 5.000 s |
+| Desktop.Tests | 182 | 6.688 s |
+| Infrastructure.Tests | 407 | 6m 47.423s |
+| Domain.Tests | 389 | 5.136 s |
+| Presentation.Tests | 111 | 1.465 s |
+| **Total** | **1,279** | **6m 48.110s** |
+
+Source: successful master Actions run #46577061572, Windows Debug job. The measured Infrastructure test duration is 407.423 seconds, materially above the earlier ~357-second estimate. This is one CI observation, not a universal benchmark. The user-provided local baseline is approximately 44.4 seconds; a same-machine local measurement has not yet been run in this audit.
+
+The workflow runs the solution test suite with:
+dotnet test WorldView.sln --configuration Debug --no-build --no-restore -- --show-slowest-tests 20
+
+## 3. Infrastructure.Tests classification inventory
+
+Classification is by current test class/file and intended destination. Files marked **split** contain more than one kind of assertion; split them by test responsibility rather than moving the whole file mechanically.
+
+| Current test file | Target layer | Disposition / rationale |
+|---|---|---|
+| Assets/AssetIntegrityVerificationTests.cs | L3 | Real managed-file bytes/hash, missing/corrupt file and Asset Store behavior; retain actual files. Separate any pure hash/metadata rule only if it duplicates a Domain rule test. |
+| Assets/FieldPayloadFileStoreTests.cs | L3 | Staging, cleanup, managed payload paths and file publication are filesystem behavior. |
+| Persistence/CoreDomain/Cd01EndToEndTests.cs | L3 | Project package creation/open and on-disk SQLite/package layout are end-to-end filesystem behavior. |
+| Persistence/CoreDomain/Cd02AggregateVectorConformanceTests.cs | L1 | Pure aggregate conformance vectors; move to Domain.Tests. It does not need Infrastructure. |
+| Persistence/CoreDomain/Cd02AssetPersistenceTests.cs | L2 | Real Asset SQL, constraints, integrity metadata and transaction behavior; use memory SQLite. |
+| Persistence/CoreDomain/Cd02FieldDatasetPersistenceTests.cs | Split L1/L2/L3 | Extract manifest canonicalization, schema/semantic validation vectors and pure rejection rules to Domain.Tests; keep SQL lineage/constraints in L2; retain managed-file publication, recovery and corruption tests in L3. |
+| Persistence/CoreDomain/Cd02MapEditorIntegrationTests.cs | L2 | Core Domain map-editor integration over real SQL; memory SQLite is sufficient unless a test explicitly proves file reopen. |
+| Persistence/CoreDomain/Cd02ObjectPersistenceTests.cs | L2 | Object, revision and relational persistence behavior; memory SQLite. |
+| Persistence/CoreDomain/CoreDomainInitialMigrationTests.cs | L2 | Real EF migrations and schema assertions are required, but can run on an isolated in-memory SQLite connection. |
+| Persistence/CoreDomain/CoreDomainModelSnapshotDiagnosticsTests.cs | L2 | EF model diagnostics; already uses SQLite memory. Keep as a reference pattern and consolidate with the common fixture. |
+| Persistence/CoreDomain/CoreDomainPersistenceTests.cs | Split L2/L3 | SQL CRUD, constraints and transaction tests move to memory SQLite; retain only cases that assert database-file reopen or distinct file-backed database behavior in L3. |
+| Persistence/CoreDomain/CoreMapInitialStateConvergenceMigrationTests.cs | L2 | Migration and schema convergence can run against memory SQLite. |
+| Persistence/CoreDomain/FieldPackageImportExportAuthorityTests.cs | Split L2/L3 | SQL authority/immutability assertions use memory SQLite; destination file creation, no-overwrite, atomic output and filesystem cleanup remain L3. |
+| Persistence/CoreDomain/FieldPackageImportTests.cs | L2, review file I/O | Import authority and SQL publication should use memory SQLite; preserve any actual package-file ingestion scenario in L3 only if it asserts filesystem behavior rather than stream parsing. |
+| Persistence/CoreDomain/FieldPackageOwnerContextValidationTests.cs | L2; extract pure rules to L1 | Current owner-context integration is database-backed. Move standalone schema/semantic decisions to Domain/Application tests only where a production pure rule exists. |
+| Persistence/CoreDomain/Foundation01CApplicationOrchestrationTests.cs | Split L1/L2/L3 | Test orchestration decisions at the Application boundary with a fake only if an existing Asset Store port supports it; real SQL atomic publication remains L2; actual managed-file publication/reconciliation remains L3. Do not invent an interface just to mock SQLite. |
+| Persistence/CoreDomain/Foundation01CEnvelopeIntegrityTests.cs | Split L2/L3 | Trigger, FK, CHECK and evidence integrity tests are L2; any database reopen test remains L3. |
+| Persistence/CoreDomain/Foundation01CFingerprintReadIntegrityTests.cs | L2 | Tampered rows, fingerprint fail-closed behavior and trigger guards require SQL but not a disk file. |
+| Persistence/CoreDomain/Foundation01CInsertionBoundaryTests.cs | L2 | Public persistence boundary and transaction gate must be tested against real memory SQLite. |
+| Persistence/CoreDomain/Foundation01CLineageIntegrationTests.cs | Split L2/L3 | Undo/Redo, branch lineage and row integrity use memory SQLite; the explicit close/reopen scenario remains L3. |
+| Persistence/CoreDomain/Foundation01CReadIntegrityTests.cs | L2 | Read projections and tamper/fail-closed checks require SQL; use memory SQLite unless a specific reopen assertion is present. |
+| Persistence/CoreDomain/Foundation01CReconciliationTests.cs | Split L2/L3 | Relational orphan-reference decisions use memory SQLite; actual managed-file deletion/reconciliation remains L3. |
+| Persistence/CoreDomain/Foundation01CRevisionAssetMigrationTests.cs | L2 | Real migration, row preservation and constraints should use memory SQLite; no inherent disk behavior is required by schema migration. |
+| Persistence/CoreDomain/Foundation01CRevisionPublicationTests.cs | L2 | Revision append, transaction rollback, triggers and read projections use memory SQLite. |
+| Persistence/CoreDomain/GeometryAtomicPublicationTests.cs | L2 | Atomic SQL publication and rollback are data-access tests; memory SQLite preserves the real transaction boundary. |
+| Persistence/CoreDomain/GeometryEnvelopeVocabularySchemaConsistencyTests.cs | L2 | SQL schema/vocabulary consistency; already uses SQLite memory. |
+| Persistence/CoreDomain/PersistenceConcurrencyTests.cs | L3 | Preserve the real shared-connection coordinator, independent adapters, cross-connection/file locking and transaction interleavings. Do not mock or weaken these tests. |
+| Persistence/CoreDomain/PersistenceDomainIntegrityTests.cs | Split L2/L3 | SQL lineage/FK/CHECK/unique constraints use memory SQLite; tests requiring two separately opened database files/connections remain L3. |
+| Persistence/CoreDomain/Wp20aMapCreationTests.cs | L3 | Project creation, package files and reopen/recovery lifecycle require real filesystem behavior. |
+| Persistence/RealPackageFlowTests.cs | L3 | Project package directory/database/assets/staging/backup layout and recovery are filesystem integration. |
+| Persistence/SqlitePackageDatabaseTests.cs | L3 | File creation, corruption, reopen and file lifecycle are explicitly the subject. |
+| Settings/SettingsDocumentFileStoreTests.cs | L3 | File path, staging cleanup, corruption and symlink/path behavior. |
+| Settings/SettingsDocumentPersistenceTests.cs | L3 (split SQL-only cases to L2) | Immutable document file publication, orphan recovery, missing/corrupt document and pointer/rollback behavior span SQL and real files. Split only metadata-only SQL assertions to L2. |
+
+### 3.1 Initial count of disk-backed fixtures
+
+Source inspection found disk-backed temporary roots / file-backed SQLite setup in approximately 30 of the 33 Infrastructure test files. The exceptions include the pure aggregate-vector conformance class and two schema/model diagnostic classes that already use SQLite memory. This is a fixture-level inventory; final Layer 2/Layer 3 test counts must be computed after splitting mixed classes, not inferred from the table row count.
+
+### 3.2 Known slow-test concentration
+
+The latest Windows Debug diagnostics identify the following Infrastructure tests as the largest costs:
+
+| Test | Duration |
+|---|---:|
+| Foundation01CRevisionAssetMigrationTests.Migration_AddsRevisionAssetStorage_AndEnforcesDatabaseInvariants | 46.857 s |
+| Foundation01CReadIntegrityTests.ComponentIdMismatch_FailsClosed | 41.664 s |
+| PersistenceConcurrencyTests.Concurrent_TwoWritersOnSameConnection_BothCommitFully | 41.130 s |
+| PersistenceDomainIntegrityTests.Lineage_OwnerlessBranchOwnedHistory_IsRejected | 28.906 s |
+| Foundation01CApplicationOrchestrationTests.MissingPrecisionProfile_RejectedBeforeAssetPublicationOrCoreWrites | 24.880 s |
+| Foundation01CApplicationOrchestrationTests.MissingPublishedBytes_RejectedBeforeCoreRegistration | 21.974 s |
+| PersistenceDomainIntegrityTests.Schema_ForeignKeyViolations_AreRejected | 17.959 s |
+| PersistenceConcurrencyTests.Concurrent_ReadersAndWriters_NeverObservePartialMapStructure | 13.848 s |
+| PersistenceConcurrencyTests.Transaction_InProgress_BranchOwnedHistoriesAlwaysPairedWithBranch | 12.669 s |
+| Foundation01CReadIntegrityTests.AssetHashMismatch_FailsClosed | 10.885 s |
+
+The 41-second concurrency cases and real file lifecycle cases are not to be removed for speed. The migration and SQL-integrity cases are first candidates for the memory fixture, after which their timings must be measured again. Slow tests must not be skipped or filtered out of the normal verification path.
+
+## 4. Migration sequence
+
+1. Complete per-test classification: split mixed classes into named test groups and record each test method's target layer before moving it.
+2. Establish shared SQLite memory fixture: keep a connection open for the fixture lifetime; enable foreign keys; isolate each test; do not enable WAL or alter synchronous/journal settings. Provide explicit migration-to-target helpers.
+3. Move pure conformance and rule tests: relocate aggregate vectors and extracted canonicalization/validation cases to Domain.Tests/Application.Tests; do not add a new generic abstraction for every class.
+4. Migrate SQL tests: replace disk database setup with the shared memory fixture while preserving real EF migration, constraints, triggers, transactions, rollback, mapping and read-integrity assertions.
+5. Split genuine file tests: retain temp-directory/database fixtures only for file semantics; where a mixed test needs both SQL and file publication, retain the real file behavior and avoid redundant full database initialization.
+6. Review interfaces: introduce only a minimal Store/Repository port when Application business behavior currently reaches concrete Infrastructure persistence and a meaningful fake enables a real business test. Do not expose SQL/SQLite to Application and do not add interfaces solely for mocking.
+7. Re-measure: same Windows machine/configuration and same complete test set. Report per-project/per-class timings and test counts.
+8. Independent review and four-platform CI: Windows/macOS Debug/Release; no test count or assertion reduction.
+
+## 5. Acceptance and measurement rules
+
+- Preserve all 1,279 currently passing test cases unless a test is replaced by an equal or stronger assertion in the correct layer; document exact before/after counts.
+- Infrastructure test count may change because pure tests move to Domain/Application projects. The solution-wide count must not decrease without a reviewed, equivalent replacement.
+- Local target: Infrastructure.Tests <= 20 seconds from the user-provided ~44.4-second local baseline, measured on the same machine.
+- Windows CI target: Infrastructure.Tests Test step <= 90–120 seconds from the observed 407.423-second baseline.
+- If targets are not met, report measured values and remaining slowest tests. No claims based on estimates.
+- Preserve real SQLite foreign keys, CHECK/UNIQUE constraints, triggers, transactions, rollback and mapping coverage.
+- Preserve actual disk tests for package creation/reopen, file publication/recovery, corruption, file lifecycle and connection/locking semantics.
+- No production SQLite setting changes, no WAL, no default synchronous=OFF, no reduction of test assertions, and no test skipping.
+
+## 6. Current status
+
+The audit is based on master 41b2385. No production code, test code, schema, migration or SQLite configuration has been modified by this package yet. PR #62 and its branch are paused and preserved. The next implementation commit must first finish the per-method migration map and shared fixture design, then implement the first small test-only slice.
