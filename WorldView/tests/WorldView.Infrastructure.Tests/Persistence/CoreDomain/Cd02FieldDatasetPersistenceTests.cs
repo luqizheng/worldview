@@ -701,7 +701,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
         await File.WriteAllTextAsync(staleStagingPath, "partial");
 
         var recovery = new CoreDomainFieldPayloadRecovery();
-        var report = await recovery.ReconcileAsync(_database, _root, project.ProjectId);
+        var report = await recovery.ReconcileAsync(_database.PackageDatabase, _root, project.ProjectId);
 
         Assert.Equal(1, report.VerifiedPayloadCount);
         Assert.Empty(report.MissingPayloadIds);
@@ -1338,7 +1338,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
 
         var recovery = new CoreDomainFieldPayloadRecovery();
-        var report = await recovery.ReconcileAsync(_database, _root, project.ProjectId);
+        var report = await recovery.ReconcileAsync(_database.PackageDatabase, _root, project.ProjectId);
 
         Assert.Contains(expectedHash, report.CollectedOrphanContentHashes);
         Assert.False(innerStore.Exists(expectedHash));
