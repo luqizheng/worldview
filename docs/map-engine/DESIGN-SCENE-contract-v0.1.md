@@ -1,6 +1,6 @@
 # DESIGN-SCENE — Immutable SceneItem and Style Contract V0.1
 
-- Version: 0.1 (revision **r10**, 2026-12-01 — clarifies the Map Extent → Profile Adoption → WP-40-B1 dependency chain and corrects the cross-platform Guid verification status; no SceneItem schema, identity, fingerprint vector, rendering or lifecycle semantics changed; §3 and dependency references remain aligned with DESIGN-EXTENT r10; §20 added)
+- Version: 0.1 (revision **r11**, 2026-12-01 — DESIGN-EXTENT-SCENE-R10-FIX-01 pins the theme-independent neutral content palette in §21; SceneItem schema, identity, fingerprint encoding and lifecycle remain unchanged)
 - Date: 2026-12-01 (r1 2026-11-29; r2–r8 2026-11-30; r9 2026-12-01)
 - Status: READY FOR INDEPENDENT DESIGN REVIEW (r10 dependency/evidence clarification) — scene decisions remain design-only; WP-40-B1 is gated by Map Extent implementation, Profile Adoption and the M1 Profile §3.2 amendment
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10)
