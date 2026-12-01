@@ -358,10 +358,10 @@ public static class MapInitialStateService
         ArgumentNullException.ThrowIfNull(extent);
         MapExtentRules.Validate(extent);
         RequireMap(database, projectId, mapId);
-        ValidateExtentSpatialReference(database, projectId, mapId);
 
         var state = ReadActiveState(database, projectId, mapId);
         ValidateExpectedCursor(state, expectedActiveRevisionId, expectedCursorVersion);
+        ValidateExtentSpatialReference(database, projectId, mapId);
         var members = ToWrites(state.Snapshot.Members);
         var (fingerprint, payload) = BuildChildContent(
             DeclaredExtentBaselineSchemaVersion,
@@ -407,6 +407,7 @@ public static class MapInitialStateService
             throw new CoreDomainConflictException("Map Extent is not declared; clearing an undeclared extent is a conflict.");
         }
 
+        ValidateExtentSpatialReference(database, projectId, mapId);
         var members = ToWrites(state.Snapshot.Members);
         var (fingerprint, payload) = BuildChildContent(
             StructuralBaselineSchemaVersion,
