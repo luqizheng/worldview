@@ -16,6 +16,7 @@ using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Assets;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -31,17 +32,16 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     private const string Fingerprint2 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
     private readonly string _root;
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
 
     public Cd02FieldDatasetPersistenceTests()
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-field-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)new SqlitePackageDatabaseFactory()
-            .CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        new ApplicationBootstrapper().InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
-        _ = new SqliteCoreDomainDatabase(_database);
+        new ApplicationBootstrapper()
+            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
+            .GetAwaiter().GetResult();
+        _ = _database.Core;
     }
 
     public void Dispose()
@@ -51,9 +51,9 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
         catch (IOException) { }
     }
 
-    private SqliteCoreDomainDatabase Core() => new(_database);
+    private SqliteCoreDomainDatabase Core() => _database.Core;
 
-    private SqliteConnectionAccess Access() => ((ISqliteConnectionProvider)_database).GetAccess();
+    private SqliteConnectionAccess Access() => _database.Access;
 
     private (ProjectRecord Project, Guid MapId) SeedMap()
     {
