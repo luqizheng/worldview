@@ -35,8 +35,8 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
 
     private readonly string _root;
     private readonly SqliteMemoryDatabase _database = new();
-    private FieldPayloadFileStore? _FileStore;
-    private FieldPayloadFileStore FileStore => _FileStore ??= new FieldPayloadFileStore(_root);
+    private FieldPayloadFileStore? _fileStore;
+    private FieldPayloadFileStore FileStore => _fileStore ??= new FieldPayloadFileStore(_root);
 
     public FieldPackageImportExportAuthorityTests()
     {
@@ -47,7 +47,7 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
     public void Dispose()
     {
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        if (__fileStore is not null)
+        if (_fileStore is not null)
         {
             try { Directory.Delete(_root, recursive: true); }
             catch (IOException) { }
