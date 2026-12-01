@@ -42,6 +42,24 @@ public sealed class ExactDecimalTextTests
         Assert.Throws<FormatException>(() => ExactDecimalText.Parse(text));
     }
 
+    [Fact]
+    public void CompareRational_UsesExactCrossMultiplication()
+    {
+        var huge = System.Numerics.BigInteger.Pow(10, 80);
+        Assert.Equal(0, ExactDecimalText.CompareRational(huge, huge + 1, huge - 1, huge));
+        Assert.True(ExactDecimalText.CompareRational(1, 3, 2, 5) < 0);
+        Assert.True(ExactDecimalText.CompareRational(-1, 3, -2, 5) > 0);
+    }
+
+    [Fact]
+    public void CompareRational_RequiresPositiveDenominators()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ExactDecimalText.CompareRational(1, 0, 1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ExactDecimalText.CompareRational(1, 1, 1, -1));
+    }
+
     [Theory]
     [InlineData("0.1", "0.05")]
     [InlineData("1", "0.5")]
@@ -51,6 +69,14 @@ public sealed class ExactDecimalTextTests
         var value = decimal.Parse(input, System.Globalization.CultureInfo.InvariantCulture);
         Assert.True(ExactDecimalText.TryDivideByTwo(value, out var result));
         Assert.Equal(expected, ExactDecimalText.Format(result));
+    }
+
+    [Fact]
+    public void TryDivideByTwo_ScaleTwentySevenCanReachScaleTwentyEight()
+    {
+        Assert.True(ExactDecimalText.TryDivideByTwo(
+            0.000000000000000000000000001m, out var result));
+        Assert.Equal("0.0000000000000000000000000005", ExactDecimalText.Format(result));
     }
 
     [Fact]
