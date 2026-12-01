@@ -20,7 +20,7 @@ namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
 /// BranchLineageResolver 对 planted 腐败数据的 fail-closed 行为、以及正式
 /// Migration DDL 的数据库级约束实证（CHECK/FK/UNIQUE/partial index）。
 /// 腐败数据分两类注入：FK 开启的协调器通道（服务路径不可达的行仍可手工插入）、
-/// 以及独立裸连接（默认 foreign_keys=OFF，模拟外部工具破坏，验证读取侧防御）。
+/// 以及在同一协调连接内短暂关闭并恢复 foreign_keys 后植入外部损坏行，验证读取侧防御。
 /// </summary>
 public sealed class PersistenceDomainIntegrityTests : IDisposable
 {
@@ -74,8 +74,8 @@ public sealed class PersistenceDomainIntegrityTests : IDisposable
     /// <summary>rules_payload_json 占位值（原始插值字符串内不能内联连续大括号字面量）。</summary>
     private const string JsonEmpty = "'{}'";
 
-    /// <summary>独立裸连接（显式 foreign_keys=OFF——Microsoft.Data.Sqlite 默认开启）：
-    /// 模拟外部工具写入服务路径不可达的悬空数据，验证读取侧防御。</summary>
+    /// <summary>仅在植入损坏行期间临时关闭当前连接的 FK 检查，随后立即恢复；
+    /// fixture 和正常业务路径始终保持 foreign_keys=ON。</summary>
     private void PlantWithoutForeignKeys(Action<SqliteConnection> plant)
     {
         Access().Execute(connection =>
