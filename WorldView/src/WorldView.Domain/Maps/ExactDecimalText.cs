@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Numerics;
 
@@ -101,9 +102,9 @@ public static class ExactDecimalText
         Span<byte> padded = stackalloc byte[12];
         padded.Clear();
         bytes.AsSpan().CopyTo(padded);
-        var lo = BitConverter.ToInt32(padded[..4]);
-        var mid = BitConverter.ToInt32(padded.Slice(4, 4));
-        var hi = BitConverter.ToInt32(padded.Slice(8, 4));
+        var lo = BinaryPrimitives.ReadInt32LittleEndian(padded[..4]);
+        var mid = BinaryPrimitives.ReadInt32LittleEndian(padded.Slice(4, 4));
+        var hi = BinaryPrimitives.ReadInt32LittleEndian(padded.Slice(8, 4));
         result = new decimal(lo, mid, hi, negative && !coefficient.IsZero, (byte)scale);
         return true;
     }
