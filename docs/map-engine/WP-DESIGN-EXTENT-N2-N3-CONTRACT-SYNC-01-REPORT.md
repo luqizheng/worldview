@@ -52,7 +52,7 @@ The taskbook explicitly prohibits creating a PR, merging, changing `master`, or 
 |---|---|
 | `docs/map-engine/DESIGN-EXTENT-contract-v0.1.md` | r10: adopted L0, exact `s→t→Q→p*`, ToEven, Gates Q1/Q2/M; corrected N4's Extent role; clarified upstream supersession, normative status, error handling and downstream implementation gates. |
 | `docs/architecture/core-domain/map-spatial-reference-ownership-contract-v1.md` | Recorded r10 alignment; clarified Map-specific immutable provenance, Gate M and canonical decimal-string fingerprint requirements; explicitly made Map Extent state/schema/operations a prerequisite to Profile Adoption. Existing empty-Map adoption/readoption lifecycle remains unchanged. |
-| `docs/map-engine/DESIGN-SCENE-contract-v0.1.md` | r9 dependency alignment: references DESIGN-EXTENT r10, adds Map Extent → Profile Adoption → WP-40-B1 sequencing, and corrects the statement that Windows/macOS `Guid.ToByteArray()` verification is still outstanding. Scene schema, identity encodings and vectors unchanged. |
+| `docs/map-engine/DESIGN-SCENE-contract-v0.1.md` | r10 dependency/evidence clarification: references DESIGN-EXTENT r10, adds Map Extent → Profile Adoption → WP-40-B1 sequencing, and accurately records that Windows/macOS `Guid.ToByteArray()` verification remains outstanding. Scene schema, identity encodings and vectors unchanged. |
 | `docs/map-engine/WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01.md` | Governing execution taskbook. |
 | `docs/map-engine/WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01-REPORT.md` | This delivery report. |
 
@@ -111,7 +111,7 @@ SIGNOFF-01 evidence is reused, not rerun by this contract-sync package:
 
 No new CI run was triggered for this package because taskbook §8 explicitly prohibits creating a PR. This is a documentation-only delivery; no application build or production test suite was run.
 
-Static source review checked the N2/N3 decision ledger, SIGNOFF-01 report and fixture results, DESIGN-EXTENT r10, Spatial Reference Ownership V1 §§3/4.2/7/8/9, DESIGN-SCENE r9, the M1 Profile §3.2 precondition, Theme V0.3 C-13 status, ME-05-04 §5.1/§11 and P2-09-25 §§5/7/8/9. GitHub compare against the base branch confirms exactly five changed paths: the three named contracts, this taskbook and this report; no `plan.md`, production source, test source, database, migration, research fixture, verifier or workflow changes. A full-file scan of all five paths found no trailing whitespace or conflict markers, and all Markdown code fences are balanced. A local `git diff --check` command was not run in this remote-only workflow; this limitation is recorded rather than claiming that command ran.
+Static source review checked the N2/N3 decision ledger, SIGNOFF-01 report and fixture results, DESIGN-EXTENT r10, Spatial Reference Ownership V1 §§3/4.2/7/8/9, DESIGN-SCENE r10, the M1 Profile §3.2 precondition, Theme V0.3 C-13 status, ME-05-04 §5.1/§11 and P2-09-25 §§5/7/8/9. GitHub compare against the base branch confirms exactly five changed paths: the three named contracts, this taskbook and this report; no `plan.md`, production source, test source, database, migration, research fixture, verifier or workflow changes. A full-file scan of all five paths found no trailing whitespace or conflict markers, and all Markdown code fences are balanced. A local `git diff --check` command was not run in this remote-only workflow; this limitation is recorded rather than claiming that command ran.
 
 ## 9. Explicit non-goals and next gates
 
