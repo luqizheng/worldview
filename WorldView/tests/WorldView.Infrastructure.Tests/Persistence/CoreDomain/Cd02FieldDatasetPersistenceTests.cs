@@ -33,6 +33,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     private readonly string _root;
     private readonly SqliteMemoryDatabase _database = new();
     private FieldPayloadFileStore? _fileStore;
+    private readonly RejectingFieldPayloadFileStore _noFileStore = new();
 
     public Cd02FieldDatasetPersistenceTests()
     {
@@ -554,7 +555,7 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
         Assert.Equal(expectedBytes, core.ReadFieldPayloadBlob(project.ProjectId, revision.FieldRevisionId));
         Assert.Equal(payload.FieldPayloadId, revision.Payload.FieldPayloadId);
 
-        var reader = new FieldPayloadReader(core, CreateFileStore());
+        var reader = new FieldPayloadReader(core, _noFileStore);
         await using var opened = await reader.OpenReadAsync(project.ProjectId, revision.FieldRevisionId);
         Assert.NotNull(opened);
         using var copy = new MemoryStream();
