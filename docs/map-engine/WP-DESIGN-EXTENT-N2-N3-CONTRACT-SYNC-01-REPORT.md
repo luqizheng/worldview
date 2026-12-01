@@ -52,7 +52,7 @@ The taskbook explicitly prohibits creating a PR, merging, changing `master`, or 
 |---|---|
 | `docs/map-engine/DESIGN-EXTENT-contract-v0.1.md` | r10: adopted L0, exact `s→t→Q→p*`, ToEven, Gates Q1/Q2/M; corrected N4's Extent role; clarified upstream supersession, normative status, error handling and downstream implementation gates. |
 | `docs/architecture/core-domain/map-spatial-reference-ownership-contract-v1.md` | Recorded r10 alignment; clarified Map-specific immutable provenance, Gate M and canonical decimal-string fingerprint requirements; explicitly made Map Extent state/schema/operations a prerequisite to Profile Adoption. Existing empty-Map adoption/readoption lifecycle remains unchanged. |
-| `docs/map-engine/DESIGN-SCENE-contract-v0.1.md` | r9: updated dependency to DESIGN-EXTENT r10 and clarified that N2/N3/N4 decisions are signed off while production Profile Adoption remains a separate prerequisite. Scene schema, identity and vectors unchanged. |
+| `docs/map-engine/DESIGN-SCENE-contract-v0.1.md` | r9 dependency alignment: references DESIGN-EXTENT r10, adds Map Extent → Profile Adoption → WP-40-B1 sequencing, and corrects the statement that Windows/macOS `Guid.ToByteArray()` verification is still outstanding. Scene schema, identity encodings and vectors unchanged. |
 | `docs/map-engine/WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01.md` | Governing execution taskbook. |
 | `docs/map-engine/WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01-REPORT.md` | This delivery report. |
 
@@ -92,6 +92,9 @@ No code was changed in this package and no claim is made that this implementatio
 - Coordinate-frame equivalence, the coordinate-bearing-content predicate, transaction atomicity, immutable historical definitions and post-content conversion fail-closed behavior remain unchanged.
 - Later Extent edits, clearing and Undo/Redo do not rewrite adopted provenance or the definition fingerprint.
 - DESIGN-SCENE consumes the numeric model by reference and does not duplicate `s/t/Q/p*`, rounding, Gate M, B3 or B4′.
+- The implementation sequence is Map Extent schema/operations/read model → Profile Adoption → WP-40-B1. The M1 Profile §3.2 amendment remains PROPOSED — NOT APPLIED and is an additional WP-40-B1 hard precondition.
+- SCID/SCN identity encodings and vectors are unchanged; Windows/macOS Debug/Release verification under SCN-019/040/043 remains outstanding and is not claimed complete by this design-only revision.
+- Theme contract C-13 (ratification that `scene.item.background.neutral.v1` is a theme-agnostic background Item type identity) remains OPEN. This package deliberately does not change SceneItem identity semantics or claim Theme V0.3 acceptance.
 
 ## 8. Verification and inherited evidence
 
@@ -106,7 +109,7 @@ SIGNOFF-01 evidence is reused, not rerun by this contract-sync package:
 
 No new CI run was triggered for this package because taskbook §8 explicitly prohibits creating a PR. This is a documentation-only delivery; no application build or production test suite was run.
 
-Static source review checked the N2/N3 decision ledger, SIGNOFF-01 report and fixture results, DESIGN-EXTENT r10, Spatial Reference Ownership V1 §§3/4.2/7/8/9, DESIGN-SCENE r9, ME-05-04 §5.1/§11 and P2-09-25 §§5/7/8/9. GitHub compare against the base branch confirms exactly five changed paths: the three named contracts, this taskbook and this report; no `plan.md`, production source, test source, database, migration, research fixture, verifier or workflow changes. A full-file scan of all five paths found no trailing whitespace or conflict markers, and all Markdown code fences are balanced. A local `git diff --check` command was not run in this remote-only workflow; this limitation is recorded rather than claiming that command ran.
+Static source review checked the N2/N3 decision ledger, SIGNOFF-01 report and fixture results, DESIGN-EXTENT r10, Spatial Reference Ownership V1 §§3/4.2/7/8/9, DESIGN-SCENE r9, the M1 Profile §3.2 precondition, Theme V0.3 C-13 status, ME-05-04 §5.1/§11 and P2-09-25 §§5/7/8/9. GitHub compare against the base branch confirms exactly five changed paths: the three named contracts, this taskbook and this report; no `plan.md`, production source, test source, database, migration, research fixture, verifier or workflow changes. A full-file scan of all five paths found no trailing whitespace or conflict markers, and all Markdown code fences are balanced. A local `git diff --check` command was not run in this remote-only workflow; this limitation is recorded rather than claiming that command ran.
 
 ## 9. Explicit non-goals and next gates
 
@@ -117,6 +120,6 @@ Static source review checked the N2/N3 decision ledger, SIGNOFF-01 report and fi
 - Do not modify `master`, `plan.md`, production code, database, migrations, research fixtures, verifiers or CI workflows.
 - Do not add compatibility paths for unreleased implementations.
 
-After independent acceptance, reconcile `plan.md` in a separately scoped plan update. The implementation sequence must then be: (1) complete the separate Map Extent persistence/schema, Domain declare/change/clear operations and active-state read projection package; (2) define and execute PROFILE-ADOPTION-01, which depends on the completed Extent state and must include the decimal-string fingerprint fix and its required vectors; (3) only after both packages are independently verified may WP-40-B1 be considered. The current `plan.md` does not yet schedule these two prerequisite packages, so no implementation start is authorized until the roadmap is updated and approved.
+After independent acceptance, reconcile `plan.md` in a separately scoped plan update. The implementation sequence must then be: (1) complete the separate Map Extent persistence/schema, Domain declare/change/clear operations and active-state read projection package; (2) define and execute PROFILE-ADOPTION-01, which depends on the completed Extent state and must include the decimal-string fingerprint fix and its required vectors; (3) apply and independently review the M1 Profile §3.2 amendment; (4) only after the preceding prerequisites are independently verified may WP-40-B1 be considered. The current `plan.md` does not yet schedule the first two packages. Theme C-13 requires a separate DESIGN-SCENE owner coordination decision before Theme V0.3 can be formally accepted; it is not closed by this contract-sync package.
 
 **Final status: READY FOR INDEPENDENT DESIGN REVIEW.** No PR or merge is part of this taskbook. WP-40-B1 remains unauthorized.
