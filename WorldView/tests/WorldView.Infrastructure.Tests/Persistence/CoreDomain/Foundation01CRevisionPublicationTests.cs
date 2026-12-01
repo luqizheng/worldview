@@ -971,4 +971,39 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
         };
         Assert.Throws<CoreDomainConflictException>(() => _core.AppendMapInitialStateRevision(plan));
     }
+
+    [Fact]
+    public void DirectPersistenceAppend_CannotCreateNewLegacyV1Revision()
+    {
+        var (project, mapId) = SeedMap(withPrecisionProfile: false);
+        var state = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        var childFingerprint = InitialStateFingerprint.Compute(1, Array.Empty<InitialObjectWrite>());
+        var plan = new AppendMapInitialStateRevisionPlan
+        {
+            ProjectId = project.ProjectId,
+            MapId = mapId,
+            InitialStateId = state.Cursor.InitialStateId,
+            ExpectedActiveRevisionId = state.Cursor.ActiveRevisionId,
+            ExpectedCursorVersion = state.Cursor.CursorVersion,
+            RevisionId = Guid.NewGuid(),
+            Members = Array.Empty<InitialObjectWrite>(),
+            Extent = null,
+            BaselineSchemaVersion = 1,
+            ContentFingerprint = childFingerprint,
+            OperationPayloadJson = InitialStateRevisionRules.BuildOperationPayload(
+                state.Snapshot.Revision.ContentFingerprint,
+                childFingerprint,
+                state.Snapshot.Members,
+                Array.Empty<InitialObjectWrite>()),
+            NowUtcMs = Now + 10,
+        };
+
+        Assert.Throws<CoreDomainConflictException>(() => _core.AppendMapInitialStateRevision(plan));
+
+        var after = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        Assert.Equal(state.Cursor.ActiveRevisionId, after.Cursor.ActiveRevisionId);
+        Assert.Equal(state.Cursor.CursorVersion, after.Cursor.CursorVersion);
+        Assert.Equal(1, CountRows("core_map_initial_state_revision", $"WHERE map_id = '{mapId:D}'"));
+    }
+
 }
