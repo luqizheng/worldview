@@ -24,7 +24,7 @@ public static class ExactDecimalText
             | (uint)bits[0];
         var scale = (bits[3] >> 16) & 0xFF;
         var negative = (bits[3] & int.MinValue) != 0;
-        Normalize(ref coefficient, ref scale);
+        NormalizeParts(ref coefficient, ref scale);
         return new Parts(negative && !coefficient.IsZero, coefficient, scale);
     }
 
@@ -85,7 +85,7 @@ public static class ExactDecimalText
             scale++;
         }
 
-        Normalize(ref coefficient, ref scale);
+        NormalizeParts(ref coefficient, ref scale);
         return TryCreateDecimal(parts.IsNegative, coefficient, scale, out result);
     }
 
@@ -101,11 +101,11 @@ public static class ExactDecimalText
             return true;
         }
 
-        Normalize(ref coefficient, ref scale);
+        NormalizeParts(ref coefficient, ref scale);
         return TryCreateDecimal(parts.IsNegative, coefficient, scale, out result);
     }
 
-    private static bool TryCreateDecimal(bool negative, BigInteger coefficient, int scale, out decimal result)
+    internal static bool TryCreateDecimal(bool negative, BigInteger coefficient, int scale, out decimal result)
     {
         var maximum = (BigInteger.One << 96) - BigInteger.One;
         if (scale is < 0 or > 28 || coefficient.Sign < 0 || coefficient > maximum)
@@ -137,7 +137,7 @@ public static class ExactDecimalText
         return value;
     }
 
-    private static void Normalize(ref BigInteger coefficient, ref int scale)
+    internal static void NormalizeParts(ref BigInteger coefficient, ref int scale)
     {
         while (scale > 0 && !coefficient.IsZero && BigInteger.Remainder(coefficient, 10).IsZero)
         {
