@@ -2,7 +2,7 @@
 
 - Version: 0.1
 - Date: 2026-12-01
-- Status: **DRAFT — source audit complete; READY FOR INDEPENDENT TASKBOOK REVIEW**
+- Status: **ACCEPTED — taskbook review completed 2026-12-01; production implementation authorized**
 - Repository: `https://github.com/luqizheng/worldview`
 - Active branch: `docs/profile-adoption-01-taskbook`
 - Master baseline: `2282b6372e5721a2f07656f7890d5edc3e8d07ad` (includes MAP-EXTENT-01 corrective merge and this package's admission update)
@@ -13,7 +13,7 @@
   - Independent design review 03: `docs/map-engine/DESIGN-EXTENT-SCENE-R10-INDEPENDENT-REVIEW-03.md`
   - M1 implementation profile: `docs/map-engine/PRA-01_M1_IMPLEMENTATION_PROFILE_v1.md`
 - Research evidence reference: branch `research/extent-n2-n3-signoff-01`, HEAD `1e046ead3af09187ef7d5c2325eab3f3fdb95499`, merged research PR #59 into the old design branch. Research fixtures are evidence only, not production code.
-- Execution policy: one work package at a time; local-first single-user desktop application; Windows and macOS are equal verification targets.
+- Execution policy: one work package at a time; local-first single-user desktop application; Windows Debug and Release are mandatory CI gates; macOS CI results are informational and non-blocking per product-owner decision dated 2026-12-01.
 
 ---
 
@@ -198,7 +198,7 @@ Execute serially within this one package; no parallel branches/worktrees.
 ### PA-06 — Integration, independent review and cross-platform acceptance
 - Run all five test projects and the full solution in Debug and Release.
 - Verify no coverage loss and no unrelated test/fixture deletion.
-- Run Windows Debug, Windows Release, macOS Debug and macOS Release CI on the exact final PR HEAD.
+- Run Windows Debug and Windows Release CI on the exact final PR HEAD. macOS jobs may run, but their status is informational and must not block acceptance.
 - Perform a second-pass source review against DESIGN-EXTENT §§23–24 and Ownership V1 §§10–12.
 - Obtain independent review acceptance (unless the product owner explicitly authorizes a documented alternative for this package).
 - Update `plan.md` with exact SHA, PR, CI run and review disposition only after evidence exists.
@@ -293,8 +293,8 @@ PROFILE-ADOPTION-01 is **ACCEPTED / INTEGRATED** only when:
 2. exact numeric/provenance/fingerprint tests pass;
 3. exact geometry serialization and B3/B4′ publication checks pass;
 4. real-SQLite rollback and direct-port bypass tests pass;
-5. full solution Windows/macOS Debug/Release CI is green on the exact PR HEAD;
-6. independent code review accepts the final implementation diff (or a separately documented product-owner waiver is recorded);
+5. full solution Windows Debug and Windows Release CI are green on the exact PR HEAD; macOS results are non-blocking;
+6. the final implementation diff passes the documented technical review (the product owner has authorized this conversation's technical review as the review gate);
 7. the final delivery report and `plan.md` record exact evidence.
 
 Only then may the separate M1 Profile §3.2 amendment package begin. Apply the exact proposed Note 1 from DESIGN-SCENE §14.3: add the new rule authorizing the content-projection package to construct `WorldStateRevision.Evaluated` only from the `MapInitialStateRevisionIdentity` minted by the Application boundary from authoritative `MapInitialStateService.ReadActiveState`; Presentation may only wrap that supplied identity and must never create/query/infer it. Keep `NotEvaluated` for the M1 blank-scene path. Independently review and integrate that amendment before admitting WP-40-B1.
