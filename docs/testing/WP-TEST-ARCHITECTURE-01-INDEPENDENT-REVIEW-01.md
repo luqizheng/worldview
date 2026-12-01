@@ -1,6 +1,6 @@
 # WP-TEST-ARCHITECTURE-01 — Independent Review 01
 
-**Disposition: ACCEPTED — no blocking findings**
+**Disposition: ACCEPTED AFTER P2 CORRECTION — no remaining blocking findings**
 
 - Repository: `luqizheng/worldview`
 - PR: #63
@@ -24,7 +24,13 @@ Reviewed the complete PR file inventory and diff, including:
 
 ## 2. Findings
 
-### Blocking findings
+### P2-01 — Preserve asynchronous exception delivery on the public settings recovery API
+
+The refactor changed the public `CoreDomainSettingsDocumentRecovery.ReconcileAsync(IPackageDatabase, ...)` method from `async Task` to a non-async Task-returning wrapper. As a result, `ArgumentNullException.ThrowIfNull(database)` could escape synchronously instead of being represented by the returned faulted Task, changing the observable contract of the public asynchronous API.
+
+**Correction:** restored the public `async Task` wrapper and awaited the injected-repository overload with `ConfigureAwait(false)` in commit `d56c660`. Added `CoreDomainSettingsDocumentRecoveryContractTests.ReconcileAsync_ArgumentValidationIsReturnedAsFaultedTask` in commit `ac93b1d` to lock in the original behavior. The correction is included in the current PR HEAD and is awaiting its four-platform CI run.
+
+### Remaining blocking findings
 
 None.
 
@@ -51,10 +57,10 @@ The local Infrastructure.Tests target of less than 20 seconds was not reached: t
 
 ## 5. Verification limits
 
-This review did not execute a local .NET test run. Test execution evidence is taken from the repository's recorded local measurements and the two GitHub Actions runs identified above. The latest PR HEAD has four green checks; the code-bearing implementation commit has the measured per-test timing evidence.
+This review did not execute a local .NET test run. Test execution evidence is taken from the repository's recorded local measurements and the two GitHub Actions runs identified above. The latest previously validated documentation HEAD had four green checks. The P2-01 correction and its regression test triggered a fresh four-platform run on the current PR HEAD; integration remains gated on that run completing green.
 
 ## 6. Acceptance
 
-The three-layer architecture, test fixture, test migration and evidence are accepted for integration. The unmet local <20-second aspiration is recorded as a non-blocking follow-up because the remaining slow cases are genuine filesystem/locking integration tests and must retain their semantics.
+The three-layer architecture, test fixture, test migration and evidence are accepted for integration after P2-01 was corrected. Final integration remains gated on the current HEAD's four-platform checks. The unmet local <20-second aspiration is recorded as a non-blocking follow-up because the remaining slow cases are genuine filesystem/locking integration tests and must retain their semantics.
 
-**Final disposition: ACCEPTED — PR #63 may be integrated after its latest-head four-platform checks remain green.**
+**Final disposition: ACCEPTED AFTER CORRECTION — PR #63 may be integrated after the current-head four-platform checks remain green.**
