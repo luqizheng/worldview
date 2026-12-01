@@ -99,6 +99,7 @@ public static class ExactDecimalText
 
         var bytes = coefficient.ToByteArray(isUnsigned: true, isBigEndian: false);
         Span<byte> padded = stackalloc byte[12];
+        padded.Clear();
         bytes.AsSpan().CopyTo(padded);
         var lo = BitConverter.ToInt32(padded[..4]);
         var mid = BitConverter.ToInt32(padded.Slice(4, 4));
