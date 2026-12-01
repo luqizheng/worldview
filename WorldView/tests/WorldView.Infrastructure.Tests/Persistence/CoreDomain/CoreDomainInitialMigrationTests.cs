@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Data.Sqlite;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using WorldView.Infrastructure.Persistence.CoreDomain.EfCore;
@@ -195,5 +196,103 @@ public sealed class CoreDomainInitialMigrationTests : IDisposable
             return Convert.ToInt32(command.ExecuteScalar());
         });
         Assert.Equal(13, triggerCount);
+    }
+
+    [Fact]
+    public void ExtentMigration_FromTenMigrationSchema_PreservesRevisionImmutabilityAndChecks()
+    {
+        var access = ((ISqliteConnectionProvider)_database).GetAccess();
+        var session = new CoreDomainEfSession(access);
+
+        // Stop at the exact pre-extent schema, then seed an isolated revision fixture.
+        session.Execute(db =>
+        {
+            db.Database.Migrate("20261129014816_CoreAssetGeometryValidation");
+            return 0;
+        });
+
+        access.Execute(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                PRAGMA foreign_keys = OFF;
+                INSERT INTO core_map_initial_state_revision
+                    (revision_id, project_id, map_id, initial_state_id, revision_number,
+                     parent_revision_id, baseline_schema_version, content_fingerprint,
+                     operation_kind, operation_payload_json, created_at_utc_ms)
+                VALUES
+                    ('00000000-0000-0000-0000-000000000001',
+                     '00000000-0000-0000-0000-000000000002',
+                     '00000000-0000-0000-0000-000000000003',
+                     '00000000-0000-0000-0000-000000000004',
+                     0, NULL, 2, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+                     NULL, NULL, 1);
+                """;
+            command.ExecuteNonQuery();
+            return 0;
+        });
+
+        session.Execute(db =>
+        {
+            db.Database.Migrate();
+            return 0;
+        });
+
+        access.Execute(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT COUNT(*) FROM sqlite_master
+                WHERE type = 'trigger' AND name IN (
+                    'trg_core_map_initial_state_revision_no_update',
+                    'trg_core_map_initial_state_revision_no_delete'
+                );
+                """;
+            Assert.Equal(2, Convert.ToInt32(command.ExecuteScalar()));
+            return 0;
+        });
+
+        Assert.Throws<SqliteException>(() => access.Execute(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                UPDATE core_map_initial_state_revision
+                SET content_fingerprint = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+                WHERE revision_id = '00000000-0000-0000-0000-000000000001';
+                """;
+            command.ExecuteNonQuery();
+            return 0;
+        }));
+
+        Assert.Throws<SqliteException>(() => access.Execute(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                DELETE FROM core_map_initial_state_revision
+                WHERE revision_id = '00000000-0000-0000-0000-000000000001';
+                """;
+            command.ExecuteNonQuery();
+            return 0;
+        }));
+
+        Assert.Throws<SqliteException>(() => access.Execute(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                INSERT INTO core_map_initial_state_revision
+                    (revision_id, project_id, map_id, initial_state_id, revision_number,
+                     parent_revision_id, baseline_schema_version, content_fingerprint,
+                     operation_kind, operation_payload_json, created_at_utc_ms)
+                VALUES
+                    ('00000000-0000-0000-0000-000000000011',
+                     '00000000-0000-0000-0000-000000000012',
+                     '00000000-0000-0000-0000-000000000013',
+                     '00000000-0000-0000-0000-000000000014',
+                     0, NULL, 3, 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+                     NULL, NULL, 1);
+                """;
+            command.ExecuteNonQuery();
+            return 0;
+        }));
     }
 }
