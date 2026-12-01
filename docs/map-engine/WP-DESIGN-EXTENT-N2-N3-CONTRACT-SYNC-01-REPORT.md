@@ -17,7 +17,7 @@ The taskbook explicitly prohibits creating a PR, merging, changing `master`, or 
 | Base branch | `design/extent-n2-n3-product-decisions` |
 | Base SHA | `967866162f7cf3c72fe53f6f7d9d0b40f7133254` |
 | Work branch | `docs/extent-n2-n3-contract-sync-r1` |
-| Final HEAD before report-only verification note | `e19db81f4983f166af39de2de825a4b97a528903` |
+| Final content HEAD before report finalization | `1c912b0b07a4d800734622470d97d562b1e17f68` (this report-only update follows; the containing commit is the branch HEAD at handoff) |
 | Scope | Three normative design contracts, taskbook and this report |
 | PR | Not created, as required by taskbook §8 |
 
