@@ -50,7 +50,9 @@ public sealed partial class SqliteCoreDomainDatabase : ICoreDomainDatabase
                 nameof(database));
         }
 
-        Initialize(provider.GetAccess());
+        _access = provider.GetAccess();
+        _ef = new CoreDomainEfSession(_access);
+        _access.ApplyCoreDomainMigrationsOnce(_ef.ApplyMigrations);
     }
 
     /// <summary>
@@ -60,11 +62,6 @@ public sealed partial class SqliteCoreDomainDatabase : ICoreDomainDatabase
     internal SqliteCoreDomainDatabase(SqliteConnectionAccess access)
     {
         ArgumentNullException.ThrowIfNull(access);
-        Initialize(access);
-    }
-
-    private void Initialize(SqliteConnectionAccess access)
-    {
         _access = access;
         _ef = new CoreDomainEfSession(_access);
         _access.ApplyCoreDomainMigrationsOnce(_ef.ApplyMigrations);
