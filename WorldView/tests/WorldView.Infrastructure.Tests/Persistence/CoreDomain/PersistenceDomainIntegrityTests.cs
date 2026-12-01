@@ -119,9 +119,6 @@ public sealed class PersistenceDomainIntegrityTests : IDisposable
         // 两个独立包（一库一项目）：A 与 B。任何 A 侧端口拿到 B 的 ID 都必须
         // 得到 null / 解析失败，且不泄露 B 的存在性。
         await using var databaseB = new SqliteMemoryDatabase();
-        await _bootstrapper.InitializeNewDatabaseAsync(databaseB.PackageDatabase, DateTimeOffset.UtcNow)
-            .ConfigureAwait(false);
-
         {
             var coreA = Core();
             var (projectA, mapA) = SeedProjectAndMap("A", "MapA");
