@@ -58,7 +58,7 @@ public static class ExactDecimalText
         var parts = GetParts(value);
         var coefficient = parts.Coefficient;
         var scale = parts.Scale;
-        if (BigInteger.IsEven(coefficient))
+        if (coefficient.IsEven)
         {
             coefficient /= 2;
         }
