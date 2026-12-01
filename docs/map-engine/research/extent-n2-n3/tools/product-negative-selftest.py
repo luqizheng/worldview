@@ -12,10 +12,11 @@ on the mutated copy as a subprocess, and the driver requires:
      failure, parsed from product-signoff-results.json — not log observation);
   3. a control mutation of an informational field (description) keeps the validator green
      (exit 0) — proving detection comes from real expectation validation;
-  4. pristine runs of BOTH corpora (71 research fixtures + 41 product fixtures) exit 0
+  4. pristine runs of BOTH corpora (71 research fixtures + 46 product fixtures) exit 0
      with every fixture PASS.
 
-Mutation inventory (work-package §6, all seven required classes + SIGNOFF-01-FIX1 §5):
+Mutation inventory (work-package §6, all seven required classes + SIGNOFF-01-FIX1 §5
++ SIGNOFF-01-FIX2 §5):
   m-t                  : expected t changed                        (SIGN-003)
   m-q                  : expected Q changed                        (SIGN-002)
   m-pstar              : expected p* changed                       (SIGN-004)
@@ -34,6 +35,29 @@ Mutation inventory (work-package §6, all seven required classes + SIGNOFF-01-FI
                          extent_inverted                            (SIGN-EXT-005)
   fix1-extent-degenerate: a legal extent made DEGENERATE (MinX == MaxX, zero width) —
                          must reject extent_degenerate               (SIGN-EXT-005)
+  fix2-s-null          : s set to JSON null — typed rejection s_invalid; the pre-FIX2
+                         validator crashed (Trim on null) instead of detecting (SIGN-EXT-003)
+  fix2-s-number        : s set to JSON number 2 — s_invalid (pre-FIX2: unhandled
+                         InvalidOperationException on GetString)     (SIGN-EXT-005)
+  fix2-s-bool          : s set to JSON boolean true — s_invalid      (SIGN-EXT-006)
+  fix2-s-object        : s set to JSON object {} — s_invalid         (SIGN-EXT-R05)
+  fix2-s-array         : s set to JSON array [] — s_invalid          (SIGN-EXT-R06)
+  fix2-rounding-null   : rounding_mode_token set to EXPLICIT null — must reject
+                         rounding_mode_invalid (pre-FIX2 Python treated explicit null
+                         as an absent property and kept the default ToEven path)
+                                                                     (SIGN-EXT-R07)
+  fix2-rounding-number : rounding_mode_token set to JSON number 1 — rounding_mode_invalid
+                         (pre-FIX2: unhandled GetString exception)   (SIGN-EXT-R08)
+  fix2-rounding-object : rounding_mode_token set to JSON object {} — rounding_mode_invalid
+                                                                     (SIGN-TOKEN-001)
+  fix2-unicode-token-probe : a Unicode-digit token probe (decimal-fixed/١, Arabic-Indic
+                         ONE) APPENDED with expected "accept" — the strict-ASCII validator
+                         computes reject, so the corrupted expectation is detected; the
+                         pre-FIX2 Python isdigit()/int() evaluator would have accepted the
+                         token and stayed green                       (SIGN-TOKEN-001)
+  fix2-unicode-token-source: an EXISTING probe's token source corrupted from
+                         decimal-fixed/0 to decimal-fixed/০ (Bengali ZERO) with its
+                         expected "accept" kept — must be detected                    (SIGN-TOKEN-001)
   control-description  : informational description mutated — must stay green
 
 Usage: python -I product-negative-selftest.py <path-to-ExtentN2N3Research.dll> [Debug|Release-tag]
@@ -114,6 +138,33 @@ MUTATIONS = [
      lambda fx: fx["input"]["extent"].__setitem__("min_x", "1000"), True),
     ("fix1-extent-degenerate", "SIGN-EXT-005",
      lambda fx: fx["input"]["extent"].__setitem__("min_x", fx["input"]["extent"]["max_x"]), True),
+    # SIGNOFF-01-FIX2 §5: JSON type-defense mutations (R1). Each of these either crashed the
+    # pre-FIX2 validator (unhandled GetString/Trim exception) or — for the explicit-null rounding
+    # mode — silently fell back to the default ToEven path on the Python side. The fixed
+    # validator must fail the mutated fixture with a typed s_invalid / rounding_mode_invalid.
+    ("fix2-s-null", "SIGN-EXT-003",
+     lambda fx: fx["input"].__setitem__("s", None), True),
+    ("fix2-s-number", "SIGN-EXT-005",
+     lambda fx: fx["input"].__setitem__("s", 2), True),
+    ("fix2-s-bool", "SIGN-EXT-006",
+     lambda fx: fx["input"].__setitem__("s", True), True),
+    ("fix2-s-object", "SIGN-EXT-R05",
+     lambda fx: fx["input"].__setitem__("s", {}), True),
+    ("fix2-s-array", "SIGN-EXT-R06",
+     lambda fx: fx["input"].__setitem__("s", []), True),
+    ("fix2-rounding-null", "SIGN-EXT-R07",
+     lambda fx: fx["input"].__setitem__("rounding_mode_token", None), True),
+    ("fix2-rounding-number", "SIGN-EXT-R08",
+     lambda fx: fx["input"].__setitem__("rounding_mode_token", 1), True),
+    ("fix2-rounding-object", "SIGN-TOKEN-001",
+     lambda fx: fx["input"].__setitem__("rounding_mode_token", {}), True),
+    # SIGNOFF-01-FIX2 §5: Unicode-token mutations (R2). The appended probe demands acceptance of
+    # a Unicode-digit token the strict-ASCII validator rejects; the source corruption proves the
+    # validator inspects the actual token bytes, not just the expectation vector's shape.
+    ("fix2-unicode-token-probe", "SIGN-TOKEN-001",
+     lambda fx: fx["input"]["token_probes"].append({"token": "decimal-fixed/١", "expected": "accept"}), True),
+    ("fix2-unicode-token-source", "SIGN-TOKEN-001",
+     lambda fx: fx["input"]["token_probes"][0].__setitem__("token", "decimal-fixed/০"), True),
     ("control-description", "SIGN-001",
      lambda fx: fx.__setitem__("description", "mutated informational text — validator must stay green"), False),
 ]

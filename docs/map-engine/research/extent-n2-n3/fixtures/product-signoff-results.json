@@ -603,6 +603,12 @@
           "reject",
           "reject",
           "reject",
+          "reject",
+          "reject",
+          "reject",
+          "reject",
+          "reject",
+          "reject",
           "reject"
         ]
       },
@@ -887,6 +893,79 @@
       "fixture_id": "SIGN-EXT-R08",
       "kind": "product-signoff",
       "category": "product-signoff-extent",
+      "pass": true,
+      "computed": {
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "1000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/562949953421312",
+        "outcome": "adopt"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-NEG-008",
+      "kind": "product-signoff",
+      "category": "product-signoff",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "s_invalid",
+        "s_variant_reasons": [
+          "s_invalid",
+          "s_invalid",
+          "s_invalid",
+          "s_invalid",
+          "valid"
+        ]
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-NEG-009",
+      "kind": "product-signoff",
+      "category": "product-signoff",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "rounding_mode_invalid"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-NEG-010",
+      "kind": "product-signoff",
+      "category": "product-signoff",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "rounding_mode_invalid"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-NEG-011",
+      "kind": "product-signoff",
+      "category": "product-signoff",
+      "pass": true,
+      "computed": {
+        "outcome": "reject",
+        "reject_reason": "rounding_mode_invalid"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-ROUND-002",
+      "kind": "product-signoff",
+      "category": "product-signoff",
       "pass": true,
       "computed": {
         "s_text": "2",

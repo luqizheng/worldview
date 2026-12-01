@@ -23,6 +23,14 @@ register and work-package text in pure Python integers — no floats anywhere:
        extent_edge_cross_check_failed / extent_inverted / extent_degenerate /
        extent_capability_exceeded. Negative-magnitude, mixed-sign and zero-containing edges are
        legal — only strict Min<Max per axis is required.
+       JSON type defenses (SIGNOFF-01-FIX2 R1): a NON-STRING s (null/number/boolean/object/array)
+       is the typed rejection s_invalid — never an unhandled AttributeError from the string parser;
+       an EXPLICIT null rounding_mode_token is a provided malformed value and rejects with
+       rounding_mode_invalid (absence of the property keeps the V1 default ToEven behavior —
+       dict.get() conflated the two pre-FIX2). Token grammar (SIGNOFF-01-FIX2 R2): the suffix
+       digits must be ASCII '0'..'9' — str.isdigit()/int() accept Unicode decimal digits
+       (Arabic-Indic ١, Fullwidth １, Devanagari २, Thai ๓, Bengali ০, Mathematical Bold 𝟏 …)
+       that C# rejects; both implementations now share the identical ASCII rule.
     -> ToEven coordinate quantizer, token/rounding vocabularies, B3/B4' publication probes.
 
 Comparisons performed (in this order, per work-package §5):
@@ -243,10 +251,18 @@ def b4_check(x, p, q):
 
 
 def is_valid_representation_token(token):
+    """SIGNOFF-01-FIX2 R2: suffix digits must be ASCII '0'..'9'.
+
+    str.isdigit() accepts Unicode decimal digits and int() parses them (int('١') == 1), so the
+    pre-FIX2 check accepted e.g. decimal-fixed/١ (Arabic-Indic), decimal-fixed/１ (Fullwidth),
+    decimal-fixed/২ (Devanagari), decimal-fixed/๓ (Thai), decimal-fixed/০ (Bengali zero) and
+    decimal-fixed/𝟏 (Mathematical Bold) — diverging from the C# tool's per-character ASCII range
+    check. The explicit code-point range check below is the single source of truth on both sides.
+    """
     if not isinstance(token, str) or not token.startswith(TOKEN_PREFIX):
         return False
     suffix = token[len(TOKEN_PREFIX):]
-    if not suffix or not suffix.isdigit():
+    if not suffix or any(ch < "0" or ch > "9" for ch in suffix):
         return False
     if len(suffix) > 1 and suffix[0] == "0":
         return False
@@ -295,15 +311,30 @@ def _evaluate(fx):
         if "s_variants" in inp:
             pin("s_variant_reasons", s_variant_reasons(inp), exp.get("s_variant_reasons"))
 
-    # rounding-mode vocabulary: only "ToEven" (OD-N3-1 product pin)
-    mode = inp.get("rounding_mode_token")
-    if mode is not None and mode != "ToEven":
-        pin_reject("rounding_mode_not_supported")
-        return comp, problems
+    # rounding-mode vocabulary: only "ToEven" (OD-N3-1 product pin).
+    # SIGNOFF-01-FIX2 R1: membership test, not .get() — an EXPLICIT null is a provided malformed
+    # value and must reject (rounding_mode_invalid); pre-FIX2, dict.get() conflated explicit null
+    # with an absent property and silently applied the default ToEven behavior. Number/boolean/
+    # object/array values take the same typed rejection; any other STRING keeps the existing
+    # vocabulary rejection rounding_mode_not_supported.
+    if "rounding_mode_token" in inp:
+        mode = inp["rounding_mode_token"]
+        if not isinstance(mode, str):
+            pin_reject("rounding_mode_invalid")
+            return comp, problems
+        if mode != "ToEven":
+            pin_reject("rounding_mode_not_supported")
+            return comp, problems
 
-    # author input s
+    # author input s (SIGNOFF-01-FIX2 R1): a non-string s (null/number/boolean/object/array) is
+    # the typed rejection s_invalid — the pre-FIX2 code passed it straight into parse_exact,
+    # whose .strip() raised an unhandled AttributeError (process crash on the null/number forms).
     if "s" not in inp:
         pin_reject("s_missing")
+        pin_s_variants()
+        return comp, problems
+    if not isinstance(inp["s"], str):
+        pin_reject("s_invalid")
         pin_s_variants()
         return comp, problems
     try:
@@ -406,13 +437,19 @@ def _evaluate(fx):
 
 
 def s_variant_reasons(inp):
+    """Per-variant stable typed reasons (SIGN-NEG-007); SIGNOFF-01-FIX2 R1 adds the s_invalid
+    type guard so a non-string variant value cannot raise out of the string parser."""
     out = []
     for v in inp.get("s_variants", []):
         if "s" not in v:
             out.append("s_missing")
             continue
+        val = v["s"]
+        if not isinstance(val, str):
+            out.append("s_invalid")
+            continue
         try:
-            s = parse_exact(v["s"])
+            s = parse_exact(val)
             out.append("s_not_positive" if s[0] <= 0 else "valid")
         except ValueError as e:
             out.append(f"s_{e}")
@@ -507,6 +544,19 @@ def main():
             # SIGNOFF-01-FIX1: deleting the extent from a legal adoption fixture must be detected
             # (the fixed evaluator rejects with extent_missing; the pre-review evaluator stayed adopt).
             ("neg-extent-removed", "SIGN-EXT-003", lambda fx: fx["input"].pop("extent")),
+            # SIGNOFF-01-FIX2 R1: JSON type defenses must fire. neg-s-type-null — a null s is the
+            # typed rejection s_invalid (pre-FIX2: AttributeError out of parse_exact's .strip()).
+            # neg-rounding-null — an EXPLICIT null rounding_mode_token must reject
+            # (rounding_mode_invalid); the pre-FIX2 dict.get() conflated it with an absent property
+            # and stayed adopt, so this mutation was undetected before the fix.
+            ("neg-s-type-null", "SIGN-EXT-003", lambda fx: fx["input"].__setitem__("s", None)),
+            ("neg-rounding-null", "SIGN-EXT-005",
+             lambda fx: fx["input"].__setitem__("rounding_mode_token", None)),
+            # SIGNOFF-01-FIX2 R2: a Unicode-digit token probe expecting acceptance must be caught —
+            # the pre-FIX2 isdigit()/int() evaluator ACCEPTED decimal-fixed/１, so the corrupted
+            # expectation went undetected; the ASCII-strict evaluator computes reject for it.
+            ("neg-unicode-token", "SIGN-TOKEN-001",
+             lambda fx: fx["input"]["token_probes"].append({"token": "decimal-fixed/１", "expected": "accept"})),
         ):
             if mutate(fid, fn):
                 print(f"negative [{label}]: corruption detected at {fid}")

@@ -6,9 +6,11 @@
 
 **FIX1(schema v2,2026-11-30)**:① 舍入律修正为分段命题 R5-F1(Q ≥ 1 → 两模式 p* 恒 0;0 < Q < 1 → directed = nearest + [首位数字 ≥ 5]),新增边界 fixture N3-R-901…907,扫描从 990 例扩至 6930 例;② B3 探针/M_max 表不一致使 fixture 与进程退出状态失败,CV-13/14/15 钉定完整结果向量(`m_max_values`/`probe_results`/`probe_reasons`;非合法十进制探针 = reject + `parse_error:<code>` 理由);③ 每个双模式推导计算机检 `r5_relation` 分类。
 
-## SIGNOFF-01 产品决策语料(`product-signoff-fixtures.json`,schema `extent-n2-n3-product-signoff-fixtures-v2`,41 fixtures)
+## SIGNOFF-01 产品决策语料(`product-signoff-fixtures.json`,schema `extent-n2-n3-product-signoff-fixtures-v3`,46 fixtures)
 
 **SIGNOFF-01-FIX1(v2,2026-12-01,PR #59 独立复审)**:① **Extent 对成功 Adoption 变为必填**——缺失(`extent_missing`)、null/非对象/边值类型错误(`extent_invalid`)均为 typed rejection,不再静默跳过能力门(`extent:null` 在修复前还会使进程未处理异常崩溃);② **矩形有效性在 M 与能力门之前强制**(契约 §5.1:MinX < MaxX、MinY < MaxY):反向 `extent_inverted`、零宽/零高 `extent_degenerate`;负坐标/混合符号/含零边的合法矩形不误判(新增 R05–R08 正向 fixture);③ 新增 12 个 fixture:SIGN-EXT-M01…M04(缺失族)+ SIGN-EXT-R01…R08(矩形有效性族);④ SIGN-TIE/TOKEN/ROUND-001 补合法 Extent(成功 Adoption 必须提供 Extent);⑤ OD-N3-3 注释修正:合法 t 值域是**规范化 scale ≤ 27**(登记簿原文),载体 scale ≤ 28 不充分(Q=t/10 须过 Gate Q1);⑥ 产品负向自检新增 3 类变异(删 Extent / 改 inverted / 改 degenerate),13 项真实变异全检出。
+
+**SIGNOFF-01-FIX2(v3,2026-12-01,PR #59 第二轮独立复审)**:① **R1 JSON 类型防御**——非字符串 `s`(null/number/boolean/object/array,主输入与 s_variants 变体同码)→ typed rejection `s_invalid`,非字符串 `rounding_mode_token` → `rounding_mode_invalid`;修复前 C# 对多数类型输入未处理异常崩溃(SIGSEGV/InvalidOperationException)、Python 把**显式 null** 静默当成属性缺失;新增 SIGN-NEG-008(s 类型全谱)、SIGN-NEG-009/010/011(rounding null/number/object)、SIGN-ROUND-002(属性**缺失** → 默认 ToEven adopt,与显式 null 严格区分);token/rounding 探针值加同型值类型防御;② **R2 token 词法严格 ASCII `[0-9]`**——SIGN-TOKEN-001 新增 6 个 Unicode 数字负向探针(١ U+0661 / １ U+FF11 / २ U+0968 / ๓ U+0E53 / ০ U+09E6 / 𝟏 U+1D7CF,全为 Nd 类;修复前 Python `str.isdigit()`/`int()` 会接受,与 C# 分歧),探针 45 → 51;③ 产品负向自检新增 10 类变异(5 类 s 类型 / 3 类 rounding 类型 / 2 类 Unicode token),23 项真实变异全检出;语料计数 41 → 46。
 
 **独立产品 Fixture 路径**(工作包 §3/§4)——与 71 个研究 Fixture **完全分离**:独立文件、独立 schema、独立 kind(`product-signoff`),研究语料的任何预期值未被改动。它把已记录的 N2/N3 产品决策(`EXTENT-N2-N3-OPEN-DECISIONS.md` 修订 PRODUCT-DECISIONS-01)固化为可测试行为:
 
@@ -24,15 +26,16 @@
 | §4.2 半量子/载体拒绝 | SIGN-NEG-001…007 | s≤0 / s=1e-28 半值 scale 29 / decimal.MaxValue 半值系数溢出 / 1e-27、3e-27 Gate Q1 / malformed·nonfinite·missing 词表 |
 | §4.3 最小合法边界 | SIGN-006 + SIGN-BND-001…003 | 两侧相邻拒绝(2e-28 载体一步之下;1e-27、3e-27 幅值剃刀;2.1e-27 幅值更大却在 t 载体更早被拒)+ 上侧接受(2e-26 → p*=27) |
 | §4.4 Extent 采纳米门 | SIGN-EXT-001…008、SIGN-GEO-001 | 精确等号 .2 接受 / 一步之外 .3 拒绝 / 一步之内 .1 接受 / .4 拒绝 / 10^15 大幅值拒绝 / 非对称(宽≠M 判别) / 全负 / 混合符号含零边 / SIGN-GEO-001 发布探针证明 Extent 非几何域 |
-| §4.5 舍入与表示边界 | SIGN-TIE-001、SIGN-TOKEN-001、SIGN-ROUND-001、SIGN-LINK-001 | ToEven 实际坐标量化边界(13 探针,含保留整数 0/1/2/3 四种奇偶、负数、tie 归零、on-grid);token 词表 29 接受 + 16 拒绝;舍入模式仅 ToEven;研究锚点链复用(三者已补合法 Extent) |
+| §4.5 舍入与表示边界 | SIGN-TIE-001、SIGN-TOKEN-001、SIGN-ROUND-001、SIGN-ROUND-002、SIGN-LINK-001 | ToEven 实际坐标量化边界(13 探针,含保留整数 0/1/2/3 四种奇偶、负数、tie 归零、on-grid);token 词表 29 接受 + 22 拒绝(FIX2 后含 6 个 Unicode 数字后缀);舍入模式仅 ToEven;ROUND-002 缺失 → 默认 ToEven;研究锚点链复用(已补合法 Extent) |
 | FIX1 Extent 存在性与矩形有效性 | SIGN-EXT-M01…M04、SIGN-EXT-R01…R08 | M01 缺 extent 属性 → `extent_missing`;M02 extent=null → `extent_invalid`;M03 缺 max_y → `extent_edge_missing`;M04 边为 JSON 数值 → `extent_invalid`;R01/R02 X/Y 轴反向 → `extent_inverted`;R03/R04 X 轴零宽/Y 轴零高 → `extent_degenerate`;R05 非对称 / R06 全负 / R07 混合符号 / R08 含零边 —— 合法矩形全部 adopt(M/gate 前先验证矩形;拒绝组全部钉定完整有效推导链,证明拒绝恰好发生在 Extent 校验处) |
+| FIX2 JSON 类型防御与 ASCII token | SIGN-NEG-008…011、SIGN-ROUND-002、SIGN-TOKEN-001(扩展) | NEG-008 `s: null` → `s_invalid` + 变体 number/boolean/object/array 各 `s_invalid`(+ valid 对照);NEG-009/010/011 `rounding_mode_token` 显式 null/number/object → `rounding_mode_invalid`;ROUND-002 属性缺失 → 默认 ToEven adopt;SIGN-TOKEN-001 六个 Unicode 数字后缀 → reject(严格 ASCII) |
 
 ## 文件
 
 | 文件 | 内容 |
 |---|---|
 | `derivation-fixtures.json` | 研究语料本体(71 fixtures;含手推预期值、推导过程、不确定度、契约章节引用) |
-| `product-signoff-fixtures.json` | SIGNOFF-01 产品决策语料(41 fixtures;独立 schema `…-v2`;含手推 `hand_derivation`、决策引用、覆盖映射) |
+| `product-signoff-fixtures.json` | SIGNOFF-01 产品决策语料(46 fixtures;独立 schema `…-v3`;含手推 `hand_derivation`、决策引用、覆盖映射) |
 | `verification-results.json` | 研究语料 C# 工具执行快照(逐 fixture 的 computed 值 + 对比结果;Windows/.NET 11.0.0 环境) |
 | `product-signoff-results.json` | 产品语料 C# 工具执行快照(SIGNOFF-01;Windows/.NET 11.0.0/Debug 环境;跨平台证据见 CI 工件) |
 | `VERIFICATION-REPORT.md` | 人读验证报告(汇总 + 失败详述;本次为全绿) |

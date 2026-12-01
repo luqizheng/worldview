@@ -1,6 +1,6 @@
 {
-  "schema": "extent-n2-n3-product-signoff-fixtures-v2",
-  "notice": "WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01 product-decision fixture corpus. SEPARATE from derivation-fixtures.json (the 71 research fixtures stay semantically untouched). This corpus pins the recorded N2/N3 product decisions (EXTENT-N2-N3-OPEN-DECISIONS.md revision PRODUCT-DECISIONS-01) as testable behavior of the author-input path: s -> t=s/2 -> Q=t/10 -> p* (nearest/ToEven) -> decimal-fixed/<p*>, plus the Extent adoption capability gate t >= 10*u*M (u=2^-53, equality accepts). Every expected value below was hand-derived with exact integer arithmetic BEFORE tool execution; no tool output was backfilled. v2 (WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01-FIX1, 2026-12-01): the Extent is REQUIRED for every successful adoption (a missing/null/malformed extent is a typed rejection, never a skipped gate) and rectangle validity (MinX < MaxX AND MinY < MaxY, contract §5.1) is enforced BEFORE M and the capability gate; new fixtures SIGN-EXT-M01..M04 and SIGN-EXT-R01..R08 pin these behaviors; SIGN-TIE/TOKEN/ROUND-001 gained a valid adoption Extent. RESEARCH/SIGN-OFF ONLY: nothing here is production code, a schema change, or a formal-contract edit; WP-40-B1 stays frozen.",
+  "schema": "extent-n2-n3-product-signoff-fixtures-v3",
+  "notice": "WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01 product-decision fixture corpus. SEPARATE from derivation-fixtures.json (the 71 research fixtures stay semantically untouched). This corpus pins the recorded N2/N3 product decisions (EXTENT-N2-N3-OPEN-DECISIONS.md revision PRODUCT-DECISIONS-01) as testable behavior of the author-input path: s -> t=s/2 -> Q=t/10 -> p* (nearest/ToEven) -> decimal-fixed/<p*>, plus the Extent adoption capability gate t >= 10*u*M (u=2^-53, equality accepts). Every expected value below was hand-derived with exact integer arithmetic BEFORE tool execution; no tool output was backfilled. v2 (WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01-FIX1, 2026-12-01): the Extent is REQUIRED for every successful adoption (a missing/null/malformed extent is a typed rejection, never a skipped gate) and rectangle validity (MinX < MaxX AND MinY < MaxY, contract §5.1) is enforced BEFORE M and the capability gate; new fixtures SIGN-EXT-M01..M04 and SIGN-EXT-R01..R08 pin these behaviors; SIGN-TIE/TOKEN/ROUND-001 gained a valid adoption Extent. v3 (WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01-FIX2, 2026-12-01): R1 — non-string JSON types for s (SIGN-NEG-008: null/number/boolean/object/array) and rounding_mode_token (SIGN-NEG-009..011: null/number/object) are stable typed rejections s_invalid / rounding_mode_invalid, never unhandled exceptions, and an EXPLICIT null rounding_mode_token is distinct from an ABSENT one (SIGN-ROUND-002 pins absence -> V1 default ToEven); R2 — SIGN-TOKEN-001 pins strict-ASCII token digits with six Unicode-digit negative probes (Arabic-Indic ١ / Fullwidth １ / Devanagari २ / Thai ๓ / Bengali ০ / Mathematical Bold 𝟏) that Python's str.isdigit()/int() would have accepted. RESEARCH/SIGN-OFF ONLY: nothing here is production code, a schema change, or a formal-contract edit; WP-40-B1 stays frozen.",
   "constants": {
     "two_pow_53": "9007199254740992",
     "decimal_max_coefficient_2pow96_minus_1": "79228162514264337593543950335",
@@ -13,7 +13,8 @@
     "S4.3_exact_minimum_legal_boundary": ["SIGN-006", "SIGN-BND-001", "SIGN-BND-002", "SIGN-BND-003"],
     "S4.4_extent_adoption_gate": ["SIGN-EXT-001", "SIGN-EXT-002", "SIGN-EXT-003", "SIGN-EXT-004", "SIGN-EXT-005", "SIGN-EXT-006", "SIGN-EXT-007", "SIGN-EXT-008", "SIGN-GEO-001"],
     "S4.5_rounding_and_representation_boundary": ["SIGN-TIE-001", "SIGN-TOKEN-001", "SIGN-ROUND-001", "SIGN-LINK-001"],
-    "FIX1_extent_presence_and_rectangle_validity": ["SIGN-EXT-M01", "SIGN-EXT-M02", "SIGN-EXT-M03", "SIGN-EXT-M04", "SIGN-EXT-R01", "SIGN-EXT-R02", "SIGN-EXT-R03", "SIGN-EXT-R04", "SIGN-EXT-R05", "SIGN-EXT-R06", "SIGN-EXT-R07", "SIGN-EXT-R08"]
+    "FIX1_extent_presence_and_rectangle_validity": ["SIGN-EXT-M01", "SIGN-EXT-M02", "SIGN-EXT-M03", "SIGN-EXT-M04", "SIGN-EXT-R01", "SIGN-EXT-R02", "SIGN-EXT-R03", "SIGN-EXT-R04", "SIGN-EXT-R05", "SIGN-EXT-R06", "SIGN-EXT-R07", "SIGN-EXT-R08"],
+    "FIX2_json_type_defenses_and_ascii_tokens": ["SIGN-NEG-008", "SIGN-NEG-009", "SIGN-NEG-010", "SIGN-NEG-011", "SIGN-ROUND-002", "SIGN-TOKEN-001 (extended in place: six Unicode-digit token probes)"]
   },
   "fixtures": [
     {
@@ -636,8 +637,8 @@
     },
     {
       "fixture_id": "SIGN-TOKEN-001", "kind": "product-signoff", "category": "product-signoff",
-      "description": "Output token grammar pinned at the product validator boundary: exactly decimal-fixed/0 through decimal-fixed/28 accepted (29 forms); 16 malformed/out-of-range/case variants rejected (SIGNOFF-01-FIX1: adoption Extent added — an Extent is required for every adoption)",
-      "decision_refs": ["OD-N3-2 (token = decimal-fixed/<p*>)", "SIGNOFF-01 §4.5", "SIGNOFF-01-FIX1 §2 (extent required)"],
+      "description": "Output token grammar pinned at the product validator boundary: exactly decimal-fixed/0 through decimal-fixed/28 accepted (29 forms); 22 malformed/out-of-range/case variants rejected, including six FIX2 Unicode-digit suffixes (SIGNOFF-01-FIX1: adoption Extent added — an Extent is required for every adoption; SIGNOFF-01-FIX2 R2: digits are strict ASCII [0-9] — Python str.isdigit()/int() accept Unicode decimal digits and would have diverged from C#)",
+      "decision_refs": ["OD-N3-2 (token = decimal-fixed/<p*>)", "SIGNOFF-01 §4.5", "SIGNOFF-01-FIX1 §2 (extent required)", "SIGNOFF-01-FIX2 §3 (strict ASCII digits)"],
       "input": {
         "s": "2",
         "rounding_mode_token": "ToEven",
@@ -687,7 +688,13 @@
           { "token": "decimal-fixed/1e1", "expected": "reject" },
           { "token": "nearest", "expected": "reject" },
           { "token": "round-half-even", "expected": "reject" },
-          { "token": "", "expected": "reject" }
+          { "token": "", "expected": "reject" },
+          { "token": "decimal-fixed/١", "expected": "reject" },
+          { "token": "decimal-fixed/１", "expected": "reject" },
+          { "token": "decimal-fixed/२", "expected": "reject" },
+          { "token": "decimal-fixed/๓", "expected": "reject" },
+          { "token": "decimal-fixed/০", "expected": "reject" },
+          { "token": "decimal-fixed/𝟏", "expected": "reject" }
         ]
       },
       "expected": {
@@ -704,9 +711,9 @@
         "extent_gate": "accept",
         "extent_gate_reason": "accept",
         "extent_threshold_fraction": "625/562949953421312",
-        "token_probe_results": ["accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject"]
+        "token_probe_results": ["accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject"]
       },
-      "hand_derivation": "Grammar: exact match ^decimal-fixed/(0|[1-9][0-9]*)$ with integer value 0..28. All 29 canonical forms 0..28 accept (28 = Gate Q2/System.Decimal scale ceiling; 29 exceeds the V1 vocabulary and rejects). Rejections: 29 out of range; -1 sign; 00/007 leading zeros; +3 sign; 2.5 non-integer; Decimal-Fixed/3 case; trailing/leading whitespace; empty suffix; missing slash; 3x trailing junk; 1e1 exponent notation; 'nearest' and 'round-half-even' are rounding names, not representation tokens; empty string.",
+      "hand_derivation": "Grammar: exact match ^decimal-fixed/(0|[1-9][0-9]*)$ over ASCII digits only, integer value 0..28. All 29 canonical forms 0..28 accept (28 = Gate Q2/System.Decimal scale ceiling; 29 exceeds the V1 vocabulary and rejects). Rejections: 29 out of range; -1 sign; 00/007 leading zeros; +3 sign; 2.5 non-integer; Decimal-Fixed/3 case; trailing/leading whitespace; empty suffix; missing slash; 3x trailing junk; 1e1 exponent notation; 'nearest' and 'round-half-even' are rounding names, not representation tokens; empty string. FIX2 Unicode suffixes (strict-ASCII rule): ١ U+0661 Arabic-Indic ONE, １ U+FF11 FULLWIDTH ONE, २ U+0968 Devanagari TWO, ๓ U+0E53 Thai THREE, ০ U+09E6 Bengali ZERO (this one would ALSO have passed the pre-FIX2 leading-zero intuition as int('০')==0), 𝟏 U+1D7CF Mathematical Bold ONE — every one of these is Unicode category Nd, so Python str.isdigit() is True and int() parses it (e.g. int('١')==1 <= 28), which the pre-FIX2 Python check accepted while C# rejected; the ASCII range check rejects all of them on both sides.",
       "uncertainty": "none — product-decision-pinned"
     },
     {
@@ -1029,6 +1036,91 @@
       },
       "hand_derivation": "Rectangle valid: -1000 < 1000 and 0 < 600 (a zero EDGE is legal; only Min==Max on an axis is degenerate). M = max(1000, 1000, 0, 600) = 1000. Gate: lhs = 2^53 > rhs = 10*1000 = 10000 -> accept strict. Fraction 10*u*M = 10000/2^53 = (2^4*625)/2^53 = 625/2^49 = 625/562949953421312.",
       "uncertainty": "none"
+    },
+    {
+      "fixture_id": "SIGN-NEG-008", "kind": "product-signoff", "category": "product-signoff",
+      "description": "SIGNOFF-01-FIX2 R1: non-string JSON types for s are stable typed rejections, never unhandled exceptions — main input carries s: null (reject s_invalid); variants cover number 2 / boolean true / object {} / array [] (each s_invalid) and the legal string '2' (valid, proving the same vector still admits real input)",
+      "decision_refs": ["OD-N3-2", "SIGNOFF-01 §4.2", "SIGNOFF-01-FIX2 §2.1"],
+      "input": {
+        "rounding_mode_token": "ToEven",
+        "s": null,
+        "s_variants": [
+          { "s": 2, "expected_reason": "s_invalid" },
+          { "s": true, "expected_reason": "s_invalid" },
+          { "s": {}, "expected_reason": "s_invalid" },
+          { "s": [], "expected_reason": "s_invalid" },
+          { "s": "2", "expected_reason": "valid" }
+        ]
+      },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "s_invalid",
+        "s_variant_reasons": ["s_invalid", "s_invalid", "s_invalid", "s_invalid", "valid"]
+      },
+      "hand_derivation": "Main input: the s property EXISTS but its value is JSON null — a provided malformed value, distinct from an absent property (SIGN-NEG-007 pins s_missing). The validator must check the JSON type BEFORE the decimal-text parser: GetString on a number/boolean/object/array throws InvalidOperationException and a null fed to the parser crashed on Trim (both unhandled process exits pre-FIX2); the fixed validator rejects s_invalid without touching the parser. Variants: 2 (number), true (boolean), {} (object), [] (array) are all non-string -> s_invalid; '2' is a legal decimal text -> valid (control inside the same vector). No derivation fields are emitted: the rejection happens at the s type gate.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-NEG-009", "kind": "product-signoff", "category": "product-signoff",
+      "description": "SIGNOFF-01-FIX2 R1: rounding_mode_token EXPLICITLY null — a provided malformed value rejects rounding_mode_invalid, it is NOT treated as an absent property and must not fall back to the V1 default ToEven behavior (pre-FIX2 Python dict.get() conflated the two)",
+      "decision_refs": ["OD-N3-1 (CLOSED — nearest/ToEven)", "SIGNOFF-01-FIX2 §2.2"],
+      "input": { "s": "2", "rounding_mode_token": null },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "rounding_mode_invalid"
+      },
+      "hand_derivation": "The property is present with JSON null. Deterministic order: the rounding check runs BEFORE the s derivation, so no chain fields (s_text/t/q/p*/token) are emitted. A JSON null is not a string -> typed rejection rounding_mode_invalid (distinct from the string vocabulary rejection rounding_mode_not_supported: the author supplied a malformed VALUE, not an unsupported NAME). Absence of the property is pinned separately by SIGN-ROUND-002 as the V1 default ToEven path.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-NEG-010", "kind": "product-signoff", "category": "product-signoff",
+      "description": "SIGNOFF-01-FIX2 R1: rounding_mode_token as JSON number 1 — typed rejection rounding_mode_invalid (pre-FIX2 the C# GetString on a number threw an unhandled InvalidOperationException, crashing the process)",
+      "decision_refs": ["OD-N3-1 (CLOSED — nearest/ToEven)", "SIGNOFF-01-FIX2 §2.2"],
+      "input": { "s": "2", "rounding_mode_token": 1 },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "rounding_mode_invalid"
+      },
+      "hand_derivation": "Same deterministic order as SIGN-NEG-009 (rounding checked first, no chain fields emitted). JSON number 1 is not a string -> rounding_mode_invalid; the check must run before any GetString call, which is the exact call that crashed the process pre-FIX2.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-NEG-011", "kind": "product-signoff", "category": "product-signoff",
+      "description": "SIGNOFF-01-FIX2 R1: rounding_mode_token as JSON object {} — typed rejection rounding_mode_invalid (the object/array/boolean cases take the identical code path; null/number are pinned separately)",
+      "decision_refs": ["OD-N3-1 (CLOSED — nearest/ToEven)", "SIGNOFF-01-FIX2 §2.2"],
+      "input": { "s": "2", "rounding_mode_token": {} },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "rounding_mode_invalid"
+      },
+      "hand_derivation": "Same deterministic order as SIGN-NEG-009. JSON object {} is not a string -> rounding_mode_invalid. C# and Python must reach the identical verdict for every non-string JSON type (null/number/boolean/object/array): the implementations share one membership+isinstance rule, cross-validated by the product cross-check and the FIX2 negative self-test mutations.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-ROUND-002", "kind": "product-signoff", "category": "product-signoff",
+      "description": "SIGNOFF-01-FIX2 R1: rounding_mode_token property ABSENT — the recorded V1 behavior (OD-N3-1 pins ToEven as the only product mode; the token is optional input provenance) applies the default ToEven derivation and adopts. Distinct from an explicit null (SIGN-NEG-009 rejects): absence and null are different inputs with different outcomes",
+      "decision_refs": ["OD-N3-1 (CLOSED — nearest/ToEven)", "SIGNOFF-01-FIX2 §2.2"],
+      "input": {
+        "s": "2",
+        "extent": { "min_x": "-1000", "min_y": "-1000", "max_x": "1000", "max_y": "1000" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "1000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/562949953421312"
+      },
+      "hand_derivation": "No rounding_mode_token property at all -> no vocabulary check; the V1 default nearest/ToEven derivation applies. Chain identical to SIGN-TOKEN-001 (s=2): t=(10,1)->strip->(1,0)=1; Q=(1,1)=0.1 Gate Q1 OK; nearest p*: c=2, rhs=10 -> p=1 (20>=10, p=0: 2<10) strict -> p*=1, b1=false; token=decimal-fixed/1. Extent ±1000: M=1000; lhs = 1*2^53*10^0 = 9007199254740992 >= rhs = 10*1000*10^0 = 10000 -> accept strict; threshold fraction 625/562949953421312. Together with SIGN-NEG-009 this pins the missing-vs-null distinction: absent adopts with ToEven semantics, explicit null rejects rounding_mode_invalid.",
+      "uncertainty": "none — product-decision-pinned"
     }
   ]
 }

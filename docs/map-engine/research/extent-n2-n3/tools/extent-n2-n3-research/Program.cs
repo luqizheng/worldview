@@ -10,6 +10,12 @@
 // adoption capability gate t ≥ 10·u·M (u=2^-53, equality accepts, fail-closed),
 // the ToEven coordinate quantizer, the token/rounding vocabularies and publication probes.
 // The research corpus (derivation-fixtures.json) and its expectations are untouched.
+// SIGNOFF-01-FIX2 (PR #59 second independent review, three P2): R1 — JSON type checks before
+// string parsing on the product path (s / rounding_mode_token / s_variants / token+rounding
+// probes) yield stable typed rejections (s_invalid / rounding_mode_invalid) instead of unhandled
+// exceptions; explicit rounding_mode_token null is NOT treated as absent. R2 — the token grammar
+// is strict ASCII [0-9] on both implementations (Python str.isdigit/int() accepted Unicode
+// decimal digits C# rejected). The research corpus paths are semantically untouched.
 
 using System.Globalization;
 using System.Numerics;
@@ -827,9 +833,21 @@ internal static class Program
     {
         var input = f.GetProperty("input");
 
-        // ---- rounding mode: the product path pins nearest/ToEven as the only V1 mode (OD-N3-1)
+        // ---- rounding mode: the product path pins nearest/ToEven as the only V1 mode (OD-N3-1).
+        // SIGNOFF-01-FIX2 R1: the property value must be a JSON string BEFORE GetString is called —
+        // GetString throws InvalidOperationException on number/boolean/object/array and returns null
+        // for JSON null (previously null/true/{}/[] either crashed the process or fell into the
+        // string vocabulary check). Explicit null is a provided malformed value, NOT an absent
+        // property: absence keeps the V1 default ToEven behavior, presence of any non-"ToEven"
+        // value is a typed rejection.
         if (input.TryGetProperty("rounding_mode_token", out var roundingTokenEl))
         {
+            if (roundingTokenEl.ValueKind is not JsonValueKind.String)
+            {
+                computed["outcome"] = "reject";
+                computed["reject_reason"] = "rounding_mode_invalid";
+                return;
+            }
             var mode = roundingTokenEl.GetString();
             if (mode != "ToEven")
             {
@@ -839,11 +857,22 @@ internal static class Program
             }
         }
 
-        // ---- author input s (OD-N2-1 L0 / OD-N3-2): typed parse/validation, fail-closed
+        // ---- author input s (OD-N2-1 L0 / OD-N3-2): typed parse/validation, fail-closed.
+        // SIGNOFF-01-FIX2 R1: JSON type check BEFORE the string parser — GetString throws
+        // InvalidOperationException on number/boolean/object/array, and a JSON null fed into
+        // ParseExact crashed on Trim (both unhandled process exits pre-FIX2). Non-string s is a
+        // stable typed rejection s_invalid (distinct from s_missing: the author DID supply s).
         if (!input.TryGetProperty("s", out var sEl))
         {
             computed["outcome"] = "reject";
             computed["reject_reason"] = "s_missing";
+            EmitSVariantReasons(input, computed);
+            return;
+        }
+        if (sEl.ValueKind is not JsonValueKind.String)
+        {
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = "s_invalid";
             EmitSVariantReasons(input, computed);
             return;
         }
@@ -1016,6 +1045,8 @@ internal static class Program
     }
 
     /// s_variants block: each variant must yield its own stable typed reason (SIGN-NEG-007).
+    /// SIGNOFF-01-FIX2 R1: a non-string variant value (null/number/boolean/object/array) is the
+    /// typed reason s_invalid, never an unhandled GetString/parse exception.
     private static void EmitSVariantReasons(JsonElement input, Dictionary<string, object?> computed)
     {
         if (!input.TryGetProperty("s_variants", out var variants)) return;
@@ -1027,6 +1058,11 @@ internal static class Program
                 reasons.Add("s_missing");
                 continue;
             }
+            if (sEl.ValueKind is not JsonValueKind.String)
+            {
+                reasons.Add("s_invalid");
+                continue;
+            }
             var (sv, err) = ParseExact(sEl.GetString()!);
             if (sv is null) { reasons.Add($"s_{err}"); continue; }
             if (sv.Value.Coeff <= 0) { reasons.Add("s_not_positive"); continue; }
@@ -1036,6 +1072,11 @@ internal static class Program
     }
 
     /// Token grammar: exactly decimal-fixed/0 … decimal-fixed/28 (canonical, no leading zeros).
+    /// SIGNOFF-01-FIX2 R2: digits must be ASCII '0'..'9' — the per-character range check below
+    /// rejects Unicode decimal digits (Arabic-Indic ١ U+0661, Fullwidth １ U+FF11, Devanagari २
+    /// U+0968, Thai ๓ U+0E53, Bengali ০ U+09E6, Mathematical Bold 𝟏 U+1D7CF …), which Python's
+    /// str.isdigit()/int() would have accepted (cross-implementation divergence closed by the
+    /// identical ASCII check in product_cross_check.py). No leading zeros; range 0..28.
     private static bool IsValidRepresentationToken(string? token)
     {
         if (token is null || !token.StartsWith(ProductTokenPrefix, StringComparison.Ordinal)) return false;
@@ -1055,13 +1096,18 @@ internal static class Program
         var idx = 0;
         foreach (var probe in probes.EnumerateArray())
         {
-            var res = IsValidRepresentationToken(probe.GetProperty("token").GetString()) ? "accept" : "reject";
+            // SIGNOFF-01-FIX2 R1: a non-string probe token is a reject (GetString would throw on
+            // number/boolean/object/array; only JSON null yields null, which the grammar rejects) —
+            // mirroring Python's isinstance guard so both implementations agree on every input.
+            var tokenEl = probe.GetProperty("token");
+            var res = tokenEl.ValueKind == JsonValueKind.String
+                && IsValidRepresentationToken(tokenEl.GetString()) ? "accept" : "reject";
             results.Add(res);
             var want = probe.GetProperty("expected").GetString();
             if (res != want)
             {
                 computed["probe_mismatch"] = true;
-                mismatches.Add($"token_probe[{idx}] '{probe.GetProperty("token").GetString()}': expected {want} got {res}");
+                mismatches.Add($"token_probe[{idx}] '{tokenEl.GetRawText()}': expected {want} got {res}");
             }
             idx++;
         }
@@ -1069,6 +1115,7 @@ internal static class Program
     }
 
     /// Rounding-mode vocabulary: the product validator accepts exactly "ToEven" (OD-N3-1).
+    /// SIGNOFF-01-FIX2 R1: a non-string probe mode is a reject, mirroring Python's == guard.
     private static void EmitRoundingProbes(JsonElement input, List<string> mismatches, Dictionary<string, object?> computed)
     {
         if (!input.TryGetProperty("rounding_probes", out var probes)) return;
@@ -1076,13 +1123,14 @@ internal static class Program
         var idx = 0;
         foreach (var probe in probes.EnumerateArray())
         {
-            var res = probe.GetProperty("mode").GetString() == "ToEven" ? "accept" : "reject";
+            var modeEl = probe.GetProperty("mode");
+            var res = modeEl.ValueKind == JsonValueKind.String && modeEl.GetString() == "ToEven" ? "accept" : "reject";
             results.Add(res);
             var want = probe.GetProperty("expected").GetString();
             if (res != want)
             {
                 computed["probe_mismatch"] = true;
-                mismatches.Add($"rounding_probe[{idx}] '{probe.GetProperty("mode").GetString()}': expected {want} got {res}");
+                mismatches.Add($"rounding_probe[{idx}] '{modeEl.GetRawText()}': expected {want} got {res}");
             }
             idx++;
         }

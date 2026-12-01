@@ -3,6 +3,8 @@
 - Work package: `WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH` / `WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01`
 - 修订:`PRODUCT-DECISIONS-01`(2026-12-01)——产品负责人已将后续 Open Decision 的常规技术/产品裁决委托给助手;本修订记录 OD-N2-1、OD-N2-4、OD-N2-3、OD-N3-1 的正式裁决,研究证据本身未被改写。
 - 修订:`SIGNOFF-EVIDENCE-01`(2026-12-01)——`WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01` 落地独立产品 Fixture 语料(29 fixtures,`fixtures/product-signoff-fixtures.json`,独立 schema,71 个研究 Fixture 逐字节未动)、C#/Python 双独立实现先对手推预期再互相交叉验证、负向自检全部检出(10 真实变异 + 控制组)、Windows 本地 Debug/Release 全绿;OD-N3-2 据此关闭。OD-N3-4 保持 Open,直至 Windows/macOS × Debug/Release 四格 CI 工件被查验并接受。
+- 修订:`SIGNOFF-EVIDENCE-01-FIX1`(2026-12-01,PR #59 独立复审)——产品语料 29 → 41(schema v2),Extent 对成功 Adoption 必填 + 矩形有效性先于 M/能力门,负向自检 10 → 13 真实变异全检出。
+- 修订:`SIGNOFF-EVIDENCE-01-FIX2`(2026-12-01,PR #59 第二轮独立复审三项 P2)——产品语料 41 → **46**(schema v3):R1 JSON 类型防御(`s` 为 null/number/boolean/object/array → `s_invalid`;`rounding_mode_token` 非字符串 → `rounding_mode_invalid`;**显式 null ≠ 属性缺失**,SIGN-ROUND-002 钉定缺失 → 默认 ToEven;修复前 C# 对多数类型输入未处理异常崩溃、Python 把显式 null 静默当缺失);R2 token 词法严格 ASCII(SIGN-TOKEN-001 增 6 个 Unicode 数字负向探针;修复前 Python `str.isdigit()`/`int()` 接受 Nd 类 Unicode 数字,与 C# 分歧);R3 报告/登记簿计数与证据统一为 FIX1 后真实数据并区分 PR head SHA 与 merge preview commit SHA;负向自检 13 → **23** 真实变异全检出。OD-N3-2 关闭依据的计数以本修订为准;OD-N3-4 保持 Open,直至最终 head 的四格工件被查验并接受。
 - 状态:OD-N2-1/2/3/4 与 OD-N3-1/2/3 已裁决/关闭;OD-N3-4 等待平台证据验收。本文档是决策记录,最终规范语义须同步进入正式 EXTENT 契约后才可作为实现依据(该同步是独立评审后的显式步骤,不在 SIGNOFF-01 范围内)。
 - 日期:2026-12-01
 - 阅读顺序建议:OD-N2-1 → OD-N2-4 → OD-N2-3 → OD-N3-1 → OD-N3-2(其余按条件触发)
@@ -16,7 +18,7 @@
 | OD-N2-4 | **CLOSED — A** | Profile Adoption 时精确检查 `t ≥ 10·u·M`;等号接受;失败则拒绝 Adoption。该检查只保证声明 Extent 范围内的数值覆盖能力,不把 Extent 变成几何合法域。 |
 | OD-N2-3 | **CLOSED — fixed ratio** | 全局固定 `t = s/2`;不设分级表或按 Extent 改变系数。故 `Q=t/10=s/20`,并由所选舍入模式推导 `p*`。 |
 | OD-N3-1 | **CLOSED — nearest / ToEven** | 使用 round-to-nearest, ties-to-even (`MidpointRounding.ToEven`)。 |
-| OD-N3-2 | **CLOSED — author-input rule, evidence complete (SIGNOFF-EVIDENCE-01)** | L0 下不提供等级表;作者输入 `s`,系统精确派生 `t=s/2`, `Q=s/20`, nearest/ToEven 的 `p*` 与 `decimal-fixed/<p*>`。fixture/双实现/交叉验证/负向自检证据已完整(29 fixtures,C# 29/29 + Python 0 分歧,10 mutation 全检出);平台四格证据归 OD-N3-4,正式契约同步留待独立评审后的显式步骤。 |
+| OD-N3-2 | **CLOSED — author-input rule, evidence complete (SIGNOFF-EVIDENCE-01,计数经 FIX1/FIX2 修订)** | L0 下不提供等级表;作者输入 `s`,系统精确派生 `t=s/2`, `Q=s/20`, nearest/ToEven 的 `p*` 与 `decimal-fixed/<p*>`。fixture/双实现/交叉验证/负向自检证据已完整(当前 46 fixtures/C# 46/46 + Python 0 分歧/23 mutation 全检出;演进历程 29 → 41 → 46,见顶部修订记录);平台四格证据归 OD-N3-4,正式契约同步留待独立评审后的显式步骤。 |
 | OD-N3-3 | **CLOSED — exact R7 domain** | `t` 必须为正 System.Decimal,规范化后 scale ≤ 27;等价于 R7 的完整载体特征化。验证器按精确整数/尺度检查,不得只检查 `t ≥ 10^-27`(合法值域存在间隙)。最小可实现值为 `10^-27`。 |
 | OD-N3-4 | OPEN — CI carrier selected; evidence awaiting acceptance | 采用 GitHub Actions macOS runner 执行同一 .NET 11 C# 工具、Python 独立复算和负向自检;只有 Debug/Release 所需证据归档且全通过后才关闭。SIGNOFF-01 workflow(`.github/workflows/extent-n2-n3-signoff-ci.yml`)已建立四格矩阵;run URL 与工件清单见 `WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01-REPORT.md` §CI。 |
 
@@ -118,7 +120,7 @@
   - `t` 可表示但 Gate Q1 不合法: `s=10^-27` → `t=5×10^-28`,但 `Q=5×10^-29` 规范化 scale=29,必须拒绝;`s=3×10^-27` → `t=1.5×10^-27` 同样必须拒绝 — → SIGN-NEG-005/006(两侧相邻边界另见 SIGN-BND-001…003:`2e-28` 载体一步之下、`2.1e-27` 幅值剃刀、`2e-26` 上侧接受)。
   - 最小合法边界: `s=2×10^-27` → `t=10^-27`,`Q=10^-28`,Gate Q1 接受且 nearest `p*=28` — → SIGN-006。
   - expected 值独立手算、未从工具输出回填(fixture 内 `hand_derivation` 逐条记录精确整数推导链);`s≤0`(SIGN-NEG-001/002)、malformed/nonfinite/missing(SIGN-NEG-007)、Extent 不可行性与等号接受(SIGN-EXT-001…008)均已覆盖。
-  - 双实现验证结果:C# 29/29 PASS;Python 独立重导 0 分歧;负向自检 10 个真实变异全部检出、控制变异保持全绿、官方语料 SHA-256 逐字节未变。
+  - 双实现验证结果(当前,SIGNOFF-EVIDENCE-01-FIX2):C# **46/46** PASS;Python 独立重导 **0 分歧**(46 组交叉比对 0 问题);token 词法严格 ASCII 经 51 探针向量双实现一致;负向自检 **23** 个真实变异全部检出、控制变异保持全绿、官方语料 SHA-256 逐字节未变。(历史:SIGNOFF-EVIDENCE-01 时 29/29 + 10 mutation;FIX1 后 41/41 + 13 mutation。)
 
 ## OD-N3-3 — 合法 t 下界 10^-27 的载体语义确认
 
