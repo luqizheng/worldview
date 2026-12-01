@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
-using WorldView.Application.Bootstrap;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
 using WorldView.Domain.Persistence;
@@ -25,13 +24,10 @@ namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
 /// </summary>
 public sealed class PersistenceDomainIntegrityTests : IDisposable
 {
-    private readonly ApplicationBootstrapper _bootstrapper = new();
     private readonly SqliteMemoryDatabase _database = new();
 
     public PersistenceDomainIntegrityTests()
     {
-        _bootstrapper.InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
         _ = _database.Core;
     }
 
