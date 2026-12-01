@@ -233,10 +233,19 @@ Correction to the audit's §6 expectation: the predicted total was 1,281; the ac
 | Presentation.Tests Debug | ~1.5 s (CI) | 0.11 s (local), 111/111 green |
 | Desktop.Tests Debug | ~6.7 s (CI) | 0.91 s (local), 182/182 green |
 
-Local target ≤ 20 s (§5) is not yet met: Infrastructure.Tests now measures 27.8 s Debug against the ~44.4 s baseline (−37%). The remaining concentrated costs are the intentionally-real L3 classes (file lifecycle, concurrency/locking, package flow, Asset/Settings file stores) and the four largest file-backed suites; per §3.2 they must not be removed or weakened. Windows CI comparison against the 6m47s baseline is pending and will be recorded when the PR CI runs.
+### 7.4.1 Four-platform CI evidence (PR head `e0fa99a`, run 46591169605, all four jobs green)
+
+| Job | Infrastructure.Tests | Solution total |
+|---|---:|---:|
+| windows-latest / Debug | **349 passed, 1m 29.912 s** | 1,282 passed, 0 failed |
+| macos-latest / Debug | 349 passed, 1m 02.663 s | 1,282 passed, 0 failed |
+| windows-latest / Release | 349 passed (green) | 1,282 passed, 0 failed |
+| macos-latest / Release | 349 passed (green) | 1,282 passed, 0 failed |
+
+Windows Debug Infrastructure.Tests went from the 6m 47.423 s baseline (run #46577061572) to **1m 29.912 s (−78%)**, meeting the §5 CI target of ≤ 90–120 s. Solution-wide CI count is exactly 1,282 on all four jobs, matching the local reconciliation. The new Infrastructure slowest-20 on Windows Debug is now entirely the intentionally-real L3 classes: PersistenceConcurrencyTests (28.1 s / 15.4 s / 9.0 s / 4.7 s / 4.1 s cases), Wp20aMapCreationTests, Cd01EndToEndTests, and the file reopen suites (Lineage reopen 8.3 s, Fingerprint reopen 7.0 s, Envelope reopen 5.7 s / 5.1 s, Object reopen 4.7 s, ProjectIdentity 4.7 s / 4.3 s, Settings recovery 4.2 s). The former top costs are gone: Migration_AddsRevisionAssetStorage 46.9 s → off the list, ComponentIdMismatch_FailsClosed 41.7 s → 5.7 s class total, Lineage_OwnerlessBranchOwnedHistory 28.9 s and Schema_ForeignKeyViolations 18.0 s → off the list (now memory SQLite).
 
 ### 7.5 Next steps
 
 1. Independent diff review of the full branch against master @ 41b2385.
-2. Windows/macOS × Debug/Release four-platform CI on the PR head; record the Infrastructure.Tests CI duration against the 6m47s baseline and the slowest-20 listing.
+2. ~~Windows/macOS × Debug/Release four-platform CI~~ Done: run 46591169605, all four jobs green on `e0fa99a`, 1,282/1,282 per job; Windows Debug Infrastructure.Tests 1m 29.912 s (§7.4.1). The local ≤ 20 s target (§5) remains unmet by design: the residual cost is the intentionally-real file/locking classes, which must not be removed or weakened; any further reduction requires new L3-scoped work (e.g., reducing per-test file churn) and must not weaken those behaviors.
 3. Resume MAP-EXTENT-01 from its preserved Draft PR #62 only after this package passes its acceptance gate.
