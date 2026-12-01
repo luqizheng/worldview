@@ -42,6 +42,33 @@ public sealed class ExactDecimalTextTests
         Assert.Throws<FormatException>(() => ExactDecimalText.Parse(text));
     }
 
+    [Theory]
+    [InlineData("0.1", "0.05")]
+    [InlineData("1", "0.5")]
+    [InlineData("0.0000000000000000000000000002", "0.0000000000000000000000000001")]
+    public void TryDivideByTwo_ReturnsExactDecimal(string input, string expected)
+    {
+        var value = decimal.Parse(input, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.True(ExactDecimalText.TryDivideByTwo(value, out var result));
+        Assert.Equal(expected, ExactDecimalText.Format(result));
+    }
+
+    [Fact]
+    public void TryDivideByTwo_RejectsScaleTwentyEightOddCoefficient()
+    {
+        Assert.False(ExactDecimalText.TryDivideByTwo(0.0000000000000000000000000001m, out _));
+    }
+
+    [Theory]
+    [InlineData("1", "0.1")]
+    [InlineData("0.01", "0.001")]
+    public void TryDivideByTen_ReturnsExactDecimal(string input, string expected)
+    {
+        var value = decimal.Parse(input, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.True(ExactDecimalText.TryDivideByTen(value, out var result));
+        Assert.Equal(expected, ExactDecimalText.Format(result));
+    }
+
     [Fact]
     public void GetParts_NormalizesScaleAndNegativeZero()
     {
