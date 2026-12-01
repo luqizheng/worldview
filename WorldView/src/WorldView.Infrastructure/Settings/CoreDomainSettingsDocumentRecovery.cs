@@ -16,18 +16,18 @@ namespace WorldView.Infrastructure.Settings;
 /// </summary>
 public sealed class CoreDomainSettingsDocumentRecovery : IProjectSettingsDocumentRecovery
 {
-    public Task<SettingsDocumentRecoveryReport> ReconcileAsync(
+    public async Task<SettingsDocumentRecoveryReport> ReconcileAsync(
         IPackageDatabase database,
         string packageRoot,
         Guid projectId,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(database);
-        return ReconcileAsync(
+        return await ReconcileAsync(
             new CoreDomainSettingsDocumentRepository(database),
             packageRoot,
             projectId,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
     }
 
     internal async Task<SettingsDocumentRecoveryReport> ReconcileAsync(
