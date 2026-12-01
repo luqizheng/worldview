@@ -119,6 +119,14 @@
 4. 精确十进制量在 JSON provenance 中必须采用可无损往返的规范十进制文本；不得经 JSON number → binary64 → Decimal 的路径。
 5. provenance 输入清单必须包含 rounding mode 和 t，不能只记录 s / Extent。
 6. 不得复用另一 Map 的派生定义版本；每次 Adoption 创建新的 Map-specific immutable definition。
+7. **DefinitionFingerprint 的十进制精确性检查（本任务新增的强制审查项）：** 当前 `SpatialReferenceRules.ComputeFingerprint` 将 `decimal` profile 成员作为 JSON number 放入匿名对象，再经 `FieldManifestCanonicalizer` 的 RFC 8785 JCS canonicalization。RFC 8785 的 JSON number 模型基于 IEEE-754 binary64；这条路径不能作为任意 System.Decimal 值的无损身份编码。正式契约必须明确：
+   - `MaximumAbsoluteQuantizationError`、`MinimumAuthoringTolerance`、`SmallestMeaningfulFeatureSize` 在 fingerprint payload 中使用规范十进制 **JSON string**，不是 JSON number；
+   - 字符串采用 invariant、唯一、无多余前导/尾随零、无正号、无负零、无指数形式的十进制文本；规范化规则必须在文档中固定，并与 SQLite invariant TEXT 持久化规则一致；
+   - ProvenanceJson 内的 Extent 边界、s、t、Q 同样使用该规范十进制字符串；
+   - JCS 只负责 JSON 对象/字符串/属性排序的确定性，不再承担十进制数值的 binary64 canonicalization；
+   - DefinitionFingerprint 仍覆盖完整 Profile 数值和完整 ProvenanceJson；任何一个十进制值变化都必须改变 fingerprint。
+8. 增加设计验收向量：构造两组数值在 binary64 下可能映射到相同浮点值、但 System.Decimal 精确值不同的 Profile；确认规范字符串不同且最终 DefinitionFingerprint 不同。另覆盖等值不同词法输入（如尾随零）规范化后得到相同 canonical decimal string 和相同 fingerprint。
+9. 当前代码路径尚未满足上述精确编码要求时，必须将其记录为**后续 Profile Adoption 实现的强制修复门**，不得在报告中声称现有 fingerprint 已经证明十进制精确。由于项目尚无正式用户/历史业务数据，本设计可以直接收敛到精确编码，不保留旧 fingerprint 双轨兼容。
 
 若研究报告或现有代码无法证明某个 provenance 字段的确切名称/编码，先记录为明确问题，不得臆造现有实现。
 
