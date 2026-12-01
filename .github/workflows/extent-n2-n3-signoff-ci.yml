@@ -1,0 +1,117 @@
+# WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01 — focused research-evidence CI (work-package §7).
+#
+# Scope discipline:
+# - This workflow runs ONLY the isolated N2/N3 research tools under
+#   docs/map-engine/research/extent-n2-n3/tools/ (self-contained console project,
+#   zero third-party packages). It does NOT add the research project to the
+#   production solution, the production build graph, or the production test suite.
+# - Matrix: Windows/macOS × Debug/Release — the §8.7 platform evidence the research
+#   package requires. It does not duplicate the generic dotnet-ci.yml workflow.
+# - SDK is pinned to the repository global.json version (11.0.100), Python to 3.13.
+# - Each cell uploads machine-readable results, human-readable logs and an
+#   environment summary as artifacts.
+#
+# NOTE: OD-N3-4 stays OPEN until the macOS Debug/Release artifacts are inspected
+# and accepted; a green badge alone is not the platform-evidence closure.
+
+name: Extent N2/N3 Sign-off Evidence CI
+
+on:
+  push:
+    branches:
+      - design/extent-n2-n3-product-decisions
+      - research/extent-n2-n3-signoff-01
+  pull_request:
+    branches:
+      - design/extent-n2-n3-product-decisions
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signoff-evidence:
+    name: ${{ matrix.os }} / ${{ matrix.configuration }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        configuration: [Debug, Release]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: docs/map-engine/research/extent-n2-n3
+    env:
+      EVIDENCE: evidence
+      DLL_DIR: tools/extent-n2-n3-research/bin/${{ matrix.configuration }}/net11.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK (repository-pinned global.json version)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.100
+
+      - name: Setup Python (pinned)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Show toolchain
+        run: |
+          set -o pipefail
+          mkdir -p $EVIDENCE
+          { dotnet --version; python --version; } 2>&1 | tee $EVIDENCE/toolchain.log
+
+      - name: Build research tool (warnings are errors — csproj TreatWarningsAsErrors)
+        run: |
+          set -o pipefail
+          dotnet build tools/extent-n2-n3-research -c ${{ matrix.configuration }} 2>&1 | tee $EVIDENCE/build.log
+
+      - name: Run original 71-fixture research suite
+        run: |
+          set -o pipefail
+          mkdir -p $EVIDENCE/research-out
+          dotnet exec $DLL_DIR/ExtentN2N3Research.dll fixtures/derivation-fixtures.json $EVIDENCE/research-out 2>&1 | tee $EVIDENCE/research-run.log
+
+      - name: Run product-decision fixture suite
+        run: |
+          set -o pipefail
+          mkdir -p $EVIDENCE/product-out
+          dotnet exec $DLL_DIR/ExtentN2N3Research.dll fixtures/product-signoff-fixtures.json $EVIDENCE/product-out product-signoff-results.json 2>&1 | tee $EVIDENCE/product-run.log
+
+      - name: Python independent cross-check (research corpus)
+        run: |
+          set -o pipefail
+          python -I tools/cross-check-python/cross_check.py fixtures/derivation-fixtures.json $EVIDENCE/research-out/verification-results.json 2>&1 | tee $EVIDENCE/research-crosscheck.log
+
+      - name: Python independent cross-check (product corpus)
+        run: |
+          set -o pipefail
+          python -I tools/cross-check-python/product_cross_check.py fixtures/product-signoff-fixtures.json $EVIDENCE/product-out/product-signoff-results.json 2>&1 | tee $EVIDENCE/product-crosscheck.log
+
+      - name: Negative self-test (research corpus) against matching ${{ matrix.configuration }} binary
+        run: |
+          set -o pipefail
+          python -I tools/negative-selftest.py $DLL_DIR/ExtentN2N3Research.dll 2>&1 | tee $EVIDENCE/research-negative-selftest.log
+
+      - name: Negative self-test (product corpus) against matching ${{ matrix.configuration }} binary
+        run: |
+          set -o pipefail
+          python -I tools/product-negative-selftest.py $DLL_DIR/ExtentN2N3Research.dll ${{ matrix.configuration }} 2>&1 | tee $EVIDENCE/product-negative-selftest.log
+
+      - name: Assemble evidence summary
+        run: |
+          set -o pipefail
+          { dotnet --info; } 2>&1 | tee $EVIDENCE/dotnet-info.log
+          python -I tools/ci-evidence-summary.py $EVIDENCE ${{ matrix.configuration }} 2>&1 | tee $EVIDENCE/summary.log
+
+      - name: Upload evidence artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: extent-n2-n3-signoff-${{ matrix.os }}-${{ matrix.configuration }}
+          path: docs/map-engine/research/extent-n2-n3/evidence
+          retention-days: 90
+          if-no-files-found: error

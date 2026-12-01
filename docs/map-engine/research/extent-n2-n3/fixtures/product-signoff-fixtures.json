@@ -1,0 +1,1126 @@
+{
+  "schema": "extent-n2-n3-product-signoff-fixtures-v3",
+  "notice": "WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01 product-decision fixture corpus. SEPARATE from derivation-fixtures.json (the 71 research fixtures stay semantically untouched). This corpus pins the recorded N2/N3 product decisions (EXTENT-N2-N3-OPEN-DECISIONS.md revision PRODUCT-DECISIONS-01) as testable behavior of the author-input path: s -> t=s/2 -> Q=t/10 -> p* (nearest/ToEven) -> decimal-fixed/<p*>, plus the Extent adoption capability gate t >= 10*u*M (u=2^-53, equality accepts). Every expected value below was hand-derived with exact integer arithmetic BEFORE tool execution; no tool output was backfilled. v2 (WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01-FIX1, 2026-12-01): the Extent is REQUIRED for every successful adoption (a missing/null/malformed extent is a typed rejection, never a skipped gate) and rectangle validity (MinX < MaxX AND MinY < MaxY, contract §5.1) is enforced BEFORE M and the capability gate; new fixtures SIGN-EXT-M01..M04 and SIGN-EXT-R01..R08 pin these behaviors; SIGN-TIE/TOKEN/ROUND-001 gained a valid adoption Extent. v3 (WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01-FIX2, 2026-12-01): R1 — non-string JSON types for s (SIGN-NEG-008: null/number/boolean/object/array) and rounding_mode_token (SIGN-NEG-009..011: null/number/object) are stable typed rejections s_invalid / rounding_mode_invalid, never unhandled exceptions, and an EXPLICIT null rounding_mode_token is distinct from an ABSENT one (SIGN-ROUND-002 pins absence -> V1 default ToEven); R2 — SIGN-TOKEN-001 pins strict-ASCII token digits with six Unicode-digit negative probes (Arabic-Indic ١ / Fullwidth １ / Devanagari २ / Thai ๓ / Bengali ০ / Mathematical Bold 𝟏) that Python's str.isdigit()/int() would have accepted. RESEARCH/SIGN-OFF ONLY: nothing here is production code, a schema change, or a formal-contract edit; WP-40-B1 stays frozen.",
+  "constants": {
+    "two_pow_53": "9007199254740992",
+    "decimal_max_coefficient_2pow96_minus_1": "79228162514264337593543950335",
+    "unit_roundoff_u": "2^-53",
+    "fixed_relations": "t = s/2 (OD-N2-3); Q = t/10 = s/20 (Gate Q1: normalized scale <= 28 and |coeff| <= 2^96-1; the register's legal-t domain is NORMALIZED scale <= 27 — carrier scale <= 28 alone admits a gap); rounding nearest/ToEven (OD-N3-1); token decimal-fixed/<p*> with p* <= 28 (OD-N3-2); adoption gate t >= 10*u*M with M = max(|MinX|,|MaxX|,|MinY|,|MaxY), equality accepts, fail-closed (OD-N2-4 A); extent REQUIRED for adoption and rectangle-valid (MinX < MaxX, MinY < MaxY) before M/gate (SIGNOFF-01-FIX1)"
+  },
+  "coverage_map": {
+    "S4.1_positive_derivation": ["SIGN-001", "SIGN-002", "SIGN-003", "SIGN-004", "SIGN-005", "SIGN-006"],
+    "S4.2_half_quantum_and_carrier_rejections": ["SIGN-NEG-001", "SIGN-NEG-002", "SIGN-NEG-003", "SIGN-NEG-004", "SIGN-NEG-005", "SIGN-NEG-006", "SIGN-NEG-007"],
+    "S4.3_exact_minimum_legal_boundary": ["SIGN-006", "SIGN-BND-001", "SIGN-BND-002", "SIGN-BND-003"],
+    "S4.4_extent_adoption_gate": ["SIGN-EXT-001", "SIGN-EXT-002", "SIGN-EXT-003", "SIGN-EXT-004", "SIGN-EXT-005", "SIGN-EXT-006", "SIGN-EXT-007", "SIGN-EXT-008", "SIGN-GEO-001"],
+    "S4.5_rounding_and_representation_boundary": ["SIGN-TIE-001", "SIGN-TOKEN-001", "SIGN-ROUND-001", "SIGN-LINK-001"],
+    "FIX1_extent_presence_and_rectangle_validity": ["SIGN-EXT-M01", "SIGN-EXT-M02", "SIGN-EXT-M03", "SIGN-EXT-M04", "SIGN-EXT-R01", "SIGN-EXT-R02", "SIGN-EXT-R03", "SIGN-EXT-R04", "SIGN-EXT-R05", "SIGN-EXT-R06", "SIGN-EXT-R07", "SIGN-EXT-R08"],
+    "FIX2_json_type_defenses_and_ascii_tokens": ["SIGN-NEG-008", "SIGN-NEG-009", "SIGN-NEG-010", "SIGN-NEG-011", "SIGN-ROUND-002", "SIGN-TOKEN-001 (extended in place: six Unicode-digit token probes)"]
+  },
+  "fixtures": [
+    {
+      "fixture_id": "SIGN-001", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Author-input chain s=100 -> t=50 -> Q=5 -> p*=0 -> decimal-fixed/0; symmetric extent M=10^6 accepted with wide margin",
+      "decision_refs": ["OD-N2-1 (L0 author input)", "OD-N2-3 (t=s/2)", "OD-N3-1 (ToEven)", "OD-N3-2", "OD-N3-3", "OD-N2-4 A", "SIGNOFF-01 §4.1"],
+      "input": {
+        "s": "100",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-1000000", "min_y": "-1000000", "max_x": "1000000", "max_y": "1000000" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "100",
+        "t_text": "50",
+        "t_normalized_scale": 0,
+        "q_text": "5",
+        "q_scale": 0,
+        "p_star": 0,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/0",
+        "extent_m_text": "1000000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "78125/70368744177664"
+      },
+      "hand_derivation": "s=(100,0). t=s/2=5*100*10^-1=(500,1)->strip->(50,0)=50 (legal: scale 0). Q=t/10=(50,1)->strip->(5,0)=5; Gate Q1 scale 0<=28, coeff 5<=2^96-1 OK. nearest/ToEven p*: c=2*5=10 >= 10^0=1 at p=0 (strict, 10!=1) -> p*=0, b1=false. Gate Q2 0<=28 OK. token=decimal-fixed/0. Extent edges +-1000000: M=(10^6,0). Gate t>=10*u*M exactly: nT*2^53*10^sM = 5*9007199254740992*10^0 = 45035996273704960 >= 10*10^6*10^0 = 10^7 -> accept (strict). 10*u*M reduced = 10^7/2^53 = (2^7*5^7)/2^53 = 78125/2^46 = 78125/70368744177664.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-002", "kind": "product-signoff", "category": "product-signoff",
+      "description": "s=10 -> t=5 -> Q=0.5 -> p*=0 with B1 exact boundary; decimal-fixed/0",
+      "decision_refs": ["OD-N2-3", "OD-N3-1", "OD-N3-2", "OD-N2-4 A", "SIGNOFF-01 §4.1"],
+      "input": {
+        "s": "10",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-1000000", "min_y": "-1000000", "max_x": "1000000", "max_y": "1000000" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "10",
+        "t_text": "5",
+        "t_normalized_scale": 0,
+        "q_text": "0.5",
+        "q_scale": 1,
+        "p_star": 0,
+        "b1_exact_boundary": true,
+        "token": "decimal-fixed/0",
+        "extent_m_text": "1000000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "78125/70368744177664"
+      },
+      "hand_derivation": "s=(10,0). t=5*10*10^-1=(50,1)->strip->(5,0)=5. Q=t/10=(5,1)=0.5 (normalized, coeff 5 odd); Gate Q1 scale 1<=28 OK. nearest p*: c=2*5=10, rhs=10^1=10; p=0: 10*10^0=10 >= 10 with EXACT equality -> p*=0 and b1_exact_boundary=true (Q=5*10^-1 is a B1 exact boundary; e_q=Q=0.5 exactly). token=decimal-fixed/0. Extent gate as SIGN-001: 5*2^53*10^0 = 45035996273704960 >= 10^7 -> accept strict; threshold fraction 78125/70368744177664.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-003", "kind": "product-signoff", "category": "product-signoff",
+      "description": "s=1 -> t=0.5 -> Q=0.05 -> p*=1 (B1 exact); decimal-fixed/1. Chain result equals research corpus CV-02 (t=0.5) exactly — product-path reuse of an exact contract vector",
+      "decision_refs": ["OD-N2-3", "OD-N3-1", "OD-N3-2", "OD-N2-4 A", "SIGNOFF-01 §4.1/§4.5"],
+      "input": {
+        "s": "1",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-1000000", "min_y": "-1000000", "max_x": "1000000", "max_y": "1000000" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "1",
+        "t_text": "0.5",
+        "t_normalized_scale": 1,
+        "q_text": "0.05",
+        "q_scale": 2,
+        "p_star": 1,
+        "b1_exact_boundary": true,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "1000000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "78125/70368744177664"
+      },
+      "hand_derivation": "s=(1,0). t=5*1*10^-1=(5,1)=0.5 (legal). Q=(5,2)=0.05; Gate Q1 scale 2 OK. nearest p*: c=2*5=10, rhs=10^2=100; p=0: 10<100; p=1: 10*10=100 >= 100 EXACT -> p*=1, b1=true (Q=5*10^-2, B1; e_q=Q). token=decimal-fixed/1. Same Q/p*/b1 as research CV-02 (t=0.5 -> Q=0.05, p_star_nearest=1, b1 true): the product chain reaches the identical exact result. Extent gate: 5*2^53 >= 10^7 -> accept; threshold 78125/70368744177664.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-004", "kind": "product-signoff", "category": "product-signoff",
+      "description": "s=0.1 -> t=0.05 -> Q=0.005 -> p*=2 (B1 exact); decimal-fixed/2",
+      "decision_refs": ["OD-N2-3", "OD-N3-1", "OD-N3-2", "OD-N2-4 A", "SIGNOFF-01 §4.1"],
+      "input": {
+        "s": "0.1",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-1000000", "min_y": "-1000000", "max_x": "1000000", "max_y": "1000000" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "0.1",
+        "t_text": "0.05",
+        "t_normalized_scale": 2,
+        "q_text": "0.005",
+        "q_scale": 3,
+        "p_star": 2,
+        "b1_exact_boundary": true,
+        "token": "decimal-fixed/2",
+        "extent_m_text": "1000000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "78125/70368744177664"
+      },
+      "hand_derivation": "s=(1,1)=0.1. t=5*1*10^-2=(5,2)=0.05 (legal). Q=(5,3)=0.005; Gate Q1 scale 3 OK. nearest p*: c=10, rhs=10^3=1000; p=2: 10*10^2=1000 >= 1000 EXACT -> p*=2, b1=true. token=decimal-fixed/2. Extent gate accept (as SIGN-001); threshold 78125/70368744177664.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-005", "kind": "product-signoff", "category": "product-signoff",
+      "description": "s=0.01 -> t=0.005 -> Q=0.0005 -> p*=3 (B1 exact); decimal-fixed/3",
+      "decision_refs": ["OD-N2-3", "OD-N3-1", "OD-N3-2", "OD-N2-4 A", "SIGNOFF-01 §4.1"],
+      "input": {
+        "s": "0.01",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-1000000", "min_y": "-1000000", "max_x": "1000000", "max_y": "1000000" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "0.01",
+        "t_text": "0.005",
+        "t_normalized_scale": 3,
+        "q_text": "0.0005",
+        "q_scale": 4,
+        "p_star": 3,
+        "b1_exact_boundary": true,
+        "token": "decimal-fixed/3",
+        "extent_m_text": "1000000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "78125/70368744177664"
+      },
+      "hand_derivation": "s=(1,2)=0.01. t=5*1*10^-3=(5,3)=0.005 (legal). Q=(5,4)=0.0005; Gate Q1 scale 4 OK. nearest p*: c=10, rhs=10^4; p=3: 10*10^3=10^4 >= 10^4 EXACT -> p*=3, b1=true. token=decimal-fixed/3. Extent gate accept; threshold 78125/70368744177664.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-006", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Minimum legal derived boundary: s=2e-27 -> t=1e-27 -> Q=1e-28 (Gate Q1 scale 28 accepts) -> nearest p*=28 (Gate Q2 accepts) -> decimal-fixed/28; tiny extent M=1e-13 accepted",
+      "decision_refs": ["OD-N2-3", "OD-N3-2", "OD-N3-3 (minimum t=10^-27)", "OD-N2-4 A", "SIGNOFF-01 §4.1/§4.3"],
+      "input": {
+        "s": "2e-27",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-0.0000000000001", "min_y": "-0.0000000000001", "max_x": "0.0000000000001", "max_y": "0.0000000000001" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "0.000000000000000000000000002",
+        "t_text": "0.000000000000000000000000001",
+        "t_normalized_scale": 27,
+        "q_text": "0.0000000000000000000000000001",
+        "q_scale": 28,
+        "p_star": 28,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/28",
+        "extent_m_text": "0.0000000000001",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "1/9007199254740992000000000000"
+      },
+      "hand_derivation": "s=2*10^-27=(2,27). t=5*2*10^-28=(10,28)->strip->(1,27)=10^-27 (legal: scale 27<=28 — OD-N3-3 minimum t). Q=t/10=(1,28); Gate Q1 scale 28<=28, coeff 1 OK — the exact Gate Q1 acceptance boundary. nearest p*: c=2*1=2, rhs=10^28; p=27: 2*10^27=2e27 < 1e28; p=28: 2*10^28=2e28 >= 1e28 (strict) -> p*=28, b1=false. Gate Q2 28<=28 OK (boundary). token=decimal-fixed/28. Extent M=10^-13=(1,13): lhs=1*2^53*10^13=9007199254740992e13, rhs=10*1*10^27=1e28 -> lhs>rhs accept strict. 10*u*M = 10*10^-13/2^53 = 10^-12/(2^53); reduced: gcd(10, 2^53*10^13)=10 -> 1/(2^53*10^12) = 1/9007199254740992000000000000 ~ 1.11e-28 <= t=1e-27.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-NEG-001", "kind": "product-signoff", "category": "product-signoff",
+      "description": "s=0 rejected: s must be strictly positive",
+      "decision_refs": ["OD-N3-2 (s positive)", "SIGNOFF-01 §4.2"],
+      "input": { "s": "0", "rounding_mode_token": "ToEven" },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "s_not_positive",
+        "s_text": "0"
+      },
+      "hand_derivation": "s=(0,0) parses legally; positivity check coeff<=0 fails -> typed rejection s_not_positive; no t/Q/p*/token derived, no candidate definition created (fail-closed).",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-NEG-002", "kind": "product-signoff", "category": "product-signoff",
+      "description": "s<0 rejected: s must be strictly positive",
+      "decision_refs": ["OD-N3-2 (s positive)", "SIGNOFF-01 §4.2"],
+      "input": { "s": "-5", "rounding_mode_token": "ToEven" },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "s_not_positive",
+        "s_text": "-5"
+      },
+      "hand_derivation": "s=(-5,0) parses legally; coeff<0 -> typed rejection s_not_positive; fail-closed.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-NEG-003", "kind": "product-signoff", "category": "product-signoff",
+      "description": "s=1e-28 rejected: exact half t=5e-29 needs scale 29 and is not representable by System.Decimal",
+      "decision_refs": ["OD-N2-3 (exact half, no rounding)", "OD-N3-3 (carrier)", "SIGNOFF-01 §4.2"],
+      "input": { "s": "1e-28", "rounding_mode_token": "ToEven" },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "t_half_not_decimal_representable",
+        "s_text": "0.0000000000000000000000000001"
+      },
+      "hand_derivation": "s=10^-28=(1,28) is a legal System.Decimal (scale 28). t=s/2=5*1*10^-29=(5,29); normalized coeff 5 not divisible by 10 -> scale stays 29 > 28 -> not representable as System.Decimal -> typed rejection t_half_not_decimal_representable. No rounded half is accepted (fail-closed).",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-NEG-004", "kind": "product-signoff", "category": "product-signoff",
+      "description": "s=decimal.MaxValue rejected: exact half needs coefficient 5*(2^96-1) which overflows the Decimal mantissa; a rounded division result must not be accepted",
+      "decision_refs": ["OD-N2-3 (exact half)", "OD-N3-3 (carrier)", "SIGNOFF-01 §4.2"],
+      "input": { "s": "79228162514264337593543950335", "rounding_mode_token": "ToEven" },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "t_half_not_decimal_representable",
+        "s_text": "79228162514264337593543950335"
+      },
+      "hand_derivation": "s=(79228162514264337593543950335,0)=(2^96-1,0) is a legal System.Decimal. t=s/2=5*(2^96-1)*10^-1=(396140812571321687967719751675,1); coeff not divisible by 10, |coeff|=3.96e29 > 2^96-1=7.92e28 -> overflow -> not representable. Equivalently s/2=39614081257132168796771975167.5 needs a 30-digit mantissa at scale 1. A naive decimal division would silently round (e.g. to ...5168) — the exact path must reject instead: t_half_not_decimal_representable.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-NEG-005", "kind": "product-signoff", "category": "product-signoff",
+      "description": "s=1e-27 rejected at Gate Q1: t=5e-28 IS representable (scale 28) but Q=5e-29 normalizes to scale 29",
+      "decision_refs": ["OD-N2-3", "OD-N3-3 (legal-value gaps above the minimum)", "SIGNOFF-01 §4.2/§4.3"],
+      "input": { "s": "1e-27", "rounding_mode_token": "ToEven" },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "gate_q1_q_not_representable",
+        "s_text": "0.000000000000000000000000001",
+        "t_text": "0.0000000000000000000000000005",
+        "t_normalized_scale": 28
+      },
+      "hand_derivation": "s=10^-27=(1,27) legal. t=5*1*10^-28=(5,28); coeff 5 odd -> scale 28 <= 28, |5|<=2^96-1 -> t IS a legal System.Decimal (t_text scale 28 pinned). Q=t/10=(5,29): coeff 5 odd -> normalized scale 29 > 28 -> Gate Q1 rejection gate_q1_q_not_representable. Magnitude razor: s=1e-27 is LARGER than the accepted minimum s=2e-27 yet rejected — the boundary is the carrier (scale), not the magnitude.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-NEG-006", "kind": "product-signoff", "category": "product-signoff",
+      "description": "s=3e-27 rejected at Gate Q1: t=1.5e-27 IS representable (scale 28) but Q=1.5e-28 normalizes to scale 29",
+      "decision_refs": ["OD-N2-3", "OD-N3-3", "SIGNOFF-01 §4.2"],
+      "input": { "s": "3e-27", "rounding_mode_token": "ToEven" },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "gate_q1_q_not_representable",
+        "s_text": "0.000000000000000000000000003",
+        "t_text": "0.0000000000000000000000000015",
+        "t_normalized_scale": 28
+      },
+      "hand_derivation": "s=3*10^-27=(3,27) legal. t=5*3*10^-28=(15,28); 15 not divisible by 10 -> scale 28 <= 28 legal (t_text scale 28 pinned). Q=t/10=(15,29): 15 odd w.r.t. 10 -> scale 29 > 28 -> Gate Q1 rejection. Another legal-s/Q1-gap case adjacent to the minimum boundary.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-NEG-007", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Malformed / non-finite / missing s: stable typed parse/validation rejections (main input carries no s field; variants cover the parse vocabulary)",
+      "decision_refs": ["OD-N3-2", "SIGNOFF-01 §4.2"],
+      "input": {
+        "rounding_mode_token": "ToEven",
+        "s_variants": [
+          { "s": "abc", "expected_reason": "s_unparseable" },
+          { "s": "NaN", "expected_reason": "s_unparseable" },
+          { "s": "Infinity", "expected_reason": "s_unparseable" },
+          { "s": "", "expected_reason": "s_empty" },
+          { "s": "   ", "expected_reason": "s_empty" }
+        ]
+      },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "s_missing",
+        "s_variant_reasons": ["s_unparseable", "s_unparseable", "s_unparseable", "s_empty", "s_empty"]
+      },
+      "hand_derivation": "Main input has no s field -> typed rejection s_missing. Variants: 'abc' fails the exact-decimal grammar (s_unparseable); 'NaN'/'Infinity' are not finite decimals and fail the same grammar (s_unparseable); '' and '   ' trim to empty (s_empty). Every variant must return its own stable typed reason; none may fall through to a derived profile.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-BND-001", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Adjacent below the minimum: s=2e-28 -> t=1e-28 is legal at scale 28 but Q=1e-29 fails Gate Q1 at scale 29",
+      "decision_refs": ["OD-N2-3", "OD-N3-3", "SIGNOFF-01 §4.3"],
+      "input": { "s": "2e-28", "rounding_mode_token": "ToEven" },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "gate_q1_q_not_representable",
+        "s_text": "0.0000000000000000000000000002",
+        "t_text": "0.0000000000000000000000000001",
+        "t_normalized_scale": 28
+      },
+      "hand_derivation": "s=2*10^-28=(2,28) legal. t=5*2*10^-29=(10,29)->strip->(1,28)=10^-28: scale 28<=28, coeff 1 -> t IS legal (pinned: t_text scale 28). Q=t/10=(1,29): scale 29 > 28 -> Gate Q1 rejection. Proves the carrier boundary one System.Decimal step below the accepted minimum (s=2e-27): the failure is at Q's scale, not at a magnitude threshold.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-BND-002", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Magnitude razor above the minimum: s=2.1e-27 (> 2e-27 which is accepted) fails EARLIER at the t carrier — exact half needs scale 29",
+      "decision_refs": ["OD-N2-3 (exact half)", "OD-N3-3", "SIGNOFF-01 §4.3"],
+      "input": { "s": "2.1e-27", "rounding_mode_token": "ToEven" },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "t_half_not_decimal_representable",
+        "s_text": "0.0000000000000000000000000021"
+      },
+      "hand_derivation": "s=2.1*10^-27=(21,28): legal System.Decimal (scale 28, coeff 21) and LARGER in magnitude than the accepted minimum s=2e-27. t=5*21*10^-29=(105,29): 105 not divisible by 10 -> scale 29 > 28 -> exact half not representable -> t_half_not_decimal_representable. The legal-s domain is not magnitude-ordered: 2e-27 is accepted (t=(1,27) after stripping) while 2.1e-27 is rejected — parity with research fixture N2-P-601's t-side razor, now proven on the s side.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-BND-003", "kind": "product-signoff", "category": "product-signoff",
+      "description": "One step above the minimum: s=2e-26 -> t=1e-26 -> Q=1e-27 -> nearest p*=27 -> decimal-fixed/27; extent M=1e-14 accepted",
+      "decision_refs": ["OD-N2-3", "OD-N3-2", "OD-N2-4 A", "SIGNOFF-01 §4.3"],
+      "input": {
+        "s": "2e-26",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-0.00000000000001", "min_y": "-0.00000000000001", "max_x": "0.00000000000001", "max_y": "0.00000000000001" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "0.00000000000000000000000002",
+        "t_text": "0.00000000000000000000000001",
+        "t_normalized_scale": 26,
+        "q_text": "0.000000000000000000000000001",
+        "q_scale": 27,
+        "p_star": 27,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/27",
+        "extent_m_text": "0.00000000000001",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "1/90071992547409920000000000000"
+      },
+      "hand_derivation": "s=2*10^-26=(2,26). t=(10,27)->strip->(1,26)=10^-26 (scale 26). Q=(1,27); Gate Q1 scale 27 OK. nearest p*: c=2, rhs=10^27; p=26: 2e26 < 1e27; p=27: 2e27 >= 1e27 (strict) -> p*=27, b1=false. token=decimal-fixed/27. Extent M=10^-14=(1,14): lhs=1*2^53*10^14 > rhs=10*1*10^26=1e27 -> accept strict. 10*u*M reduced: gcd(10, 2^53*10^14)=10 -> 1/(2^53*10^13)=1/90071992547409920000000000000.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-EXT-001", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Contract-pinned legal profile (s=2, t=1, Q=0.1, p*=1) at the exact B4'/B4 capability boundary M=900719925474099.2: 10*u*M = t exactly -> equality ACCEPTS",
+      "decision_refs": ["OD-N2-4 A (equality accepts)", "CV-13 boundary family", "SIGNOFF-01 §4.4"],
+      "input": {
+        "s": "2",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-900719925474099.2", "min_y": "-900719925474099.2", "max_x": "900719925474099.2", "max_y": "900719925474099.2" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "900719925474099.2",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept_at_exact_threshold",
+        "extent_threshold_fraction": "1/1"
+      },
+      "hand_derivation": "s=(2,0). t=(10,1)->strip->(1,0)=1. Q=(1,1)=0.1; Gate Q1 OK. nearest p*: c=2, rhs=10^1; p=0: 2<10; p=1: 20>=10 (strict) -> p*=1, b1=false. token=decimal-fixed/1. Extent edges +-900719925474099.2 -> M=(9007199254740992,1). Exact gate: lhs=nT*2^53*10^sM=1*9007199254740992*10=90071992547409920; rhs=10*|nM|*10^sT=10*9007199254740992*1=90071992547409920 -> EQUAL -> equality accepts (accept_at_exact_threshold). 10*u*M = 10*(2^53+0)*10^-1/2^53... reduced: num=10*9007199254740992, den=2^53*10 are equal -> gcd = den -> 1/1.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-EXT-002", "kind": "product-signoff", "category": "product-signoff",
+      "description": "One representable decimal step beyond equality, M=900719925474099.3: strictly exceeds the capability threshold -> typed rejection, fail-closed",
+      "decision_refs": ["OD-N2-4 A", "SIGNOFF-01 §4.4"],
+      "input": {
+        "s": "2",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-900719925474099.3", "min_y": "-900719925474099.3", "max_x": "900719925474099.3", "max_y": "900719925474099.3" }
+      },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "extent_capability_exceeded",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "900719925474099.3",
+        "extent_gate": "reject",
+        "extent_gate_reason": "extent_capability_exceeded",
+        "extent_threshold_fraction": "9007199254740993/9007199254740992"
+      },
+      "hand_derivation": "Chain as SIGN-EXT-001 (t=1, Q=0.1, p*=1, token decimal-fixed/1 — the parameters themselves are legal). M=(9007199254740993,1): lhs=1*2^53*10=90071992547409920 < rhs=10*9007199254740993=90071992547409930 -> t < 10*u*M strictly -> typed rejection extent_capability_exceeded; no candidate definition is created or bound (fail-closed). 10*u*M reduced: gcd(10*(2^53+1), 10*2^53)=10*gcd(2^53+1,2^53)=10 (consecutive integers are coprime) -> (2^53+1)/2^53 = 9007199254740993/9007199254740992 > 1.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-EXT-003", "kind": "product-signoff", "category": "product-signoff",
+      "description": "One representable decimal step inside the threshold, M=900719925474099.1: strictly inside -> accepts",
+      "decision_refs": ["OD-N2-4 A", "SIGNOFF-01 §4.4"],
+      "input": {
+        "s": "2",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-900719925474099.1", "min_y": "-900719925474099.1", "max_x": "900719925474099.1", "max_y": "900719925474099.1" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "900719925474099.1",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "9007199254740991/9007199254740992"
+      },
+      "hand_derivation": "Chain as SIGN-EXT-001. M=(9007199254740991,1): lhs=90071992547409920 > rhs=10*9007199254740991=90071992547409910 -> t > 10*u*M strictly -> accept. Reduced fraction: gcd(10*(2^53-1), 10*2^53)=10*gcd(2^53-1,2^53)=10 -> 9007199254740991/9007199254740992 < 1.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-EXT-004", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Asymmetric extent: M is the maximum ABSOLUTE edge (|MinX|=100, |MaxX|=900719925474099.2, |MinY|=0.5, |MaxY|=1), not width/height/area/diagonal — width would be 900719925474199.2 and would reject",
+      "decision_refs": ["OD-N2-4 A (M definition)", "SIGNOFF-01 §4.4"],
+      "input": {
+        "s": "2",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-100", "min_y": "-0.5", "max_x": "900719925474099.2", "max_y": "1" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "900719925474099.2",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept_at_exact_threshold",
+        "extent_threshold_fraction": "1/1"
+      },
+      "hand_derivation": "Edge magnitudes: |MinX|=100, |MaxX|=900719925474099.2, |MinY|=0.5, |MaxY|=1 -> M=900719925474099.2 = max of the four absolutes. A width-based M would be 900719925474099.2+100=900719925474199.2 (reject), height-based 1.5, area/diagonal-based even larger — all wrong; only the max-absolute-edge reading gives M=(9007199254740992,1) -> exact equality lhs=90071992547409920=rhs -> accept_at_exact_threshold, fraction 1/1.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-EXT-005", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Negative-only extent: all four edges negative, M = max of ABSOLUTES = 900719925474099.2 (a max-of-signed-edges reading would wrongly give 0.5 or 1)",
+      "decision_refs": ["OD-N2-4 A (M definition)", "SIGNOFF-01 §4.4"],
+      "input": {
+        "s": "2",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-900719925474099.2", "min_y": "-900719925474099.2", "max_x": "-1", "max_y": "-0.5" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "900719925474099.2",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept_at_exact_threshold",
+        "extent_threshold_fraction": "1/1"
+      },
+      "hand_derivation": "Signed edges: MinX=-900719925474099.2, MaxX=-1, MinY=-900719925474099.2, MaxY=-0.5. Absolute values: 900719925474099.2, 1, 900719925474099.2, 0.5 -> M=900719925474099.2 (m_text pinned catches any max-of-signed-edges implementation, which would report 0.5 or 1). Exact gate equality (as SIGN-EXT-001) -> accept_at_exact_threshold, fraction 1/1.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-EXT-006", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Mixed-sign, zero-containing extent (MaxY edge is exactly 0): M = 900719925474099.2 from the two x-edges; zero edge contributes 0",
+      "decision_refs": ["OD-N2-4 A (M definition)", "SIGNOFF-01 §4.4"],
+      "input": {
+        "s": "2",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-900719925474099.2", "min_y": "-1", "max_x": "900719925474099.1", "max_y": "0" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "900719925474099.2",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept_at_exact_threshold",
+        "extent_threshold_fraction": "1/1"
+      },
+      "hand_derivation": "Edge absolutes: |−900719925474099.2|=900719925474099.2, |900719925474099.1|=900719925474099.1, |−1|=1, |0|=0 -> M=900719925474099.2. The extent rectangle contains 0 and spans both signs; the exact gate compares only M: lhs=90071992547409920=rhs -> accept_at_exact_threshold, fraction 1/1. (MaxX edge .1 exercises differing x-edges.)",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-EXT-007", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Large but System.Decimal-representable extent M=10^15 fails the adoption gate (10*u*M ~ 1.11 > t=1)",
+      "decision_refs": ["OD-N2-4 A", "SIGNOFF-01 §4.4"],
+      "input": {
+        "s": "2",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-1000000000000000", "min_y": "-1000000000000000", "max_x": "1000000000000000", "max_y": "1000000000000000" }
+      },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "extent_capability_exceeded",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "1000000000000000",
+        "extent_gate": "reject",
+        "extent_gate_reason": "extent_capability_exceeded",
+        "extent_threshold_fraction": "152587890625/137438953472"
+      },
+      "hand_derivation": "M=10^15=(10^15,0) is a legal System.Decimal. Exact gate: lhs=1*2^53*10^0=9007199254740992 < rhs=10*10^15*10^0=10000000000000000 -> reject extent_capability_exceeded (fail-closed). 10*u*M = 10^16/2^53 = (2^16*5^16)/2^53 = 5^16/2^37 = 152587890625/137438953472 ~ 1.1102 > 1.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-EXT-008", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Two representable steps beyond equality, M=900719925474099.4: still rejects (threshold fraction reduced by gcd 20)",
+      "decision_refs": ["OD-N2-4 A", "SIGNOFF-01 §4.4"],
+      "input": {
+        "s": "2",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-900719925474099.4", "min_y": "-900719925474099.4", "max_x": "900719925474099.4", "max_y": "900719925474099.4" }
+      },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "extent_capability_exceeded",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "900719925474099.4",
+        "extent_gate": "reject",
+        "extent_gate_reason": "extent_capability_exceeded",
+        "extent_threshold_fraction": "4503599627370497/4503599627370496"
+      },
+      "hand_derivation": "M=(9007199254740994,1)=(2^53+2)/10: lhs=90071992547409920 < rhs=10*(2^53+2)=90071992547409940 -> reject. 10*u*M reduced: gcd(10*(2^53+2), 10*2^53) = 10*gcd(2^53+2, 2^53) = 10*gcd(2,2^53) = 20 -> (2^53+2)/2 / (2^53/2) = 4503599627370497/4503599627370496.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-GEO-001", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Extent is NOT a geometry domain: adoption accepted with extent [-1000,1000]^2, then coordinates OUTSIDE the extent but inside B3/B4' remain publishable; only a B4'-invalid coordinate is rejected — by the publication layer, not by the extent gate",
+      "decision_refs": ["OD-N2-4 (A does not imply B)", "SIGNOFF-01 §4.4 last bullet", "ACCEPTANCE: outside-Extent but B3/B4'-valid content is not rejected by this gate"],
+      "input": {
+        "s": "2",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-1000", "min_y": "-1000", "max_x": "1000", "max_y": "1000" },
+        "publication_probes": [
+          { "x": "5000", "expected": "publishable" },
+          { "x": "900719925474099.2", "expected": "publishable" },
+          { "x": "900719925474099.3", "expected": "not_publishable" }
+        ]
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "1000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/562949953421312",
+        "publication_results": ["publishable", "publishable", "not_publishable"],
+        "publication_reasons": ["accept", "accept_at_exact_bound", "reject_beyond_capability_bound"]
+      },
+      "hand_derivation": "Adoption: M=1000 -> lhs=1*2^53*10^0=9007199254740992 >= rhs=10*1000=10000 -> accept strict; 10*u*M=10^4/2^53=(2^4*5^4)/2^53=625/2^49=625/562949953421312. Publication probes at p*=p_star=1, Q=(1,1), judged ONLY by B3/B4' (§8.3), never by the extent rectangle: (1) x=5000 is outside [-1000,1000] yet on-grid (scale 0<=1): B3 k=5000*10=50000<=2^96-1 OK; B4' n=50000, lhs=50000*10=500000 <= rhs=1*2^53*10=90071992547409920 -> publishable (accept). (2) x=900719925474099.2 is FAR outside the extent yet exactly at the B4' capability bound: n=9007199254740992, lhs=90071992547409920=rhs -> publishable at the exact bound (accept_at_exact_bound). (3) x=900719925474099.3: lhs=90071992547409930 > rhs -> not_publishable (reject_beyond_capability_bound) — a publication-layer B4' rejection, independent of the (already accepted) extent. The extent gate must not add or remove any of these verdicts.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-TIE-001", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Ties-to-even at ACTUAL coordinate quantization boundaries (profile s=1 -> t=0.5 -> Q=0.05 -> p*=1, grid step 0.1): tie 0.25->0.2 (even retained 2), tie 0.35->0.4 (even retained 4), negative ties, tie-to-zero, non-tie and on-grid controls (SIGNOFF-01-FIX1: adoption Extent added — an Extent is required for every adoption)",
+      "decision_refs": ["OD-N3-1 (MidpointRounding.ToEven)", "SIGNOFF-01 §4.5", "SIGNOFF-01-FIX1 §2 (extent required)"],
+      "input": {
+        "s": "1",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-1000", "min_y": "-1000", "max_x": "1000", "max_y": "1000" },
+        "tie_probes": [
+          { "x": "0.25", "expected_quantized": "0.2", "expected_tie": true },
+          { "x": "0.35", "expected_quantized": "0.4", "expected_tie": true },
+          { "x": "-0.25", "expected_quantized": "-0.2", "expected_tie": true },
+          { "x": "-0.35", "expected_quantized": "-0.4", "expected_tie": true },
+          { "x": "0.05", "expected_quantized": "0.0", "expected_tie": true },
+          { "x": "-0.05", "expected_quantized": "0.0", "expected_tie": true },
+          { "x": "0.15", "expected_quantized": "0.2", "expected_tie": true },
+          { "x": "0.24", "expected_quantized": "0.2", "expected_tie": false },
+          { "x": "0.26", "expected_quantized": "0.3", "expected_tie": false },
+          { "x": "0.149", "expected_quantized": "0.1", "expected_tie": false },
+          { "x": "0.151", "expected_quantized": "0.2", "expected_tie": false },
+          { "x": "0.2", "expected_quantized": "0.2", "expected_tie": false },
+          { "x": "-0.2", "expected_quantized": "-0.2", "expected_tie": false }
+        ]
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "1",
+        "t_text": "0.5",
+        "t_normalized_scale": 1,
+        "q_text": "0.05",
+        "q_scale": 2,
+        "p_star": 1,
+        "b1_exact_boundary": true,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "1000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/562949953421312",
+        "tie_quantized": ["0.2", "0.4", "-0.2", "-0.4", "0.0", "0.0", "0.2", "0.2", "0.3", "0.1", "0.2", "0.2", "-0.2"],
+        "tie_flags": [true, true, true, true, true, true, true, false, false, false, false, false, false]
+      },
+      "hand_derivation": "Quantization at p*=1 rounds x to the nearest multiple of 10^-1 with ties-to-even on the retained integer (magnitude-based, sign reapplied; no negative zero). 0.25: |x|*10=2.5 exact tie between 2 and 3 -> even 2 -> '0.2'. 0.35: tie between 3 and 4 -> even 4 -> '0.4' (tie resolves UP). -0.25/-0.35 symmetric: '-0.2'/'-0.4'. 0.05: tie between 0 and 1 -> even 0 -> '0.0'; -0.05 -> coefficient 0, no negative zero -> '0.0'. 0.15: tie between 1 and 2 -> even 2 -> '0.2' (odd retained candidate 1 bumped). 0.24: 2.4 -> nearer 2 -> '0.2'; 0.26: 2.6 -> nearer 3 -> '0.3'. 0.149: 1.49 -> 1 -> '0.1'; 0.151: 1.51 -> 2 -> '0.2'. 0.2/-0.2 already on-grid (scale 1 <= p*=1): unchanged, tie=false. Retained-integer parity coverage: candidates 0 (even), 1 (odd), 2 (even), 3 (odd) all exercised.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+    {
+      "fixture_id": "SIGN-TOKEN-001", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Output token grammar pinned at the product validator boundary: exactly decimal-fixed/0 through decimal-fixed/28 accepted (29 forms); 22 malformed/out-of-range/case variants rejected, including six FIX2 Unicode-digit suffixes (SIGNOFF-01-FIX1: adoption Extent added — an Extent is required for every adoption; SIGNOFF-01-FIX2 R2: digits are strict ASCII [0-9] — Python str.isdigit()/int() accept Unicode decimal digits and would have diverged from C#)",
+      "decision_refs": ["OD-N3-2 (token = decimal-fixed/<p*>)", "SIGNOFF-01 §4.5", "SIGNOFF-01-FIX1 §2 (extent required)", "SIGNOFF-01-FIX2 §3 (strict ASCII digits)"],
+      "input": {
+        "s": "2",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-1000", "min_y": "-1000", "max_x": "1000", "max_y": "1000" },
+        "token_probes": [
+          { "token": "decimal-fixed/0", "expected": "accept" },
+          { "token": "decimal-fixed/1", "expected": "accept" },
+          { "token": "decimal-fixed/2", "expected": "accept" },
+          { "token": "decimal-fixed/3", "expected": "accept" },
+          { "token": "decimal-fixed/4", "expected": "accept" },
+          { "token": "decimal-fixed/5", "expected": "accept" },
+          { "token": "decimal-fixed/6", "expected": "accept" },
+          { "token": "decimal-fixed/7", "expected": "accept" },
+          { "token": "decimal-fixed/8", "expected": "accept" },
+          { "token": "decimal-fixed/9", "expected": "accept" },
+          { "token": "decimal-fixed/10", "expected": "accept" },
+          { "token": "decimal-fixed/11", "expected": "accept" },
+          { "token": "decimal-fixed/12", "expected": "accept" },
+          { "token": "decimal-fixed/13", "expected": "accept" },
+          { "token": "decimal-fixed/14", "expected": "accept" },
+          { "token": "decimal-fixed/15", "expected": "accept" },
+          { "token": "decimal-fixed/16", "expected": "accept" },
+          { "token": "decimal-fixed/17", "expected": "accept" },
+          { "token": "decimal-fixed/18", "expected": "accept" },
+          { "token": "decimal-fixed/19", "expected": "accept" },
+          { "token": "decimal-fixed/20", "expected": "accept" },
+          { "token": "decimal-fixed/21", "expected": "accept" },
+          { "token": "decimal-fixed/22", "expected": "accept" },
+          { "token": "decimal-fixed/23", "expected": "accept" },
+          { "token": "decimal-fixed/24", "expected": "accept" },
+          { "token": "decimal-fixed/25", "expected": "accept" },
+          { "token": "decimal-fixed/26", "expected": "accept" },
+          { "token": "decimal-fixed/27", "expected": "accept" },
+          { "token": "decimal-fixed/28", "expected": "accept" },
+          { "token": "decimal-fixed/29", "expected": "reject" },
+          { "token": "decimal-fixed/-1", "expected": "reject" },
+          { "token": "decimal-fixed/00", "expected": "reject" },
+          { "token": "decimal-fixed/007", "expected": "reject" },
+          { "token": "decimal-fixed/+3", "expected": "reject" },
+          { "token": "decimal-fixed/2.5", "expected": "reject" },
+          { "token": "Decimal-Fixed/3", "expected": "reject" },
+          { "token": "decimal-fixed/3 ", "expected": "reject" },
+          { "token": " decimal-fixed/3", "expected": "reject" },
+          { "token": "decimal-fixed/", "expected": "reject" },
+          { "token": "decimal-fixed", "expected": "reject" },
+          { "token": "decimal-fixed/3x", "expected": "reject" },
+          { "token": "decimal-fixed/1e1", "expected": "reject" },
+          { "token": "nearest", "expected": "reject" },
+          { "token": "round-half-even", "expected": "reject" },
+          { "token": "", "expected": "reject" },
+          { "token": "decimal-fixed/١", "expected": "reject" },
+          { "token": "decimal-fixed/１", "expected": "reject" },
+          { "token": "decimal-fixed/२", "expected": "reject" },
+          { "token": "decimal-fixed/๓", "expected": "reject" },
+          { "token": "decimal-fixed/০", "expected": "reject" },
+          { "token": "decimal-fixed/𝟏", "expected": "reject" }
+        ]
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "1000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/562949953421312",
+        "token_probe_results": ["accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "accept", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject"]
+      },
+      "hand_derivation": "Grammar: exact match ^decimal-fixed/(0|[1-9][0-9]*)$ over ASCII digits only, integer value 0..28. All 29 canonical forms 0..28 accept (28 = Gate Q2/System.Decimal scale ceiling; 29 exceeds the V1 vocabulary and rejects). Rejections: 29 out of range; -1 sign; 00/007 leading zeros; +3 sign; 2.5 non-integer; Decimal-Fixed/3 case; trailing/leading whitespace; empty suffix; missing slash; 3x trailing junk; 1e1 exponent notation; 'nearest' and 'round-half-even' are rounding names, not representation tokens; empty string. FIX2 Unicode suffixes (strict-ASCII rule): ١ U+0661 Arabic-Indic ONE, １ U+FF11 FULLWIDTH ONE, २ U+0968 Devanagari TWO, ๓ U+0E53 Thai THREE, ০ U+09E6 Bengali ZERO (this one would ALSO have passed the pre-FIX2 leading-zero intuition as int('০')==0), 𝟏 U+1D7CF Mathematical Bold ONE — every one of these is Unicode category Nd, so Python str.isdigit() is True and int() parses it (e.g. int('١')==1 <= 28), which the pre-FIX2 Python check accepted while C# rejected; the ASCII range check rejects all of them on both sides.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-ROUND-001", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Rounding mode pinned: nearest/ToEven is the ONLY V1 product mode for this adoption path; every other rounding name (including the numerically-equivalent nearest-group member AwayFromZero and all directed modes) is rejected at the product validator boundary (SIGNOFF-01-FIX1: adoption Extent added — an Extent is required for every adoption)",
+      "decision_refs": ["OD-N3-1 (CLOSED — nearest/ToEven)", "SIGNOFF-01 §4.5", "SIGNOFF-01-FIX1 §2 (extent required)"],
+      "input": {
+        "s": "2",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-1000", "min_y": "-1000", "max_x": "1000", "max_y": "1000" },
+        "rounding_probes": [
+          { "mode": "ToEven", "expected": "accept" },
+          { "mode": "AwayFromZero", "expected": "reject" },
+          { "mode": "ToZero", "expected": "reject" },
+          { "mode": "ToPositiveInfinity", "expected": "reject" },
+          { "mode": "ToNegativeInfinity", "expected": "reject" },
+          { "mode": "nearest", "expected": "reject" },
+          { "mode": "Nearest", "expected": "reject" },
+          { "mode": "MidpointRounding.ToEven", "expected": "reject" },
+          { "mode": "TOEven", "expected": "reject" },
+          { "mode": "toeven", "expected": "reject" },
+          { "mode": "", "expected": "reject" }
+        ]
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "1000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/562949953421312",
+        "rounding_probe_results": ["accept", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject", "reject"]
+      },
+      "hand_derivation": "The product decision (OD-N3-1) pins the string 'ToEven' as the only accepted rounding-mode token: p* is identical across the nearest group and e_q identical, so accepting a second name would create an untracked synonym in provenance; directed modes have different tie semantics and are rejected. Exact case-sensitive match; anything else rejects with rounding_mode_not_supported at chain level (probes here exercise the validator vocabulary directly).",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-LINK-001", "kind": "product-signoff", "category": "product-signoff",
+      "description": "Independent third chain linking to research anchors: s=50 -> t=25 -> Q=2.5 -> p*=0 -> decimal-fixed/0. (Anchor equivalence: SIGN-001's t=50 -> Q=5 -> p*=0 equals research N3-R-902 exactly; SIGN-003's t=0.5 -> Q=0.05 -> p*=1 equals research CV-02 exactly.)",
+      "decision_refs": ["OD-N2-3", "OD-N3-1", "SIGNOFF-01 §4.5 (chain reaches the same exact result as existing exact p* fixtures)"],
+      "input": {
+        "s": "50",
+        "rounding_mode_token": "ToEven",
+        "extent": { "min_x": "-1000000", "min_y": "-1000000", "max_x": "1000000", "max_y": "1000000" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "50",
+        "t_text": "25",
+        "t_normalized_scale": 0,
+        "q_text": "2.5",
+        "q_scale": 1,
+        "p_star": 0,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/0",
+        "extent_m_text": "1000000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "78125/70368744177664"
+      },
+      "hand_derivation": "s=(50,0). t=5*50*10^-1=(250,1)->strip->(25,0)=25 (legal). Q=t/10=(25,1)=2.5; Gate Q1 scale 1 OK. nearest p*: c=2*25=50, rhs=10^1=10; p=0: 50>=10 strict -> p*=0, b1=false. token=decimal-fixed/0. Extent gate: lhs=25*2^53*10^0=225179981368524800 >= rhs=10*10^6*10^0=10^7 -> accept strict; threshold fraction as SIGN-001. Anchor equivalence to the research corpus is carried by SIGN-001 (t=50 -> Q=5, p*=0 == N3-R-902) and SIGN-003 (t=0.5 -> Q=0.05, p*=1, b1 == CV-02); this fixture adds a third independently hand-derived chain.",
+      "uncertainty": "none — product-decision-pinned; every value hand-derived exactly"
+    },
+
+    {
+      "fixture_id": "SIGN-EXT-M01", "kind": "product-signoff", "category": "product-signoff-extent",
+      "description": "SIGNOFF-01-FIX1 P1: valid chain (s=2 -> t=1 -> Q=0.1 -> p*=1) with the extent property COMPLETELY ABSENT — adoption must reject extent_missing, never silently skip the capability gate (pre-review fail-open reproduced and closed)",
+      "decision_refs": ["OD-N2-4 A (fail-closed)", "SIGNOFF-01-FIX1 §2"],
+      "input": { "s": "2", "rounding_mode_token": "ToEven" },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "extent_missing",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1"
+      },
+      "hand_derivation": "Derivation chain (s=2): t=(10,1)->strip->(1,0)=1; Q=(1,1)=0.1 Gate Q1 OK; nearest p*: c=2, rhs=10 -> p=1 (20>=10, p=0: 2<10) strict -> p*=1, b1=false; token=decimal-fixed/1. The extent property is absent -> typed rejection extent_missing; the derivation fields above are still emitted, proving the rejection happens exactly at the required-Extent check with a fully valid s/t/Q/p* chain (nothing was skipped).",
+      "uncertainty": "none — the missing-extent rejection is the fixture's point"
+    },
+    {
+      "fixture_id": "SIGN-EXT-M02", "kind": "product-signoff", "category": "product-signoff-extent",
+      "description": "SIGNOFF-01-FIX1 P1: extent present but JSON null — typed rejection extent_invalid (the pre-review tool crashed with an unhandled InvalidOperationException here)",
+      "decision_refs": ["OD-N2-4 A (fail-closed)", "SIGNOFF-01-FIX1 §2"],
+      "input": { "s": "2", "rounding_mode_token": "ToEven", "extent": null },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "extent_invalid",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1"
+      },
+      "hand_derivation": "Chain identical to SIGN-EXT-M01 (valid through p*=1, token decimal-fixed/1). The extent property exists but its value is JSON null — not a legal extent object -> extent_invalid. A null extent is distinct from an absent one (extent_missing) so diagnostics can distinguish 'author supplied nothing' from 'author supplied a malformed value'.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "SIGN-EXT-M03", "kind": "product-signoff", "category": "product-signoff-extent",
+      "description": "SIGNOFF-01-FIX1 P1: extent object missing one edge (max_y absent) — typed rejection extent_edge_missing",
+      "decision_refs": ["OD-N2-4 A (fail-closed)", "contract §6.2 CK_extent_all_or_none", "SIGNOFF-01-FIX1 §2"],
+      "input": { "s": "2", "rounding_mode_token": "ToEven", "extent": { "min_x": "-1000", "min_y": "-1000", "max_x": "1000" } },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "extent_edge_missing",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1"
+      },
+      "hand_derivation": "Chain valid through p*=1. The extent is an object but max_y is absent -> the all-or-none four-edge discipline is violated -> extent_edge_missing, checked before any M computation or capability-gate comparison.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "SIGN-EXT-M04", "kind": "product-signoff", "category": "product-signoff-extent",
+      "description": "SIGNOFF-01-FIX1 P1: an edge value is a JSON NUMBER (min_x: 1000), not a decimal text string — typed rejection extent_invalid (the pre-review tool crashed with an unhandled InvalidOperationException here)",
+      "decision_refs": ["OD-N2-4 A (fail-closed)", "SIGNOFF-01-FIX1 §3 (edge value type)"],
+      "input": { "s": "2", "rounding_mode_token": "ToEven", "extent": { "min_x": 1000, "min_y": "-1000", "max_x": "1000", "max_y": "1000" } },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "extent_invalid",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1"
+      },
+      "hand_derivation": "Chain valid through p*=1. Extent is an object with all four edges present, but min_x is a JSON number rather than an exact-decimal TEXT string — edge value type incorrect -> extent_invalid. Exact decimal text is the carrier contract (§5.1/§5.4); a JSON number would silently lose the exact-carrier discipline.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "SIGN-EXT-R01", "kind": "product-signoff", "category": "product-signoff-extent",
+      "description": "SIGNOFF-01-FIX1 P1: X-axis INVERTED rectangle (MinX=1000 > MaxX=-1000) — typed rejection extent_inverted before M/capability gate (the pre-review tool computed M=1000 from the absolute edges and accepted)",
+      "decision_refs": ["OD-N2-4 A (fail-closed)", "contract §5.1 (MinX < MaxX)", "SIGNOFF-01-FIX1 §3"],
+      "input": { "s": "2", "rounding_mode_token": "ToEven", "extent": { "min_x": "1000", "min_y": "-1000", "max_x": "-1000", "max_y": "1000" } },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "extent_inverted",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1"
+      },
+      "hand_derivation": "Chain valid through p*=1. Rectangle check BEFORE M: MinX=1000 > MaxX=-1000 -> X axis inverted -> extent_inverted. Note the trap the pre-review tool fell into: the absolute-edge maximum M=1000 sits far inside the capability threshold (t=1 >= 10*u*1000), so a gate-only reading would accept an inside-out rectangle — rectangle validity must precede M/gate (contract §5.1 MinX < MaxX).",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "SIGN-EXT-R02", "kind": "product-signoff", "category": "product-signoff-extent",
+      "description": "SIGNOFF-01-FIX1 P1: Y-axis INVERTED rectangle (MinY=1000 > MaxY=-1000), X axis valid — typed rejection extent_inverted",
+      "decision_refs": ["OD-N2-4 A (fail-closed)", "contract §5.1 (MinY < MaxY)", "SIGNOFF-01-FIX1 §3"],
+      "input": { "s": "2", "rounding_mode_token": "ToEven", "extent": { "min_x": "-1000", "min_y": "1000", "max_x": "1000", "max_y": "-1000" } },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "extent_inverted",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1"
+      },
+      "hand_derivation": "Chain valid through p*=1. X axis is a valid rectangle (-1000 < 1000); Y axis is inverted (1000 > -1000) -> extent_inverted. X is examined first (deterministic precedence: an X-axis fault would be reported before a Y-axis fault); here X passes so the Y fault is reported.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "SIGN-EXT-R03", "kind": "product-signoff", "category": "product-signoff-extent",
+      "description": "SIGNOFF-01-FIX1 P1: X-axis ZERO-WIDTH rectangle (MinX == MaxX == 1000) — typed rejection extent_degenerate",
+      "decision_refs": ["OD-N2-4 A (fail-closed)", "contract §5.1 (no zero-width extents)", "SIGNOFF-01-FIX1 §3"],
+      "input": { "s": "2", "rounding_mode_token": "ToEven", "extent": { "min_x": "1000", "min_y": "-1000", "max_x": "1000", "max_y": "1000" } },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "extent_degenerate",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1"
+      },
+      "hand_derivation": "Chain valid through p*=1. MinX=1000 == MaxX=1000 -> zero width -> extent_degenerate (contract §5.1 forbids zero-width rectangles). Checked before M; M=1000 would have passed the capability gate, which is exactly why validity precedes the gate.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "SIGN-EXT-R04", "kind": "product-signoff", "category": "product-signoff-extent",
+      "description": "SIGNOFF-01-FIX1 P1: Y-axis ZERO-HEIGHT rectangle (MinY == MaxY == 7.5), X axis valid — typed rejection extent_degenerate",
+      "decision_refs": ["OD-N2-4 A (fail-closed)", "contract §5.1 (no zero-height extents)", "SIGNOFF-01-FIX1 §3"],
+      "input": { "s": "2", "rounding_mode_token": "ToEven", "extent": { "min_x": "-1000", "min_y": "7.5", "max_x": "1000", "max_y": "7.5" } },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "extent_degenerate",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1"
+      },
+      "hand_derivation": "Chain valid through p*=1. X axis valid (-1000 < 1000); MinY=7.5 == MaxY=7.5 -> zero height -> extent_degenerate. Non-integer edge also exercises decimal-text parsing on the validity path.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "SIGN-EXT-R05", "kind": "product-signoff", "category": "product-signoff-extent",
+      "description": "SIGNOFF-01-FIX1: legal ASYMMETRIC non-square rectangle (x: -5e14..1000, y: -7..3) — valid rectangle, M=5e14 strictly inside the capability threshold, adoption accepts",
+      "decision_refs": ["OD-N2-4 A", "contract §5.1", "SIGNOFF-01-FIX1 §3"],
+      "input": { "s": "2", "rounding_mode_token": "ToEven", "extent": { "min_x": "-500000000000000", "min_y": "-7", "max_x": "1000", "max_y": "3" } },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "500000000000000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "152587890625/274877906944"
+      },
+      "hand_derivation": "Rectangle valid: -5e14 < 1000 and -7 < 3. M = max(|-5e14|, 1000, 7, 3) = 5e14 = (5e14,0). Exact gate: lhs = nT*2^53*10^sM = 1*9007199254740992*1 = 9007199254740992; rhs = 10*|nM|*10^sT = 10*5e14*1 = 5e15 -> lhs > rhs strictly -> accept (not at the threshold). Threshold fraction 10*u*M = 5e15/2^53 = (2^15*5^16)/2^53 = 5^16/2^38 = 152587890625/274877906944 ~ 0.555 < 1.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "SIGN-EXT-R06", "kind": "product-signoff", "category": "product-signoff-extent",
+      "description": "SIGNOFF-01-FIX1: legal ALL-NEGATIVE rectangle (x: -1000..-100, y: -2000..-50) — negative coordinates must NOT be misread as invalid; M=2000 from the absolutes, adoption accepts",
+      "decision_refs": ["OD-N2-4 A", "contract §5.1", "SIGNOFF-01-FIX1 §3 (negative-only legality)"],
+      "input": { "s": "2", "rounding_mode_token": "ToEven", "extent": { "min_x": "-1000", "min_y": "-2000", "max_x": "-100", "max_y": "-50" } },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "2000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/281474976710656"
+      },
+      "hand_derivation": "Rectangle valid: -1000 < -100 and -2000 < -50 (both axes strictly increasing even though every edge is negative — negativity is not inversion). M = max(1000, 100, 2000, 50) = 2000. Gate: lhs = 2^53 = 9007199254740992 > rhs = 10*2000 = 20000 -> accept strict. Fraction 10*u*M = 20000/2^53 = (2^5*625)/2^53 = 625/2^48 = 625/281474976710656.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "SIGN-EXT-R07", "kind": "product-signoff", "category": "product-signoff-extent",
+      "description": "SIGNOFF-01-FIX1: legal MIXED-SIGN rectangle (x: -1500..2500, y: -1..800) — adoption accepts, M=2500 from the absolutes",
+      "decision_refs": ["OD-N2-4 A", "contract §5.1", "SIGNOFF-01-FIX1 §3 (mixed-sign legality)"],
+      "input": { "s": "2", "rounding_mode_token": "ToEven", "extent": { "min_x": "-1500", "min_y": "-1", "max_x": "2500", "max_y": "800" } },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "2500",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "3125/1125899906842624"
+      },
+      "hand_derivation": "Rectangle valid: -1500 < 2500 and -1 < 800 (mixed signs are legal; sign structure is irrelevant to validity). M = max(1500, 2500, 1, 800) = 2500. Gate: lhs = 2^53 > rhs = 10*2500 = 25000 -> accept strict. Fraction 10*u*M = 25000/2^53 = (2^3*3125)/2^53 = 3125/2^50 = 3125/1125899906842624.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "SIGN-EXT-R08", "kind": "product-signoff", "category": "product-signoff-extent",
+      "description": "SIGNOFF-01-FIX1: legal ZERO-CONTAINING rectangle with a zero EDGE (x: -1000..1000, y: 0..600) — a zero edge is not a degenerate rectangle; adoption accepts, M=1000",
+      "decision_refs": ["OD-N2-4 A", "contract §5.1", "SIGNOFF-01-FIX1 §3 (zero-containing legality)"],
+      "input": { "s": "2", "rounding_mode_token": "ToEven", "extent": { "min_x": "-1000", "min_y": "0", "max_x": "1000", "max_y": "600" } },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "1000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/562949953421312"
+      },
+      "hand_derivation": "Rectangle valid: -1000 < 1000 and 0 < 600 (a zero EDGE is legal; only Min==Max on an axis is degenerate). M = max(1000, 1000, 0, 600) = 1000. Gate: lhs = 2^53 > rhs = 10*1000 = 10000 -> accept strict. Fraction 10*u*M = 10000/2^53 = (2^4*625)/2^53 = 625/2^49 = 625/562949953421312.",
+      "uncertainty": "none"
+    },
+    {
+      "fixture_id": "SIGN-NEG-008", "kind": "product-signoff", "category": "product-signoff",
+      "description": "SIGNOFF-01-FIX2 R1: non-string JSON types for s are stable typed rejections, never unhandled exceptions — main input carries s: null (reject s_invalid); variants cover number 2 / boolean true / object {} / array [] (each s_invalid) and the legal string '2' (valid, proving the same vector still admits real input)",
+      "decision_refs": ["OD-N3-2", "SIGNOFF-01 §4.2", "SIGNOFF-01-FIX2 §2.1"],
+      "input": {
+        "rounding_mode_token": "ToEven",
+        "s": null,
+        "s_variants": [
+          { "s": 2, "expected_reason": "s_invalid" },
+          { "s": true, "expected_reason": "s_invalid" },
+          { "s": {}, "expected_reason": "s_invalid" },
+          { "s": [], "expected_reason": "s_invalid" },
+          { "s": "2", "expected_reason": "valid" }
+        ]
+      },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "s_invalid",
+        "s_variant_reasons": ["s_invalid", "s_invalid", "s_invalid", "s_invalid", "valid"]
+      },
+      "hand_derivation": "Main input: the s property EXISTS but its value is JSON null — a provided malformed value, distinct from an absent property (SIGN-NEG-007 pins s_missing). The validator must check the JSON type BEFORE the decimal-text parser: GetString on a number/boolean/object/array throws InvalidOperationException and a null fed to the parser crashed on Trim (both unhandled process exits pre-FIX2); the fixed validator rejects s_invalid without touching the parser. Variants: 2 (number), true (boolean), {} (object), [] (array) are all non-string -> s_invalid; '2' is a legal decimal text -> valid (control inside the same vector). No derivation fields are emitted: the rejection happens at the s type gate.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-NEG-009", "kind": "product-signoff", "category": "product-signoff",
+      "description": "SIGNOFF-01-FIX2 R1: rounding_mode_token EXPLICITLY null — a provided malformed value rejects rounding_mode_invalid, it is NOT treated as an absent property and must not fall back to the V1 default ToEven behavior (pre-FIX2 Python dict.get() conflated the two)",
+      "decision_refs": ["OD-N3-1 (CLOSED — nearest/ToEven)", "SIGNOFF-01-FIX2 §2.2"],
+      "input": { "s": "2", "rounding_mode_token": null },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "rounding_mode_invalid"
+      },
+      "hand_derivation": "The property is present with JSON null. Deterministic order: the rounding check runs BEFORE the s derivation, so no chain fields (s_text/t/q/p*/token) are emitted. A JSON null is not a string -> typed rejection rounding_mode_invalid (distinct from the string vocabulary rejection rounding_mode_not_supported: the author supplied a malformed VALUE, not an unsupported NAME). Absence of the property is pinned separately by SIGN-ROUND-002 as the V1 default ToEven path.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-NEG-010", "kind": "product-signoff", "category": "product-signoff",
+      "description": "SIGNOFF-01-FIX2 R1: rounding_mode_token as JSON number 1 — typed rejection rounding_mode_invalid (pre-FIX2 the C# GetString on a number threw an unhandled InvalidOperationException, crashing the process)",
+      "decision_refs": ["OD-N3-1 (CLOSED — nearest/ToEven)", "SIGNOFF-01-FIX2 §2.2"],
+      "input": { "s": "2", "rounding_mode_token": 1 },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "rounding_mode_invalid"
+      },
+      "hand_derivation": "Same deterministic order as SIGN-NEG-009 (rounding checked first, no chain fields emitted). JSON number 1 is not a string -> rounding_mode_invalid; the check must run before any GetString call, which is the exact call that crashed the process pre-FIX2.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-NEG-011", "kind": "product-signoff", "category": "product-signoff",
+      "description": "SIGNOFF-01-FIX2 R1: rounding_mode_token as JSON object {} — typed rejection rounding_mode_invalid (the object/array/boolean cases take the identical code path; null/number are pinned separately)",
+      "decision_refs": ["OD-N3-1 (CLOSED — nearest/ToEven)", "SIGNOFF-01-FIX2 §2.2"],
+      "input": { "s": "2", "rounding_mode_token": {} },
+      "expected": {
+        "outcome": "reject",
+        "reject_reason": "rounding_mode_invalid"
+      },
+      "hand_derivation": "Same deterministic order as SIGN-NEG-009. JSON object {} is not a string -> rounding_mode_invalid. C# and Python must reach the identical verdict for every non-string JSON type (null/number/boolean/object/array): the implementations share one membership+isinstance rule, cross-validated by the product cross-check and the FIX2 negative self-test mutations.",
+      "uncertainty": "none — product-decision-pinned"
+    },
+    {
+      "fixture_id": "SIGN-ROUND-002", "kind": "product-signoff", "category": "product-signoff",
+      "description": "SIGNOFF-01-FIX2 R1: rounding_mode_token property ABSENT — the recorded V1 behavior (OD-N3-1 pins ToEven as the only product mode; the token is optional input provenance) applies the default ToEven derivation and adopts. Distinct from an explicit null (SIGN-NEG-009 rejects): absence and null are different inputs with different outcomes",
+      "decision_refs": ["OD-N3-1 (CLOSED — nearest/ToEven)", "SIGNOFF-01-FIX2 §2.2"],
+      "input": {
+        "s": "2",
+        "extent": { "min_x": "-1000", "min_y": "-1000", "max_x": "1000", "max_y": "1000" }
+      },
+      "expected": {
+        "outcome": "adopt",
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "1000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/562949953421312"
+      },
+      "hand_derivation": "No rounding_mode_token property at all -> no vocabulary check; the V1 default nearest/ToEven derivation applies. Chain identical to SIGN-TOKEN-001 (s=2): t=(10,1)->strip->(1,0)=1; Q=(1,1)=0.1 Gate Q1 OK; nearest p*: c=2, rhs=10 -> p=1 (20>=10, p=0: 2<10) strict -> p*=1, b1=false; token=decimal-fixed/1. Extent ±1000: M=1000; lhs = 1*2^53*10^0 = 9007199254740992 >= rhs = 10*1000*10^0 = 10000 -> accept strict; threshold fraction 625/562949953421312. Together with SIGN-NEG-009 this pins the missing-vs-null distinction: absent adopts with ToEven semantics, explicit null rejects rounding_mode_invalid.",
+      "uncertainty": "none — product-decision-pinned"
+    }
+  ]
+}

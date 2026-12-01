@@ -1,9 +1,21 @@
-// WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH — independent research tool.
+// WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH + WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01 — research tools.
 // RESEARCH ONLY: no value computed here is adopted into production (work-package §6).
 // Every decision is exact System.Numerics.BigInteger integer arithmetic over (coefficient, scale)
 // decimal pairs, mirroring DESIGN-EXTENT r9 §8.3 (steps 1–2, B3, B4′).
 // System.Decimal appears ONLY as a cross-check oracle (parse agreement + value equality),
 // never inside a decision. Math.Log10 / any floating-point helper: absent by construction.
+// SIGNOFF-01 adds the independent product-decision path (kind "product-signoff", corpus
+// fixtures/product-signoff-fixtures.json): author input s → exact half t=s/2 → Q=t/10
+// (Gate Q1) → p* nearest/ToEven (Gate Q2) → token decimal-fixed/<p*>, plus the Extent
+// adoption capability gate t ≥ 10·u·M (u=2^-53, equality accepts, fail-closed),
+// the ToEven coordinate quantizer, the token/rounding vocabularies and publication probes.
+// The research corpus (derivation-fixtures.json) and its expectations are untouched.
+// SIGNOFF-01-FIX2 (PR #59 second independent review, three P2): R1 — JSON type checks before
+// string parsing on the product path (s / rounding_mode_token / s_variants / token+rounding
+// probes) yield stable typed rejections (s_invalid / rounding_mode_invalid) instead of unhandled
+// exceptions; explicit rounding_mode_token null is NOT treated as absent. R2 — the token grammar
+// is strict ASCII [0-9] on both implementations (Python str.isdigit/int() accepted Unicode
+// decimal digits C# rejected). The research corpus paths are semantically untouched.
 
 using System.Globalization;
 using System.Numerics;
@@ -33,6 +45,9 @@ internal static class Program
             : FindDefault("fixtures", "derivation-fixtures.json");
         var outputDir = args.Length > 1 ? args[1]
             : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(fixturesPath)!, "..", "fixtures"));
+        // optional results-file name so the research corpus and the product corpus can be run
+        // by the same binary without overwriting each other's evidence snapshots
+        var resultsFileName = args.Length > 2 ? args[2] : "verification-results.json";
 
         Console.WriteLine($"WP-DESIGN-EXTENT-N2-N3-FIXTURE-RESEARCH tool");
         Console.WriteLine($"fixtures : {Path.GetFullPath(fixturesPath)}");
@@ -68,7 +83,7 @@ internal static class Program
         }
 
         Directory.CreateDirectory(outputDir);
-        var resultsPath = Path.Combine(outputDir, "verification-results.json");
+        var resultsPath = Path.Combine(outputDir, resultsFileName);
         File.WriteAllText(resultsPath, JsonSerializer.Serialize(new Dictionary<string, object?>
         {
             ["tool"] = "extent-n2-n3-research (exact BigInteger; no floating point in decisions)",
@@ -306,6 +321,7 @@ internal static class Program
             case "sweep-monotonicity": RunSweep(f, expected, computed); break;
             case "leading-digit-law": RunLeadingDigitLaw(f, computed); break;
             case "level-classification": RunLevelClassification(f, computed); break;
+            case "product-signoff": RunProductSignoff(f, mismatches, computed); break;
             default: computed["outcome"] = $"unknown_kind:{kind}"; break;
         }
 
@@ -784,6 +800,429 @@ internal static class Program
     }
 
     private static Dec Mul(Dec a, Dec b) => new Dec(a.Normalized().Coeff * b.Normalized().Coeff, a.Normalized().Scale + b.Normalized().Scale).Normalized();
+
+    // =========================================================================================
+    // WP-DESIGN-EXTENT-N2-N3-SIGNOFF-01 — product-decision path (kind "product-signoff")
+    //
+    // Binding decisions (EXTENT-N2-N3-OPEN-DECISIONS.md, PRODUCT-DECISIONS-01):
+    //   OD-N2-1 L0      : the author supplies s; no scale levels; Extent derives no profile param.
+    //   OD-N2-3         : t = s/2 exactly (5·nS·10^−(sS+1)); no rounding/truncation/saturation.
+    //   OD-N3-3         : s and t = s/2 must be positive System.Decimal values (carrier: scale ≤ 28,
+    //                     |coeff| ≤ 2^96−1) — but carrier legality alone is NOT the legal t domain.
+    //                     The decision register fixes the legal t domain as normalized scale ≤ 27
+    //                     (equivalent to R7's carrier characterization {sT ≤ 27} ∪ {sT = 28 ∧ 10 | nT}):
+    //                     a t whose NORMALIZED scale is 28 has a coefficient not divisible by 10, so
+    //                     Q = t/10 lands at exact scale 29 and Gate Q1 rejects it. Checking
+    //                     "t scale ≤ 28" alone would therefore wrongly admit a gap above 10^-27;
+    //                     the effective chain gate is Gate Q1 on Q, and the register's ≤ 27 rule is
+    //                     its exact closed form. Minimum realizable t = 10^-27.
+    //   OD-N3-1 / N3-2  : p* = min{p ≥ 0 : 2nQ·10^p ≥ 10^sQ} (nearest/ToEven, Gate Q2 defensive);
+    //                     token = decimal-fixed/<p*>.
+    //   OD-N2-4 A       : adoption gate M = max(|MinX|,|MaxX|,|MinY|,|MaxY|);
+    //                     t ≥ 10·u·M exactly (nT·2^53·10^sM ≥ 10·|nM|·10^sT), equality accepts,
+    //                     fail-closed: a rejection must not create/bind any candidate definition.
+    //                     Extent is NOT a geometry domain: publication probes are judged only by
+    //                     B3/B4′ at p*, never by the extent rectangle.
+    // All arithmetic is BigInteger integer/rational; no floating point anywhere (§11 invariant 11).
+    // =========================================================================================
+
+    private const string ProductTokenPrefix = "decimal-fixed/";
+    private const int ProductMaxP = MaxScale; // 28 — Gate Q2 / System.Decimal scale ceiling
+
+    private static void RunProductSignoff(JsonElement f, List<string> mismatches, Dictionary<string, object?> computed)
+    {
+        var input = f.GetProperty("input");
+
+        // ---- rounding mode: the product path pins nearest/ToEven as the only V1 mode (OD-N3-1).
+        // SIGNOFF-01-FIX2 R1: the property value must be a JSON string BEFORE GetString is called —
+        // GetString throws InvalidOperationException on number/boolean/object/array and returns null
+        // for JSON null (previously null/true/{}/[] either crashed the process or fell into the
+        // string vocabulary check). Explicit null is a provided malformed value, NOT an absent
+        // property: absence keeps the V1 default ToEven behavior, presence of any non-"ToEven"
+        // value is a typed rejection.
+        if (input.TryGetProperty("rounding_mode_token", out var roundingTokenEl))
+        {
+            if (roundingTokenEl.ValueKind is not JsonValueKind.String)
+            {
+                computed["outcome"] = "reject";
+                computed["reject_reason"] = "rounding_mode_invalid";
+                return;
+            }
+            var mode = roundingTokenEl.GetString();
+            if (mode != "ToEven")
+            {
+                computed["outcome"] = "reject";
+                computed["reject_reason"] = "rounding_mode_not_supported";
+                return;
+            }
+        }
+
+        // ---- author input s (OD-N2-1 L0 / OD-N3-2): typed parse/validation, fail-closed.
+        // SIGNOFF-01-FIX2 R1: JSON type check BEFORE the string parser — GetString throws
+        // InvalidOperationException on number/boolean/object/array, and a JSON null fed into
+        // ParseExact crashed on Trim (both unhandled process exits pre-FIX2). Non-string s is a
+        // stable typed rejection s_invalid (distinct from s_missing: the author DID supply s).
+        if (!input.TryGetProperty("s", out var sEl))
+        {
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = "s_missing";
+            EmitSVariantReasons(input, computed);
+            return;
+        }
+        if (sEl.ValueKind is not JsonValueKind.String)
+        {
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = "s_invalid";
+            EmitSVariantReasons(input, computed);
+            return;
+        }
+        var sText = sEl.GetString()!;
+        var (sv, sErr) = ParseExact(sText);
+        if (sv is null)
+        {
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = $"s_{sErr}";
+            EmitSVariantReasons(input, computed);
+            return;
+        }
+        computed["s_text"] = Format(sv.Value);
+        var sCross = CrossCheckDecimal(sText, sv.Value);
+        if (sCross is not null)
+        {
+            computed["outcome"] = "cross_check_failed";
+            computed["detail"] = sCross;
+            return;
+        }
+        if (sv.Value.Coeff <= 0)
+        {
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = "s_not_positive";
+            EmitSVariantReasons(input, computed);
+            return;
+        }
+
+        // ---- exact half t = s/2 (OD-N2-3): nS·10^−sS / 2 = 5·nS·10^−(sS+1), then normalize
+        var tHalf = new Dec(5 * sv.Value.Coeff, sv.Value.Scale + 1).Normalized();
+        if (!tHalf.IsLegalDecimal)
+        {
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = "t_half_not_decimal_representable";
+            EmitSVariantReasons(input, computed);
+            return;
+        }
+        computed["t_text"] = Format(tHalf);
+        computed["t_normalized_scale"] = tHalf.Normalized().Scale;
+
+        // ---- Q = t/10 with Gate Q1 (§8.3 step 1 / OD-N3-3)
+        var (q, qReject) = DeriveQ(tHalf);
+        if (q is null)
+        {
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = qReject;
+            return;
+        }
+
+        // ---- p* nearest/ToEven (§8.3 step 2, OD-N3-1) + defensive Gate Q2 + token (OD-N3-2)
+        var (pStar, exactAtP, gateQ2Rejects) = PStar(q.Value, nearest: true);
+        if (gateQ2Rejects)
+        {
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = GateQ2Scale;
+            return;
+        }
+        computed["q_text"] = Format(q.Value);
+        computed["q_scale"] = q.Value.Scale;
+        computed["p_star"] = pStar;
+        computed["b1_exact_boundary"] = exactAtP;
+        computed["token"] = $"{ProductTokenPrefix}{pStar}";
+
+        // ---- Extent adoption capability gate (OD-N2-4 A): REQUIRED for every successful adoption.
+        // SIGNOFF-01-FIX1 P1: the pre-review code only entered this block when the "extent" property
+        // existed, so a missing Extent silently left outcome=adopt with the capability gate skipped
+        // (fail-open), and an extent:null input crashed the whole process. An adoption candidate must
+        // now provide a well-formed Extent: present, a JSON object, four string edges that parse as
+        // legal System.Decimals, and a valid rectangle (MinX < MaxX ∧ MinY < MaxY, contract §5.1) —
+        // all checked BEFORE M is computed and the capability gate is executed. Any failure is a
+        // stable typed rejection; only a fully valid Extent that passes the exact gate yields adopt.
+        if (!input.TryGetProperty("extent", out var extentEl))
+        {
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = "extent_missing";
+            return;
+        }
+        if (extentEl.ValueKind is not JsonValueKind.Object) // null / array / string / number
+        {
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = "extent_invalid";
+            return;
+        }
+        var (m, extentReject) = ProductValidateExtentAndMaxEdge(extentEl);
+        if (extentReject is not null)
+        {
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = extentReject;
+            return;
+        }
+        {
+            var tn = tHalf.Normalized();
+            var mn = m.Normalized();
+            var lhs = tn.Coeff * TwoPow53 * BigInteger.Pow(10, mn.Scale);
+            var rhs = 10 * BigInteger.Abs(mn.Coeff) * BigInteger.Pow(10, tn.Scale);
+            var accept = lhs >= rhs;
+            var reason = lhs == rhs ? "accept_at_exact_threshold"
+                : accept ? "accept" : "extent_capability_exceeded";
+            computed["extent_m_text"] = Format(mn);
+            computed["extent_gate"] = accept ? "accept" : "reject";
+            computed["extent_gate_reason"] = reason;
+            computed["extent_threshold_fraction"] = TFloorFraction(m);
+            if (!accept)
+            {
+                computed["outcome"] = "reject";
+                computed["reject_reason"] = "extent_capability_exceeded";
+                return;
+            }
+        }
+        computed["outcome"] = "adopt"; // only after a fully valid Extent passes the exact gate
+
+        // ---- optional probe blocks (full result vectors pinned in `expected`, FIX1 style;
+        //      per-probe expected annotations are compared inline like the b3/b4 probe harness)
+        EmitSVariantReasons(input, computed);
+        EmitTokenProbes(input, mismatches, computed);
+        EmitRoundingProbes(input, mismatches, computed);
+        EmitTieProbes(input, mismatches, computed, pStar);
+        EmitPublicationProbes(input, mismatches, computed, q.Value, pStar);
+    }
+
+    /// Extent structural validation + M = max(|MinX|, |MaxX|, |MinY|, |MaxY|), fail-closed
+    /// (SIGNOFF-01-FIX1 P1: rectangle validity is checked BEFORE M / capability gate).
+    /// Deterministic order: edge presence → edge value type → typed decimal parse →
+    /// System.Decimal cross-check → rectangle validity (MinX &lt; MaxX ∧ MinY &lt; MaxY, contract §5.1;
+    /// the X axis is examined first, so an X-axis fault takes precedence over a Y-axis fault) → M.
+    private static (Dec m, string? reject) ProductValidateExtentAndMaxEdge(JsonElement extent)
+    {
+        var names = new[] { "min_x", "max_x", "min_y", "max_y" };
+        var edges = new Dec?[4];
+        for (var i = 0; i < 4; i++)
+        {
+            var (v, rej) = ParseExtentEdge(extent, names[i]);
+            if (rej is not null) return (default, rej);
+            edges[i] = v;
+        }
+        var cx = Cmp(edges[0]!.Value, edges[1]!.Value);
+        if (cx == 0) return (default, "extent_degenerate"); // zero width
+        if (cx > 0) return (default, "extent_inverted");    // MinX > MaxX
+        var cy = Cmp(edges[2]!.Value, edges[3]!.Value);
+        if (cy == 0) return (default, "extent_degenerate"); // zero height
+        if (cy > 0) return (default, "extent_inverted");    // MinY > MaxY
+        Dec? best = null;
+        foreach (var v in edges)
+        {
+            var mag = new Dec(BigInteger.Abs(v!.Value.Coeff), v.Value.Scale); // magnitude as a non-negative rational
+            if (best is null || Cmp(mag, best.Value) > 0) best = mag;
+        }
+        return (best!.Value, null);
+    }
+
+    /// One edge: presence, value type, exact decimal parse, System.Decimal cross-check.
+    /// Negative magnitudes and zero edges are legal here — rectangle validity is a separate,
+    /// later check, so legal all-negative / mixed-sign / zero-containing rectangles pass.
+    private static (Dec? value, string? reject) ParseExtentEdge(JsonElement extent, string name)
+    {
+        if (!extent.TryGetProperty(name, out var edgeEl))
+            return (null, "extent_edge_missing");
+        if (edgeEl.ValueKind is not JsonValueKind.String)
+            return (null, "extent_invalid"); // edge value type incorrect (number/bool/object/array/null)
+        var text = edgeEl.GetString()!;
+        var (v, err) = ParseExact(text);
+        if (err is null)
+        {
+            var cross = CrossCheckDecimal(text, v!.Value);
+            if (cross is not null) return (null, "extent_edge_cross_check_failed");
+        }
+        if (err is "unparseable" or "empty") return (null, $"extent_edge_{err}");
+        if (err is not null) return (null, "extent_edge_not_decimal_representable");
+        return (v!.Value, null);
+    }
+
+    /// s_variants block: each variant must yield its own stable typed reason (SIGN-NEG-007).
+    /// SIGNOFF-01-FIX2 R1: a non-string variant value (null/number/boolean/object/array) is the
+    /// typed reason s_invalid, never an unhandled GetString/parse exception.
+    private static void EmitSVariantReasons(JsonElement input, Dictionary<string, object?> computed)
+    {
+        if (!input.TryGetProperty("s_variants", out var variants)) return;
+        var reasons = new List<object?>();
+        foreach (var v in variants.EnumerateArray())
+        {
+            if (!v.TryGetProperty("s", out var sEl))
+            {
+                reasons.Add("s_missing");
+                continue;
+            }
+            if (sEl.ValueKind is not JsonValueKind.String)
+            {
+                reasons.Add("s_invalid");
+                continue;
+            }
+            var (sv, err) = ParseExact(sEl.GetString()!);
+            if (sv is null) { reasons.Add($"s_{err}"); continue; }
+            if (sv.Value.Coeff <= 0) { reasons.Add("s_not_positive"); continue; }
+            reasons.Add("valid");
+        }
+        computed["s_variant_reasons"] = reasons;
+    }
+
+    /// Token grammar: exactly decimal-fixed/0 … decimal-fixed/28 (canonical, no leading zeros).
+    /// SIGNOFF-01-FIX2 R2: digits must be ASCII '0'..'9' — the per-character range check below
+    /// rejects Unicode decimal digits (Arabic-Indic ١ U+0661, Fullwidth １ U+FF11, Devanagari २
+    /// U+0968, Thai ๓ U+0E53, Bengali ০ U+09E6, Mathematical Bold 𝟏 U+1D7CF …), which Python's
+    /// str.isdigit()/int() would have accepted (cross-implementation divergence closed by the
+    /// identical ASCII check in product_cross_check.py). No leading zeros; range 0..28.
+    private static bool IsValidRepresentationToken(string? token)
+    {
+        if (token is null || !token.StartsWith(ProductTokenPrefix, StringComparison.Ordinal)) return false;
+        var suffix = token[ProductTokenPrefix.Length..];
+        if (suffix.Length == 0) return false;
+        foreach (var ch in suffix)
+            if (ch is < '0' or > '9') return false;
+        if (suffix.Length > 1 && suffix[0] == '0') return false; // canonical: no leading zeros
+        return int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out var p)
+               && p >= 0 && p <= ProductMaxP;
+    }
+
+    private static void EmitTokenProbes(JsonElement input, List<string> mismatches, Dictionary<string, object?> computed)
+    {
+        if (!input.TryGetProperty("token_probes", out var probes)) return;
+        var results = new List<object?>();
+        var idx = 0;
+        foreach (var probe in probes.EnumerateArray())
+        {
+            // SIGNOFF-01-FIX2 R1: a non-string probe token is a reject (GetString would throw on
+            // number/boolean/object/array; only JSON null yields null, which the grammar rejects) —
+            // mirroring Python's isinstance guard so both implementations agree on every input.
+            var tokenEl = probe.GetProperty("token");
+            var res = tokenEl.ValueKind == JsonValueKind.String
+                && IsValidRepresentationToken(tokenEl.GetString()) ? "accept" : "reject";
+            results.Add(res);
+            var want = probe.GetProperty("expected").GetString();
+            if (res != want)
+            {
+                computed["probe_mismatch"] = true;
+                mismatches.Add($"token_probe[{idx}] '{tokenEl.GetRawText()}': expected {want} got {res}");
+            }
+            idx++;
+        }
+        computed["token_probe_results"] = results;
+    }
+
+    /// Rounding-mode vocabulary: the product validator accepts exactly "ToEven" (OD-N3-1).
+    /// SIGNOFF-01-FIX2 R1: a non-string probe mode is a reject, mirroring Python's == guard.
+    private static void EmitRoundingProbes(JsonElement input, List<string> mismatches, Dictionary<string, object?> computed)
+    {
+        if (!input.TryGetProperty("rounding_probes", out var probes)) return;
+        var results = new List<object?>();
+        var idx = 0;
+        foreach (var probe in probes.EnumerateArray())
+        {
+            var modeEl = probe.GetProperty("mode");
+            var res = modeEl.ValueKind == JsonValueKind.String && modeEl.GetString() == "ToEven" ? "accept" : "reject";
+            results.Add(res);
+            var want = probe.GetProperty("expected").GetString();
+            if (res != want)
+            {
+                computed["probe_mismatch"] = true;
+                mismatches.Add($"rounding_probe[{idx}] '{modeEl.GetRawText()}': expected {want} got {res}");
+            }
+            idx++;
+        }
+        computed["rounding_probe_results"] = results;
+    }
+
+    /// Coordinate quantization at decimal-fixed/p: nearest with ties-to-even on the retained
+    /// integer (magnitude-based, sign reapplied; no negative zero). Exact integer arithmetic only.
+    private static (string text, bool tie) QuantizeToEven(Dec x, int p)
+    {
+        var xn = x.Normalized();
+        var sign = xn.Coeff < 0 ? -1 : 1;
+        var k = BigInteger.Abs(xn.Coeff);
+        BigInteger retained;
+        var tie = false;
+        if (xn.Scale <= p)
+        {
+            retained = k * BigInteger.Pow(10, p - xn.Scale); // already on-grid
+        }
+        else
+        {
+            var div = BigInteger.Pow(10, xn.Scale - p);
+            var quotient = BigInteger.DivRem(k, div, out var remainder);
+            var twoRemainder = 2 * remainder;
+            tie = twoRemainder == div;
+            if (twoRemainder > div || (tie && !quotient.IsEven)) quotient += 1;
+            retained = quotient;
+        }
+        return (Format(new Dec(sign * retained, p)), tie);
+    }
+
+    private static void EmitTieProbes(JsonElement input, List<string> mismatches, Dictionary<string, object?> computed, int pStar)
+    {
+        if (!input.TryGetProperty("tie_probes", out var probes)) return;
+        var quantized = new List<object?>();
+        var flags = new List<object?>();
+        var idx = 0;
+        foreach (var probe in probes.EnumerateArray())
+        {
+            var (text, tie) = QuantizeToEven(ParseExact(probe.GetProperty("x").GetString()!).value!.Value, pStar);
+            quantized.Add(text);
+            flags.Add(tie);
+            var wantText = probe.GetProperty("expected_quantized").GetString();
+            var wantTie = probe.GetProperty("expected_tie").GetBoolean();
+            if (text != wantText || tie != wantTie)
+            {
+                computed["probe_mismatch"] = true;
+                mismatches.Add($"tie_probe[{idx}] x={probe.GetProperty("x").GetString()}: expected {wantText}/{wantTie} got {text}/{tie}");
+            }
+            idx++;
+        }
+        computed["tie_quantized"] = quantized;
+        computed["tie_flags"] = flags;
+    }
+
+    /// Publication probes: judged ONLY by B3 ∧ B4′ at p* (§8.3) — never by the Extent rectangle.
+    /// Proves OD-N2-4 A does not imply B (Extent is not a geometry domain).
+    private static void EmitPublicationProbes(JsonElement input, List<string> mismatches, Dictionary<string, object?> computed, Dec qNorm, int pStar)
+    {
+        if (!input.TryGetProperty("publication_probes", out var probes)) return;
+        var results = new List<object?>();
+        var reasons = new List<object?>();
+        var idx = 0;
+        foreach (var probe in probes.EnumerateArray())
+        {
+            var xv = ParseExact(probe.GetProperty("x").GetString()!).value!.Value;
+            var (b3Ok, b3Why) = B3Check(xv, pStar);
+            string res; string why;
+            if (!b3Ok)
+            {
+                res = "not_publishable";
+                why = b3Why;
+            }
+            else
+            {
+                var (b4Ok, b4Why) = B4Check(xv, pStar, qNorm);
+                res = b4Ok ? "publishable" : "not_publishable";
+                why = b4Why;
+            }
+            results.Add(res);
+            reasons.Add(why);
+            var want = probe.GetProperty("expected").GetString();
+            if (res != want)
+            {
+                computed["probe_mismatch"] = true;
+                mismatches.Add($"publication_probe[{idx}] x={probe.GetProperty("x").GetString()}: expected {want} got {res} ({why})");
+            }
+            idx++;
+        }
+        computed["publication_results"] = results;
+        computed["publication_reasons"] = reasons;
+    }
 
     // ---- generic comparison -------------------------------------------------------------------
 
