@@ -1,9 +1,9 @@
 # WP-TEST-ARCHITECTURE-01 — Baseline Audit and Test Classification
 
-**Status:** Implementation complete on the branch; first full test pass executed and measured; pending independent review and four-platform CI  
+**Status:** Implementation, full test pass, measured performance comparison, four-platform CI and independent review complete; pending PR integration  
 **Baseline:** master @ 41b2385dad1d91dc7d25ba3288ce7125d1692002  
 **Working branch:** refactor/test-architecture-layering  
-**Related paused work:** MAP-EXTENT-01 PR #62 remains open as Draft; no merge or further commits are authorized while this package is active.
+**Related paused work:** MAP-EXTENT-01 PR #62 is closed and unmerged; branch `work/map-extent-01-implementation` is retained. Do not modify or test it until this package is integrated.
 
 ## 1. Scope and execution constraints
 
@@ -233,7 +233,7 @@ Correction to the audit's §6 expectation: the predicted total was 1,281; the ac
 | Presentation.Tests Debug | ~1.5 s (CI) | 0.11 s (local), 111/111 green |
 | Desktop.Tests Debug | ~6.7 s (CI) | 0.91 s (local), 182/182 green |
 
-### 7.4.1 Four-platform CI evidence (PR head `e0fa99a`, run 46591169605, all four jobs green)
+### 7.4.1 Four-platform CI evidence (implementation head `e0fa99a`; latest PR head `9785bdb`, run 46592059111, all four jobs green)
 
 | Job | Infrastructure.Tests | Solution total |
 |---|---:|---:|
@@ -242,10 +242,10 @@ Correction to the audit's §6 expectation: the predicted total was 1,281; the ac
 | windows-latest / Release | 349 passed (green) | 1,282 passed, 0 failed |
 | macos-latest / Release | 349 passed (green) | 1,282 passed, 0 failed |
 
-Windows Debug Infrastructure.Tests went from the 6m 47.423 s baseline (run #46577061572) to **1m 29.912 s (−78%)**, meeting the §5 CI target of ≤ 90–120 s. Solution-wide CI count is exactly 1,282 on all four jobs, matching the local reconciliation. The new Infrastructure slowest-20 on Windows Debug is now entirely the intentionally-real L3 classes: PersistenceConcurrencyTests (28.1 s / 15.4 s / 9.0 s / 4.7 s / 4.1 s cases), Wp20aMapCreationTests, Cd01EndToEndTests, and the file reopen suites (Lineage reopen 8.3 s, Fingerprint reopen 7.0 s, Envelope reopen 5.7 s / 5.1 s, Object reopen 4.7 s, ProjectIdentity 4.7 s / 4.3 s, Settings recovery 4.2 s). The former top costs are gone: Migration_AddsRevisionAssetStorage 46.9 s → off the list, ComponentIdMismatch_FailsClosed 41.7 s → 5.7 s class total, Lineage_OwnerlessBranchOwnedHistory 28.9 s and Schema_ForeignKeyViolations 18.0 s → off the list (now memory SQLite).
+Windows Debug Infrastructure.Tests went from the 6m 47.423 s baseline (run #46577061572) to **1m 29.912 s (−78%)** on implementation head `e0fa99a`, meeting the §5 CI target of ≤ 90–120 s. The subsequent docs-only commit `9785bdb` was independently checked by run #46592059111: all four Windows/macOS Debug/Release jobs completed successfully on that exact HEAD. Solution-wide CI count is exactly 1,282 on all four jobs, matching the local reconciliation. The new Infrastructure slowest-20 on Windows Debug is now entirely the intentionally-real L3 classes: PersistenceConcurrencyTests (28.1 s / 15.4 s / 9.0 s / 4.7 s / 4.1 s cases), Wp20aMapCreationTests, Cd01EndToEndTests, and the file reopen suites (Lineage reopen 8.3 s, Fingerprint reopen 7.0 s, Envelope reopen 5.7 s / 5.1 s, Object reopen 4.7 s, ProjectIdentity 4.7 s / 4.3 s, Settings recovery 4.2 s). The former top costs are gone: Migration_AddsRevisionAssetStorage 46.9 s → off the list, ComponentIdMismatch_FailsClosed 41.7 s → 5.7 s class total, Lineage_OwnerlessBranchOwnedHistory 28.9 s and Schema_ForeignKeyViolations 18.0 s → off the list (now memory SQLite).
 
 ### 7.5 Next steps
 
-1. Independent diff review of the full branch against master @ 41b2385.
-2. ~~Windows/macOS × Debug/Release four-platform CI~~ Done: run 46591169605, all four jobs green on `e0fa99a`, 1,282/1,282 per job; Windows Debug Infrastructure.Tests 1m 29.912 s (§7.4.1). The local ≤ 20 s target (§5) remains unmet by design: the residual cost is the intentionally-real file/locking classes, which must not be removed or weakened; any further reduction requires new L3-scoped work (e.g., reducing per-test file churn) and must not weaken those behaviors.
-3. Resume MAP-EXTENT-01 from its preserved Draft PR #62 only after this package passes its acceptance gate.
+1. **Independent diff review: ACCEPTED** against master @ `41b2385dad1d91dc7d25ba3288ce7125d1692002`; no blocking code findings. The review record is `docs/testing/WP-TEST-ARCHITECTURE-01-INDEPENDENT-REVIEW-01.md`.
+2. **Windows/macOS × Debug/Release CI: DONE** — implementation run 46591169605 on `e0fa99a`; latest-head run 46592059111 on `9785bdb`, all four jobs green, 1,282/1,282 per job. Windows Debug Infrastructure.Tests 1m 29.912 s (§7.4.1). The local ≤ 20 s target (§5) remains unmet: residual cost is the intentionally-real L3 file/locking classes, which must not be removed or weakened. Further reduction should be a separate L3-scoped optimization (for example, reducing redundant per-test file setup) with the same file/locking assertions.
+3. After PR #63 integration, resume MAP-EXTENT-01 from retained branch `work/map-extent-01-implementation`; PR #62 is closed and unmerged, so refresh it against current master before reopening or replacing the PR.
