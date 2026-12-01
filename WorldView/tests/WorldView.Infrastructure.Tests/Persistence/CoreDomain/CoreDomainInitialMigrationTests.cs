@@ -155,7 +155,7 @@ public sealed class CoreDomainInitialMigrationTests : IDisposable
         Assert.Contains(migrationIds, id => id.EndsWith("_CoreMapInitialStateRevisionAssets", StringComparison.Ordinal));
         Assert.Contains(migrationIds, id => id.EndsWith("_CoreAssetGeometryValidation", StringComparison.Ordinal));
 
-        var triggerCount = ((ISqliteConnectionProvider)_database).GetAccess().Execute(connection =>
+        var triggerCount = _database.Access.Execute(connection =>
         {
             using var command = connection.CreateCommand();
             command.CommandText = """
