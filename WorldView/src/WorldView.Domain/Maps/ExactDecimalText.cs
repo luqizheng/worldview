@@ -1,0 +1,75 @@
+using System;
+using System.Globalization;
+using System.Numerics;
+
+namespace WorldView.Domain.Maps;
+
+/// <summary>
+/// Exact System.Decimal decomposition and canonical fixed-point text shared by Extent,
+/// precision profiles, provenance and geometry coordinates.
+/// </summary>
+public static class ExactDecimalText
+{
+    private const NumberStyles ParseStyles =
+        NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+
+    public readonly record struct Parts(bool IsNegative, BigInteger Coefficient, int Scale);
+
+    public static Parts GetParts(decimal value)
+    {
+        var bits = decimal.GetBits(value);
+        var coefficient = ((BigInteger)(uint)bits[2] << 64)
+            | ((BigInteger)(uint)bits[1] << 32)
+            | (uint)bits[0];
+        var scale = (bits[3] >> 16) & 0x7F;
+        var negative = (bits[3] & int.MinValue) != 0;
+        Normalize(ref coefficient, ref scale);
+        return new Parts(negative && !coefficient.IsZero, coefficient, scale);
+    }
+
+    public static string Format(decimal value)
+    {
+        var parts = GetParts(value);
+        if (parts.Coefficient.IsZero)
+            return "0";
+
+        var digits = parts.Coefficient.ToString(CultureInfo.InvariantCulture);
+        string number;
+        if (parts.Scale == 0)
+        {
+            number = digits;
+        }
+        else if (digits.Length <= parts.Scale)
+        {
+            number = "0." + new string('0', parts.Scale - digits.Length) + digits;
+        }
+        else
+        {
+            var split = digits.Length - parts.Scale;
+            number = digits[..split] + "." + digits[split..];
+        }
+
+        return parts.IsNegative ? "-" + number : number;
+    }
+
+    public static decimal Parse(string text)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        if (!decimal.TryParse(text, ParseStyles, CultureInfo.InvariantCulture, out var value)
+            || !string.Equals(Format(value), text, StringComparison.Ordinal))
+        {
+            throw new FormatException($"'{text}' is not canonical invariant fixed-point decimal text.");
+        }
+
+        return value;
+    }
+
+    private static void Normalize(ref BigInteger coefficient, ref int scale)
+    {
+        while (scale > 0 && !coefficient.IsZero && BigInteger.Remainder(coefficient, 10).IsZero)
+        {
+            coefficient /= 10;
+            scale--;
+        }
+    }
+}
