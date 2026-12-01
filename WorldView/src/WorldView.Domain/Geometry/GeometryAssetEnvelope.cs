@@ -215,6 +215,78 @@ public static class GeometryAssetEnvelope
         }
     }
 
+    /// <summary>
+    /// PA-06：只读取 envelope 的身份事实（format/schema/SR/axis/unit/profile/family/dimension），
+    /// 不下降进入 body、不做任何坐标校验——坐标的全部校验属于携带可信 profile 的精确路径。
+    /// 供 Application 在解析 Spatial Reference、选择可信 profile 时使用，保证 UseCase 路径
+    /// 上不存在任何 binary64 坐标校验步骤。
+    /// </summary>
+    public static GeometryEnvelopeFacts ReadEnvelopeIdentity(string envelopeJson)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(envelopeJson);
+
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(envelopeJson);
+        }
+        catch (JsonException ex)
+        {
+            throw new CoreDomainDataException($"geometry envelope 不可解析：{ex.Message}", ex);
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new CoreDomainDataException("geometry envelope 必须为 JSON object。");
+            }
+
+            var formatId = RequireString(root, "format_id");
+            if (!string.Equals(formatId, FormatId, StringComparison.Ordinal))
+            {
+                throw new CoreDomainDataException($"geometry envelope format_id \"{formatId}\" 不是 {FormatId}。");
+            }
+
+            var formatVersion = RequireInt64(root, "format_version");
+            if (!IsSupportedFormatVersion(formatVersion))
+            {
+                throw new CoreDomainDataException(
+                    $"geometry envelope format_version {formatVersion} 不在受支持版本 "
+                    + $"[{string.Join(", ", SupportedFormatVersions)}] 内，拒绝 envelope 语义验证。");
+            }
+
+            var axisOrder = RequireString(root, "axis_order");
+            if (!IsSupportedAxisOrder(axisOrder))
+            {
+                throw new CoreDomainDataException(
+                    $"geometry envelope axis_order \"{axisOrder}\" 不在受支持词汇 "
+                    + $"[{string.Join(", ", SupportedAxisOrders)}] 内，拒绝 envelope 语义验证。");
+            }
+
+            var unit = RequireUnit(root);
+            var family = RequireString(root, "geometry_family");
+            var dimension = RequireInt64(root, "dimension");
+            if (dimension != GeometryRules.SupportedDimension)
+            {
+                throw new CoreDomainDataException($"geometry envelope dimension {dimension} 不受 V1 支持（仅 2D）。");
+            }
+
+            return new GeometryEnvelopeFacts
+            {
+                FormatId = formatId,
+                FormatVersion = formatVersion,
+                SpatialReferenceId = RequireString(root, "spatial_reference_id"),
+                AxisOrder = axisOrder,
+                Unit = unit,
+                CoordinatePrecisionProfileId = RequireString(root, "coordinate_precision_profile_id"),
+                GeometryFamily = family,
+                Dimension = checked((int)dimension),
+            };
+        }
+    }
+
     private sealed record CoordinatePolicy(int PStar, decimal MaximumAbsoluteQuantizationError);
 
     private static void ValidateBody(string family, JsonElement body, CoordinatePolicy? policy)

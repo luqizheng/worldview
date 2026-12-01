@@ -121,7 +121,8 @@ public sealed class ValidateGeometryAssetEnvelopeUseCase
                 $"Asset {assetId} 的字节不是合法 UTF-8 文本，拒绝 envelope 语义验证。", ex);
         }
 
-        var declared = GeometryAssetEnvelope.ValidateAndDescribe(envelopeJson);
+        // PA-06：身份读取不触碰 body 坐标——坐标校验完全属于携带可信 profile 的精确路径。
+        var declared = GeometryAssetEnvelope.ReadEnvelopeIdentity(envelopeJson);
         var spatialReference = _database.FindSpatialReferenceDefinition(projectId, declared.SpatialReferenceId)
             ?? throw new CoreDomainConflictException(
                 $"envelope 声明的 Spatial Reference \"{declared.SpatialReferenceId}\" 在 Project {projectId} "
