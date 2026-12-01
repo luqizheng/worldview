@@ -737,6 +737,7 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
     public void MapExtent_RequiresBoundSupportedSpatialReferenceAndStaleCursorConflictWins()
     {
         var (project, mapId) = SeedMap(withPrecisionProfile: false);
+        ExecuteRaw($"UPDATE core_map SET spatial_reference_id = NULL WHERE map_id = '{mapId:D}';");
         var state = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
         var extent = new MapExtent(0m, 0m, 10m, 10m);
 
@@ -761,6 +762,7 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
     public void DirectPersistenceAppend_CannotBypassExtentShapeOrSpatialReferenceRules()
     {
         var (project, mapId) = SeedMap(withPrecisionProfile: false);
+        ExecuteRaw($"UPDATE core_map SET spatial_reference_id = NULL WHERE map_id = '{mapId:D}';");
         var state = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
         var extent = new MapExtent(0m, 0m, 10m, 10m);
 
