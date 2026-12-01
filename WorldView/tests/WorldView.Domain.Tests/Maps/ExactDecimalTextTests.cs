@@ -70,6 +70,13 @@ public sealed class ExactDecimalTextTests
     }
 
     [Fact]
+    public void TryDivideByTen_ZeroAlwaysRemainsRepresentable()
+    {
+        Assert.True(ExactDecimalText.TryDivideByTen(decimal.Zero, out var result));
+        Assert.Equal(decimal.Zero, result);
+    }
+
+    [Fact]
     public void GetParts_NormalizesScaleAndNegativeZero()
     {
         var parts = ExactDecimalText.GetParts(-12.3400m);
