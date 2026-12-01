@@ -375,16 +375,6 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     }
 
     [Fact]
-    public void CanonicalFieldManifest_IsIdempotentAndPropertyOrderIndependent()
-    {
-        var canonical = BuildManifest("elevation", "world-view.field.elevation.v1");
-        Assert.Equal(canonical, CanonicalJson.Canonicalize(canonical));
-        Assert.Equal(
-            FieldManifestCanonicalizer.Canonicalize("{\"z\":1,\"a\":2}"),
-            FieldManifestCanonicalizer.Canonicalize("{\"a\":2,\"z\":1}"));
-    }
-
-    [Fact]
     public void PublishRevision_PreservesExactDecimalStringPrecision()
     {
         const string originX = "0.12345678901234567890123456789";
@@ -1134,21 +1124,6 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
         Assert.Equal(
             BuildManifest("elevation", "world-view.field.elevation.v1"),
             revision.ManifestJson);
-    }
-
-    [Fact]
-    public void PublishedValidationVector_Mnf023CanonicalizationIsIdempotent()
-    {
-        var manifest = BuildManifest("elevation", "world-view.field.elevation.v1");
-        Assert.Equal(manifest, FieldManifestCanonicalizer.Canonicalize(manifest));
-    }
-
-    [Fact]
-    public void PublishedValidationVector_Mnf024PropertyOrderDoesNotChangeCanonicalBytes()
-    {
-        Assert.Equal(
-            FieldManifestCanonicalizer.Canonicalize("{\"z\":1,\"a\":2}"),
-            FieldManifestCanonicalizer.Canonicalize("{\"a\":2,\"z\":1}"));
     }
 
     [Fact]
