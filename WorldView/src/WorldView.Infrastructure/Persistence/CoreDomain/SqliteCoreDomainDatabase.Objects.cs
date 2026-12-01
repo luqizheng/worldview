@@ -944,6 +944,7 @@ public sealed partial class SqliteCoreDomainDatabase
                         $"Map {plan.MapId} 的 cursor 指向不存在的 active revision {cursor.active_revision_id:D}（数据损坏）。");
 
                 var parentMembers = ListRevisionMembersInDbContext(db, plan.ProjectId, plan.MapId, parent.revision_id);
+                ValidateRevisionContentFingerprintInDbContext(parent, parentMembers);
                 var childMembers = CanonicalizeChildMembers(db, plan.ProjectId, plan.MapId, plan.Members);
                 var parentExtent = ReadRevisionExtent(parent);
                 ValidateExtentVersionShape(plan.BaselineSchemaVersion, plan.Extent);
@@ -1192,6 +1193,7 @@ public sealed partial class SqliteCoreDomainDatabase
                 $"Map {mapId} 的 cursor 指向不存在的 active revision {cursor.active_revision_id:D}（数据损坏）。");
 
         var parentMembers = ListRevisionMembersInDbContext(db, plan.ProjectId, mapId, parent.revision_id);
+        ValidateRevisionContentFingerprintInDbContext(parent, parentMembers);
         if (parentMembers.Any(m => m.ObjectIdentityId == plan.ObjectIdentityId))
         {
             throw new CoreDomainConflictException(
