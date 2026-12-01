@@ -1701,7 +1701,7 @@ public sealed partial class SqliteCoreDomainDatabase
                 revision.extent_min_x!, revision.extent_min_y!,
                 revision.extent_max_x!, revision.extent_max_y!);
         }
-        catch (Exception ex) when (ex is FormatException or ArgumentException or ArgumentOutOfRangeException)
+        catch (Exception ex) when (ex is FormatException or ArgumentException)
         {
             throw new CoreDomainDataException(
                 $"revision {revision.revision_id:D} contains a non-canonical or invalid Map Extent (fail-closed).", ex);
