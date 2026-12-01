@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using WorldView.Domain.Maps;
 
 namespace WorldView.Domain.Objects;
 
@@ -16,6 +17,8 @@ public sealed record MapInitialStateRevisionRecord
     public required long RevisionNumber { get; init; }
     public Guid? ParentRevisionId { get; init; }
     public required long BaselineSchemaVersion { get; init; }
+    /// <summary>Declared rectangle carried by this immutable revision; null means undeclared.</summary>
+    public MapExtent? Extent { get; init; }
     public required string ContentFingerprint { get; init; }
     public string? OperationKind { get; init; }
     public string? OperationPayloadJson { get; init; }
@@ -39,6 +42,8 @@ public sealed record MapInitialStateRevisionSnapshot
 {
     public required MapInitialStateRevisionRecord Revision { get; init; }
     public required IReadOnlyList<InitialObjectRecord> Members { get; init; }
+    /// <summary>Derived from the same immutable revision row; never an independent snapshot fact.</summary>
+    public MapExtent? Extent => Revision.Extent;
 }
 
 /// <summary>Active revision/cursor pair returned as one logical read.</summary>
@@ -61,6 +66,8 @@ public sealed record AppendMapInitialStateRevisionPlan
     public required Guid RevisionId { get; init; }
     /// <summary>完整子快照成员集合（顺序无关；按 identity 去重校验）。</summary>
     public required IReadOnlyList<InitialObjectWrite> Members { get; init; }
+    /// <summary>Complete child extent state; null means explicitly undeclared.</summary>
+    public MapExtent? Extent { get; init; }
     /// <summary>
     /// 新 revision 的 baseline content schema version 与指纹 composition version 分派依据。
     /// 新写入恒为 v2（即使父 revision 是历史 v1）；持久化层按本字段重算并写入，不得读全局配置。
