@@ -27,9 +27,6 @@ public sealed class Cd02AssetPersistenceTests : IDisposable
 
     public Cd02AssetPersistenceTests()
     {
-        new ApplicationBootstrapper()
-            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
         _ = _database.Core;
     }
 
