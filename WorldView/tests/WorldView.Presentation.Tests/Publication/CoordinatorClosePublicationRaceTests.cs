@@ -131,20 +131,18 @@ public sealed class CoordinatorClosePublicationRaceTests
     }
 
     /// <summary>
-    /// 异步让出一次的准备替身：默认准备是同步完成的（Task.FromResult），
-    /// 若无此让出，RequestSceneAsync 会同步执行到装配门内部而阻塞调用线程。
-    /// 让出后，完成门→分配→装配的后续区段运行在线程池线程上，测试线程
-    /// 才能以确定性时序关闭协调器。
+    /// 同步完成准备。竞态测试将整个请求入口放到 LongRunning 专用线程，
+    /// 使同步装配门只阻塞该专用线程，不依赖线程池补充工作线程来完成关闭/放行。
     /// </summary>
-    private static async Task<ScenePreparationOutput> YieldThenCompleteAsync(
+    private static Task<ScenePreparationOutput> CompleteImmediatelyAsync(
         PresentationRequest request, CancellationToken cancellationToken)
     {
-        await Task.Yield();
+        cancellationToken.ThrowIfCancellationRequested();
         var content = new BlankSceneContent(new BlankBackgroundItem(
             SceneItemIds.BlankBackground, NeutralBackgroundTokens.BuiltinNeutralV1));
         var result = PresentationResult<BlankSceneContent>.Completed(
             request.Fingerprint, PresentationSubsystems.BlankScene, PresentationResultSchemas.BlankScene, content);
-        return new ScenePreparationOutput(result, null);
+        return Task.FromResult(new ScenePreparationOutput(result, null));
     }
 
     [Fact]
@@ -154,10 +152,17 @@ public sealed class CoordinatorClosePublicationRaceTests
         // （发布器尚未释放——即原竞态窗口）→ 最终发布决策 → 必须 RejectedClosed。
         var publisher = new SceneSnapshotPublisher();
         var assembler = new GatedSceneAssembler();
-        var coordinator = new PresentationRequestCoordinator(publisher, assembler, YieldThenCompleteAsync);
+        var coordinator = new PresentationRequestCoordinator(publisher, assembler, CompleteImmediatelyAsync);
         var context = TestContexts.Create(viewportGeneration: 1);
 
-        var task = coordinator.RequestSceneAsync(context);   // 在准备让出处返回
+        // Assemble 是同步接口并在门内阻塞。使用专用 LongRunning 线程承载请求，
+        // 避免把线程池工作线程阻塞后又依赖线程池调度测试继续执行关闭/放行。
+        var task = Task.Factory.StartNew(
+                () => coordinator.RequestSceneAsync(context),
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default)
+            .Unwrap();
         await assembler.Entered.WaitAsync(GateTimeout);   // 已挂起在 Assemble 内 ⇒ 完成门已在 open 状态下通过
 
         Assert.False(publisher.IsDisposed);        // 原竞态窗口前提：发布器未释放
