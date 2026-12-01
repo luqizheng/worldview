@@ -1,6 +1,6 @@
 # WP-TEST-ARCHITECTURE-01 — Baseline Audit and Test Classification
 
-**Status:** Implementation, full test pass, measured performance comparison, four-platform CI and independent review complete; pending PR integration  
+**Status:** Implementation, first full test pass, measured performance comparison and independent review complete; P2-01 async-contract correction is included and its final four-platform CI run is pending  
 **Baseline:** master @ 41b2385dad1d91dc7d25ba3288ce7125d1692002  
 **Working branch:** refactor/test-architecture-layering  
 **Related paused work:** MAP-EXTENT-01 PR #62 is closed and unmerged; branch `work/map-extent-01-implementation` is retained. Do not modify or test it until this package is integrated.
@@ -219,8 +219,8 @@ Per product-owner decision, service mocks use **Moq** (`devlooped/moq`, package 
 | Application.Tests | 190 | 190 | unchanged |
 | Presentation.Tests | 111 | 111 | unchanged |
 | Desktop.Tests | 182 | 182 | unchanged |
-| Infrastructure.Tests | 407 | 349 | −61 moved to Domain.Tests; +2 new fixture contract tests; +1 lineage split (one method became two). A silently dropped 6-case theory was discovered by count reconciliation and restored verbatim |
-| **Total** | **1,279** | **1,282** | baseline + 2 fixture tests + 1 lineage split |
+| Infrastructure.Tests | 407 | 350 | −61 moved to Domain.Tests; +2 SQLite fixture contract tests; +1 lineage split; +1 async API contract regression test. A silently dropped 6-case theory was discovered by count reconciliation and restored verbatim |
+| **Total** | **1,279** | **1,283** | baseline + 2 fixture tests + 1 lineage split + 1 async API contract regression test |
 
 Correction to the audit's §6 expectation: the predicted total was 1,281; the actual first-pass total is 1,282 because the lineage split adds one case on top of the two fixture tests. All 1,279 master cases have an equivalent or stronger assertion in the new layout; no test, scenario or assertion was removed or weakened. One additional infrastructure contract test verifies that the public settings-recovery async API continues to deliver argument-validation failures through its returned Task.
 
@@ -228,8 +228,8 @@ Correction to the audit's §6 expectation: the predicted total was 1,281; the ac
 
 | Configuration | Before (baseline) | After (first pass) |
 |---|---:|---:|
-| Infrastructure.Tests Debug | ~44.4 s (user-provided local baseline) | **27.8 s**, 349/349 green |
-| Infrastructure.Tests Release | not measured locally | **29.4 s**, 349/349 green |
+| Infrastructure.Tests Debug | ~44.4 s (user-provided local baseline) | **27.8 s**, 349/349 green before the final non-I/O API contract test |
+| Infrastructure.Tests Release | not measured locally | **29.4 s**, 349/349 green before the final non-I/O API contract test |
 | Domain.Tests Debug | ~5.1 s (CI) | 0.22 s (local), 450/450 green |
 | Application.Tests Debug | ~5.0 s (CI) | 0.41 s (local), 190/190 green |
 | Presentation.Tests Debug | ~1.5 s (CI) | 0.11 s (local), 111/111 green |
@@ -249,5 +249,5 @@ Windows Debug Infrastructure.Tests went from the 6m 47.423 s baseline (run #4657
 ### 7.5 Next steps
 
 1. **Independent diff review: ACCEPTED after P2-01 correction** against master @ `41b2385dad1d91dc7d25ba3288ce7125d1692002`; no blocking code findings. The review record is `docs/testing/WP-TEST-ARCHITECTURE-01-INDEPENDENT-REVIEW-01.md`.
-2. **Windows/macOS × Debug/Release CI: DONE** — implementation run 46591169605 on `e0fa99a`; latest-head run 46592059111 on `9785bdb`, all four jobs green, 1,283/1,283 per job. Windows Debug Infrastructure.Tests 1m 29.912 s (§7.4.1). The local ≤ 20 s target (§5) remains unmet: residual cost is the intentionally-real L3 file/locking classes, which must not be removed or weakened. Further reduction should be a separate L3-scoped optimization (for example, reducing redundant per-test file setup) with the same file/locking assertions.
+2. **Windows/macOS × Debug/Release CI: DONE** — implementation run 46591169605 on `e0fa99a`; latest previously completed run 46592059111 on `9785bdb`, all four jobs green, 1,282/1,282 per job. The final P2-01 correction and one added regression test are on current HEAD `64e998d`; run 46608132433 is pending on all four platforms and must report 1,283/1,283. Windows Debug Infrastructure.Tests 1m 29.912 s (§7.4.1). The local ≤ 20 s target (§5) remains unmet: residual cost is the intentionally-real L3 file/locking classes, which must not be removed or weakened. Further reduction should be a separate L3-scoped optimization (for example, reducing redundant per-test file setup) with the same file/locking assertions.
 3. After PR #63 integration, resume MAP-EXTENT-01 from retained branch `work/map-extent-01-implementation`; PR #62 is closed and unmerged, so refresh it against current master before reopening or replacing the PR.
