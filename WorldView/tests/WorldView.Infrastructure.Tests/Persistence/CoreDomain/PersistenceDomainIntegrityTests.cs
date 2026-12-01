@@ -12,6 +12,7 @@ using WorldView.Domain.Time;
 using WorldView.Domain.Workspace;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
 
@@ -24,36 +25,22 @@ namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
 /// </summary>
 public sealed class PersistenceDomainIntegrityTests : IDisposable
 {
-    private readonly string _root;
-    private readonly SqlitePackageDatabaseFactory _factory = new();
     private readonly ApplicationBootstrapper _bootstrapper = new();
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
 
     public PersistenceDomainIntegrityTests()
     {
-        _root = Path.Combine(Path.GetTempPath(), $"wv-f1i-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)_factory.CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        _bootstrapper.InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
-        _ = new SqliteCoreDomainDatabase(_database);
+        _bootstrapper.InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
+            .GetAwaiter().GetResult();
+        _ = _database.Core;
     }
 
-    public void Dispose()
-    {
+    public void Dispose() =>
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try
-        {
-            Directory.Delete(_root, recursive: true);
-        }
-        catch (IOException)
-        {
-        }
-    }
 
-    private SqliteCoreDomainDatabase Core() => new(_database);
+    private SqliteCoreDomainDatabase Core() => _database.Core;
 
-    private SqliteConnectionAccess Access() => ((ISqliteConnectionProvider)_database).GetAccess();
+    private SqliteConnectionAccess Access() => _database.Access;
 
     private (ProjectRecord Project, MapCreationPlan Map) SeedProjectAndMap(string projectName, string mapName)
     {
@@ -95,10 +82,25 @@ public sealed class PersistenceDomainIntegrityTests : IDisposable
     /// 模拟外部工具写入服务路径不可达的悬空数据，验证读取侧防御。</summary>
     private void PlantWithoutForeignKeys(Action<SqliteConnection> plant)
     {
-        using var connection = new SqliteConnection(
-            $"Data Source={_database.DatabasePath};Pooling=False;Foreign Keys=False");
-        connection.Open();
-        plant(connection);
+        Access().Execute(connection =>
+        {
+            using (var disable = connection.CreateCommand())
+            {
+                disable.CommandText = "PRAGMA foreign_keys = OFF;";
+                disable.ExecuteNonQuery();
+            }
+
+            try
+            {
+                plant(connection);
+            }
+            finally
+            {
+                using var enable = connection.CreateCommand();
+                enable.CommandText = "PRAGMA foreign_keys = ON;";
+                enable.ExecuteNonQuery();
+            }
+        });
     }
 
     private static long Scalar(SqliteConnection connection, string sql)
@@ -120,18 +122,17 @@ public sealed class PersistenceDomainIntegrityTests : IDisposable
     {
         // 两个独立包（一库一项目）：A 与 B。任何 A 侧端口拿到 B 的 ID 都必须
         // 得到 null / 解析失败，且不泄露 B 的存在性。
-        var databaseB = (SqlitePackageDatabase)_factory.CreateForFile(Path.Combine(_root, "b.sqlite"));
-        await using (databaseB.ConfigureAwait(false))
-        {
-            await databaseB.OpenAsync().ConfigureAwait(false);
-            await _bootstrapper.InitializeNewDatabaseAsync(databaseB, DateTimeOffset.UtcNow).ConfigureAwait(false);
+        await using var databaseB = new SqliteMemoryDatabase();
+        await _bootstrapper.InitializeNewDatabaseAsync(databaseB.PackageDatabase, DateTimeOffset.UtcNow)
+            .ConfigureAwait(false);
 
+        {
             var coreA = Core();
             var (projectA, mapA) = SeedProjectAndMap("A", "MapA");
             var branchA = BranchService.CreateBranch(
                 coreA, projectA.ProjectId, mapA.RootHistory.HistoryId, "BA", HistoricalTime.Epoch, 20L);
 
-            var coreB = new SqliteCoreDomainDatabase(databaseB);
+            var coreB = databaseB.Core;
             var projectB = ProjectRules.CreateProject("B", 1L);
             coreB.InsertProject(ProjectCreationPlan.Create(projectB));
             var mapB = MapService.CreateMap(coreB, projectB.ProjectId, "MapB", 10L);
