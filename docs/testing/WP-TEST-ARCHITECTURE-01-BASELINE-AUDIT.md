@@ -1,6 +1,6 @@
 # WP-TEST-ARCHITECTURE-01 — Baseline Audit and Test Classification
 
-**Status:** Implementation, first full test pass, measured performance comparison and independent review complete; P2-01 async-contract correction is included and its final four-platform CI run is pending  
+**Status:** Implementation, measured test pass, independent review and final four-platform CI complete; pending PR integration  
 **Baseline:** master @ 41b2385dad1d91dc7d25ba3288ce7125d1692002  
 **Working branch:** refactor/test-architecture-layering  
 **Related paused work:** MAP-EXTENT-01 PR #62 is closed and unmerged; branch `work/map-extent-01-implementation` is retained. Do not modify or test it until this package is integrated.
@@ -195,7 +195,7 @@ The following remain intentionally file-backed because file semantics are explic
 
 ## 7. Implementation completion and first measured test pass (2026-12-01)
 
-The implementation and first full build/test pass were completed and measured; the independent review then identified and corrected P2-01, with a focused regression test added. The current four-platform run validates that final correction and the resulting 1,283-test inventory. An initial build caught an ambiguous null argument in the new regression test because the class has two overloads; the test now explicitly casts null to `IPackageDatabase`.
+The implementation and first full build/test pass were completed and measured; the independent review then identified and corrected P2-01, with a focused regression test added. The final four-platform run #46608479265 validates that correction on exact PR HEAD `d669800`: 350/350 Infrastructure.Tests in every configuration, with 1,283 Debug and 1,279 Release solution totals. An initial build caught an ambiguous null argument in the new regression test because the class has two overloads; the test now explicitly casts null to `IPackageDatabase`.
 
 ### 7.1 Final method-level splits and fixes
 
@@ -220,7 +220,7 @@ Per product-owner decision, service mocks use **Moq** (`devlooped/moq`, package 
 | Presentation.Tests | 111 | 111 | unchanged |
 | Desktop.Tests | 182 | 182 | unchanged |
 | Infrastructure.Tests | 407 | 350 | −61 moved to Domain.Tests; +2 SQLite fixture contract tests; +1 lineage split; +1 async API contract regression test. A silently dropped 6-case theory was discovered by count reconciliation and restored verbatim |
-| **Total** | **1,279** | **1,283** | baseline + 2 fixture tests + 1 lineage split + 1 async API contract regression test |
+| **Total (Debug)** | **1,279** | **1,283** | baseline + 2 fixture tests + 1 lineage split + 1 async API contract regression test |
 
 Correction to the audit's §6 expectation: the predicted total was 1,281; the actual first-pass total is 1,282 because the lineage split adds one case on top of the two fixture tests. All 1,279 master cases have an equivalent or stronger assertion in the new layout; no test, scenario or assertion was removed or weakened. One additional infrastructure contract test verifies that the public settings-recovery async API continues to deliver argument-validation failures through its returned Task.
 
@@ -235,16 +235,16 @@ Correction to the audit's §6 expectation: the predicted total was 1,281; the ac
 | Presentation.Tests Debug | ~1.5 s (CI) | 0.11 s (local), 111/111 green |
 | Desktop.Tests Debug | ~6.7 s (CI) | 0.91 s (local), 182/182 green |
 
-### 7.4.1 Four-platform CI evidence (implementation head `e0fa99a`; latest PR head `9785bdb`, run 46592059111, all four jobs green)
+### 7.4.1 Final four-platform CI evidence (PR HEAD `d669800`, run 46608479265, all four jobs green)
 
 | Job | Infrastructure.Tests | Solution total |
 |---|---:|---:|
-| windows-latest / Debug | **349 passed before the final isolated API-contract regression test was added, 1m 29.912 s** | 1,282 passed, 0 failed |
-| macos-latest / Debug | 349 passed, 1m 02.663 s | 1,282 passed, 0 failed |
-| windows-latest / Release | 349 passed (green) | 1,282 passed, 0 failed |
-| macos-latest / Release | 349 passed (green) | 1,282 passed, 0 failed |
+| windows-latest / Debug | **350 passed, 1m 11.005 s** | 1,283 passed, 0 failed |
+| macos-latest / Debug | **350 passed, 53.397 s** | 1,283 passed, 0 failed |
+| windows-latest / Release | **350 passed, 1m 26.262 s** | 1,279 passed, 0 failed |
+| macos-latest / Release | **350 passed, 1m 04.219 s** | 1,279 passed, 0 failed |
 
-Windows Debug Infrastructure.Tests went from the 6m 47.423 s baseline (run #46577061572) to **1m 29.912 s (−78%)** on implementation head `e0fa99a`, meeting the §5 CI target of ≤ 90–120 s. The subsequent docs-only commit `9785bdb` was independently checked by run #46592059111: all four Windows/macOS Debug/Release jobs completed successfully on that exact HEAD. Solution-wide CI count is exactly 1,282 on all four jobs, matching the local reconciliation. The new Infrastructure slowest-20 on Windows Debug is now entirely the intentionally-real L3 classes: PersistenceConcurrencyTests (28.1 s / 15.4 s / 9.0 s / 4.7 s / 4.1 s cases), Wp20aMapCreationTests, Cd01EndToEndTests, and the file reopen suites (Lineage reopen 8.3 s, Fingerprint reopen 7.0 s, Envelope reopen 5.7 s / 5.1 s, Object reopen 4.7 s, ProjectIdentity 4.7 s / 4.3 s, Settings recovery 4.2 s). The former top costs are gone: Migration_AddsRevisionAssetStorage 46.9 s → off the list, ComponentIdMismatch_FailsClosed 41.7 s → 5.7 s class total, Lineage_OwnerlessBranchOwnedHistory 28.9 s and Schema_ForeignKeyViolations 18.0 s → off the list (now memory SQLite).
+Windows Debug Infrastructure.Tests went from the 6m 47.423 s baseline (run #46577061572) to **1m 11.005 s (−82.6%)** on final PR HEAD `d669800`, meeting the §5 CI target. Run #46608479265 passed all four Windows/macOS Debug/Release jobs on that exact SHA. Debug solution total is 1,283; Release total is 1,279 due to the unchanged Desktop.Tests configuration count difference. Infrastructure.Tests is 350/350 in every configuration. The new Infrastructure slowest-20 on Windows Debug is now entirely the intentionally-real L3 classes: PersistenceConcurrencyTests (28.1 s / 15.4 s / 9.0 s / 4.7 s / 4.1 s cases), Wp20aMapCreationTests, Cd01EndToEndTests, and the file reopen suites (Lineage reopen 8.3 s, Fingerprint reopen 7.0 s, Envelope reopen 5.7 s / 5.1 s, Object reopen 4.7 s, ProjectIdentity 4.7 s / 4.3 s, Settings recovery 4.2 s). The former top costs are gone: Migration_AddsRevisionAssetStorage 46.9 s → off the list, ComponentIdMismatch_FailsClosed 41.7 s → 5.7 s class total, Lineage_OwnerlessBranchOwnedHistory 28.9 s and Schema_ForeignKeyViolations 18.0 s → off the list (now memory SQLite).
 
 ### 7.5 Next steps
 
