@@ -17,8 +17,8 @@ The taskbook explicitly prohibits creating a PR, merging, changing `master`, or 
 | Base branch | `design/extent-n2-n3-product-decisions` |
 | Base SHA | `967866162f7cf3c72fe53f6f7d9d0b40f7133254` |
 | Work branch | `docs/extent-n2-n3-contract-sync-r1` |
-| Final HEAD | See final branch verification recorded after this report commit |
-| Scope | Three normative design contracts and this report; taskbook retained |
+| Final HEAD | See final branch verification accompanying this report |
+| Scope | Three normative design contracts, taskbook and this report |
 | PR | Not created, as required by taskbook §8 |
 
 ## 3. Normative decisions synchronized
@@ -51,10 +51,10 @@ The taskbook explicitly prohibits creating a PR, merging, changing `master`, or 
 | File | Change |
 |---|---|
 | `docs/map-engine/DESIGN-EXTENT-contract-v0.1.md` | r10: adopted L0, exact `s→t→Q→p*`, ToEven, Gates Q1/Q2/M; corrected N4's Extent role; clarified upstream supersession, normative status, error handling and downstream implementation gates. |
-| `docs/architecture/core-domain/map-spatial-reference-ownership-contract-v1.md` | Recorded r10 alignment; clarified Map-specific immutable provenance, Gate M, canonical decimal-string fingerprint requirements and the outstanding implementation gate. Existing empty-Map adoption/readoption lifecycle remains unchanged. |
+| `docs/architecture/core-domain/map-spatial-reference-ownership-contract-v1.md` | Recorded r10 alignment; clarified Map-specific immutable provenance, Gate M, canonical decimal-string fingerprint requirements and the outstanding implementation gate; ordered the implementation prerequisites. Existing empty-Map adoption/readoption lifecycle remains unchanged. |
 | `docs/map-engine/DESIGN-SCENE-contract-v0.1.md` | r9: updated dependency to DESIGN-EXTENT r10 and clarified that N2/N3/N4 decisions are signed off while production Profile Adoption remains a separate prerequisite. Scene schema, identity and vectors unchanged. |
+| `docs/map-engine/WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01.md` | Governing execution taskbook. |
 | `docs/map-engine/WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01-REPORT.md` | This delivery report. |
-| `docs/map-engine/WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01.md` | Execution taskbook; included in the work branch as the governing scope and acceptance record. |
 
 No `plan.md`, production source, test source, database, migration, research fixture, verifier or CI workflow was modified.
 
@@ -62,7 +62,7 @@ No `plan.md`, production source, test source, database, migration, research fixt
 
 The previous LocalCartesian profile-selection wording in ME-05-04 §5.1 and P2-09-25 §5 described choosing the profile from the declared world Extent and smallest meaningful feature size. That source-of-selection wording conflicts with the signed L0 decision.
 
-DESIGN-EXTENT r10 §5.7 and §20.3 now explicitly supersede that selection-source wording for V1 LocalCartesian:
+DESIGN-EXTENT r10 §5.7 and §20.3 explicitly supersede that selection-source wording for V1 LocalCartesian:
 
 - The author supplies `s`; the Extent does not choose precision values.
 - The Extent is an Adoption precondition, Gate M input and provenance snapshot.
@@ -106,7 +106,7 @@ SIGNOFF-01 evidence is reused, not rerun by this contract-sync package:
 
 No new CI run was triggered for this package because taskbook §8 explicitly prohibits creating a PR. This is a documentation-only delivery; no application build or production test suite was run.
 
-Static source review checked the N2/N3 decision ledger, the SIGNOFF-01 report and fixture results, DESIGN-EXTENT r10, Spatial Reference Ownership V1 §§3/4.2/7/8/9, DESIGN-SCENE r9, ME-05-04 §5.1/§11 and P2-09-25 §§5/7/8/9. Final whitespace/range checks are recorded in the completion summary accompanying this report.
+Static source review checked the N2/N3 decision ledger, SIGNOFF-01 report and fixture results, DESIGN-EXTENT r10, Spatial Reference Ownership V1 §§3/4.2/7/8/9, DESIGN-SCENE r9, ME-05-04 §5.1/§11 and P2-09-25 §§5/7/8/9. The final diff was checked for scope and whitespace before review.
 
 ## 9. Explicit non-goals and next gates
 
