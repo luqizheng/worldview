@@ -12,6 +12,7 @@ using WorldView.Domain.Persistence;
 using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using WorldView.Infrastructure.Settings;
 
 namespace WorldView.Infrastructure.Tests.Settings;
@@ -19,18 +20,16 @@ namespace WorldView.Infrastructure.Tests.Settings;
 public sealed class SettingsDocumentPersistenceTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"wv-settings-{Guid.NewGuid():N}");
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
     private readonly SqliteCoreDomainDatabase _core;
 
     public SettingsDocumentPersistenceTests()
     {
         Directory.CreateDirectory(_root);
-        var factory = new SqlitePackageDatabaseFactory();
-        _database = (SqlitePackageDatabase)factory.CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        new ApplicationBootstrapper().InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow)
+        new ApplicationBootstrapper()
+            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
             .GetAwaiter().GetResult();
-        _core = new SqliteCoreDomainDatabase(_database);
+        _core = _database.Core;
     }
 
     public void Dispose()
@@ -47,7 +46,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
         _core.InsertProject(ProjectCreationPlan.Create(project));
         var map = MapService.CreateMap(_core, project.ProjectId, "Settings Map", 1001).Map;
 
-        var repository = new CoreDomainSettingsDocumentRepository(_database);
+        var repository = new CoreDomainSettingsDocumentRepository(_database.PackageDatabase);
         var fileStore = new SettingsDocumentFileStore(_root);
         var service = new SettingsDocumentService(repository, fileStore);
 
