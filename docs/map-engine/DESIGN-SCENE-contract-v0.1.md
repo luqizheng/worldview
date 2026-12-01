@@ -981,7 +981,7 @@ This section resolves RV-05. It is a normative completion of §5.7. It does not 
 |---|---:|---:|---:|---:|
 | Point | (226, 232, 240, 255) | (51, 65, 85, 255) | 0.25 | 1.0 |
 | Line | null | (71, 85, 105, 255) | 0.25 | 0 |
-| Polygon | (226, 232, 240, 255) | (100, 116, 139, 255) | 0.20 | 0 |
+| Polygon | (226, 232, 240, 255) | (100, 116, 139, 255) | 0.25 | 0 |
 
 The tuples are literal channel values, not CSS colors or platform-native color objects.
 
