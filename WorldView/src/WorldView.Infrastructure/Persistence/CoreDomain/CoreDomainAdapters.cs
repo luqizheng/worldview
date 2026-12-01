@@ -123,17 +123,22 @@ public sealed class CoreDomainProjectIdentityReader : IProjectIdentityReader
 /// AF-02 端口 IMapQueryService 的正式 Core Domain 适配（CD-01 §5.3）。
 /// 会话绑定：构造时持有本会话的包数据库，查询始终按 Project 范围隔离；
 /// 跨 Project 或不存在的 Map 一律返回 null，不区分原因（不泄露其他 Project 的存在性）。
+///
+/// MAP-EXTENT-01 起 <see cref="MapSummary.DeclaredExtent"/> 来自活动不可变 Initial State
+/// Revision：每张地图经 <see cref="ICoreDomainDatabase.FindMapInitialStateRevisionState"/>
+/// 权威读取（含完整指纹与几何链接验证，fail-closed），验证失败或缺少 baseline 视为数据
+/// 损坏并抛出异常，不返回未经验证的伪造成功摘要。
 /// </summary>
 public sealed class CoreDomainMapQueryService : IMapQueryService
 {
-    private readonly SqliteCoreDomainDatabase _core;
+    private readonly ICoreDomainDatabase _core;
 
     public CoreDomainMapQueryService(IPackageDatabase sessionDatabase)
         : this(new SqliteCoreDomainDatabase(sessionDatabase))
     {
     }
 
-    internal CoreDomainMapQueryService(SqliteCoreDomainDatabase core)
+    internal CoreDomainMapQueryService(ICoreDomainDatabase core)
     {
         _core = core ?? throw new ArgumentNullException(nameof(core));
     }
@@ -142,7 +147,12 @@ public sealed class CoreDomainMapQueryService : IMapQueryService
     {
         cancellationToken.ThrowIfCancellationRequested();
         var summaries = _core.ListMaps(projectId)
-            .Select(m => new MapSummary { MapId = m.MapId, DisplayName = m.MapName })
+            .Select(m => new MapSummary
+            {
+                MapId = m.MapId,
+                DisplayName = m.MapName,
+                DeclaredExtent = DeclaredExtentOrFail(projectId, m.MapId),
+            })
             .ToArray();
         return Task.FromResult<IReadOnlyList<MapSummary>>(summaries);
     }
@@ -151,9 +161,29 @@ public sealed class CoreDomainMapQueryService : IMapQueryService
     {
         cancellationToken.ThrowIfCancellationRequested();
         var map = _core.FindMap(projectId, mapId);
-        return Task.FromResult(map is null
-            ? null
-            : new MapSummary { MapId = map.MapId, DisplayName = map.MapName });
+        if (map is null)
+        {
+            return Task.FromResult<MapSummary?>(null);
+        }
+
+        return Task.FromResult<MapSummary?>(new MapSummary
+        {
+            MapId = map.MapId,
+            DisplayName = map.MapName,
+            DeclaredExtent = DeclaredExtentOrFail(projectId, mapId),
+        });
+    }
+
+    /// <summary>
+    /// 经权威读取取得活动 revision 的声明 extent。行为与 List/Get 完全一致；
+    /// 任何验证失败沿权威路径原样抛出（fail-closed），绝不降级为 null 或伪造摘要。
+    /// </summary>
+    private MapExtent? DeclaredExtentOrFail(Guid projectId, Guid mapId)
+    {
+        var state = _core.FindMapInitialStateRevisionState(projectId, mapId)
+            ?? throw new CoreDomainDataException(
+                $"Map {mapId:D} 缺少 Initial State baseline（Map 创建保证 revision zero 存在；数据损坏，fail-closed）。");
+        return state.Snapshot.Extent;
     }
 }
 
