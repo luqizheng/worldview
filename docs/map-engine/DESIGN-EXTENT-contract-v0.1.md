@@ -1,6 +1,6 @@
 # DESIGN-EXTENT — Map Extent Design Contract V0.1
 
-- Version: 0.1 (revision **r10**, 2026-12-01 — WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01: adopts the signed-off L0 author-input precision policy, exact `t=s/2` / `Q=s/20` derivation, `ToEven` / `decimal-fixed/<p*>`, and the fail-closed Extent capability-coverage adoption gate; §5.7/§8/§9/§10/§11/§12/§13/§14/§15/§16 amended and §22 added; no production code, database or migration changed)
+- Version: 0.1 (revision **r11**, 2026-12-01 — DESIGN-EXTENT-SCENE-R10-FIX-01: closes profile-bearing fail-closed and provenance-schema review findings in §23; retains r10 numeric decisions; documentation-only)
 - Date: 2026-12-01 (r1 2026-11-29; r2–r9 2026-11-30; r10 2026-12-01)
 - Status: READY FOR INDEPENDENT DESIGN REVIEW (r10) — N2/N3 product decisions and four-platform evidence are accepted; the V1 precision policy is now normative; Map Extent schema/operations, Profile Adoption implementation and WP-40-B1 remain separate, unapproved work packages
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10; r10 = WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01 on branch `docs/extent-n2-n3-contract-sync-r1`)
