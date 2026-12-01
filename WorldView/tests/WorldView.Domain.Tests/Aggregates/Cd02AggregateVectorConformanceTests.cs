@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 using WorldView.Domain.Aggregates;
 using Xunit;
 
-namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
+namespace WorldView.Domain.Tests.Aggregates;
 
 /// <summary>
 /// CD-02-E S10 一致性运行器：逐条执行 P2-09-40 V0.6 的 55 个聚合校验向量
@@ -17,7 +17,7 @@ namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
 /// </summary>
 public sealed class Cd02AggregateVectorConformanceTests
 {
-    private const string ResourceName = "WorldView.Infrastructure.Tests.Conformance.p2-09-40-building-cave-aggregate-validation-vectors-v0.6.json";
+    private const string ResourceName = "WorldView.Domain.Tests.Conformance.p2-09-40-building-cave-aggregate-validation-vectors-v0.6.json";
 
     private static (JsonObject Building, JsonObject Cave, JsonArray Vectors) LoadSuite()
     {

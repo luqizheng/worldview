@@ -7,7 +7,6 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
-using WorldView.Application.Bootstrap;
 using WorldView.Application.Abstractions;
 using WorldView.Application.Fields;
 using WorldView.Application.Packaging;
@@ -20,6 +19,7 @@ using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Assets;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -34,34 +34,34 @@ public sealed class FieldPackageImportTests : IDisposable
     private const long Now = 5_000L;
 
     private readonly string _root;
-    private readonly SqlitePackageDatabase _database;
-    private readonly FieldPayloadFileStore _fileStore;
+    private readonly SqliteMemoryDatabase _database = new();
+    private FieldPayloadFileStore? _fileStore;
+    private readonly RejectingFieldPayloadFileStore _noFileStore = new();
+    private FieldPayloadFileStore FileStore => _fileStore ??= new FieldPayloadFileStore(_root);
 
     public FieldPackageImportTests()
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-field-import-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)new SqlitePackageDatabaseFactory()
-            .CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        new ApplicationBootstrapper().InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
-        _fileStore = new FieldPayloadFileStore(_root);
+        _ = _database.Core;
     }
 
     public void Dispose()
     {
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try { Directory.Delete(_root, recursive: true); }
-        catch (IOException) { }
+        if (_fileStore is not null)
+        {
+            try { Directory.Delete(_root, recursive: true); }
+            catch (IOException) { }
+        }
     }
 
-    private SqliteCoreDomainDatabase Core() => new(_database);
+    private SqliteCoreDomainDatabase Core() => _database.Core;
 
     /// <summary>The golden fixtures declare golden_fixture_only profiles; tests opt in explicitly.</summary>
     private static FieldPackagePolicy FixturePolicy() => new() { AllowGoldenFixtureOnlyProfiles = true };
 
-    private FieldPackageImporter Importer(FieldPackagePolicy? policy = null) =>
-        new(Core(), _fileStore, policy: policy);
+    private FieldPackageImporter Importer(FieldPackagePolicy? policy = null, bool useFiles = false) =>
+        new(Core(), useFiles ? FileStore : _noFileStore, policy: policy);
 
     private (ProjectRecord Project, Guid MapId) SeedMap()
     {
@@ -271,7 +271,7 @@ public sealed class FieldPackageImportTests : IDisposable
         var payloadHash = Convert.ToHexString(SHA256.HashData(tileBytes)).ToLowerInvariant();
         var packageHash = Convert.ToHexString(SHA256.HashData(packageBytes)).ToLowerInvariant();
 
-        var result = await Importer(FixturePolicy()).ImportAsync(
+        var result = await Importer(FixturePolicy(), useFiles: true).ImportAsync(
             new MemoryStream(packageBytes), Plan(project.ProjectId, mapId, FieldPayloadStorageKind.ManagedFile));
 
         // Package digest and payload digest stay separate.
@@ -286,15 +286,15 @@ public sealed class FieldPackageImportTests : IDisposable
 
         // The file store holds exactly one content-addressed file with the decoded tiles,
         // not the raw package bytes.
-        Assert.Equal(new[] { payloadHash }, _fileStore.ListContentHashes());
-        await using var stored = _fileStore.OpenReadAsync(payloadHash).GetAwaiter().GetResult()!;
+        Assert.Equal(new[] { payloadHash }, FileStore.ListContentHashes());
+        await using var stored = FileStore.OpenReadAsync(payloadHash).GetAwaiter().GetResult()!;
         using var storedBytes = new MemoryStream();
         stored.CopyTo(storedBytes);
         Assert.Equal(tileBytes, storedBytes.ToArray());
         Assert.NotEqual(packageBytes, storedBytes.ToArray());
 
         // The storage-kind-neutral read path verifies and returns the internal payload.
-        await using var readStream = await new FieldPayloadReader(Core(), _fileStore)
+        await using var readStream = await new FieldPayloadReader(Core(), FileStore)
             .OpenReadAsync(project.ProjectId, result.Revision.FieldRevisionId);
         Assert.NotNull(readStream);
         using var readBytes = new MemoryStream();
@@ -318,7 +318,7 @@ public sealed class FieldPackageImportTests : IDisposable
         var core = Core();
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
         Assert.Empty(core.ListFieldPayloads(project.ProjectId));
-        Assert.Empty(_fileStore.ListContentHashes());
+        Assert.Empty(_noFileStore.ListContentHashes());
     }
 
     [Fact]
@@ -336,8 +336,8 @@ public sealed class FieldPackageImportTests : IDisposable
         var core = Core();
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
         Assert.Empty(core.ListFieldPayloads(project.ProjectId));
-        Assert.Empty(_fileStore.ListContentHashes());
-        Assert.Equal(0, _fileStore.CleanupStagingFiles());
+        Assert.Empty(_noFileStore.ListContentHashes());
+        Assert.Equal(0, _noFileStore.CleanupStagingFiles());
     }
 
     [Fact]
@@ -359,7 +359,7 @@ public sealed class FieldPackageImportTests : IDisposable
         var core = Core();
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
         Assert.Empty(core.ListFieldPayloads(project.ProjectId));
-        Assert.Empty(_fileStore.ListContentHashes());
+        Assert.Empty(_noFileStore.ListContentHashes());
     }
 
     [Fact]
@@ -390,7 +390,7 @@ public sealed class FieldPackageImportTests : IDisposable
     public async Task Import_ManagedFilePublicationCasFailureRetainsOrphanForReconciliation()
     {
         var (project, mapId) = SeedMap();
-        var importer = Importer(FixturePolicy());
+        var importer = Importer(FixturePolicy(), useFiles: true);
         var first = await importer.ImportAsync(
             new MemoryStream(ValidPackage()), Plan(project.ProjectId, mapId, FieldPayloadStorageKind.ManagedFile));
 
@@ -423,14 +423,14 @@ public sealed class FieldPackageImportTests : IDisposable
                     expectedRevision: Guid.NewGuid(),
                     datasetId: first.Revision.FieldDatasetId)));
 
-        var reconciler = new FieldPayloadIntegrityReconciler(Core(), _fileStore);
+        var reconciler = new FieldPayloadIntegrityReconciler(Core(), FileStore);
         var collected = await reconciler.CollectOrphanFilesAsync(project.ProjectId);
         Assert.Single(collected);
 
         // The referenced payload of the successful import is retained.
         Assert.Equal(
             new[] { first.Revision.Payload.ContentHash },
-            _fileStore.ListContentHashes());
+            FileStore.ListContentHashes());
     }
 
     [Fact]
@@ -491,15 +491,15 @@ public sealed class FieldPackageImportTests : IDisposable
         // The staged tile reads are served through the production reader, so the injected
         // I/O failure surfaces typed (WVPK_IO); the staging cleanup semantics are unchanged.
         var error = await Assert.ThrowsAsync<FieldPackageValidationException>(() =>
-            Importer(FixturePolicy()).ImportAsync(
+            Importer(FixturePolicy(), useFiles: true).ImportAsync(
                 failingStream, Plan(project.ProjectId, mapId, FieldPayloadStorageKind.ManagedFile)));
         Assert.Equal(FieldPackageBinaryErrorCodes.Io, error.Code);
 
         var core = Core();
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
         Assert.Empty(core.ListFieldPayloads(project.ProjectId));
-        Assert.Empty(_fileStore.ListContentHashes());
-        Assert.Equal(0, _fileStore.CleanupStagingFiles());
+        Assert.Empty(FileStore.ListContentHashes());
+        Assert.Equal(0, FileStore.CleanupStagingFiles());
     }
 
     [Fact]
@@ -539,8 +539,8 @@ public sealed class FieldPackageImportTests : IDisposable
         var core = Core();
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
         Assert.Empty(core.ListFieldPayloads(project.ProjectId));
-        Assert.Empty(_fileStore.ListContentHashes());
-        Assert.Equal(0, _fileStore.CleanupStagingFiles());
+        Assert.Empty(_noFileStore.ListContentHashes());
+        Assert.Equal(0, _noFileStore.CleanupStagingFiles());
     }
 
     [Fact]
@@ -567,7 +567,7 @@ public sealed class FieldPackageImportTests : IDisposable
     public async Task Import_PreCancelledTokenProducesNoSideEffects()
     {
         var (project, mapId) = SeedMap();
-        var importer = Importer(FixturePolicy());
+        var importer = Importer(FixturePolicy(), useFiles: true);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             importer.ImportAsync(
@@ -583,8 +583,8 @@ public sealed class FieldPackageImportTests : IDisposable
         var core = Core();
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
         Assert.Empty(core.ListFieldPayloads(project.ProjectId));
-        Assert.Empty(_fileStore.ListContentHashes());
-        Assert.Equal(0, _fileStore.CleanupStagingFiles());
+        Assert.Empty(FileStore.ListContentHashes());
+        Assert.Equal(0, FileStore.CleanupStagingFiles());
     }
 
     [Fact]
@@ -607,7 +607,7 @@ public sealed class FieldPackageImportTests : IDisposable
         var core = Core();
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
         Assert.Empty(core.ListFieldPayloads(project.ProjectId));
-        Assert.Empty(_fileStore.ListContentHashes());
+        Assert.Empty(_noFileStore.ListContentHashes());
     }
 
     [Fact]
@@ -621,14 +621,14 @@ public sealed class FieldPackageImportTests : IDisposable
         using var source = new ThresholdCancellationStream(packageBytes, 2 * packageBytes.LongLength + 5, cts);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Importer(FixturePolicy()).ImportAsync(
+            Importer(FixturePolicy(), useFiles: true).ImportAsync(
                 source, Plan(project.ProjectId, mapId, FieldPayloadStorageKind.ManagedFile), cancellationToken: cts.Token));
 
         var core = Core();
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
         Assert.Empty(core.ListFieldPayloads(project.ProjectId));
-        Assert.Empty(_fileStore.ListContentHashes());
-        Assert.Equal(0, _fileStore.CleanupStagingFiles());
+        Assert.Empty(FileStore.ListContentHashes());
+        Assert.Equal(0, FileStore.CleanupStagingFiles());
     }
 
     /// <summary>

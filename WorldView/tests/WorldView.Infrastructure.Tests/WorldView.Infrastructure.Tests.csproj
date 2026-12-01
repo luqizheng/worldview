@@ -10,6 +10,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="Moq" Version="4.21.0" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -19,13 +20,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\WorldView.Infrastructure\WorldView.Infrastructure.csproj" />
-  </ItemGroup>
-
-  <!-- CD-02-E S10：P2-09-40 V0.6 聚合校验向量（55 条）作为嵌入资源执行。 -->
-  <ItemGroup>
-    <EmbeddedResource
-      Include="..\..\..\docs\architecture\core-domain\p2-09-40-building-cave-aggregate-validation-vectors-v0.6.json"
-      Link="Conformance\p2-09-40-building-cave-aggregate-validation-vectors-v0.6.json" />
   </ItemGroup>
 
   <!-- Field Package owner-context 校验使用规范 golden manifest（ME-05-09）作为嵌入资源。 -->

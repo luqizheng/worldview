@@ -129,8 +129,13 @@ public sealed class CoreDomainMapQueryService : IMapQueryService
     private readonly SqliteCoreDomainDatabase _core;
 
     public CoreDomainMapQueryService(IPackageDatabase sessionDatabase)
+        : this(new SqliteCoreDomainDatabase(sessionDatabase))
     {
-        _core = new SqliteCoreDomainDatabase(sessionDatabase);
+    }
+
+    internal CoreDomainMapQueryService(SqliteCoreDomainDatabase core)
+    {
+        _core = core ?? throw new ArgumentNullException(nameof(core));
     }
 
     public Task<IReadOnlyList<MapSummary>> ListMapsAsync(Guid projectId, CancellationToken cancellationToken = default)
@@ -227,8 +232,13 @@ public sealed class CoreDomainWorkspaceContextResolver : IWorkspaceContextResolv
     private readonly SqliteCoreDomainDatabase _core;
 
     public CoreDomainWorkspaceContextResolver(IPackageDatabase sessionDatabase)
+        : this(new SqliteCoreDomainDatabase(sessionDatabase))
     {
-        _core = new SqliteCoreDomainDatabase(sessionDatabase);
+    }
+
+    internal CoreDomainWorkspaceContextResolver(SqliteCoreDomainDatabase core)
+    {
+        _core = core ?? throw new ArgumentNullException(nameof(core));
     }
 
     public Task<WorkspaceContextResolution> ResolveAsync(

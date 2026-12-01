@@ -18,9 +18,11 @@ using Xunit;
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
 
 /// <summary>
-/// FOUNDATION-01C §3.6/§7: a committed v1 parent keeps its original fingerprint while new
-/// children write v2 composition with geometry links. Undo, Redo, explicit redo-branch
-/// selection and reopening the database must preserve the exact link set for each revision.
+/// FOUNDATION-01C §3.6/§7 explicit package-file reopen scenario: a committed v1 parent keeps
+/// its original fingerprint while new children write v2 composition with geometry links, and
+/// the full lineage (undo, redo and explicit redo-branch selection included) survives opening
+/// the same database file through a fresh database instance. Undo/Redo/branch SQL semantics
+/// are asserted on isolated SQLite :memory: in Foundation01CLineageIntegrationMemoryTests.
 /// </summary>
 public sealed class Foundation01CLineageIntegrationTests : IDisposable
 {
@@ -259,48 +261,28 @@ public sealed class Foundation01CLineageIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task MixedV1ToV2Lineage_UndoRedoBranchSelectionAndReopen_PreserveExactLinks()
+    public async Task MixedV1ToV2Lineage_SurvivesPackageFileReopen_PreserveExactLinks()
     {
         var baseline = SeedV1Baseline();
-        var v1Snapshot = _core.FindMapInitialStateRevisionSnapshot(
-            baseline.ProjectId, baseline.MapId, baseline.RevisionId)!;
-        Assert.Equal(1, v1Snapshot.Revision.BaselineSchemaVersion);
-        Assert.Equal(baseline.Fingerprint, v1Snapshot.Revision.ContentFingerprint);
-        Assert.Empty(ReadLinks(baseline.RevisionId));
-
         var firstChild = PublishPoi(baseline.ProjectId, baseline.MapId, 1);
-        var firstChildState = _core.FindMapInitialStateRevisionState(baseline.ProjectId, baseline.MapId)!;
-        Assert.Equal(2, firstChildState.Snapshot.Revision.BaselineSchemaVersion);
-        Assert.NotEqual(baseline.Fingerprint, firstChildState.Snapshot.Revision.ContentFingerprint);
-        Assert.Equal(
-            new[] { $"{firstChild.ComponentId:D}|{firstChild.AssetId:D}" },
-            ReadLinks(firstChild.RevisionId));
 
-        // Undo back to the immutable v1 parent, then Redo to the v2 child.
+        // Undo, Redo and a branched redo-branch selection complete the lineage history.
+        var firstChildState = _core.FindMapInitialStateRevisionState(baseline.ProjectId, baseline.MapId)!;
         var undone = MapInitialStateService.Undo(
             _core, baseline.ProjectId, baseline.MapId,
             firstChildState.Cursor.ActiveRevisionId, firstChildState.Cursor.CursorVersion, Now + 10);
         Assert.Equal(baseline.RevisionId, undone.Cursor.ActiveRevisionId);
-        Assert.Equal(baseline.Fingerprint, undone.Snapshot.Revision.ContentFingerprint);
-        Assert.Empty(ReadLinks(undone.Cursor.ActiveRevisionId));
-
         var redone = MapInitialStateService.Redo(
             _core, baseline.ProjectId, baseline.MapId,
             undone.Cursor.ActiveRevisionId, undone.Cursor.CursorVersion, null, Now + 11);
         Assert.Equal(firstChild.RevisionId, redone.Cursor.ActiveRevisionId);
-        Assert.Equal(
-            new[] { $"{firstChild.ComponentId:D}|{firstChild.AssetId:D}" },
-            ReadLinks(redone.Cursor.ActiveRevisionId));
-
-        // A second child of the same v1 parent creates a branch; selection survives commands.
         var secondUndone = MapInitialStateService.Undo(
             _core, baseline.ProjectId, baseline.MapId,
             redone.Cursor.ActiveRevisionId, redone.Cursor.CursorVersion, Now + 12);
         Assert.Equal(baseline.RevisionId, secondUndone.Cursor.ActiveRevisionId);
         var secondChild = PublishPoi(baseline.ProjectId, baseline.MapId, 2);
-        var secondChildState = _core.FindMapInitialStateRevisionState(baseline.ProjectId, baseline.MapId)!;
         Assert.NotEqual(firstChild.RevisionId, secondChild.RevisionId);
-
+        var secondChildState = _core.FindMapInitialStateRevisionState(baseline.ProjectId, baseline.MapId)!;
         var branchParent = MapInitialStateService.Undo(
             _core, baseline.ProjectId, baseline.MapId,
             secondChildState.Cursor.ActiveRevisionId, secondChildState.Cursor.CursorVersion, Now + 13);
@@ -314,9 +296,6 @@ public sealed class Foundation01CLineageIntegrationTests : IDisposable
             _core, baseline.ProjectId, baseline.MapId,
             selected.Cursor.ActiveRevisionId, selected.Cursor.CursorVersion, null, Now + 15);
         Assert.Equal(firstChild.RevisionId, selectedRedo.Cursor.ActiveRevisionId);
-        Assert.Equal(
-            new[] { $"{firstChild.ComponentId:D}|{firstChild.AssetId:D}" },
-            ReadLinks(selectedRedo.Cursor.ActiveRevisionId));
 
         // Reopen the same package file through a fresh database instance and resolve again.
         await using var reopened = new SqlitePackageDatabase(Path.Combine(_root, "project.sqlite"));

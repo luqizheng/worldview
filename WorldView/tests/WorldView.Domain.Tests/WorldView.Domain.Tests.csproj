@@ -22,6 +22,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource
+      Include="..\..\..\docs\architecture\core-domain\p2-09-40-building-cave-aggregate-validation-vectors-v0.6.json"
+      Link="Conformance\p2-09-40-building-cave-aggregate-validation-vectors-v0.6.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 

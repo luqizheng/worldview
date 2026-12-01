@@ -3,8 +3,6 @@ using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
-using Microsoft.Data.Sqlite;
-using WorldView.Application.Bootstrap;
 using WorldView.Application.Settings;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
@@ -12,6 +10,7 @@ using WorldView.Domain.Persistence;
 using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using WorldView.Infrastructure.Settings;
 
 namespace WorldView.Infrastructure.Tests.Settings;
@@ -19,18 +18,13 @@ namespace WorldView.Infrastructure.Tests.Settings;
 public sealed class SettingsDocumentPersistenceTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"wv-settings-{Guid.NewGuid():N}");
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
     private readonly SqliteCoreDomainDatabase _core;
 
     public SettingsDocumentPersistenceTests()
     {
         Directory.CreateDirectory(_root);
-        var factory = new SqlitePackageDatabaseFactory();
-        _database = (SqlitePackageDatabase)factory.CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        new ApplicationBootstrapper().InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
-        _core = new SqliteCoreDomainDatabase(_database);
+        _core = _database.Core;
     }
 
     public void Dispose()
@@ -47,7 +41,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
         _core.InsertProject(ProjectCreationPlan.Create(project));
         var map = MapService.CreateMap(_core, project.ProjectId, "Settings Map", 1001).Map;
 
-        var repository = new CoreDomainSettingsDocumentRepository(_database);
+        var repository = new CoreDomainSettingsDocumentRepository(_database.Access);
         var fileStore = new SettingsDocumentFileStore(_root);
         var service = new SettingsDocumentService(repository, fileStore);
 
@@ -75,7 +69,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
     {
         var project = ProjectRules.CreateProject("Settings Recovery", 2000);
         _core.InsertProject(ProjectCreationPlan.Create(project));
-        var repository = new CoreDomainSettingsDocumentRepository(_database);
+        var repository = new CoreDomainSettingsDocumentRepository(_database.Access);
         var fileStore = new SettingsDocumentFileStore(_root);
         var service = new SettingsDocumentService(repository, fileStore);
 
@@ -86,7 +80,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
         var orphan = await fileStore.PutAsync(orphanInput);
 
         var recovery = new CoreDomainSettingsDocumentRecovery();
-        var report = await recovery.ReconcileAsync(_database, _root, project.ProjectId);
+        var report = await recovery.ReconcileAsync(new CoreDomainSettingsDocumentRepository(_database.Access), _root, project.ProjectId);
 
         Assert.Equal(2, report.VerifiedDocumentCount);
         Assert.Contains(orphan.ContentHash, report.CollectedOrphanContentHashes);
@@ -99,7 +93,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
     {
         var project = ProjectRules.CreateProject("Settings Cancellation", 2400);
         _core.InsertProject(ProjectCreationPlan.Create(project));
-        var repository = new CoreDomainSettingsDocumentRepository(_database);
+        var repository = new CoreDomainSettingsDocumentRepository(_database.Access);
         var innerStore = new SettingsDocumentFileStore(_root);
         using var cancellation = new System.Threading.CancellationTokenSource();
         var cancellingStore = new CancelAfterPutFileStore(innerStore, cancellation);
@@ -113,7 +107,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
         Assert.Single(orphanHashes);
 
         var report = await new CoreDomainSettingsDocumentRecovery()
-            .ReconcileAsync(_database, _root, project.ProjectId);
+            .ReconcileAsync(new CoreDomainSettingsDocumentRepository(_database.Access), _root, project.ProjectId);
         Assert.Contains(orphanHashes[0], report.CollectedOrphanContentHashes);
         Assert.Empty(innerStore.ListPublishedContentHashes());
     }
@@ -123,7 +117,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
     {
         var project = ProjectRules.CreateProject("Settings Rollback", 2500);
         _core.InsertProject(ProjectCreationPlan.Create(project));
-        var repository = new CoreDomainSettingsDocumentRepository(_database);
+        var repository = new CoreDomainSettingsDocumentRepository(_database.Access);
         var fileStore = new SettingsDocumentFileStore(_root);
         var service = new SettingsDocumentService(repository, fileStore);
         var missingMapId = Guid.NewGuid();
@@ -137,7 +131,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
         Assert.Single(orphanHashes);
 
         var report = await new CoreDomainSettingsDocumentRecovery()
-            .ReconcileAsync(_database, _root, project.ProjectId);
+            .ReconcileAsync(new CoreDomainSettingsDocumentRepository(_database.Access), _root, project.ProjectId);
         Assert.Contains(orphanHashes[0], report.CollectedOrphanContentHashes);
         Assert.Empty(fileStore.ListPublishedContentHashes());
     }
@@ -147,7 +141,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
     {
         var project = ProjectRules.CreateProject("Settings Transaction Rollback", 2800);
         _core.InsertProject(ProjectCreationPlan.Create(project));
-        var repository = new CoreDomainSettingsDocumentRepository(_database);
+        var repository = new CoreDomainSettingsDocumentRepository(_database.Access);
         var fileStore = new SettingsDocumentFileStore(_root);
         var service = new SettingsDocumentService(repository, fileStore);
 
@@ -156,13 +150,8 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
 
         // Force the second SaveChanges (current-pointer UPDATE) to fail after the
         // immutable revision INSERT has already executed inside the same transaction.
-        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        _database.Access.Execute(connection =>
         {
-            DataSource = _database.DatabasePath,
-            Pooling = false,
-        }.ToString()))
-        {
-            connection.Open();
             using var command = connection.CreateCommand();
             command.CommandText = """
                 CREATE TRIGGER TR_test_reject_project_settings_current_update
@@ -172,7 +161,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
                 END;
                 """;
             command.ExecuteNonQuery();
-        }
+        });
 
         var failure = await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(() =>
             service.SaveProjectAsync(project.ProjectId, JObject.Parse("""{"theme":"light"}""")));
@@ -188,7 +177,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
         var orphanHash = Assert.Single(hashes.Where(hash => hash != first.ContentHash));
 
         var report = await new CoreDomainSettingsDocumentRecovery()
-            .ReconcileAsync(_database, _root, project.ProjectId);
+            .ReconcileAsync(new CoreDomainSettingsDocumentRepository(_database.Access), _root, project.ProjectId);
         Assert.Contains(orphanHash, report.CollectedOrphanContentHashes);
         Assert.Contains(first.ContentHash, fileStore.ListPublishedContentHashes());
     }
@@ -198,7 +187,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
     {
         var project = ProjectRules.CreateProject("Missing Settings", 3000);
         _core.InsertProject(ProjectCreationPlan.Create(project));
-        var repository = new CoreDomainSettingsDocumentRepository(_database);
+        var repository = new CoreDomainSettingsDocumentRepository(_database.Access);
         var fileStore = new SettingsDocumentFileStore(_root);
         var service = new SettingsDocumentService(repository, fileStore);
         var revision = await service.SaveProjectAsync(project.ProjectId, JObject.Parse("{\"name\":\"required\"}"));
@@ -206,14 +195,14 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
         Assert.True(fileStore.Delete(revision.ContentHash));
         var recovery = new CoreDomainSettingsDocumentRecovery();
         await Assert.ThrowsAsync<FileNotFoundException>(() =>
-            recovery.ReconcileAsync(_database, _root, project.ProjectId));
+            recovery.ReconcileAsync(new CoreDomainSettingsDocumentRepository(_database.Access), _root, project.ProjectId));
     }
     [Fact]
     public async Task StartupRecovery_FailsClosedWhenAReferencedRevisionIsCorrupt()
     {
         var project = ProjectRules.CreateProject("Corrupt Settings", 3100);
         _core.InsertProject(ProjectCreationPlan.Create(project));
-        var repository = new CoreDomainSettingsDocumentRepository(_database);
+        var repository = new CoreDomainSettingsDocumentRepository(_database.Access);
         var fileStore = new SettingsDocumentFileStore(_root);
         var service = new SettingsDocumentService(repository, fileStore);
         var revision = await service.SaveProjectAsync(project.ProjectId,
@@ -224,7 +213,7 @@ public sealed class SettingsDocumentPersistenceTests : IDisposable
 
         var recovery = new CoreDomainSettingsDocumentRecovery();
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            recovery.ReconcileAsync(_database, _root, project.ProjectId));
+            recovery.ReconcileAsync(new CoreDomainSettingsDocumentRepository(_database.Access), _root, project.ProjectId));
     }
 
     private sealed class CancelAfterPutFileStore(

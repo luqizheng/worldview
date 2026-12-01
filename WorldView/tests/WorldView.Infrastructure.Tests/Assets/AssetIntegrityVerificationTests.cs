@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
-using WorldView.Application.Bootstrap;
 using WorldView.Application.UseCases;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Objects;
@@ -12,6 +11,7 @@ using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Assets;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Assets;
@@ -19,16 +19,14 @@ namespace WorldView.Infrastructure.Tests.Assets;
 /// <summary>
 /// G2 真实字节验证：hash/length 来自实际文件字节；Verified 只能由验证用例写入，
 /// 缺失/长度不符/hash 不符/读取失败分别产生明确结果；过期验证结果不能继续生效。
-/// 全部使用真实临时 SQLite 与临时文件。
+/// 使用真实 SQLite 内存数据库与真实临时 Asset Store 文件。
 /// </summary>
 public sealed class AssetIntegrityVerificationTests : IDisposable
 {
     private const long Now = 1_000L;
 
     private readonly string _root;
-    private readonly SqlitePackageDatabaseFactory _factory = new();
-    private readonly ApplicationBootstrapper _bootstrapper = new();
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
     private readonly FileAssetStore _store;
     private readonly SqliteCoreDomainDatabase _core;
 
@@ -36,10 +34,7 @@ public sealed class AssetIntegrityVerificationTests : IDisposable
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-g2-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)_factory.CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        _bootstrapper.InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
-        _core = new SqliteCoreDomainDatabase(_database);
+        _core = _database.Core;
         _store = new FileAssetStore(_root);
     }
 

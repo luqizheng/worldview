@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
-using WorldView.Application.Bootstrap;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
 using WorldView.Domain.Persistence;
@@ -12,6 +11,7 @@ using WorldView.Domain.Time;
 using WorldView.Domain.Workspace;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
 
@@ -20,40 +20,23 @@ namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
 /// BranchLineageResolver 对 planted 腐败数据的 fail-closed 行为、以及正式
 /// Migration DDL 的数据库级约束实证（CHECK/FK/UNIQUE/partial index）。
 /// 腐败数据分两类注入：FK 开启的协调器通道（服务路径不可达的行仍可手工插入）、
-/// 以及独立裸连接（默认 foreign_keys=OFF，模拟外部工具破坏，验证读取侧防御）。
+/// 以及在同一协调连接内短暂关闭并恢复 foreign_keys 后植入外部损坏行，验证读取侧防御。
 /// </summary>
 public sealed class PersistenceDomainIntegrityTests : IDisposable
 {
-    private readonly string _root;
-    private readonly SqlitePackageDatabaseFactory _factory = new();
-    private readonly ApplicationBootstrapper _bootstrapper = new();
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
 
     public PersistenceDomainIntegrityTests()
     {
-        _root = Path.Combine(Path.GetTempPath(), $"wv-f1i-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)_factory.CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        _bootstrapper.InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
-        _ = new SqliteCoreDomainDatabase(_database);
+        _ = _database.Core;
     }
 
-    public void Dispose()
-    {
+    public void Dispose() =>
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try
-        {
-            Directory.Delete(_root, recursive: true);
-        }
-        catch (IOException)
-        {
-        }
-    }
 
-    private SqliteCoreDomainDatabase Core() => new(_database);
+    private SqliteCoreDomainDatabase Core() => _database.Core;
 
-    private SqliteConnectionAccess Access() => ((ISqliteConnectionProvider)_database).GetAccess();
+    private SqliteConnectionAccess Access() => _database.Access;
 
     private (ProjectRecord Project, MapCreationPlan Map) SeedProjectAndMap(string projectName, string mapName)
     {
@@ -91,14 +74,29 @@ public sealed class PersistenceDomainIntegrityTests : IDisposable
     /// <summary>rules_payload_json 占位值（原始插值字符串内不能内联连续大括号字面量）。</summary>
     private const string JsonEmpty = "'{}'";
 
-    /// <summary>独立裸连接（显式 foreign_keys=OFF——Microsoft.Data.Sqlite 默认开启）：
-    /// 模拟外部工具写入服务路径不可达的悬空数据，验证读取侧防御。</summary>
+    /// <summary>仅在植入损坏行期间临时关闭当前连接的 FK 检查，随后立即恢复；
+    /// fixture 和正常业务路径始终保持 foreign_keys=ON。</summary>
     private void PlantWithoutForeignKeys(Action<SqliteConnection> plant)
     {
-        using var connection = new SqliteConnection(
-            $"Data Source={_database.DatabasePath};Pooling=False;Foreign Keys=False");
-        connection.Open();
-        plant(connection);
+        Access().Execute(connection =>
+        {
+            using (var disable = connection.CreateCommand())
+            {
+                disable.CommandText = "PRAGMA foreign_keys = OFF;";
+                disable.ExecuteNonQuery();
+            }
+
+            try
+            {
+                plant(connection);
+            }
+            finally
+            {
+                using var enable = connection.CreateCommand();
+                enable.CommandText = "PRAGMA foreign_keys = ON;";
+                enable.ExecuteNonQuery();
+            }
+        });
     }
 
     private static long Scalar(SqliteConnection connection, string sql)
@@ -120,18 +118,14 @@ public sealed class PersistenceDomainIntegrityTests : IDisposable
     {
         // 两个独立包（一库一项目）：A 与 B。任何 A 侧端口拿到 B 的 ID 都必须
         // 得到 null / 解析失败，且不泄露 B 的存在性。
-        var databaseB = (SqlitePackageDatabase)_factory.CreateForFile(Path.Combine(_root, "b.sqlite"));
-        await using (databaseB.ConfigureAwait(false))
+        await using var databaseB = new SqliteMemoryDatabase();
         {
-            await databaseB.OpenAsync().ConfigureAwait(false);
-            await _bootstrapper.InitializeNewDatabaseAsync(databaseB, DateTimeOffset.UtcNow).ConfigureAwait(false);
-
             var coreA = Core();
             var (projectA, mapA) = SeedProjectAndMap("A", "MapA");
             var branchA = BranchService.CreateBranch(
                 coreA, projectA.ProjectId, mapA.RootHistory.HistoryId, "BA", HistoricalTime.Epoch, 20L);
 
-            var coreB = new SqliteCoreDomainDatabase(databaseB);
+            var coreB = databaseB.Core;
             var projectB = ProjectRules.CreateProject("B", 1L);
             coreB.InsertProject(ProjectCreationPlan.Create(projectB));
             var mapB = MapService.CreateMap(coreB, projectB.ProjectId, "MapB", 10L);
@@ -146,20 +140,20 @@ public sealed class PersistenceDomainIntegrityTests : IDisposable
             Assert.Null(coreA.FindBranchByOwnHistory(projectA.ProjectId, branchB.OwnHistory.HistoryId));
 
             // A 的 Workspace 解析：B 的 mapId / branchId / 组合均被拒绝（错误不区分原因）。
-            var resolverA = new CoreDomainWorkspaceContextResolver(_database);
+            var resolverA = new CoreDomainWorkspaceContextResolver(coreA);
             Assert.False((await resolverA.ResolveAsync(projectA.ProjectId, mapB.Map.MapId, null, null).ConfigureAwait(false)).Success);
             Assert.False((await resolverA.ResolveAsync(projectA.ProjectId, mapA.Map.MapId, branchB.Branch.BranchId, null).ConfigureAwait(false)).Success);
             Assert.False((await resolverA.ResolveAsync(projectA.ProjectId, mapB.Map.MapId, branchB.Branch.BranchId, null).ConfigureAwait(false)).Success);
 
             // A 的查询服务同样拒绝 B 的范围。
-            var queryA = new CoreDomainMapQueryService(_database);
+            var queryA = new CoreDomainMapQueryService(coreA);
             Assert.Null(await queryA.GetMapAsync(projectA.ProjectId, mapB.Map.MapId).ConfigureAwait(false));
             Assert.DoesNotContain(
                 mapB.Map.MapId,
                 (await queryA.ListMapsAsync(projectA.ProjectId).ConfigureAwait(false)).Select(m => m.MapId));
 
             // 反向亦然；A 自身不受影响。
-            var resolverB = new CoreDomainWorkspaceContextResolver(databaseB);
+            var resolverB = new CoreDomainWorkspaceContextResolver(coreB);
             Assert.False((await resolverB.ResolveAsync(projectB.ProjectId, mapA.Map.MapId, branchA.Branch.BranchId, null).ConfigureAwait(false)).Success);
             var okResolution = await resolverA.ResolveAsync(
                 projectA.ProjectId, mapA.Map.MapId, branchA.Branch.BranchId, "5:0").ConfigureAwait(false);
@@ -409,7 +403,7 @@ public sealed class PersistenceDomainIntegrityTests : IDisposable
         Assert.Contains("不是 branch_owned", error);
 
         // 经 Workspace 解析端口同样拒绝（不泄露内部细节，只给失败）。
-        var resolver = new CoreDomainWorkspaceContextResolver(_database);
+        var resolver = new CoreDomainWorkspaceContextResolver(core);
         var resolution = resolver.ResolveAsync(project.ProjectId, map.Map.MapId, branchId, null)
             .GetAwaiter().GetResult();
         Assert.False(resolution.Success);

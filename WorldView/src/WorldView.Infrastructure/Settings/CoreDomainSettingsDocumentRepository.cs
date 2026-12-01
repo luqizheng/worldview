@@ -27,6 +27,12 @@ public sealed class CoreDomainSettingsDocumentRepository : ISettingsDocumentRepo
         _session = new CoreDomainEfSession(provider.GetAccess());
     }
 
+    internal CoreDomainSettingsDocumentRepository(SqliteConnectionAccess access)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        _session = new CoreDomainEfSession(access);
+    }
+
     public SettingsDocumentRevision? FindCurrentProjectSettings(Guid projectId)
     {
         var revision = _session.Execute(context =>
