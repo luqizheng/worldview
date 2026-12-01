@@ -1,7 +1,7 @@
 # DESIGN-EXTENT — Map Extent Design Contract V0.1
 
 - Version: 0.1 (revision **r12**, 2026-12-01 — DESIGN-EXTENT-SCENE-R10-FIX-02: closes persistence-port profile bypass, makes the Provenance Q field unambiguous and refreshes review metadata; retains r10 numeric decisions; documentation-only)
-- Date: 2026-12-01 (r1 2026-11-29; r2–r9 2026-11-30; r10 2026-12-01)
+- Date: 2026-12-01 (r1 2026-11-29; r2–r9 2026-11-30; r10–r12 2026-12-01)
 - Status: READY FOR THIRD INDEPENDENT DESIGN REVIEW — FIX-02 closes the 1 P1 + 3 P2 findings from review 02; N2/N3 product decisions and four-platform evidence remain accepted; independent acceptance is still pending and no implementation is authorized
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10; current review branch `docs/extent-n2-n3-contracts-consolidated`; r10 sign-off synchronization originated in WP-DESIGN-EXTENT-N2-N3-CONTRACT-SYNC-01)
 - Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`, r4 `4b5a886`, r5 `1fbc3ce`, r6 `96b83f6`, r7 `bafbcfb`, r8+R1 `2641264`, R1 review report at `d969854`). All §2 code facts were re-verified at master `be78741` for r3 and remained valid through r8 (design-only revisions); **r9 changes Core Domain code** — §2 binding-related phrasing reflects the pre-r9 state, and §21 records the post-r9 code facts. The companion R8 work package (HEAD `ba8c8e6`) changed only DESIGN-SCENE; its numbering is a separate document series — this contract's r7→r8 is the DECISIONS-01 revision.
