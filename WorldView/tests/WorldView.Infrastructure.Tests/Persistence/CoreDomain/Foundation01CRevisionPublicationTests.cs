@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using WorldView.Application.UseCases;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Geometry;
 using WorldView.Domain.Maps;
@@ -634,5 +635,340 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
 
         var after = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
         Assert.Equal(r3.Cursor.ActiveRevisionId, after.Cursor.ActiveRevisionId);
+    }
+
+    [Fact]
+    public void MapExtent_DeclareChangeMemberEditUndoRedoAndClearUseImmutableRevisionHistory()
+    {
+        var (project, mapId) = SeedMap(withPrecisionProfile: true);
+        var initial = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        Assert.Null(initial.Snapshot.Extent);
+        Assert.Equal(2, initial.Snapshot.Revision.BaselineSchemaVersion);
+
+        var firstExtent = new MapExtent(
+            -12345678901234567890.12345678m, -20.25m, 100.0000000000000000000000001m, 200.5m);
+        var declared = MapInitialStateService.DeclareMapExtent(
+            _core, project.ProjectId, mapId,
+            initial.Cursor.ActiveRevisionId, initial.Cursor.CursorVersion,
+            firstExtent, Now + 10);
+        Assert.Equal(firstExtent, declared.Snapshot.Extent);
+        Assert.Equal(3, declared.Snapshot.Revision.BaselineSchemaVersion);
+
+        var secondExtent = new MapExtent(-500m, -300m, 800m, 900m);
+        var changed = MapInitialStateService.DeclareMapExtent(
+            _core, project.ProjectId, mapId,
+            declared.Cursor.ActiveRevisionId, declared.Cursor.CursorVersion,
+            secondExtent, Now + 11);
+        Assert.Equal(secondExtent, changed.Snapshot.Extent);
+        Assert.Contains("\"extent\"", changed.Snapshot.Revision.OperationPayloadJson);
+        Assert.Contains("\"minX\":\"-12345678901234567890.12345678\"", changed.Snapshot.Revision.OperationPayloadJson);
+
+        // Ordinary member edits preserve the complete parent extent and remain v3.
+        var memberEdit = MapInitialStateService.AppendRevision(
+            _core, project.ProjectId, mapId,
+            changed.Cursor.ActiveRevisionId, changed.Cursor.CursorVersion,
+            Array.Empty<InitialObjectWrite>(), Now + 12);
+        Assert.Equal(secondExtent, memberEdit.Snapshot.Extent);
+        Assert.Equal(3, memberEdit.Snapshot.Revision.BaselineSchemaVersion);
+
+        var undone = MapInitialStateService.Undo(
+            _core, project.ProjectId, mapId,
+            memberEdit.Cursor.ActiveRevisionId, memberEdit.Cursor.CursorVersion, Now + 13);
+        Assert.Equal(secondExtent, undone.Snapshot.Extent);
+        var redone = MapInitialStateService.Redo(
+            _core, project.ProjectId, mapId,
+            undone.Cursor.ActiveRevisionId, undone.Cursor.CursorVersion, null, Now + 14);
+        Assert.Equal(secondExtent, redone.Snapshot.Extent);
+
+        var cleared = MapInitialStateService.ClearMapExtent(
+            _core, project.ProjectId, mapId,
+            redone.Cursor.ActiveRevisionId, redone.Cursor.CursorVersion, Now + 15);
+        Assert.Null(cleared.Snapshot.Extent);
+        Assert.Equal(2, cleared.Snapshot.Revision.BaselineSchemaVersion);
+        Assert.Contains("\"to\":null", cleared.Snapshot.Revision.OperationPayloadJson);
+
+        var restored = MapInitialStateService.Undo(
+            _core, project.ProjectId, mapId,
+            cleared.Cursor.ActiveRevisionId, cleared.Cursor.CursorVersion, Now + 16);
+        Assert.Equal(secondExtent, restored.Snapshot.Extent);
+        var clearedAgain = MapInitialStateService.Redo(
+            _core, project.ProjectId, mapId,
+            restored.Cursor.ActiveRevisionId, restored.Cursor.CursorVersion, null, Now + 17);
+        Assert.Null(clearedAgain.Snapshot.Extent);
+    }
+
+    [Fact]
+    public void ObjectInsertion_InheritsDeclaredExtentFromActiveParentRevision()
+    {
+        var (project, mapId) = SeedMap(withPrecisionProfile: true);
+        var initial = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        var extent = new MapExtent(-100m, -200m, 300m, 400m);
+        var declared = MapInitialStateService.DeclareMapExtent(
+            _core, project.ProjectId, mapId,
+            initial.Cursor.ActiveRevisionId, initial.Cursor.CursorVersion, extent, Now + 10);
+
+        var asset = CreateVerifiedAsset(project.ProjectId, EnvelopeBytes("line_string"));
+        var component = Guid.NewGuid();
+        _ = InsertFirstSlice(
+            project.ProjectId, mapId, "river",
+            """{"canonical_name":"Extent River","river_class":"perennial"}""",
+            Membership(Manifest(component, asset.AssetId, asset.ContentHash, "centerline", "line_string")));
+
+        var afterInsert = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        Assert.Equal(extent, afterInsert.Snapshot.Extent);
+        Assert.Equal(3, afterInsert.Snapshot.Revision.BaselineSchemaVersion);
+    }
+
+    [Fact]
+    public void MapExtent_RequiresBoundSupportedSpatialReferenceAndStaleCursorConflictWins()
+    {
+        var (project, mapId) = SeedMap(withPrecisionProfile: false);
+        ExecuteRaw($"UPDATE core_map SET spatial_reference_id = NULL WHERE map_id = '{mapId:D}';");
+        var state = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        var extent = new MapExtent(0m, 0m, 10m, 10m);
+
+        Assert.Throws<CoreDomainConflictException>(() =>
+            MapInitialStateService.DeclareMapExtent(
+                _core, project.ProjectId, mapId,
+                Guid.NewGuid(), state.Cursor.CursorVersion, extent, Now + 10));
+        Assert.Throws<CoreDomainConflictException>(() =>
+            MapInitialStateService.DeclareMapExtent(
+                _core, project.ProjectId, mapId,
+                state.Cursor.ActiveRevisionId, state.Cursor.CursorVersion, extent, Now + 11));
+        Assert.Throws<CoreDomainConflictException>(() =>
+            MapInitialStateService.ClearMapExtent(
+                _core, project.ProjectId, mapId,
+                state.Cursor.ActiveRevisionId, state.Cursor.CursorVersion, Now + 12));
+
+        Assert.Equal(state.Cursor.ActiveRevisionId,
+            _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!.Cursor.ActiveRevisionId);
+    }
+
+    [Fact]
+    public void DirectPersistenceAppend_CannotBypassExtentShapeOrSpatialReferenceRules()
+    {
+        var (project, mapId) = SeedMap(withPrecisionProfile: false);
+        ExecuteRaw($"UPDATE core_map SET spatial_reference_id = NULL WHERE map_id = '{mapId:D}';");
+        var state = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        var extent = new MapExtent(0m, 0m, 10m, 10m);
+
+        var unsupportedReferencePlan = new AppendMapInitialStateRevisionPlan
+        {
+            ProjectId = project.ProjectId,
+            MapId = mapId,
+            InitialStateId = state.Cursor.InitialStateId,
+            ExpectedActiveRevisionId = state.Cursor.ActiveRevisionId,
+            ExpectedCursorVersion = state.Cursor.CursorVersion,
+            RevisionId = Guid.NewGuid(),
+            Members = Array.Empty<InitialObjectWrite>(),
+            Extent = extent,
+            BaselineSchemaVersion = 3,
+            ContentFingerprint = InitialStateFingerprint.Compute(3, Array.Empty<InitialObjectWrite>(), extent),
+            OperationPayloadJson = InitialStateRevisionRules.BuildOperationPayload(
+                state.Snapshot.Revision.ContentFingerprint,
+                InitialStateFingerprint.Compute(3, Array.Empty<InitialObjectWrite>(), extent),
+                state.Snapshot.Members,
+                Array.Empty<InitialObjectWrite>(),
+                null,
+                extent),
+            NowUtcMs = Now + 10,
+        };
+        Assert.Throws<CoreDomainConflictException>(() => _core.AppendMapInitialStateRevision(unsupportedReferencePlan));
+
+        var invalidRectanglePlan = unsupportedReferencePlan with
+        {
+            RevisionId = Guid.NewGuid(),
+            Extent = new MapExtent(5m, 0m, 5m, 10m),
+            ContentFingerprint = new string('0', 64),
+            OperationPayloadJson = "{}",
+        };
+        Assert.Throws<ArgumentOutOfRangeException>(() => _core.AppendMapInitialStateRevision(invalidRectanglePlan));
+        Assert.Equal(state.Cursor.ActiveRevisionId,
+            _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!.Cursor.ActiveRevisionId);
+    }
+
+    [Fact]
+    public void ApplicationDeclareExtentUseCase_IdenticalRedeclarationIsNoOpButStillChecksCursor()
+    {
+        var (project, mapId) = SeedMap(withPrecisionProfile: true);
+        var initial = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        var extent = new MapExtent(-10m, -20m, 30m, 40m);
+        var useCase = new DeclareMapExtentUseCase(_core);
+
+        var declared = useCase.Execute(new DeclareMapExtentRequest
+        {
+            ProjectId = project.ProjectId,
+            MapId = mapId,
+            ExpectedActiveRevisionId = initial.Cursor.ActiveRevisionId,
+            ExpectedCursorVersion = initial.Cursor.CursorVersion,
+            Extent = extent,
+        });
+        var revisionCount = CountRows("core_map_initial_state_revision", $"WHERE map_id = '{mapId:D}'");
+
+        var noOp = useCase.Execute(new DeclareMapExtentRequest
+        {
+            ProjectId = project.ProjectId,
+            MapId = mapId,
+            ExpectedActiveRevisionId = declared.Cursor.ActiveRevisionId,
+            ExpectedCursorVersion = declared.Cursor.CursorVersion,
+            Extent = extent,
+        });
+        Assert.Equal(declared.Cursor.ActiveRevisionId, noOp.Cursor.ActiveRevisionId);
+        Assert.Equal(revisionCount,
+            CountRows("core_map_initial_state_revision", $"WHERE map_id = '{mapId:D}'"));
+
+        Assert.Throws<CoreDomainConflictException>(() =>
+            useCase.Execute(new DeclareMapExtentRequest
+            {
+                ProjectId = project.ProjectId,
+                MapId = mapId,
+                ExpectedActiveRevisionId = initial.Cursor.ActiveRevisionId,
+                ExpectedCursorVersion = initial.Cursor.CursorVersion,
+                Extent = extent,
+            }));
+    }
+
+    [Fact]
+    public void NonCanonicalPersistedExtentCoordinate_ReadFailsClosed()
+    {
+        var (project, mapId) = SeedMap(withPrecisionProfile: true);
+        var initial = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        var declared = MapInitialStateService.DeclareMapExtent(
+            _core, project.ProjectId, mapId,
+            initial.Cursor.ActiveRevisionId, initial.Cursor.CursorVersion,
+            new MapExtent(-12.5m, -20m, 30m, 40m), Now + 10);
+
+        ExecuteRaw("DROP TRIGGER trg_core_map_initial_state_revision_no_update;");
+        ExecuteRaw(
+            $"UPDATE core_map_initial_state_revision SET extent_min_x = '01' "
+            + $"WHERE revision_id = '{declared.Cursor.ActiveRevisionId:D}';");
+
+        Assert.Throws<CoreDomainDataException>(() =>
+            MapInitialStateService.ReadActiveState(_core, project.ProjectId, mapId));
+    }
+
+    [Fact]
+    public void UndoRedo_SelectedSiblingBranchRestoresItsOwnDeclaredExtent()
+    {
+        var (project, mapId) = SeedMap(withPrecisionProfile: true);
+        var root = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        var firstExtent = new MapExtent(0m, 0m, 100m, 100m);
+        var declared = MapInitialStateService.DeclareMapExtent(
+            _core, project.ProjectId, mapId,
+            root.Cursor.ActiveRevisionId, root.Cursor.CursorVersion, firstExtent, Now + 10);
+
+        var firstBranchExtent = new MapExtent(-10m, -10m, 110m, 110m);
+        var firstBranch = MapInitialStateService.DeclareMapExtent(
+            _core, project.ProjectId, mapId,
+            declared.Cursor.ActiveRevisionId, declared.Cursor.CursorVersion, firstBranchExtent, Now + 11);
+
+        var backToParent = MapInitialStateService.Undo(
+            _core, project.ProjectId, mapId,
+            firstBranch.Cursor.ActiveRevisionId, firstBranch.Cursor.CursorVersion, Now + 12);
+        var siblingExtent = new MapExtent(-50m, -50m, 150m, 150m);
+        var sibling = MapInitialStateService.DeclareMapExtent(
+            _core, project.ProjectId, mapId,
+            backToParent.Cursor.ActiveRevisionId, backToParent.Cursor.CursorVersion, siblingExtent, Now + 13);
+
+        var parentAgain = MapInitialStateService.Undo(
+            _core, project.ProjectId, mapId,
+            sibling.Cursor.ActiveRevisionId, sibling.Cursor.CursorVersion, Now + 14);
+        var selectedFirst = MapInitialStateService.SelectRedoChild(
+            _core, project.ProjectId, mapId,
+            parentAgain.Cursor.ActiveRevisionId, parentAgain.Cursor.CursorVersion,
+            firstBranch.Cursor.ActiveRevisionId, Now + 15);
+        var redoneFirst = MapInitialStateService.Redo(
+            _core, project.ProjectId, mapId,
+            selectedFirst.Cursor.ActiveRevisionId, selectedFirst.Cursor.CursorVersion, null, Now + 16);
+        Assert.Equal(firstBranchExtent, redoneFirst.Snapshot.Extent);
+
+        var parentOnceMore = MapInitialStateService.Undo(
+            _core, project.ProjectId, mapId,
+            redoneFirst.Cursor.ActiveRevisionId, redoneFirst.Cursor.CursorVersion, Now + 17);
+        var selectedSibling = MapInitialStateService.SelectRedoChild(
+            _core, project.ProjectId, mapId,
+            parentOnceMore.Cursor.ActiveRevisionId, parentOnceMore.Cursor.CursorVersion,
+            sibling.Cursor.ActiveRevisionId, Now + 18);
+        var redoneSibling = MapInitialStateService.Redo(
+            _core, project.ProjectId, mapId,
+            selectedSibling.Cursor.ActiveRevisionId, selectedSibling.Cursor.CursorVersion, null, Now + 19);
+        Assert.Equal(siblingExtent, redoneSibling.Snapshot.Extent);
+    }
+
+    [Fact]
+    public void UnsupportedSpatialReferenceUnitAndAxisAreRejectedByDomainAndPersistencePort()
+    {
+        // One database holds exactly one project (CD-01 invariant), so both unsupported-frame
+        // scenarios use separate maps inside the same project instead of two projects.
+        var project = SeedProject();
+        _core.InsertProject(ProjectCreationPlan.Create(project));
+
+        Guid CreateUnboundMap(string name)
+        {
+            var mapPlan = MapRules.CreateMap(project, name, Now + 1);
+            mapPlan = mapPlan with
+            {
+                Map = mapPlan.Map with { MapSpaceId = Guid.NewGuid().ToString("N") },
+            };
+            _core.CreateMapStructure(mapPlan);
+            return mapPlan.Map.MapId;
+        }
+
+        var unitMapId = CreateUnboundMap("extent-unit-map");
+        var unsupportedUnitId = "test-extent:meters";
+        var unsupportedUnit = SpatialReferenceRules.Create(TestSpatialReference(project.ProjectId) with
+        {
+            SpatialReferenceId = unsupportedUnitId,
+            Kind = SpatialReferenceKind.Projected,
+            CoordinateUnit = "meter",
+            PrecisionProfile = null,
+            DefinitionFingerprint = string.Empty,
+        });
+        SpatialReferenceService.RegisterDefinition(_core, unsupportedUnit);
+        MapSpatialReferenceService.BindInitial(_core, project.ProjectId, unitMapId, unsupportedUnitId, Now + 5);
+
+        var unitState = _core.FindMapInitialStateRevisionState(project.ProjectId, unitMapId)!;
+        var extent = new MapExtent(0m, 0m, 10m, 10m);
+        Assert.Throws<CoreDomainConflictException>(() =>
+            MapInitialStateService.DeclareMapExtent(
+                _core, project.ProjectId, unitMapId,
+                unitState.Cursor.ActiveRevisionId, unitState.Cursor.CursorVersion, extent, Now + 6));
+
+        var axisMapId = CreateUnboundMap("extent-axis-map");
+        var unsupportedAxisId = "test-extent:yx";
+        var unsupportedAxis = SpatialReferenceRules.Create(TestSpatialReference(project.ProjectId) with
+        {
+            SpatialReferenceId = unsupportedAxisId,
+            AxisOrder = SpatialAxisOrder.YX,
+            PrecisionProfile = null,
+            DefinitionFingerprint = string.Empty,
+        });
+        SpatialReferenceService.RegisterDefinition(_core, unsupportedAxis);
+        MapSpatialReferenceService.BindInitial(_core, project.ProjectId, axisMapId, unsupportedAxisId, Now + 7);
+
+        var axisState = _core.FindMapInitialStateRevisionState(project.ProjectId, axisMapId)!;
+        var fingerprint = InitialStateFingerprint.Compute(3, Array.Empty<InitialObjectWrite>(), extent);
+        var plan = new AppendMapInitialStateRevisionPlan
+        {
+            ProjectId = project.ProjectId,
+            MapId = axisMapId,
+            InitialStateId = axisState.Cursor.InitialStateId,
+            ExpectedActiveRevisionId = axisState.Cursor.ActiveRevisionId,
+            ExpectedCursorVersion = axisState.Cursor.CursorVersion,
+            RevisionId = Guid.NewGuid(),
+            Members = Array.Empty<InitialObjectWrite>(),
+            Extent = extent,
+            BaselineSchemaVersion = 3,
+            ContentFingerprint = fingerprint,
+            OperationPayloadJson = InitialStateRevisionRules.BuildOperationPayload(
+                axisState.Snapshot.Revision.ContentFingerprint,
+                fingerprint,
+                axisState.Snapshot.Members,
+                Array.Empty<InitialObjectWrite>(),
+                null,
+                extent),
+            NowUtcMs = Now + 8,
+        };
+        Assert.Throws<CoreDomainConflictException>(() => _core.AppendMapInitialStateRevision(plan));
     }
 }

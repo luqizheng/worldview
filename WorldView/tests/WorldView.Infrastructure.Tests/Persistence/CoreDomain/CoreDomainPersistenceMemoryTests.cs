@@ -54,7 +54,7 @@ public sealed class CoreDomainPersistenceMemoryTests : IDisposable
     [Fact]
     public void FreshBootstrap_AppliesCoreDomainMigrations()
     {
-        Assert.Equal(10, CountRows("__EFMigrationsHistory"));
+        Assert.Equal(11, CountRows("__EFMigrationsHistory"));
         foreach (var table in new[]
                  {
                      "core_project", "core_map", "core_history", "core_branch",

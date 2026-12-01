@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using WorldView.Domain.Maps;
 
 namespace WorldView.Domain.Objects;
 
@@ -55,6 +57,51 @@ public static class InitialStateRevisionRules
         return CanonicalJson.Canonicalize(JsonSerializer.Serialize(
             payload,
             new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
+    }
+
+    /// <summary>
+    /// Build the standard member diff and append an exact-string extent transition only when
+    /// the declared extent changes. This payload is descriptive audit metadata, never replay input.
+    /// </summary>
+    public static string BuildOperationPayload(
+        string parentFingerprint,
+        string childFingerprint,
+        IReadOnlyList<InitialObjectRecord> parentMembers,
+        IReadOnlyList<InitialObjectWrite> childMembers,
+        MapExtent? parentExtent,
+        MapExtent? childExtent)
+    {
+        var payload = BuildOperationPayload(parentFingerprint, childFingerprint, parentMembers, childMembers);
+        if (Equals(parentExtent, childExtent))
+        {
+            return payload;
+        }
+
+        var root = JsonNode.Parse(payload) as JsonObject
+            ?? throw new InvalidOperationException("Canonical snapshot operation payload must be a JSON object.");
+        root["extent"] = new JsonObject
+        {
+            ["from"] = ToJsonExtent(parentExtent),
+            ["to"] = ToJsonExtent(childExtent),
+        };
+        return CanonicalJson.Canonicalize(root.ToJsonString());
+    }
+
+    private static JsonNode? ToJsonExtent(MapExtent? extent)
+    {
+        if (extent is null)
+        {
+            return null;
+        }
+
+        var coordinates = MapExtentRules.Format(extent);
+        return new JsonObject
+        {
+            ["minX"] = coordinates.MinX,
+            ["minY"] = coordinates.MinY,
+            ["maxX"] = coordinates.MaxX,
+            ["maxY"] = coordinates.MaxY,
+        };
     }
 
     /// <summary>Validate that a candidate redo target is a direct child of the active revision.</summary>

@@ -5,8 +5,8 @@
 - **Date:** 2026-12-01
 - **Repository:** `luqizheng/worldview`
 - **Base branch:** `master`
-- **Baseline SHA:** `98163279265d7d9ed8d508fbb7fdd75d773a3e94`
-- **Active branch:** `work/map-extent-01`
+- **Baseline SHA:** `41b2385dad1d91dc7d25ba3288ce7125d1692002` (PR #61 squash merge; original source audit baseline was `98163279265d7d9ed8d508fbb7fdd75d773a3e94`)
+- **Active branch:** `work/map-extent-01-implementation`
 - **Accepted design authority:** `docs/map-engine/DESIGN-EXTENT-contract-v0.1.md` r12; `docs/map-engine/DESIGN-SCENE-contract-v0.1.md`; Spatial Reference Ownership V1; `docs/core-domain/FOUNDATION-01-time-zero-baseline-contract-v1.0.md`
 - **Predecessor:** DESIGN-EXTENT / DESIGN-SCENE / Spatial Reference Ownership baseline, integrated by PR #60 at `4ef8d1e00799286dc9ec326c36baa0afb4fe712f`
 - **Next dependent package:** PROFILE-ADOPTION-01 (must not start until this package is independently accepted, implemented, verified and integrated)

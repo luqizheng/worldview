@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using WorldView.Domain.Geometry;
+using WorldView.Domain.Maps;
 using WorldView.Domain.Persistence;
 using WorldView.Domain.Registry;
 
@@ -228,17 +229,20 @@ public static class MapRegistrationService
 public static class MapInitialStateService
 {
     /// <summary>
-    /// 当前 baseline content schema 版本。FOUNDATION-01C 起，新建 revision（含 revision zero
-    /// 与首次几何修订）以 version 2 写入并使用 initial-state-fingerprint-v2 composition。
+    /// 当前 extent-less baseline content schema 版本。Revision zero 与未声明 Extent 的
+    /// child revision 使用 version 2；声明矩形的 revision 单独使用 version 3。
     /// </summary>
     public const long StructuralBaselineSchemaVersion = InitialStateFingerprint.BaselineSchemaVersionV2;
+
+    /// <summary>Schema version used only when the immutable revision declares a Map Extent.</summary>
+    public const long DeclaredExtentBaselineSchemaVersion = InitialStateFingerprint.BaselineSchemaVersionV3;
 
     /// <summary>已提交的历史 v1 revision 的 schema 版本（不可改写，仅用于读取/迁移校验）。</summary>
     public const long LegacyV1BaselineSchemaVersion = 1;
 
     /// <summary>
-    /// 空 revision zero 快照的确定性指纹（当前 composition + 结构层 schema 版本 + 空成员集）。
-    /// Map 创建与迁移（FOUNDATION-01B §5/§9；01C §3.6 v2 常量）共用同一常量，保证无时钟/顺序依赖。
+    /// 空 revision zero 快照的确定性 v2 指纹（extent-less + 空成员集）。Map 创建与迁移
+    /// 共用同一常量，保证无时钟/顺序依赖；不得随声明 Extent 而升级。
     /// </summary>
     public static string EmptySnapshotFingerprint { get; } =
         InitialStateFingerprint.Compute(StructuralBaselineSchemaVersion, []);
@@ -307,11 +311,17 @@ public static class MapInitialStateService
 
         var parentMembers = state.Snapshot.Members;
         var parentFingerprint = state.Snapshot.Revision.ContentFingerprint;
-        // 01C §3.6: every newly written revision uses v2 composition regardless of the parent's
-        // stored version (mixed v1 parent → v2 child is supported). Dispatch is by the stored
-        // schema version on the new plan, never by global configuration.
+        var extent = state.Snapshot.Extent;
+        if (extent is not null)
+        {
+            ValidateExtentSpatialReference(database, projectId, mapId);
+        }
+
+        var schemaVersion = extent is null
+            ? StructuralBaselineSchemaVersion
+            : DeclaredExtentBaselineSchemaVersion;
         var (childFingerprint, operationPayload) = BuildChildContent(
-            StructuralBaselineSchemaVersion, parentFingerprint, parentMembers, members);
+            schemaVersion, parentFingerprint, parentMembers, members, extent, extent);
 
         database.AppendMapInitialStateRevision(new AppendMapInitialStateRevisionPlan
         {
@@ -322,9 +332,104 @@ public static class MapInitialStateService
             ExpectedCursorVersion = expectedCursorVersion,
             RevisionId = Guid.NewGuid(),
             Members = members,
-            BaselineSchemaVersion = StructuralBaselineSchemaVersion,
+            Extent = extent,
+            BaselineSchemaVersion = schemaVersion,
             ContentFingerprint = childFingerprint,
             OperationPayloadJson = operationPayload,
+            NowUtcMs = nowUtcMs,
+        });
+
+        return ReadActiveState(database, projectId, mapId);
+    }
+
+    /// <summary>
+    /// Declare or replace the active revision's complete Map Extent. The member set is copied
+    /// unchanged and the normal revision cursor CAS remains the only mutation authority.
+    /// </summary>
+    public static MapInitialStateRevisionState DeclareMapExtent(
+        ICoreDomainDatabase database,
+        Guid projectId,
+        Guid mapId,
+        Guid expectedActiveRevisionId,
+        long expectedCursorVersion,
+        MapExtent extent,
+        long nowUtcMs)
+    {
+        ArgumentNullException.ThrowIfNull(extent);
+        RequireMap(database, projectId, mapId);
+
+        var state = ReadActiveState(database, projectId, mapId);
+        ValidateExpectedCursor(state, expectedActiveRevisionId, expectedCursorVersion);
+        MapExtentRules.Validate(extent);
+        ValidateExtentSpatialReference(database, projectId, mapId);
+        var members = ToWrites(state.Snapshot.Members);
+        var (fingerprint, payload) = BuildChildContent(
+            DeclaredExtentBaselineSchemaVersion,
+            state.Snapshot.Revision.ContentFingerprint,
+            state.Snapshot.Members,
+            members,
+            state.Snapshot.Extent,
+            extent);
+
+        database.AppendMapInitialStateRevision(new AppendMapInitialStateRevisionPlan
+        {
+            ProjectId = projectId,
+            MapId = mapId,
+            InitialStateId = state.Cursor.InitialStateId,
+            ExpectedActiveRevisionId = expectedActiveRevisionId,
+            ExpectedCursorVersion = expectedCursorVersion,
+            RevisionId = Guid.NewGuid(),
+            Members = members,
+            Extent = extent,
+            BaselineSchemaVersion = DeclaredExtentBaselineSchemaVersion,
+            ContentFingerprint = fingerprint,
+            OperationPayloadJson = payload,
+            NowUtcMs = nowUtcMs,
+        });
+
+        return ReadActiveState(database, projectId, mapId);
+    }
+
+    /// <summary>Clear a declared Map Extent by appending a complete extent-less child revision.</summary>
+    public static MapInitialStateRevisionState ClearMapExtent(
+        ICoreDomainDatabase database,
+        Guid projectId,
+        Guid mapId,
+        Guid expectedActiveRevisionId,
+        long expectedCursorVersion,
+        long nowUtcMs)
+    {
+        RequireMap(database, projectId, mapId);
+        var state = ReadActiveState(database, projectId, mapId);
+        ValidateExpectedCursor(state, expectedActiveRevisionId, expectedCursorVersion);
+        if (state.Snapshot.Extent is null)
+        {
+            throw new CoreDomainConflictException("Map Extent is not declared; clearing an undeclared extent is a conflict.");
+        }
+
+        ValidateExtentSpatialReference(database, projectId, mapId);
+        var members = ToWrites(state.Snapshot.Members);
+        var (fingerprint, payload) = BuildChildContent(
+            StructuralBaselineSchemaVersion,
+            state.Snapshot.Revision.ContentFingerprint,
+            state.Snapshot.Members,
+            members,
+            state.Snapshot.Extent,
+            null);
+
+        database.AppendMapInitialStateRevision(new AppendMapInitialStateRevisionPlan
+        {
+            ProjectId = projectId,
+            MapId = mapId,
+            InitialStateId = state.Cursor.InitialStateId,
+            ExpectedActiveRevisionId = expectedActiveRevisionId,
+            ExpectedCursorVersion = expectedCursorVersion,
+            RevisionId = Guid.NewGuid(),
+            Members = members,
+            Extent = null,
+            BaselineSchemaVersion = StructuralBaselineSchemaVersion,
+            ContentFingerprint = fingerprint,
+            OperationPayloadJson = payload,
             NowUtcMs = nowUtcMs,
         });
 
@@ -491,11 +596,22 @@ public static class MapInitialStateService
         }));
         childMembers.Add(newMember);
 
+        var extent = state.Snapshot.Extent;
+        if (extent is not null)
+        {
+            ValidateExtentSpatialReference(database, projectId, mapId);
+        }
+
+        var schemaVersion = extent is null
+            ? StructuralBaselineSchemaVersion
+            : DeclaredExtentBaselineSchemaVersion;
         var (childFingerprint, operationPayload) = BuildChildContent(
-            StructuralBaselineSchemaVersion,
+            schemaVersion,
             state.Snapshot.Revision.ContentFingerprint,
             parentMembers,
-            childMembers);
+            childMembers,
+            extent,
+            extent);
 
         return new ObjectInsertInitialRevisionAppend
         {
@@ -503,7 +619,8 @@ public static class MapInitialStateService
             ExpectedActiveRevisionId = state.Cursor.ActiveRevisionId,
             ExpectedCursorVersion = state.Cursor.CursorVersion,
             NewRevisionId = Guid.NewGuid(),
-            BaselineSchemaVersion = StructuralBaselineSchemaVersion,
+            BaselineSchemaVersion = schemaVersion,
+            Extent = extent,
             ContentFingerprint = childFingerprint,
             OperationPayloadJson = operationPayload,
         };
@@ -514,11 +631,13 @@ public static class MapInitialStateService
         long baselineSchemaVersion,
         string parentFingerprint,
         IReadOnlyList<InitialObjectRecord> parentMembers,
-        IReadOnlyList<InitialObjectWrite> childMembers)
+        IReadOnlyList<InitialObjectWrite> childMembers,
+        MapExtent? parentExtent,
+        MapExtent? childExtent)
     {
-        var childFingerprint = InitialStateFingerprint.Compute(baselineSchemaVersion, childMembers);
+        var childFingerprint = InitialStateFingerprint.Compute(baselineSchemaVersion, childMembers, childExtent);
         var operationPayload = InitialStateRevisionRules.BuildOperationPayload(
-            parentFingerprint, childFingerprint, parentMembers, childMembers);
+            parentFingerprint, childFingerprint, parentMembers, childMembers, parentExtent, childExtent);
         return (childFingerprint, operationPayload);
     }
 
@@ -562,6 +681,51 @@ public static class MapInitialStateService
             {
                 FirstSliceGeometryRoles.ValidateFirstSliceManifests(descriptor, manifests);
             }
+        }
+    }
+
+    private static IReadOnlyList<InitialObjectWrite> ToWrites(IReadOnlyList<InitialObjectRecord> members)
+    {
+        var writes = new List<InitialObjectWrite>(members.Count);
+        foreach (var member in members)
+        {
+            writes.Add(new InitialObjectWrite
+            {
+                ObjectIdentityId = member.ObjectIdentityId,
+                MembershipPayloadJson = member.MembershipPayloadJson,
+                PlacementPayloadJson = member.PlacementPayloadJson,
+                PlacementSchemaVersion = member.PlacementSchemaVersion,
+            });
+        }
+
+        return writes;
+    }
+
+    private static void ValidateExtentSpatialReference(
+        ICoreDomainDatabase database,
+        Guid projectId,
+        Guid mapId)
+    {
+        var map = database.FindMap(projectId, mapId)
+            ?? throw new CoreDomainConflictException($"Map {mapId} 不存在或不属于 Project {projectId}。");
+        if (string.IsNullOrWhiteSpace(map.SpatialReferenceId))
+        {
+            throw new CoreDomainConflictException("声明 Map Extent 前必须先为 Map 绑定 Spatial Reference。");
+        }
+
+        var definition = database.FindSpatialReferenceDefinition(projectId, map.SpatialReferenceId)
+            ?? throw new CoreDomainDataException(
+                $"Map {mapId} 绑定的 Spatial Reference '{map.SpatialReferenceId}' 缺少定义（数据损坏）。");
+        definition = SpatialReferenceRules.Validate(definition);
+        if (definition.ProjectId != projectId
+            || !string.Equals(definition.SpatialReferenceId, map.SpatialReferenceId, StringComparison.Ordinal)
+            || !string.Equals(definition.CoordinateUnit, "world-unit", StringComparison.Ordinal)
+            || definition.AxisOrder != SpatialAxisOrder.XY
+            || definition.Dimension != 2
+            || definition.WrapBehavior != SpatialWrapBehavior.None)
+        {
+            throw new CoreDomainConflictException(
+                "Map Extent V1 仅支持 Map 已绑定的二维 world-unit / XY / non-wrapping Spatial Reference。");
         }
     }
 

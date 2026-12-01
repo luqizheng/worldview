@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using WorldView.Domain.Time;
+using WorldView.Domain.Maps;
 
 namespace WorldView.Application.Abstractions;
 
@@ -28,6 +29,9 @@ public sealed record MapSummary
     public required Guid MapId { get; init; }
 
     public required string DisplayName { get; init; }
+
+    /// <summary>Declared Map Extent from the active immutable Initial State revision; null means undeclared.</summary>
+    public MapExtent? DeclaredExtent { get; init; }
 }
 
 /// <summary>
