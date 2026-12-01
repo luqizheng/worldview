@@ -109,10 +109,10 @@ ClearMapExtent(
 
 - Add four nullable TEXT columns to `core_map_initial_state_revision`: `extent_min_x`, `extent_min_y`, `extent_max_x`, `extent_max_y`.
 - Add an all-or-none CHECK and an exact version/shape CHECK for the closed set {1, 2, 3}.
-- Add one forward EF migration and update the EF model snapshot in the same change.
+- Add one forward EF migration and update the EF model snapshot in the same change. Because SQLite may rebuild the revision table when adding CHECK constraints, explicitly verify and preserve/recreate `trg_core_map_initial_state_revision_no_update` and `trg_core_map_initial_state_revision_no_delete` after migration; do not silently lose revision immutability triggers during table rebuild.
 - Do not modify old migration files or rewrite the initial-schema SQL. Do not add a second extent table, JSON column, Map-level mutable column, sidecar cursor or backfill.
 - Existing v1/v2 rows remain null-extent and their fingerprints remain valid. Migration must preserve all current development data and fail/rollback atomically if schema constraints cannot be installed.
-- The SQLite append transaction must re-read the active cursor and parent revision, re-read/canonicalize parent members, validate the child extent/version shape, recompute fingerprint and operation payload, insert revision + members + geometry links, advance cursor, validate persisted links, then commit as one transaction.
+- The SQLite append transaction must re-read the active cursor and parent revision, re-read/canonicalize parent members, validate the child extent/version shape, recompute fingerprint and operation payload, insert revision + members + geometry links, advance cursor, validate persisted links, then commit as one transaction. It must also invoke the shared pure `MapExtentRules` validation on transaction-read facts and re-read the owning Map's Spatial Reference binding/definition when the extent changes; public persistence-port calls must not bypass rectangle, unit/axis or bound-reference invariants.
 - Test-only malformed rows may be injected only into isolated SQLite fixtures to prove read fail-closed behavior; do not expose production bypasses.
 
 ## 4. Implementation sequence (serial)
@@ -147,12 +147,13 @@ ClearMapExtent(
 | ME-013 | Stale CAS | no revision/member/cursor mutation |
 | ME-014 | Missing Spatial Reference | declaration rejected; no write |
 | ME-015 | Frame compatibility | non-V1 unit/axis or missing reference rejected; no implicit conversion |
-| ME-016 | Migration from current schema | four columns + both CHECKs; existing v1/v2 rows remain null and fingerprints unchanged |
+| ME-016 | Migration from current schema | four columns + both CHECKs; existing v1/v2 rows remain null and fingerprints unchanged; revision immutability triggers still exist and reject UPDATE/DELETE |
 | ME-017 | Fresh database | all 11 migrations apply; EF runtime model equals snapshot; no pending model changes |
 | ME-018 | Version/shape matrix | v1/v2 + null and v3 + rectangle accepted; v1/v2 + rectangle and v3 + null rejected; unknown versions rejected |
 | ME-019 | Read corruption | invalid decimal text, partial extent, unsupported version, version/shape mismatch and fingerprint mismatch fail closed |
 | ME-020 | Transaction rollback | injected failure after revision/member/link staging leaves no child revision, members, links or cursor advance |
-| ME-021 | Existing invariants | geometry link integrity, immutable revision triggers, branch Map-owned baseline semantics and all existing migration tests remain green |
+| ME-020A | Direct persistence-port validation | invalid rectangle, missing/unbound Spatial Reference, unsupported unit/axis and invalid version/shape are rejected even when the caller bypasses `MapInitialStateService` |
+| ME-021 | Existing invariants | geometry link integrity, immutable revision triggers, branch Map-owned baseline semantics and all existing migration tests remain green | Include a migration-from-pre-extent database fixture that proves trigger preservation after the migration's actual SQLite DDL path.
 | ME-022 | Cross-platform | Windows Debug/Release and macOS Debug/Release build/test matrix passes |
 
 No test may assert that content outside the declared extent is invalid, clipped, deleted or excluded from rendering; that behavior is explicitly rejected by the accepted contract.
