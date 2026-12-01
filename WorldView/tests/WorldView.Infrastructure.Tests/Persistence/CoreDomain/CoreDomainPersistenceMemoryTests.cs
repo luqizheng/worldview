@@ -181,7 +181,7 @@ public sealed class CoreDomainPersistenceMemoryTests : IDisposable
         var b1 = BranchService.CreateBranch(core, projectId, map.RootHistory.HistoryId, "B1", new HistoricalTime(100, 0), nowUtcMs: 2L);
         var b2 = BranchService.CreateBranch(core, projectId, b1.OwnHistory.HistoryId, "B2", new HistoricalTime(200, 3600), nowUtcMs: 3L);
 
-        var resolver = new CoreDomainWorkspaceContextResolver(_database);
+        var resolver = new CoreDomainWorkspaceContextResolver(Core());
 
         // 根上下文：null branch + null time → 纪元。
         var root = resolver.ResolveAsync(projectId, map.Map.MapId, null, null).GetAwaiter().GetResult();
@@ -241,7 +241,7 @@ public sealed class CoreDomainPersistenceMemoryTests : IDisposable
         var core = Core();
         var projectId = CreateProject();
         var plan = MapService.CreateMap(core, projectId, "M", nowUtcMs: 1L);
-        var query = new CoreDomainMapQueryService(_database);
+        var query = new CoreDomainMapQueryService(Core());
 
         var list = query.ListMapsAsync(projectId).GetAwaiter().GetResult();
         Assert.Single(list);
