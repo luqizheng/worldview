@@ -52,6 +52,55 @@ public static class ExactDecimalText
         return parts.IsNegative ? "-" + number : number;
     }
 
+    /// <summary>Divide by two without rounding; false means the exact result is not a System.Decimal.</summary>
+    public static bool TryDivideByTwo(decimal value, out decimal result)
+    {
+        var parts = GetParts(value);
+        var coefficient = parts.Coefficient;
+        var scale = parts.Scale;
+        if (BigInteger.IsEven(coefficient))
+        {
+            coefficient /= 2;
+        }
+        else
+        {
+            coefficient *= 5;
+            scale++;
+        }
+
+        Normalize(ref coefficient, ref scale);
+        return TryCreateDecimal(parts.IsNegative, coefficient, scale, out result);
+    }
+
+    /// <summary>Divide by ten without rounding; false means the exact result is not a System.Decimal.</summary>
+    public static bool TryDivideByTen(decimal value, out decimal result)
+    {
+        var parts = GetParts(value);
+        var scale = parts.Scale + 1;
+        var coefficient = parts.Coefficient;
+        Normalize(ref coefficient, ref scale);
+        return TryCreateDecimal(parts.IsNegative, coefficient, scale, out result);
+    }
+
+    private static bool TryCreateDecimal(bool negative, BigInteger coefficient, int scale, out decimal result)
+    {
+        var maximum = (BigInteger.One << 96) - BigInteger.One;
+        if (scale is < 0 or > 28 || coefficient.Sign < 0 || coefficient > maximum)
+        {
+            result = default;
+            return false;
+        }
+
+        var bytes = coefficient.ToByteArray(isUnsigned: true, isBigEndian: false);
+        Span<byte> padded = stackalloc byte[12];
+        bytes.AsSpan().CopyTo(padded);
+        var lo = BitConverter.ToInt32(padded[..4]);
+        var mid = BitConverter.ToInt32(padded.Slice(4, 4));
+        var hi = BitConverter.ToInt32(padded.Slice(8, 4));
+        result = new decimal(lo, mid, hi, negative && !coefficient.IsZero, (byte)scale);
+        return true;
+    }
+
     public static decimal Parse(string text)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
