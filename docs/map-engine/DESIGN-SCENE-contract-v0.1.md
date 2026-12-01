@@ -2,7 +2,7 @@
 
 - Version: 0.1 (revision **r9**, 2026-12-01 — aligns the companion dependency with DESIGN-EXTENT V0.1 r10 after N2/N3 sign-off; no SceneItem schema, identity, fingerprint vector, rendering or lifecycle semantics changed; §3 and dependency references updated; §19 added)
 - Date: 2026-12-01 (r1 2026-11-29; r2–r8 2026-11-30; r9 2026-12-01)
-- Status: READY FOR INDEPENDENT DESIGN REVIEW (r9 dependency alignment) — scene decisions remain design-only; implementation belongs to WP-40-B1
+- Status: READY FOR INDEPENDENT DESIGN REVIEW (r9 dependency alignment) — scene decisions remain design-only; WP-40-B1 is gated by Map Extent implementation, Profile Adoption and the M1 Profile §3.2 amendment
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10)
 - Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); R7 design HEAD `bafbcfbe90199d0de0a51f6c7207f8158bc02b50`; review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`, r4 `4b5a886`, r5 `1fbc3ce`, r6 `96b83f6`, r7 `bafbcfb`; r8 is delivered on top of `bafbcfb`). All §2 code facts were re-verified at this SHA for r3, again for r6 (§16.4), again for r7 (§17.3) and again for r8 (§18.3); r4–r8 changes are design-only.
 - Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1; Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r10)
@@ -358,7 +358,7 @@ Rationale: scene content is a projection of Domain-validated, gate-proven formal
 | Field (in stream order) | Encoding |
 |---|---|
 | header | ASCII `S`,`C`,`I`,`D` (4 bytes) + `i32 LE` identity schema version (= 1) |
-| MapId | 16 bytes — `Guid.ToByteArray()`: for the textual form `d1-d2-d3-d4-d5` (8-4-4-4-12 hex digits) the byte sequence is LE(`d1`) ‖ LE(`d2`) ‖ LE(`d3`) ‖ bytes(`d4`) ‖ bytes(`d5`) — the exact mixed-endian form the existing canonicalizer pins (same bytes on Windows/macOS, re-verified cross-platform by the SCN-019/040/043 runs). Implementations in other languages must reproduce exactly this order, not their platform's native GUID serialization; any other byte order changes the digest and is a contract violation |
+| MapId | 16 bytes — `Guid.ToByteArray()`: for the textual form `d1-d2-d3-d4-d5` (8-4-4-4-12 hex digits) the byte sequence is LE(`d1`) ‖ LE(`d2`) ‖ LE(`d3`) ‖ bytes(`d4`) ‖ bytes(`d5`) — the exact mixed-endian form the existing canonicalizer pins. The encoding is deterministic and must be identical on Windows/macOS; actual cross-platform verification remains an explicit gate under SCN-019/040/043 and is not claimed complete by this design-only revision. Implementations in other languages must reproduce exactly this order, not their platform's native GUID serialization; any other byte order changes the digest and is a contract violation |
 | BranchId | `u8` flag `0x00` = absent (root history) / `0x01` = present + 16 bytes as MapId |
 | RootHistoryId | 16 bytes as MapId |
 | HistoricalTime | `i64 LE` `DayNumber` + `i32 LE` `OffsetSeconds` (canonical domain precision; null never occurs — resolution guarantees a value) |
@@ -667,7 +667,7 @@ The D-format text has these normative properties (r6 correction: r5's prose said
 3. **PRA-04** consumes item layer/order for label-pass integration and is the first likely viewport-dependent subsystem (rule S5 + §14.4 amendment).
 4. **PRA-05** consumes (layer, kind, style) grouping keys, bounds and `ContentFingerprint` for batching/chunks/resource caches; logical order remains authoritative.
 5. **DESIGN-EXTENT** supplies declared/undeclared extent for default framing; the two contracts share the definitions in DESIGN-EXTENT §4 and §8 and this contract's §5.4–§5.6.
-6. **Sequencing dependency:** real formal content can only exist once a precision profile is adopted (the `FirstSliceGeometryInsertionGate` fails closed until then). N2/N3 numeric policy and N4 per-Map ownership decisions are signed off in DESIGN-EXTENT r10, but the production Profile Adoption implementation (exact `s→t→Q→p*`, Gates Q1/Q2/M, immutable provenance and decimal-exact fingerprint encoding) remains a separate prerequisite. Therefore WP-40-B1's real-content path depends on completion and verification of the Profile Adoption implementation package, not on an outstanding N2–N4 product decision.
+6. **Sequencing dependency:** real formal content can only exist once a precision profile is adopted (the `FirstSliceGeometryInsertionGate` fails closed until then). The Map Extent schema/operations and active-state read projection defined by DESIGN-EXTENT §§6.1–6.3 must be implemented first, because the current code baseline has no authoritative Extent revision fact for Gate M. Next, the production Profile Adoption implementation must complete the exact `s→t→Q→p*` rules, Gates Q1/Q2/M, immutable provenance and decimal-string fingerprint encoding. N2/N3 numeric policy and N4 per-Map ownership decisions are signed off in DESIGN-EXTENT r10; these implementation packages are still prerequisites, not open product decisions. WP-40-B1's real-content path depends on both packages and the M1 Profile §3.2 amendment being applied and independently reviewed.
 
 ## 13. Task design decision records (D4, D5)
 
@@ -807,7 +807,7 @@ Verified from the repository's project files and type definitions — not inferr
 | Issue | Why unresolved | Owner / next gate |
 |---|---|---|
 | M1 Profile §3.2 amendment application | PROPOSED — NOT APPLIED (§14.3); **hard precondition for WP-40-B1** | Product owner → M1 Profile amendment → independent review |
-| Cross-platform `Guid.ToByteArray()` stability | Relies on the existing canonicalizer precedent; mechanically re-verified by the SCN-019/040/SCID cross-platform runs | WP-40-B1 fixture corpus |
+| Cross-platform `Guid.ToByteArray()` stability | The mixed-endian encoding is pinned by the existing canonicalizer and Windows .NET ground truth; Windows/macOS Debug/Release confirmation remains outstanding | WP-40-B1 fixture corpus (SCN-019/040/043) |
 | Carried from §14.4 | Result-reuse mechanism (rule S5 + Note 2, first viewport-dependent package); per-item degradation policy; WP-40-B1 application plumbing for the identity type | As listed in §14.4 |
 
 ### 15.6 Changes from r4 to r5
@@ -953,4 +953,4 @@ Carried unchanged: the M1 Profile §3.2 amendment remains **PROPOSED — NOT APP
 - Updated the companion dependency from DESIGN-EXTENT V0.1 r7 to r10, which now normatively closes N2/N3 and defines the V1 precision policy and Extent capability-coverage adoption gate.
 - DESIGN-SCENE continues to consume Map Extent and the numeric model by reference; it does not duplicate or redefine `s`, `t`, `Q`, rounding, `p*`, Gate M, B3 or B4′.
 - No SceneItem schema, source/provenance rule, SCID/SCN/ContextFingerprint byte stream, digest, vector, rendering behavior or lifecycle rule changed. All existing vectors remain byte-identical.
-- This dependency-only revision does not authorize WP-40-B1.
+- The implementation dependency is now explicit: Map Extent schema/operations and active read projection → Profile Adoption → WP-40-B1; the M1 Profile §3.2 amendment remains an additional hard precondition. This dependency-only revision changes no SceneItem schema, identity encoding or lifecycle semantics and does not authorize WP-40-B1.
