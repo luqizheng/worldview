@@ -36,15 +36,17 @@ public sealed class Cd02FieldDatasetPersistenceTests : IDisposable
     public Cd02FieldDatasetPersistenceTests()
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-field-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_root);
         _ = _database.Core;
     }
 
     public void Dispose()
     {
         _database.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        try { Directory.Delete(_root, recursive: true); }
-        catch (IOException) { }
+        if (__fileStore is not null)
+        {
+            try { Directory.Delete(_root, recursive: true); }
+            catch (IOException) { }
+        }
     }
 
     private SqliteCoreDomainDatabase Core() => _database.Core;
