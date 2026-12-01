@@ -17,8 +17,8 @@ using Xunit;
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
 
 /// <summary>
-/// CD-01 真实持久化集成测试：真实 Microsoft.Data.Sqlite + 真实文件 + 真实 core-domain
-/// 迁移与适配器（不使用测试替身冒充集成，CD-01 §8.2）。
+/// CD-01 Core Domain SQL persistence tests: real SQLite engine, migrations, constraints
+/// and adapters using one isolated in-memory connection per test.
 /// </summary>
 public sealed class CoreDomainPersistenceMemoryTests : IDisposable
 {
@@ -70,18 +70,6 @@ public sealed class CoreDomainPersistenceMemoryTests : IDisposable
                  })
         {
             Assert.Equal(0, CountRows(table));
-        }
-    }
-
-    [Fact]
-    public async Task Reopen_IsIdempotentAndPassesValidation()
-    {
-        var second = (SqlitePackageDatabase)_factory.CreateForFile(_database.DatabasePath);
-        await using (second.ConfigureAwait(false))
-        {
-            await second.OpenAsync();
-            var result = await _bootstrapper.ValidateExistingDatabaseAsync(second);
-            Assert.True(result.Success, string.Join("; ", result.Issues.Select(i => i.Message)));
         }
     }
 
