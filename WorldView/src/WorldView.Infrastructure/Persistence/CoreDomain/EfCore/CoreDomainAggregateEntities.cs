@@ -157,6 +157,10 @@ internal sealed class CoreMapInitialStateRevisionEntity
     public long revision_number { get; set; }
     public Guid? parent_revision_id { get; set; }
     public long baseline_schema_version { get; set; }
+    public string? extent_min_x { get; set; }
+    public string? extent_min_y { get; set; }
+    public string? extent_max_x { get; set; }
+    public string? extent_max_y { get; set; }
     public string content_fingerprint { get; set; } = "";
     public string? operation_kind { get; set; }
     public string? operation_payload_json { get; set; }
