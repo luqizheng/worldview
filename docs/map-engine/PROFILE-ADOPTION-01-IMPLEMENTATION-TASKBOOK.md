@@ -4,8 +4,8 @@
 - Date: 2026-12-01
 - Status: **ACCEPTED — taskbook review completed 2026-12-01; production implementation authorized**
 - Repository: `https://github.com/luqizheng/worldview`
-- Active branch: `docs/profile-adoption-01-taskbook`
-- Master baseline: `2282b6372e5721a2f07656f7890d5edc3e8d07ad` (includes MAP-EXTENT-01 corrective merge and this package's admission update)
+- Active implementation branch: `feat/profile-adoption-01`
+- Implementation baseline: `d9bba4eee989bf460c2556ab5f5bf8dcdd36335e` (PR #67 merge; includes the accepted taskbook)
 - MAP-EXTENT-01 corrective merge: `26d2cf4694862fa3b7b3a6e33d0079c5535b3c49`
 - Accepted normative design baseline:
   - DESIGN-EXTENT r12: `docs/map-engine/DESIGN-EXTENT-contract-v0.1.md`
