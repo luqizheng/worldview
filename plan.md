@@ -1,4 +1,4 @@
-| 14 || 15 || 16 || 17 || 18 || 19 |# World View — Product Development Roadmap
+# World View — Product Development Roadmap
 
 - Version: 2.4
 - Date: 2026-11-29
