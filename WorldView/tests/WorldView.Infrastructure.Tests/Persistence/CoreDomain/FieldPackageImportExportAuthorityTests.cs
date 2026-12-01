@@ -18,6 +18,7 @@ using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Assets;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -34,17 +35,17 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
     private const long Now = 9_000L;
 
     private readonly string _root;
-    private readonly SqlitePackageDatabase _database;
+    private readonly SqliteMemoryDatabase _database = new();
     private readonly FieldPayloadFileStore _fileStore;
 
     public FieldPackageImportExportAuthorityTests()
     {
         _root = Path.Combine(Path.GetTempPath(), $"wv-field-authority-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_root);
-        _database = (SqlitePackageDatabase)new SqlitePackageDatabaseFactory()
-            .CreateForFile(Path.Combine(_root, "project.sqlite"));
-        _database.OpenAsync().GetAwaiter().GetResult();
-        new ApplicationBootstrapper().InitializeNewDatabaseAsync(_database, DateTimeOffset.UtcNow).GetAwaiter().GetResult();
+        new ApplicationBootstrapper()
+            .InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
+            .GetAwaiter().GetResult();
+        _ = _database.Core;
         _fileStore = new FieldPayloadFileStore(_root);
     }
 
@@ -55,7 +56,7 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
         catch (IOException) { }
     }
 
-    private SqliteCoreDomainDatabase Core() => new(_database);
+    private SqliteCoreDomainDatabase Core() => _database.Core;
 
     private static FieldPackagePolicy FixturePolicy() => new() { AllowGoldenFixtureOnlyProfiles = true };
 
@@ -476,7 +477,7 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
     // still fail closed, must never rebuild the manifest from typed metadata to mask the
     // tampering, and must leave the database and payload exactly as they were.
 
-    private SqliteConnectionAccess Access() => ((ISqliteConnectionProvider)_database).GetAccess();
+    private SqliteConnectionAccess Access() => _database.Access;
 
     private void DropRevisionImmutabilityTrigger() =>
         Access().Execute(connection =>
