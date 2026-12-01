@@ -124,6 +124,17 @@ The 41-second concurrency cases and real file lifecycle cases are not to be remo
 - Preserve actual disk tests for package creation/reopen, file publication/recovery, corruption, file lifecycle and connection/locking semantics.
 - No production SQLite setting changes, no WAL, no default synchronous=OFF, no reduction of test assertions, and no test skipping.
 
-## 6. Current status
+## 6. Implementation progress (tests have not yet been run)
 
-The audit is based on master 41b2385. No production code, test code, schema, migration or SQLite configuration has been modified by this package yet. PR #62 and its branch are paused and preserved. The next implementation commit must first finish the per-method migration map and shared fixture design, then implement the first small test-only slice.
+The audit is based on master 41b2385. The following test-only changes have been authored on this branch; no production source, production schema, migration or SQLite runtime defaults have been changed:
+
+- Added Persistence/Fixtures/InMemorySqlitePackageDatabase.cs: a test-only IPackageDatabase owner over the real SQLite :memory: connection, reusing the production SqliteConnectionAccess coordinator and its foreign_keys=ON / busy_timeout=5000 setup.
+- Added Persistence/Fixtures/SqliteMemoryDatabase.cs: one isolated, long-lived connection per test instance, with lazy Core Domain migration initialization.
+- Converted CoreDomainInitialMigrationTests, CoreMapInitialStateConvergenceMigrationTests and Foundation01CRevisionAssetMigrationTests to memory SQLite while retaining real EF migrations and their existing schema/data assertions.
+- Converted Foundation01CReadIntegrityTests, Foundation01CInsertionBoundaryTests, Foundation01CReconciliationTests, Cd02AssetPersistenceTests and Cd02MapEditorIntegrationTests to memory SQLite.
+- Converted the SQL side of Foundation01CApplicationOrchestrationTests, Cd02FieldDatasetPersistenceTests, FieldPackageImportTests, FieldPackageImportExportAuthorityTests, FieldPackageOwnerContextValidationTests, SettingsDocumentPersistenceTests and AssetIntegrityVerificationTests to memory SQLite while retaining their actual Asset Store / Field Payload / Settings document filesystem behavior.
+- Converted PersistenceDomainIntegrityTests to independent isolated memory databases; its corruption fixture now temporarily disables and restores foreign_keys on the same coordinated connection solely to plant intentionally invalid rows, with the default fixture state remaining foreign_keys=ON.
+
+The following remain intentionally file-backed pending method-level splitting or because file semantics are explicit: PersistenceConcurrencyTests, SqlitePackageDatabaseTests, Cd01EndToEndTests, Wp20aMapCreationTests, RealPackageFlowTests, SettingsDocumentFileStoreTests, FieldPayloadFileStoreTests, CoreDomainPersistenceTests, Cd02ObjectPersistenceTests, Foundation01CEnvelopeIntegrityTests, Foundation01CFingerprintReadIntegrityTests and Foundation01CLineageIntegrationTests. Mixed classes must be split where a single test method does not itself require a file.
+
+No tests or builds have been run yet, in accordance with the requested sequence to finish the test-architecture acceleration before running the suite. The next step is to finish the remaining method-level split decisions, then migrate additional SQL-only classes and audit fixture call sites before the first full test run. PR #62 and its branch remain paused and preserved.
