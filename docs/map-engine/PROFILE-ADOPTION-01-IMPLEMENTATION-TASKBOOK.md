@@ -261,7 +261,7 @@ Execute serially within this one package; no parallel branches/worktrees.
 - `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/SqliteCoreDomainDatabase.Objects.cs` only if a narrowly justified shared transaction read helper is required
 - `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/EfCore/CoreDomainInitialSql.cs` — update the fresh-install evidence-table key to include validator version;
 - `WorldView/src/WorldView.Infrastructure/Persistence/CoreDomain/SqliteCoreDomainDatabase.Assets.cs` — version-aware immutable evidence insert/read and current-version selection;
-- Core Asset Geometry Validation entity / DbContext mapping and a forward SQLite migration that rebuilds the existing write-once evidence table, preserves old rows, adds validator-version identity and recreates immutable triggers/indexes.
+- Core Asset Geometry Validation entity / DbContext mapping, `CoreDomainDbContextModelSnapshot.cs`, and a forward SQLite migration that rebuilds the existing write-once evidence table, preserves old rows, adds validator-version identity and recreates immutable triggers/indexes.
 
 **Application**
 - `WorldView/src/WorldView.Application/UseCases/ValidateGeometryAssetEnvelopeUseCase.cs` — resolve the envelope Spatial Reference and pass its immutable profile into exact coordinate validation before recording evidence
@@ -297,4 +297,4 @@ PROFILE-ADOPTION-01 is **ACCEPTED / INTEGRATED** only when:
 6. independent code review accepts the final implementation diff (or a separately documented product-owner waiver is recorded);
 7. the final delivery report and `plan.md` record exact evidence.
 
-Only then may the separate M1 Profile §3.2 amendment package begin. WP-40-B1 remains blocked until that amendment is independently accepted and integrated.
+Only then may the separate M1 Profile §3.2 amendment package begin. Apply the exact proposed Note 1 from DESIGN-SCENE §14.3: add the new rule authorizing the content-projection package to construct `WorldStateRevision.Evaluated` only from the `MapInitialStateRevisionIdentity` minted by the Application boundary from authoritative `MapInitialStateService.ReadActiveState`; Presentation may only wrap that supplied identity and must never create/query/infer it. Keep `NotEvaluated` for the M1 blank-scene path. Independently review and integrate that amendment before admitting WP-40-B1.
