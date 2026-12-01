@@ -318,7 +318,7 @@ public sealed class FieldPackageImportTests : IDisposable
         var core = Core();
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
         Assert.Empty(core.ListFieldPayloads(project.ProjectId));
-        Assert.Empty(FileStore.ListContentHashes());
+        Assert.Empty(_noFileStore.ListContentHashes());
     }
 
     [Fact]
@@ -336,8 +336,8 @@ public sealed class FieldPackageImportTests : IDisposable
         var core = Core();
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
         Assert.Empty(core.ListFieldPayloads(project.ProjectId));
-        Assert.Empty(FileStore.ListContentHashes());
-        Assert.Equal(0, FileStore.CleanupStagingFiles());
+        Assert.Empty(_noFileStore.ListContentHashes());
+        Assert.Equal(0, _noFileStore.CleanupStagingFiles());
     }
 
     [Fact]
@@ -359,7 +359,7 @@ public sealed class FieldPackageImportTests : IDisposable
         var core = Core();
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
         Assert.Empty(core.ListFieldPayloads(project.ProjectId));
-        Assert.Empty(FileStore.ListContentHashes());
+        Assert.Empty(_noFileStore.ListContentHashes());
     }
 
     [Fact]
@@ -539,8 +539,8 @@ public sealed class FieldPackageImportTests : IDisposable
         var core = Core();
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
         Assert.Empty(core.ListFieldPayloads(project.ProjectId));
-        Assert.Empty(FileStore.ListContentHashes());
-        Assert.Equal(0, FileStore.CleanupStagingFiles());
+        Assert.Empty(_noFileStore.ListContentHashes());
+        Assert.Equal(0, _noFileStore.CleanupStagingFiles());
     }
 
     [Fact]
@@ -607,7 +607,7 @@ public sealed class FieldPackageImportTests : IDisposable
         var core = Core();
         Assert.Null(core.FindFieldDataset(project.ProjectId, mapId, "elevation"));
         Assert.Empty(core.ListFieldPayloads(project.ProjectId));
-        Assert.Empty(FileStore.ListContentHashes());
+        Assert.Empty(_noFileStore.ListContentHashes());
     }
 
     [Fact]
