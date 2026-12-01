@@ -207,7 +207,7 @@ public sealed class Cd02MapEditorIntegrationTests : IDisposable
 
     private long CountInitialStateRows()
     {
-        return ((ISqliteConnectionProvider)_database).GetAccess().Execute(connection =>
+        return _database.Access.Execute(connection =>
         {
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT COUNT(*) FROM core_map_initial_state_revision_member;";
