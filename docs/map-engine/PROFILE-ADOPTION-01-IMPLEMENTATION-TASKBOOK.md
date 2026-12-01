@@ -103,8 +103,8 @@ A declared Extent is not geometry-bearing content and does not itself block adop
 Implement the exact algorithm from DESIGN-EXTENT §§5.7 and 8.3 using integer/rational arithmetic (e.g. `BigInteger`); floating point, `Math.Log10`, approximate Decimal division and rounded intermediates are forbidden in every decision.
 
 Given positive author-supplied System.Decimal `s`:
-1. Derive `t = s/2) exactly. Reject if not exactly representable as a positive System.Decimal or if normalized scale exceeds 27 (`t_half_not_decimal_representable`). Never round or clamp.
-2. Derive `Q = t/10 = s/20) exactly. Gate Q1 requires normalized scale ≤28 and coefficient magnitude ≤ `2^96−1`; otherwise reject with `gate_q1_q_not_representable`.
+1. Derive `t = s/2` exactly. Reject if not exactly representable as a positive System.Decimal or if normalized scale exceeds 27 (`t_half_not_decimal_representable`). Never round or clamp.
+2. Derive `Q = t/10 = s/20` exactly. Gate Q1 requires normalized scale ≤28 and coefficient magnitude ≤ `2^96−1`; otherwise reject with `gate_q1_q_not_representable`.
 3. Use nearest / ties-to-even only. Derive `p* = min{p ≥ 0 : (2·nQ)·10^p ≥ 10^sQ}` using exact integers. Require `p* ≤ 28` (Gate Q2).
 4. Set `NumericRepresentation = decimal-fixed/<p*>`, `RoundingMode = ToEven`, `MinimumAuthoringTolerance = t`, `MaximumAbsoluteQuantizationError = Q`, and `SmallestMeaningfulFeatureSize = s`.
 5. Compute `M = max(abs(MinX), abs(MinY), abs(MaxX), abs(MaxY)) from the exact active Extent. Gate M accepts iff `t ≥ 10·(1/2^53)·M`; equality is accepted. Use the exact integer comparison in DESIGN-EXTENT §8.3, not Decimal multiplication or binary64.
