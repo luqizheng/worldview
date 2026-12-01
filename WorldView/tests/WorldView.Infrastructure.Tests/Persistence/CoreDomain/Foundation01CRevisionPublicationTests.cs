@@ -898,9 +898,25 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
     [Fact]
     public void UnsupportedSpatialReferenceUnitAndAxisAreRejectedByDomainAndPersistencePort()
     {
-        var (unitProject, unitMapId) = SeedMap(withPrecisionProfile: false);
+        // One database holds exactly one project (CD-01 invariant), so both unsupported-frame
+        // scenarios use separate maps inside the same project instead of two projects.
+        var project = SeedProject();
+        _core.InsertProject(ProjectCreationPlan.Create(project));
+
+        Guid CreateUnboundMap(string name)
+        {
+            var mapPlan = MapRules.CreateMap(project, name, Now + 1);
+            mapPlan = mapPlan with
+            {
+                Map = mapPlan.Map with { MapSpaceId = Guid.NewGuid().ToString("N") },
+            };
+            _core.CreateMapStructure(mapPlan);
+            return mapPlan.Map.MapId;
+        }
+
+        var unitMapId = CreateUnboundMap("extent-unit-map");
         var unsupportedUnitId = "test-extent:meters";
-        var unsupportedUnit = SpatialReferenceRules.Create(TestSpatialReference(unitProject.ProjectId) with
+        var unsupportedUnit = SpatialReferenceRules.Create(TestSpatialReference(project.ProjectId) with
         {
             SpatialReferenceId = unsupportedUnitId,
             Kind = SpatialReferenceKind.Projected,
@@ -909,18 +925,18 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
             DefinitionFingerprint = string.Empty,
         });
         SpatialReferenceService.RegisterDefinition(_core, unsupportedUnit);
-        MapSpatialReferenceService.BindInitial(_core, unitProject.ProjectId, unitMapId, unsupportedUnitId, Now + 5);
+        MapSpatialReferenceService.BindInitial(_core, project.ProjectId, unitMapId, unsupportedUnitId, Now + 5);
 
-        var unitState = _core.FindMapInitialStateRevisionState(unitProject.ProjectId, unitMapId)!;
+        var unitState = _core.FindMapInitialStateRevisionState(project.ProjectId, unitMapId)!;
         var extent = new MapExtent(0m, 0m, 10m, 10m);
         Assert.Throws<CoreDomainConflictException>(() =>
             MapInitialStateService.DeclareMapExtent(
-                _core, unitProject.ProjectId, unitMapId,
+                _core, project.ProjectId, unitMapId,
                 unitState.Cursor.ActiveRevisionId, unitState.Cursor.CursorVersion, extent, Now + 6));
 
-        var (axisProject, axisMapId) = SeedMap(withPrecisionProfile: false);
+        var axisMapId = CreateUnboundMap("extent-axis-map");
         var unsupportedAxisId = "test-extent:yx";
-        var unsupportedAxis = SpatialReferenceRules.Create(TestSpatialReference(axisProject.ProjectId) with
+        var unsupportedAxis = SpatialReferenceRules.Create(TestSpatialReference(project.ProjectId) with
         {
             SpatialReferenceId = unsupportedAxisId,
             AxisOrder = SpatialAxisOrder.YX,
@@ -928,13 +944,13 @@ public sealed class Foundation01CRevisionPublicationTests : IDisposable
             DefinitionFingerprint = string.Empty,
         });
         SpatialReferenceService.RegisterDefinition(_core, unsupportedAxis);
-        MapSpatialReferenceService.BindInitial(_core, axisProject.ProjectId, axisMapId, unsupportedAxisId, Now + 7);
+        MapSpatialReferenceService.BindInitial(_core, project.ProjectId, axisMapId, unsupportedAxisId, Now + 7);
 
-        var axisState = _core.FindMapInitialStateRevisionState(axisProject.ProjectId, axisMapId)!;
+        var axisState = _core.FindMapInitialStateRevisionState(project.ProjectId, axisMapId)!;
         var fingerprint = InitialStateFingerprint.Compute(3, Array.Empty<InitialObjectWrite>(), extent);
         var plan = new AppendMapInitialStateRevisionPlan
         {
-            ProjectId = axisProject.ProjectId,
+            ProjectId = project.ProjectId,
             MapId = axisMapId,
             InitialStateId = axisState.Cursor.InitialStateId,
             ExpectedActiveRevisionId = axisState.Cursor.ActiveRevisionId,
