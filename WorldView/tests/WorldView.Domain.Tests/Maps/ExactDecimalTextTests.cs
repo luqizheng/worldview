@@ -103,6 +103,29 @@ public sealed class ExactDecimalTextTests
     }
 
     [Fact]
+    public void Format_MatchesExistingMapExtentCanonicalVectors()
+    {
+        decimal[] values =
+        [
+            decimal.MinValue,
+            decimal.MaxValue,
+            -0.0000000000000000000000000001m,
+            1234.0000000000000000000000001m,
+            -9999999999999999999999999999.9m,
+            0m,
+            1.2300000000000000000000000000m
+        ];
+
+        foreach (var value in values)
+        {
+            var legacy = value.ToString(
+                "0.############################",
+                System.Globalization.CultureInfo.InvariantCulture);
+            Assert.Equal(legacy, ExactDecimalText.Format(value));
+        }
+    }
+
+    [Fact]
     public void GetParts_NormalizesScaleAndNegativeZero()
     {
         var parts = ExactDecimalText.GetParts(-12.3400m);
