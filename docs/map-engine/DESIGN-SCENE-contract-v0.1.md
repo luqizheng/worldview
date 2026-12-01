@@ -962,3 +962,38 @@ Carried unchanged: the M1 Profile §3.2 amendment remains **PROPOSED — NOT APP
 - No SceneItem schema, ItemId semantics, SceneStyle, SceneBounds, SCID/SCN/ContextFingerprint byte stream, digest, pinned vector, rendering behavior or lifecycle rule changed.
 - Theme coordination C-13 remains OPEN: this revision does not ratify scene.item.background.neutral.v1 as a theme-agnostic Item type identity and does not declare DESIGN-THEME V0.3 accepted.
 - This dependency/evidence clarification does not authorize WP-40-B1.
+
+
+## 21. R10-FIX-01 neutral content style baseline (2026-12-01)
+
+This section resolves RV-05. It is a normative completion of §5.7. It does not change SceneItem shape, style encoding, SCID/SCN identity, layer ordering, renderer ownership or Theme integration.
+
+### 21.1 Color encoding and dimensions
+
+- Colors are opaque sRGB RGBA byte tuples; alpha is always `255` in this baseline.
+- Widths and radii are map-space `double` values. Every numeric constant below is exactly representable in IEEE-754 binary64.
+- Stroke joins and caps remain round as specified in §5.5.
+- No style value is inferred from ObjectTypeKey, user theme, map name, geography, zoom or viewport. The mapping is solely by Scene item kind.
+
+### 21.2 Built-in neutral palette
+
+| Scene item kind | FillColor (RGBA) | StrokeColor (RGBA) | StrokeWidth (map units) | MarkerRadius (map units) |
+|---|---:|---:|---:|---:|
+| Point | (226, 232, 240, 255) | (51, 65, 85, 255) | 0.25 | 1.0 |
+| Line | null | (71, 85, 105, 255) | 0.25 | 0 |
+| Polygon | (226, 232, 240, 255) | (100, 116, 139, 255) | 0.20 | 0 |
+
+The tuples are literal channel values, not CSS colors or platform-native color objects.
+
+### 21.3 Construction rules
+
+1. Every Point item receives the Point row exactly: fill and stroke are present, width is 0.25 and marker radius is 1.0.
+2. Every Line item receives the Line row exactly: no fill, stroke is present, width is 0.25 and marker radius is 0.
+3. Every Polygon item receives the Polygon row exactly: fill and stroke are present, width is 0.20 and marker radius is 0.
+4. These are the complete V1 content style defaults. A projection implementation may not substitute its own palette or use an unspecified platform default.
+5. The values are supplied to the existing `SceneStyle` fields and all four fields continue to be encoded in the style block under §5.6. Consequently, the neutral baseline is fingerprint-deterministic.
+6. `BlankBackgroundItem` remains governed by its existing background token and SCN-V2 fingerprint vector. This section does not assign it a `SceneStyle`.
+
+### 21.4 Theme boundary
+
+The neutral palette is the fallback style source for V1, not a Theme schema. A future accepted Theme contract may supply different per-kind SceneStyle values through the existing projection boundary. It must not alter SceneItem schema, SceneContentFingerprint encoding, bounds semantics or style-field meaning. If a Theme is absent, unavailable or invalid, the exact neutral values in §21.2 are used. Theme V0.3 remains unaccepted and does not override this baseline.
