@@ -46,7 +46,7 @@ This contract defines what Map Extent **is**, where it **lives**, how it is **cr
 | Contract | What it fixes for this design |
 |---|---|
 | ME-01-04 V0.1 §3.2, §17 | Four-way separation: **Map Extent** (formal spatial coverage of the Map) vs Working Scope vs Canvas View vs Export Area; "Extending Map Extent is a formal authoring operation"; analysis must never silently expand it; boundary assumptions are marked, not silently enforced. §17 leaves "maps with intentionally incomplete or unknown outer boundaries" open. |
-| ME-05-04 V0.1 §5.1, §5.3, §8 | Precision is per-reference; the LocalCartesian profile is derived from declared world extent + smallest supported feature size; quantization error ≤ 1/10 minimum authoring tolerance; precision categories must remain separate; result vocabulary includes `Indeterminate` and `OutsideDomain`. |
+| ME-05-04 V0.1 §5.1, §5.3, §8 | Per-reference precision profiles, separate error categories and measurement result vocabulary. Its earlier recommendation to derive the LocalCartesian profile from Extent + smallest feature size is **superseded for V1 LocalCartesian** by the signed L0 specialization in §5.7/§8.3/§22: author supplies `s`; Extent is prerequisite, Gate M input and immutable provenance only. The remaining ownership/error-budget/measurement principles continue to apply. |
 | P2-09-25 V0.1 §5, §7 | Coordinates are stored as canonical decimal numbers with a declared **maximum absolute** quantization error, rounding mode and domain validation; serializer changes that alter bytes require a format version change or an explicit canonicalization migration. |
 | Spatial Reference Ownership Contract V1 | Map Space identity ≠ Map Extent; valid domain belongs to the immutable Spatial Reference definition; definitions are shareable and immutable; binding lifecycle per §7 there (r9: initial configuration via `BindInitial`; empty-Map adoption/readoption via the atomic `AdoptDefinition` operation; direct replacement prohibited once coordinate-bearing content exists). |
 | FOUNDATION-01 time-zero contract V1.0 | Invariant 7: "A revision is a complete, deterministic representation of the Map's time-zero state"; §10: Branches resolve the same Map time-zero baseline; no copy per Branch. |
@@ -453,7 +453,9 @@ Under exact arithmetic on gate-published data every comparison decides, so `Inde
 
 ### 8.6 Fixture set (aligned with ME-01-04 working scopes and ME-05-04 §11 gate 1)
 
-| Fixture | Coverage | Smallest meaningful feature | Why it exists |
+The following `F-WORLD` / `F-REGION` / `F-LOCALITY` / `F-SITE` labels identify representative evidence scenarios only. They are **not** V1 Profile tiers, do not classify an Extent, and do not supply or recommend `s`; every fixture's `s` is an explicit test input. V1 remains L0 with no scale-tier model (§5.7 and §22).
+
+| Fixture | Coverage scenario | Smallest meaningful feature in the scenario | Why it exists |
 |---|---|---|---|
 | F-WORLD | continental / world map | coastline detail / smallest named island | largest `M`: exercises B3 and B4′ at magnitudes near the capability bound |
 | F-REGION | one region | minor tributary / smallest administrative polygon | mid magnitude |
