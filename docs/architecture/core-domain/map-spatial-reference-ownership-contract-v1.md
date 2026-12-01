@@ -1,6 +1,6 @@
 # Map Space and Spatial Reference Ownership Contract V1
 
-- Status: Implemented in PR #11: Domain records/rules, SQLite adapter, EF mapping and generated migration; precision-profile fixture acceptance remains an implementation gate
+- Status: Implemented in PR #11: Domain records/rules, SQLite adapter, EF mapping and generated migration; V1 LocalCartesian precision policy is adopted by DESIGN-EXTENT V0.1 r10, while production Profile Adoption remains an implementation gate
 - Date: 2026-11-22
 - Revised: 2026-11-30 — §3 rule 6 / §7 / §8 / §9: the former one-time/no-rebind binding rule is superseded by the empty-Map adoption/readoption lifecycle (`MapSpatialReferenceService.AdoptDefinition` / `ICoreDomainDatabase.AdoptMapSpatialReference`; WP-DESIGN-EXTENT-R1-EMPTY-MAP-READOPTION-CLOSURE, closing P1-1 of `docs/map-engine/WP-DESIGN-EXTENT-DECISIONS-01-R1-REVIEW.md` per product decision Plan B)
 - Scope: Map Space identity, Map-to-Spatial-Reference binding, immutable project-scoped Spatial Reference definitions, and Field Revision validation
@@ -70,8 +70,9 @@ ME-05-04 states that precision is selected per Spatial Reference and authoring s
 - The canonical Field manifest snapshots that ID in `spatial.coordinate_precision_profile_id`.
 - The ID in the manifest must match the profile selected by the referenced Spatial Reference definition.
 - Coordinate precision is not the same as elevation sample precision or `value_encoding.profile_id`.
-- Do not invent numeric precision thresholds. The profile must be selected from representative World/Region/Locality/Site fixtures and validated against the minimum supported authoring tolerance and smallest meaningful feature size.
-- The current precision values remain an implementation gate; a non-empty ID alone does not prove the profile is adequate.
+- V1 precision policy is normative in `docs/map-engine/DESIGN-EXTENT-contract-v0.1.md` §5.7/§8 (r10): L0 author input, no World/Region/Locality/Site tier table; the author supplies positive `s`, the system derives exact `t=s/2` and `Q=s/20`, adopts `MidpointRounding.ToEven`, computes exact `p*`, and stores `decimal-fixed/<p*>`.
+- Profile Adoption requires a declared Extent and the exact capability-coverage gate `t≥10·u·M`, in addition to the existing representability and per-coordinate publication checks. Extent is provenance and capability coverage only, not a geometry legal domain.
+- These decisions close the numeric policy question; they do not implement the production Profile Adoption workflow or decimal-exact geometry writer. A non-empty profile ID alone still does not prove adequacy.
 
 ## 5. Field Revision owner-context validation
 
@@ -128,7 +129,7 @@ Implemented EF migration: `20261122140144_MapSpatialReferenceOwnership`. It was 
 - A Map cannot publish a Field Revision whose Map Space or Spatial Reference differs from its owner context.
 - Elevation requires a vertical reference that matches the immutable Spatial Reference definition.
 - Land/water does not acquire elevation unit/vertical-reference semantics.
-- Coordinate precision profile identity must match the Spatial Reference; profile values are typed and positive, while adequacy remains gated on representative fixtures rather than guessed thresholds.
+- Coordinate precision profile identity must match the Spatial Reference; profile values and adequacy must satisfy DESIGN-EXTENT V0.1 r10, including exact author-input derivation and the Extent capability-coverage gate.
 - The Domain persistence port exposes Spatial Reference definition insert/read only; there is no edit/delete operation. Direct-SQL immutability triggers remain a separate hardening item.
 - Binding lifecycle (§7): an unbound Map binds one definition through `BindInitial`; `BindInitial` cannot replace a non-default binding (rejected).
 - Empty-Map adoption/readoption: Built-in Default → V1 → V2 → V3 all succeed through the atomic adoption operation while the Map has no coordinate-bearing content; each adoption creates a new immutable definition, leaves every earlier definition unchanged (fingerprints byte-identical), and rebinds only the target Map (other Maps' bindings and definitions untouched).
@@ -145,6 +146,6 @@ Implemented EF migration: `20261122140144_MapSpatialReferenceOwnership`. It was 
 3. **Completed:** SQLite adapter and EF mapping for `core_spatial_reference`, Map Space identity and same-Project Spatial Reference FK.
 4. **Completed:** generated migration `20261122140144_MapSpatialReferenceOwnership` and model snapshot.
 5. **Completed:** Field Revision owner-context validation in Domain and transaction-level persistence revalidation.
-6. **In progress:** representative precision fixtures, geographic ground-error policy and remaining precision-profile validation details; no numeric thresholds are guessed.
+6. **V1 numeric policy accepted:** DESIGN-EXTENT V0.1 r10 closes N2/N3 using the 46-product-fixture, dual-implementation and four-platform evidence. Production Profile Adoption validation and the decimal-exact geometry writer remain implementation work; Geographic ground-error policy is deferred under N5.
 7. **Completed 2026-11-30 (WP-DESIGN-EXTENT-R1-EMPTY-MAP-READOPTION-CLOSURE):** atomic empty-Map adoption/readoption — new port operation `ICoreDomainDatabase.AdoptMapSpatialReference` (single transaction: precondition re-read, coordinate-frame equivalence via `SpatialReferenceRules.ValidateCoordinateFrameEquivalence`, coordinate-bearing-content check, definition insert + binding update), Domain service `MapSpatialReferenceService.AdoptDefinition`, plan record `SpatialReferenceAdoptionPlan`; no schema change (the existing `core_spatial_reference` insert path and `core_map.spatial_reference_id` update are composed inside one transaction); Domain and real-SQLite test suites for the full lifecycle and failure rollback.
 8. **Next:** typed Field Revision scalar/child metadata persistence, followed by Field Payload BLOB/managed-file storage and package writer fixtures.
