@@ -335,6 +335,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
 
     // ---- R2-NEG-02: envelope precision profile differs from the Map Spatial Reference ----
 
+
     [Fact]
     public void Neg02_EnvelopePrecisionProfileMismatch_RejectedAndNoEvidenceIsFabricated()
     {
@@ -357,6 +358,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
 
     // ---- R2-NEG-03: envelope family differs from the manifest family ----
 
+
     [Fact]
     public void Neg03_EnvelopeFamilyMismatch_Rejected()
     {
@@ -374,6 +376,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
     }
 
     // ---- R2-NEG-04: envelope dimension cannot match a non-2D manifest ----
+
 
     [Fact]
     public void Neg04_UnsupportedEnvelopeDimension_CannotProduceEvidenceOrBeForged()
@@ -407,6 +410,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
 
     // ---- R2-NEG-05: evidence bound to another content hash ----
 
+
     [Fact]
     public void Neg05_EvidenceBoundToAnotherContentHash_Rejected()
     {
@@ -435,6 +439,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
     }
 
     // ---- R2-NEG-06: evidence cannot be borrowed across Asset or Project ----
+
 
     [Fact]
     public void Neg06_EvidenceForAnotherAssetOrProject_CannotAuthorizePublication()
@@ -474,6 +479,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
 
     // ---- R2-NEG-07: unsupported envelope schema version ----
 
+
     [Fact]
     public void Neg07_UnsupportedSchemaVersion_ProducesNoEvidenceAndIsRejected()
     {
@@ -502,6 +508,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
 
     // ---- R2-NEG-08: valid envelope bytes, Verified, but no evidence row ----
 
+
     [Fact]
     public void Neg08_ValidEnvelopeWithoutRecordedEvidence_Rejected()
     {
@@ -519,6 +526,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
     }
 
     // ---- R2-NEG-09: evidence bound to a Spatial Reference the Map no longer uses ----
+
 
     [Fact]
     public void Neg09_EvidenceBoundToDifferentSpatialReference_RejectedInsideTransaction()
@@ -556,6 +564,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
     }
 
     // ---- R2-NEG-10: complete evidence, but the link write fails -> full rollback ----
+
 
     [Fact]
     public void Neg10_EvidenceCompleteButRevisionWriteFails_RollsBackEverythingAndRetrySucceeds()
@@ -595,6 +604,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
 
     // ---- R2.1-NEG-01: envelope axis order differs from the Map Spatial Reference ----
 
+
     [Fact]
     public void R21Neg01_EnvelopeAxisOrderMismatch_Rejected()
     {
@@ -619,6 +629,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
     }
 
     // ---- R2.1-NEG-02: physical unit cannot produce evidence at all ----
+
 
     [Fact]
     public void R21Neg02_EnvelopeUnitMeters_ProducesNoEvidenceAndIsRejected()
@@ -657,6 +668,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
 
     // ---- R2.1-NEG-03: genuine evidence, Map frame declares a different axis order ----
 
+
     [Fact]
     public void R21Neg03_EvidenceAxisOrderDiffersFromMapSpatialReference_Rejected()
     {
@@ -676,6 +688,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
     }
 
     // ---- R2.1-NEG-04: genuine evidence, Map frame declares a physical unit ----
+
 
     [Fact]
     public void R21Neg04_EvidenceUnitDiffersFromMapSpatialReference_Rejected()
@@ -699,6 +712,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
     }
 
     // ---- success matrix ----
+
 
     [Theory]
     [InlineData("point_of_interest", "location", "point")]
@@ -724,5 +738,113 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
             new[] { $"{identityId:D}|{componentId:D}|{role}|{asset.AssetId:D}" },
             ReadLinks(state.Cursor.ActiveRevisionId));
     }
+
+
+    [Theory]
+    [InlineData("river", "centerline", "multi_line_string")]
+    [InlineData("landmass", "extent", "multi_polygon")]
+    public void Closure_EmptyMultiGeometry_ValidatorRefusesAndPublicationStaysClosed(
+        string typeKey, string role, string family)
+    {
+        var (project, mapId) = SeedMap();
+        var emptyBody = Encoding.UTF8.GetBytes(
+            "{\"format_id\":\"" + GeometryAssetEnvelope.FormatId + "\",\"format_version\":1,"
+            + "\"spatial_reference_id\":\"" + SpatialReferenceId + "\",\"axis_order\":\"XY\","
+            + "\"unit\":\"" + GeometryAssetEnvelope.WorldUnit + "\","
+            + "\"coordinate_precision_profile_id\":\"" + ProfileId + "\","
+            + "\"geometry_family\":\"" + family + "\",\"dimension\":2,\"body\":[]}");
+
+        // (a) The real Core Domain validator refuses the empty body at the geometry-body
+        //     validation stage, so no envelope evidence can ever exist for these bytes.
+        var validatorError = Assert.Throws<CoreDomainDataException>(
+            () => GeometryEnvelopeValidator.Validate(emptyBody));
+        Assert.Contains("空数组", validatorError.Message);
+
+        // (b) An Asset holding exactly those bytes stays closed to publication: the Domain gate
+        //     and the SQLite transaction both require evidence, so the formal insertion rejects
+        //     with no revision, member, link, cursor advance or reservation transition.
+        var asset = RegisterVerified(project.ProjectId, emptyBody);
+        var (reservationId, identityId) = Bind(project.ProjectId, typeKey);
+        var before = ReadFormalState(project.ProjectId, mapId);
+
+        AssertRejectedWithoutFormalState(project.ProjectId, mapId, reservationId, identityId, before, () =>
+            InsertDirectly(project.ProjectId, reservationId, identityId, typeKey, mapId,
+                Membership(asset, role, family)));
+
+        Assert.Equal(0, CountRows(
+            "core_asset_geometry_validation", $"WHERE project_id = '{project.ProjectId:D}'"));
+        Assert.Equal(0, CountRows("core_map_initial_state_revision_asset"));
+    }
+
+
+    [Theory]
+    [InlineData("river", "centerline", "multi_line_string")]
+    [InlineData("landmass", "extent", "multi_polygon")]
+    public void Closure_NonEmptyMultiGeometry_IsSuccessfullyPublished(
+        string typeKey, string role, string family)
+    {
+        var (project, mapId) = SeedMap();
+        var componentId = Guid.NewGuid();
+        var asset = RegisterValidated(project.ProjectId, MultiEnvelopeBytes(family));
+        var (reservationId, identityId) = Bind(project.ProjectId, typeKey);
+
+        InsertDirectly(project.ProjectId, reservationId, identityId, typeKey, mapId,
+            Membership(asset, role, family, componentId));
+
+        var state = _core.FindMapInitialStateRevisionState(project.ProjectId, mapId)!;
+        Assert.Equal(1, state.Snapshot.Revision.RevisionNumber);
+        Assert.Equal(ReservationState.Inserted, _core.FindReservation(project.ProjectId, reservationId)!.State);
+        Assert.Equal(
+            new[] { $"{identityId:D}|{componentId:D}|{role}|{asset.AssetId:D}" },
+            ReadLinks(state.Cursor.ActiveRevisionId));
+    }
+
+    // ---- evidence immutability and replay rules ----
+
+
+    [Fact]
+    public void EvidenceRow_CannotBeUpdatedOrDeleted()
+    {
+        var (project, _) = SeedMap();
+        var asset = RegisterValidated(project.ProjectId, EnvelopeBytes("point"));
+
+        var update = ExecuteRawExpectingFailure($"""
+            UPDATE core_asset_geometry_validation
+            SET spatial_reference_id = 'tampered'
+            WHERE project_id = '{project.ProjectId:D}' AND asset_id = '{asset.AssetId:D}';
+            """);
+        Assert.Contains("immutable", update.Message, StringComparison.OrdinalIgnoreCase);
+
+        var delete = ExecuteRawExpectingFailure($"""
+            DELETE FROM core_asset_geometry_validation
+            WHERE project_id = '{project.ProjectId:D}' AND asset_id = '{asset.AssetId:D}';
+            """);
+        Assert.Contains("immutable", delete.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+
+    [Fact]
+    public void RecordingEvidence_RequiresVerifiedAssetAndMatchingProof()
+    {
+        var (project, _) = SeedMap();
+        var bytes = EnvelopeBytes("point");
+        var proof = GeometryEnvelopeValidator.Validate(bytes);
+
+        // Unverified Asset cannot receive envelope evidence.
+        var unverified = AssetService.RegisterAsset(
+            _core, project.ProjectId, Guid.NewGuid(), AssetRules.Sha256Hex(bytes), bytes.LongLength,
+            "application/json", "1", Now + 3);
+        Assert.Throws<CoreDomainConflictException>(() =>
+            _core.RecordAssetEnvelopeValidation(project.ProjectId, unverified.AssetId, proof, Now + 4));
+
+        // Verified Asset accepts the matching proof once, and identical replay is idempotent.
+        var verified = RegisterVerified(project.ProjectId, bytes);
+        _core.RecordAssetEnvelopeValidation(project.ProjectId, verified.AssetId, proof, Now + 4);
+        _core.RecordAssetEnvelopeValidation(project.ProjectId, verified.AssetId, proof, Now + 5);
+        Assert.Equal(1, CountRows(
+            "core_asset_geometry_validation", $"WHERE project_id = '{project.ProjectId:D}'"));
+    }
+
+    // ---- evidence generation flow (Application, real bytes) ----
 
 }
