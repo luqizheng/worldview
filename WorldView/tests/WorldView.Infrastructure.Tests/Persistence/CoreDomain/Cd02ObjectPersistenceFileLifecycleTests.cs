@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using WorldView.Application.Bootstrap;
 using WorldView.Domain.Maps;
+using WorldView.Domain.Objects;
 using WorldView.Domain.Projects;
 using WorldView.Domain.Persistence;
 using WorldView.Infrastructure.Persistence;

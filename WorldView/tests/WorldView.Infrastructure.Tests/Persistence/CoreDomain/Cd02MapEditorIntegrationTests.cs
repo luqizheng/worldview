@@ -213,7 +213,7 @@ public sealed class Cd02MapEditorIntegrationTests : IDisposable
 
     private long CountDefinitionRows()
     {
-        return ((ISqliteConnectionProvider)_database).GetAccess().Execute(connection =>
+        return _database.Access.Execute(connection =>
         {
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT COUNT(*) FROM core_object_definition;";

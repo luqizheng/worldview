@@ -140,20 +140,20 @@ public sealed class PersistenceDomainIntegrityTests : IDisposable
             Assert.Null(coreA.FindBranchByOwnHistory(projectA.ProjectId, branchB.OwnHistory.HistoryId));
 
             // A 的 Workspace 解析：B 的 mapId / branchId / 组合均被拒绝（错误不区分原因）。
-            var resolverA = new CoreDomainWorkspaceContextResolver(_database);
+            var resolverA = new CoreDomainWorkspaceContextResolver(coreA);
             Assert.False((await resolverA.ResolveAsync(projectA.ProjectId, mapB.Map.MapId, null, null).ConfigureAwait(false)).Success);
             Assert.False((await resolverA.ResolveAsync(projectA.ProjectId, mapA.Map.MapId, branchB.Branch.BranchId, null).ConfigureAwait(false)).Success);
             Assert.False((await resolverA.ResolveAsync(projectA.ProjectId, mapB.Map.MapId, branchB.Branch.BranchId, null).ConfigureAwait(false)).Success);
 
             // A 的查询服务同样拒绝 B 的范围。
-            var queryA = new CoreDomainMapQueryService(_database);
+            var queryA = new CoreDomainMapQueryService(coreA);
             Assert.Null(await queryA.GetMapAsync(projectA.ProjectId, mapB.Map.MapId).ConfigureAwait(false));
             Assert.DoesNotContain(
                 mapB.Map.MapId,
                 (await queryA.ListMapsAsync(projectA.ProjectId).ConfigureAwait(false)).Select(m => m.MapId));
 
             // 反向亦然；A 自身不受影响。
-            var resolverB = new CoreDomainWorkspaceContextResolver(databaseB);
+            var resolverB = new CoreDomainWorkspaceContextResolver(coreB);
             Assert.False((await resolverB.ResolveAsync(projectB.ProjectId, mapA.Map.MapId, branchA.Branch.BranchId, null).ConfigureAwait(false)).Success);
             var okResolution = await resolverA.ResolveAsync(
                 projectA.ProjectId, mapA.Map.MapId, branchA.Branch.BranchId, "5:0").ConfigureAwait(false);
@@ -403,7 +403,7 @@ public sealed class PersistenceDomainIntegrityTests : IDisposable
         Assert.Contains("不是 branch_owned", error);
 
         // 经 Workspace 解析端口同样拒绝（不泄露内部细节，只给失败）。
-        var resolver = new CoreDomainWorkspaceContextResolver(_database);
+        var resolver = new CoreDomainWorkspaceContextResolver(core);
         var resolution = resolver.ResolveAsync(project.ProjectId, map.Map.MapId, branchId, null)
             .GetAwaiter().GetResult();
         Assert.False(resolution.Success);

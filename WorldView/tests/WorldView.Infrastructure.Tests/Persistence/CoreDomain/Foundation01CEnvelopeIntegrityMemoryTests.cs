@@ -12,6 +12,8 @@ using WorldView.Domain.Objects;
 using WorldView.Domain.Persistence;
 using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Assets;
+using WorldView.Infrastructure.Persistence;
+using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using Xunit;
@@ -61,6 +63,37 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
 
     private SqliteException ExecuteRawExpectingFailure(string sql) =>
         Assert.Throws<SqliteException>(() => ExecuteRaw(sql));
+
+    private static byte[] MultiEnvelopeBytes(string family) => Encoding.UTF8.GetBytes(
+        "{\"format_id\":\"" + GeometryAssetEnvelope.FormatId + "\",\"format_version\":1,"
+        + "\"spatial_reference_id\":\"" + SpatialReferenceId + "\",\"axis_order\":\"XY\","
+        + "\"unit\":\"" + GeometryAssetEnvelope.WorldUnit + "\","
+        + "\"coordinate_precision_profile_id\":\"" + ProfileId + "\","
+        + "\"geometry_family\":\"" + family + "\",\"dimension\":2,"
+        + "\"body\":" + (family == "multi_line_string"
+            ? "[[[1,2],[3,4]],[[5,6],[7,8]]]"
+            : "[[[[0,0],[4,0],[4,4],[0,0]]],[[[5,5],[9,5],[9,9],[5,5]]]]") + "}");
+
+    private string[] ReadLinks(Guid revisionId) =>
+        Access().Execute(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = $"""
+                SELECT object_identity_id, geometry_component_id, geometry_role, asset_id
+                FROM core_map_initial_state_revision_asset WHERE revision_id = '{revisionId:D}';
+                """;
+            using var reader = command.ExecuteReader();
+            var rows = new List<string>();
+            while (reader.Read())
+            {
+                rows.Add(string.Join("|",
+                    reader.GetGuid(0).ToString("D"),
+                    reader.GetGuid(1).ToString("D"),
+                    reader.GetString(2),
+                    reader.GetGuid(3).ToString("D")));
+            }
+            return rows.ToArray();
+        });
 
     // ---- fixtures ----
 

@@ -1,6 +1,6 @@
 # WP-TEST-ARCHITECTURE-01 — Baseline Audit and Test Classification
 
-**Status:** Baseline audit recorded; implementation not started  
+**Status:** Implementation complete on the branch; first full test pass executed and measured; pending independent review and four-platform CI  
 **Baseline:** master @ 41b2385dad1d91dc7d25ba3288ce7125d1692002  
 **Working branch:** refactor/test-architecture-layering  
 **Related paused work:** MAP-EXTENT-01 PR #62 remains open as Draft; no merge or further commits are authorized while this package is active.
@@ -170,7 +170,7 @@ All AssetIntegrityVerificationTests remain **L3** because every case reads, veri
 - Preserve actual disk tests for package creation/reopen, file publication/recovery, corruption, file lifecycle and connection/locking semantics.
 - No production SQLite setting changes, no WAL, no default synchronous=OFF, no reduction of test assertions, and no test skipping.
 
-## 6. Implementation progress (tests have not yet been run)
+## 6. Implementation progress (pre-first-pass record; superseded by §7)
 
 The audit is based on master 41b2385. The following test-only changes have been authored on this branch; no production source, production schema, migration or SQLite runtime defaults have been changed:
 
@@ -191,6 +191,52 @@ The audit is based on master 41b2385. The following test-only changes have been 
 - Moved Cd02AggregateVectorConformanceTests and its 55 embedded validation vectors from Infrastructure.Tests to Domain.Tests; the test logic and expected assertions are unchanged. Removed the now-unneeded resource from Infrastructure.Tests and linked the same source fixture into Domain.Tests.
 - Moved four pure FieldManifestCanonicalizer tests from Cd02FieldDatasetPersistenceTests into the existing Domain.Tests canonicalizer suite. Their persistence-specific companion tests remain in Infrastructure.Tests.
 
-The following remain intentionally file-backed pending method-level splitting or because file semantics are explicit: PersistenceConcurrencyTests, SqlitePackageDatabaseTests, Cd01EndToEndTests, Wp20aMapCreationTests, RealPackageFlowTests, SettingsDocumentFileStoreTests, FieldPayloadFileStoreTests, CoreDomainPersistenceTests, Cd02ObjectPersistenceTests, Foundation01CEnvelopeIntegrityTests (real Asset Store/reopen cases only), Foundation01CFingerprintReadIntegrityTests (reopen case only), and Foundation01CLineageIntegrationTests. Mixed classes must be split where a single test method does not itself require a file.
+The following remain intentionally file-backed because file semantics are explicit in every remaining case: PersistenceConcurrencyTests, SqlitePackageDatabaseTests, Cd01EndToEndTests, Wp20aMapCreationTests, RealPackageFlowTests, SettingsDocumentFileStoreTests, FieldPayloadFileStoreTests, CoreDomainPersistenceTests (package identity and reopen cases only), Cd02ObjectPersistenceTests (reopen case moved to its file-lifecycle class), Foundation01CEnvelopeIntegrityTests (real Asset Store/reopen cases only), Foundation01CFingerprintReadIntegrityTests (reopen case only), and Foundation01CLineageIntegrationTests (reopen scenario only; SQL semantics moved to the memory class in §7.1).
 
-The two fixture contract tests and 61 moved pure logic test cases imply an expected solution total of 1,281 tests (baseline 1,279 plus two fixture tests); this is a source-level expectation only and must be verified by the first full test run. No tests or builds have been run yet, in accordance with the requested sequence to finish the test-architecture acceleration before running the suite. The next step is to finish remaining method-level splits (notably the explicit reopen cases in mixed classes), audit every fixture call site and then run the first full test pass. PR #62 and its branch remain paused and preserved.
+## 7. Implementation completion and first measured test pass (2026-12-01)
+
+The remaining implementation steps were finished and the first full build/test pass was executed and measured.
+
+### 7.1 Final method-level splits and fixes
+
+- Split `Foundation01CLineageIntegrationTests` into two layers: the new `Foundation01CLineageIntegrationMemoryTests` (isolated SQLite :memory:) owns all Undo/Redo/redo-branch-selection SQL semantics assertions (`MixedV1ToV2Lineage_UndoRedoAndBranchSelection_PreserveExactLinks`); the file-backed class retains the explicit package-file reopen scenario (`MixedV1ToV2Lineage_SurvivesPackageFileReopen_PreserveExactLinks`), rebuilt on the same freshly-read cursor versions as the original sequence. This adds exactly one test case (one method becomes two).
+- Restored `Cd02FieldDatasetPersistenceTests.PublishRevision_EnforcesFieldAndSpatialSemanticRequirements` (a six-row `[Theory]`: missing-unit / invalid-unit / missing-vertical-reference / missing-coordinate-precision / categorical-unit / categorical-vertical-reference). The class-to-memory conversion had dropped it silently; discovery-diffing the master and branch test DLLs found it as the only unpaired missing method and the exact source of a 6-case count gap. It is restored verbatim against the same memory fixture and helpers.
+- Fixed the first compile pass of the previously never-built branch changes: two missing `using WorldView.Infrastructure.Persistence;` directives; restored `CountRows`/`ExecuteRaw` helpers to `Cd02ObjectPersistenceTests`; re-pointed four `new SqliteCoreDomainDatabase(_database)` fixtures to `_database.Core` (convergence + revision-asset migration tests); re-pointed `CoreDomainWorkspaceContextResolver`/`CoreDomainMapQueryService` constructions in `CoreDomainPersistenceMemoryTests` and `PersistenceDomainIntegrityTests` to the internal `SqliteCoreDomainDatabase` constructors; replaced an `ISqliteConnectionProvider` cast in `Cd02MapEditorIntegrationTests` with `_database.Access`; added the missing `MultiEnvelopeBytes`/`ReadLinks` helpers and `ProjectCreationPlan` using.
+- Fixture call-site audit confirmed the lazy file-store design: in the four mixed classes (`Cd02FieldDatasetPersistenceTests`, `FieldPackageImportTests`, `FieldPackageImportExportAuthorityTests`, `Foundation01CApplicationOrchestrationTests`) constructors only compute the temp-root path string and touch the memory database; real `FieldPayloadFileStore`/`FileAssetStore` instances are created lazily inside L3 test methods only. `AssetIntegrityVerificationTests` and `SettingsDocumentPersistenceTests` remain fully L3 classes (root directory created in the constructor, per their classification).
+- One classification slip fixed: `Export_RepeatedExportsOfSameRevisionAreDeterministic` imports and reads a managed Field Payload file, so its `Importer`/`Exporter` calls now pass `useFiles: true` (the audit's L3 list already assigned it there); the rejecting file-store guard correctly caught the misuse.
+
+### 7.2 Mock framework decision: Moq
+
+Per product-owner decision, service mocks use **Moq** (`devlooped/moq`, package version 4.21.0, BSD-3-Clause). Scope: mocks of existing production port interfaces only. The `StubAssetStore` hand-written fake in `Foundation01CApplicationOrchestrationTests` was converted to a `Mock<IAssetStore>` with the same cancel-then-return `PutAsync` contract and `Times.Once()`/`Times.Never()` verification replacing the `PutCalls` counter (same assertions). Boundaries that remain hand-written or real: the SQLite :memory: data-access layer is never mocked (Layer 2 requires real SQL); `RejectingFieldPayloadFileStore` is a fail-closed guard fixture, and `CorruptingAssetStore` is a wrapping decorator, not a service mock; the large existing fakes in Domain/Application/Desktop test projects stay as-is in this package.
+
+### 7.3 Exact test-count reconciliation (solution-wide, no coverage loss)
+
+| Test project | master @ 41b2385 | branch after first pass | delta explanation |
+|---|---:|---:|---|
+| Domain.Tests | 389 | 450 | +61 moved pure cases (57 aggregate conformance cases incl. 55 vectors + 4 canonicalizer cases) |
+| Application.Tests | 190 | 190 | unchanged |
+| Presentation.Tests | 111 | 111 | unchanged |
+| Desktop.Tests | 182 | 182 | unchanged |
+| Infrastructure.Tests | 407 | 349 | −61 moved to Domain.Tests; +2 new fixture contract tests; +1 lineage split (one method became two). A silently dropped 6-case theory was discovered by count reconciliation and restored verbatim |
+| **Total** | **1,279** | **1,282** | baseline + 2 fixture tests + 1 lineage split |
+
+Correction to the audit's §6 expectation: the predicted total was 1,281; the actual first-pass total is 1,282 because the lineage split adds one case on top of the two fixture tests. All 1,279 master cases have an equivalent or stronger assertion in the new layout; no test, scenario or assertion was removed or weakened.
+
+### 7.4 Measured durations (same machine, Windows, .NET 11.0, direct MTP DLL invocation)
+
+| Configuration | Before (baseline) | After (first pass) |
+|---|---:|---:|
+| Infrastructure.Tests Debug | ~44.4 s (user-provided local baseline) | **27.8 s**, 349/349 green |
+| Infrastructure.Tests Release | not measured locally | **29.4 s**, 349/349 green |
+| Domain.Tests Debug | ~5.1 s (CI) | 0.22 s (local), 450/450 green |
+| Application.Tests Debug | ~5.0 s (CI) | 0.41 s (local), 190/190 green |
+| Presentation.Tests Debug | ~1.5 s (CI) | 0.11 s (local), 111/111 green |
+| Desktop.Tests Debug | ~6.7 s (CI) | 0.91 s (local), 182/182 green |
+
+Local target ≤ 20 s (§5) is not yet met: Infrastructure.Tests now measures 27.8 s Debug against the ~44.4 s baseline (−37%). The remaining concentrated costs are the intentionally-real L3 classes (file lifecycle, concurrency/locking, package flow, Asset/Settings file stores) and the four largest file-backed suites; per §3.2 they must not be removed or weakened. Windows CI comparison against the 6m47s baseline is pending and will be recorded when the PR CI runs.
+
+### 7.5 Next steps
+
+1. Independent diff review of the full branch against master @ 41b2385.
+2. Windows/macOS × Debug/Release four-platform CI on the PR head; record the Infrastructure.Tests CI duration against the 6m47s baseline and the slowest-20 listing.
+3. Resume MAP-EXTENT-01 from its preserved Draft PR #62 only after this package passes its acceptance gate.

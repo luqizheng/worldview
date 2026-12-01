@@ -277,7 +277,7 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
     {
         var (projectId, mapId) = SeedMap();
         var golden = ReadResource("edge-elevation-3x2.wvfld");
-        var import = await Importer(FixturePolicy()).ImportAsync(
+        var import = await Importer(FixturePolicy(), useFiles: true).ImportAsync(
             new MemoryStream(golden), ImportPlan(projectId, mapId, FieldPayloadStorageKind.ManagedFile));
 
         var pathOne = NewExportPath("det-a");
@@ -289,8 +289,8 @@ public sealed class FieldPackageImportExportAuthorityTests : IDisposable
             FieldRevisionId = import.Revision.FieldRevisionId,
             DestinationPath = pathOne,
         };
-        var first = await Exporter(FixturePolicy()).ExportAsync(plan with { DestinationPath = pathOne });
-        var second = await Exporter(FixturePolicy()).ExportAsync(plan with { DestinationPath = pathTwo });
+        var first = await Exporter(FixturePolicy(), useFiles: true).ExportAsync(plan with { DestinationPath = pathOne });
+        var second = await Exporter(FixturePolicy(), useFiles: true).ExportAsync(plan with { DestinationPath = pathTwo });
 
         Assert.Equal(File.ReadAllBytes(pathOne), File.ReadAllBytes(pathTwo));
         Assert.Equal(first.PackageSha256, second.PackageSha256);

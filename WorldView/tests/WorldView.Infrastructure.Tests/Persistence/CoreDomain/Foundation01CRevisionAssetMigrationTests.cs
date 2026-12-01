@@ -329,7 +329,7 @@ public sealed class Foundation01CRevisionAssetMigrationTests : IDisposable
         var fixture = SeedPre01CState();
         var before = ReadV1Shape();
 
-        _ = new SqliteCoreDomainDatabase(_database);
+        _ = _database.Core;
 
         var applied = Session().Execute(db => db.Database.GetAppliedMigrations().ToArray());
         Assert.Contains(TargetMigration, applied);
@@ -428,7 +428,7 @@ public sealed class Foundation01CRevisionAssetMigrationTests : IDisposable
         var fixture = SeedPre01CState();
         var before = ReadV1Shape();
 
-        _ = new SqliteCoreDomainDatabase(_database);
+        _ = _database.Core;
 
         var after = ReadV1Shape();
         Assert.Equal(before.Revisions, after.Revisions);

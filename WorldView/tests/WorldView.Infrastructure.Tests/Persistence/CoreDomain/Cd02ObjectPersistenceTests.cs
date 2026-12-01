@@ -38,6 +38,22 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
 
     private SqliteConnectionAccess Access() => _database.Access;
 
+    private long CountRows(string table, string? where = null) =>
+        Access().Execute(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT COUNT(*) FROM {table} {where ?? string.Empty};";
+            return (long)command.ExecuteScalar()!;
+        });
+
+    private void ExecuteRaw(string sql) =>
+        Access().Execute(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            command.ExecuteNonQuery();
+        });
+
     private (ProjectRecord Project, MapCreationPlan Map) SeedProjectAndMap(string projectName = "P", string mapName = "M")
     {
         var core = Core();

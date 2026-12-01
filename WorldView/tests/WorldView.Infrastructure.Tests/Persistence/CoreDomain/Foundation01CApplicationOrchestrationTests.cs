@@ -19,6 +19,7 @@ using WorldView.Infrastructure.Assets;
 using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using WorldView.Infrastructure.Tests.Persistence.Fixtures;
+using Moq;
 using Xunit;
 
 namespace WorldView.Infrastructure.Tests.Persistence.CoreDomain;
@@ -261,16 +262,16 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
     public async Task RiverReach_RejectedBeforeAssetPublicationOrCoreWrites()
     {        var (project, mapId) = SeedMap(withPrecisionProfile: true);
         var bytes = EnvelopeBytes("line_string");
-        var store = new StubAssetStore(_root, AssetPutResult.Ok(new string('a', 64)));
-        await using (store)
+        var store = StubAssetStore(AssetPutResult.Ok(new string('a', 64)));
+        await using (store.Object)
         {
-            var useCase = new AuthorFirstSliceGeometryUseCase(_core, store);
+            var useCase = new AuthorFirstSliceGeometryUseCase(_core, store.Object);
             var error = await Assert.ThrowsAsync<CoreDomainConflictException>(() => useCase.ExecuteAsync(
                 Request(
                     project.ProjectId, mapId, "river", "reach", "line_string",
                     """{"canonical_name":"River","river_class":"perennial"}""", bytes)));
             Assert.Contains("reach", error.Message, StringComparison.Ordinal);
-            Assert.Equal(0, store.PutCalls);
+            VerifyPutCalls(store, Times.Never());
         }
 
         Assert.Equal(0, CountRows("core_asset"));
@@ -282,16 +283,16 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
     {
         var (project, mapId) = SeedMap(withPrecisionProfile: false);
         var bytes = EnvelopeBytes("point");
-        var store = new StubAssetStore(_root, AssetPutResult.Ok(new string('a', 64)));
-        await using (store)
+        var store = StubAssetStore(AssetPutResult.Ok(new string('a', 64)));
+        await using (store.Object)
         {
-            var useCase = new AuthorFirstSliceGeometryUseCase(_core, store);
+            var useCase = new AuthorFirstSliceGeometryUseCase(_core, store.Object);
             var error = await Assert.ThrowsAsync<CoreDomainConflictException>(() => useCase.ExecuteAsync(
                 Request(
                     project.ProjectId, mapId, "point_of_interest", "location", "point",
                     """{"canonical_name":"Spring","poi_category":"natural_feature"}""", bytes)));
             Assert.Contains("precision policy", error.Message, StringComparison.Ordinal);
-            Assert.Equal(0, store.PutCalls);
+            VerifyPutCalls(store, Times.Never());
         }
 
         Assert.Equal(0, CountRows("core_asset"));
@@ -303,16 +304,16 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
     {
         var (project, mapId) = SeedMap(withPrecisionProfile: true);
         var bytes = EnvelopeBytes("point", "test-01c:wrong-profile");
-        var store = new StubAssetStore(_root, AssetPutResult.Ok(new string('a', 64)));
-        await using (store)
+        var store = StubAssetStore(AssetPutResult.Ok(new string('a', 64)));
+        await using (store.Object)
         {
-            var useCase = new AuthorFirstSliceGeometryUseCase(_core, store);
+            var useCase = new AuthorFirstSliceGeometryUseCase(_core, store.Object);
             var error = await Assert.ThrowsAsync<CoreDomainConflictException>(() => useCase.ExecuteAsync(
                 Request(
                     project.ProjectId, mapId, "point_of_interest", "location", "point",
                     """{"canonical_name":"Spring","poi_category":"natural_feature"}""", bytes)));
             Assert.Contains("coordinate_precision_profile_id", error.Message, StringComparison.Ordinal);
-            Assert.Equal(0, store.PutCalls);
+            VerifyPutCalls(store, Times.Never());
         }
 
         Assert.Equal(0, CountRows("core_asset"));
@@ -324,16 +325,16 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
     {
         var (project, mapId) = SeedMap(withPrecisionProfile: true);
         var bytes = EnvelopeBytes("point");
-        var store = new StubAssetStore(_root, AssetPutResult.Ok(new string('b', 64)));
-        await using (store)
+        var store = StubAssetStore(AssetPutResult.Ok(new string('b', 64)));
+        await using (store.Object)
         {
-            var useCase = new AuthorFirstSliceGeometryUseCase(_core, store);
+            var useCase = new AuthorFirstSliceGeometryUseCase(_core, store.Object);
             var error = await Assert.ThrowsAsync<CoreDomainConflictException>(() => useCase.ExecuteAsync(
                 Request(
                     project.ProjectId, mapId, "point_of_interest", "location", "point",
                     """{"canonical_name":"Spring","poi_category":"natural_feature"}""", bytes)));
             Assert.Contains("SHA-256", error.Message, StringComparison.Ordinal);
-            Assert.Equal(1, store.PutCalls);
+            VerifyPutCalls(store, Times.Once());
         }
 
         Assert.Equal(0, CountRows("core_asset"));
@@ -346,16 +347,16 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
         var (project, mapId) = SeedMap(withPrecisionProfile: true);
         var bytes = EnvelopeBytes("point");
         var hash = AssetRules.Sha256Hex(bytes);
-        var store = new StubAssetStore(_root, AssetPutResult.Ok(hash));
-        await using (store)
+        var store = StubAssetStore(AssetPutResult.Ok(hash));
+        await using (store.Object)
         {
-            var useCase = new AuthorFirstSliceGeometryUseCase(_core, store);
+            var useCase = new AuthorFirstSliceGeometryUseCase(_core, store.Object);
             var error = await Assert.ThrowsAsync<CoreDomainDataException>(() => useCase.ExecuteAsync(
                 Request(
                     project.ProjectId, mapId, "point_of_interest", "location", "point",
                     """{"canonical_name":"Spring","poi_category":"natural_feature"}""", bytes)));
             Assert.Contains("不可读取", error.Message, StringComparison.Ordinal);
-            Assert.Equal(1, store.PutCalls);
+            VerifyPutCalls(store, Times.Once());
         }
 
         Assert.Equal(0, CountRows("core_asset"));
@@ -395,10 +396,10 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
             + "\"spatial_reference_id\":\"" + SpatialReferenceId + "\",\"axis_order\":\"XY\","
             + "\"unit\":\"world-unit\",\"coordinate_precision_profile_id\":\"" + ProfileId + "\","
             + "\"geometry_family\":\"" + family + "\",\"dimension\":2,\"body\":[]}");
-        var store = new StubAssetStore(_root, AssetPutResult.Ok(new string('a', 64)));
-        await using (store)
+        var store = StubAssetStore(AssetPutResult.Ok(new string('a', 64)));
+        await using (store.Object)
         {
-            var useCase = new AuthorFirstSliceGeometryUseCase(_core, store);
+            var useCase = new AuthorFirstSliceGeometryUseCase(_core, store.Object);
             var error = await Assert.ThrowsAsync<CoreDomainDataException>(() => useCase.ExecuteAsync(
                 Request(project.ProjectId, mapId, typeKey, role, family,
                     typeKey == "river"
@@ -407,7 +408,7 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
                     bytes)));
             Assert.Contains("空数组", error.Message);
             // Envelope validation runs before any byte publication or Core write.
-            Assert.Equal(0, store.PutCalls);
+            VerifyPutCalls(store, Times.Never());
         }
 
         Assert.Equal(0, CountRows("core_asset"));
@@ -455,26 +456,24 @@ public sealed class Foundation01CApplicationOrchestrationTests : IDisposable
             ReadLinks(result.RevisionId));
     }
 
-    private sealed class StubAssetStore(string rootPath, AssetPutResult putResult) : IAssetStore
+    /// <summary>
+    /// Moq mock of the Asset Store port (devlooped/moq per project decision). PutAsync keeps the
+    /// stub's cancel-then-return contract; call counts assert via VerifyPutCalls.
+    /// </summary>
+    private static Mock<IAssetStore> StubAssetStore(AssetPutResult putResult)
     {
-        public string RootPath { get; } = rootPath;
-
-        public int PutCalls { get; private set; }
-
-        public Task<AssetPutResult> PutAsync(Stream content, CancellationToken cancellationToken = default)
-        {
-            PutCalls++;
-            cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(putResult);
-        }
-
-        public Task<Stream?> OpenReadAsync(string contentHash, CancellationToken cancellationToken = default) =>
-            Task.FromResult<Stream?>(null);
-
-        public bool Exists(string contentHash) => false;
-
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        var store = new Mock<IAssetStore>();
+        store.Setup(s => s.PutAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
+            .Returns((Stream _, CancellationToken cancellationToken) =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return Task.FromResult(putResult);
+            });
+        return store;
     }
+
+    private static void VerifyPutCalls(Mock<IAssetStore> store, Times times) =>
+        store.Verify(s => s.PutAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()), times);
 
     private sealed class CorruptingAssetStore(FileAssetStore inner) : IAssetStore
     {

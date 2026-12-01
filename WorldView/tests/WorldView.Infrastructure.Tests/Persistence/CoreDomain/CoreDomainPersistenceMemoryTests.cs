@@ -218,7 +218,7 @@ public sealed class CoreDomainPersistenceMemoryTests : IDisposable
         var main = MapService.CreateMap(core, projectId, "Main", nowUtcMs: 1L);
         var other = MapService.CreateMap(core, projectId, "Other", nowUtcMs: 2L);
         var foreignBranch = BranchService.CreateBranch(core, projectId, other.RootHistory.HistoryId, "FB", new HistoricalTime(5, 0), nowUtcMs: 3L);
-        var resolver = new CoreDomainWorkspaceContextResolver(_database);
+        var resolver = new CoreDomainWorkspaceContextResolver(Core());
 
         // 未知地图。
         Assert.False(resolver.ResolveAsync(projectId, Guid.NewGuid(), null, null).GetAwaiter().GetResult().Success);
