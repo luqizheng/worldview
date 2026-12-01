@@ -16,11 +16,11 @@
         "p_star": 0,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/0",
-        "outcome": "adopt",
         "extent_m_text": "1000000",
         "extent_gate": "accept",
         "extent_gate_reason": "accept",
-        "extent_threshold_fraction": "78125/70368744177664"
+        "extent_threshold_fraction": "78125/70368744177664",
+        "outcome": "adopt"
       },
       "mismatches": []
     },
@@ -38,11 +38,11 @@
         "p_star": 0,
         "b1_exact_boundary": true,
         "token": "decimal-fixed/0",
-        "outcome": "adopt",
         "extent_m_text": "1000000",
         "extent_gate": "accept",
         "extent_gate_reason": "accept",
-        "extent_threshold_fraction": "78125/70368744177664"
+        "extent_threshold_fraction": "78125/70368744177664",
+        "outcome": "adopt"
       },
       "mismatches": []
     },
@@ -60,11 +60,11 @@
         "p_star": 1,
         "b1_exact_boundary": true,
         "token": "decimal-fixed/1",
-        "outcome": "adopt",
         "extent_m_text": "1000000",
         "extent_gate": "accept",
         "extent_gate_reason": "accept",
-        "extent_threshold_fraction": "78125/70368744177664"
+        "extent_threshold_fraction": "78125/70368744177664",
+        "outcome": "adopt"
       },
       "mismatches": []
     },
@@ -82,11 +82,11 @@
         "p_star": 2,
         "b1_exact_boundary": true,
         "token": "decimal-fixed/2",
-        "outcome": "adopt",
         "extent_m_text": "1000000",
         "extent_gate": "accept",
         "extent_gate_reason": "accept",
-        "extent_threshold_fraction": "78125/70368744177664"
+        "extent_threshold_fraction": "78125/70368744177664",
+        "outcome": "adopt"
       },
       "mismatches": []
     },
@@ -104,11 +104,11 @@
         "p_star": 3,
         "b1_exact_boundary": true,
         "token": "decimal-fixed/3",
-        "outcome": "adopt",
         "extent_m_text": "1000000",
         "extent_gate": "accept",
         "extent_gate_reason": "accept",
-        "extent_threshold_fraction": "78125/70368744177664"
+        "extent_threshold_fraction": "78125/70368744177664",
+        "outcome": "adopt"
       },
       "mismatches": []
     },
@@ -126,11 +126,11 @@
         "p_star": 28,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/28",
-        "outcome": "adopt",
         "extent_m_text": "0.0000000000001",
         "extent_gate": "accept",
         "extent_gate_reason": "accept",
-        "extent_threshold_fraction": "1/9007199254740992000000000000"
+        "extent_threshold_fraction": "1/9007199254740992000000000000",
+        "outcome": "adopt"
       },
       "mismatches": []
     },
@@ -268,11 +268,11 @@
         "p_star": 27,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/27",
-        "outcome": "adopt",
         "extent_m_text": "0.00000000000001",
         "extent_gate": "accept",
         "extent_gate_reason": "accept",
-        "extent_threshold_fraction": "1/90071992547409920000000000000"
+        "extent_threshold_fraction": "1/90071992547409920000000000000",
+        "outcome": "adopt"
       },
       "mismatches": []
     },
@@ -290,11 +290,11 @@
         "p_star": 1,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/1",
-        "outcome": "adopt",
         "extent_m_text": "900719925474099.2",
         "extent_gate": "accept",
         "extent_gate_reason": "accept_at_exact_threshold",
-        "extent_threshold_fraction": "1/1"
+        "extent_threshold_fraction": "1/1",
+        "outcome": "adopt"
       },
       "mismatches": []
     },
@@ -312,11 +312,11 @@
         "p_star": 1,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/1",
-        "outcome": "reject",
         "extent_m_text": "900719925474099.3",
         "extent_gate": "reject",
         "extent_gate_reason": "extent_capability_exceeded",
         "extent_threshold_fraction": "9007199254740993/9007199254740992",
+        "outcome": "reject",
         "reject_reason": "extent_capability_exceeded"
       },
       "mismatches": []
@@ -335,11 +335,11 @@
         "p_star": 1,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/1",
-        "outcome": "adopt",
         "extent_m_text": "900719925474099.1",
         "extent_gate": "accept",
         "extent_gate_reason": "accept",
-        "extent_threshold_fraction": "9007199254740991/9007199254740992"
+        "extent_threshold_fraction": "9007199254740991/9007199254740992",
+        "outcome": "adopt"
       },
       "mismatches": []
     },
@@ -357,11 +357,11 @@
         "p_star": 1,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/1",
-        "outcome": "adopt",
         "extent_m_text": "900719925474099.2",
         "extent_gate": "accept",
         "extent_gate_reason": "accept_at_exact_threshold",
-        "extent_threshold_fraction": "1/1"
+        "extent_threshold_fraction": "1/1",
+        "outcome": "adopt"
       },
       "mismatches": []
     },
@@ -379,11 +379,11 @@
         "p_star": 1,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/1",
-        "outcome": "adopt",
         "extent_m_text": "900719925474099.2",
         "extent_gate": "accept",
         "extent_gate_reason": "accept_at_exact_threshold",
-        "extent_threshold_fraction": "1/1"
+        "extent_threshold_fraction": "1/1",
+        "outcome": "adopt"
       },
       "mismatches": []
     },
@@ -401,11 +401,11 @@
         "p_star": 1,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/1",
-        "outcome": "adopt",
         "extent_m_text": "900719925474099.2",
         "extent_gate": "accept",
         "extent_gate_reason": "accept_at_exact_threshold",
-        "extent_threshold_fraction": "1/1"
+        "extent_threshold_fraction": "1/1",
+        "outcome": "adopt"
       },
       "mismatches": []
     },
@@ -423,11 +423,11 @@
         "p_star": 1,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/1",
-        "outcome": "reject",
         "extent_m_text": "1000000000000000",
         "extent_gate": "reject",
         "extent_gate_reason": "extent_capability_exceeded",
         "extent_threshold_fraction": "152587890625/137438953472",
+        "outcome": "reject",
         "reject_reason": "extent_capability_exceeded"
       },
       "mismatches": []
@@ -446,11 +446,11 @@
         "p_star": 1,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/1",
-        "outcome": "reject",
         "extent_m_text": "900719925474099.4",
         "extent_gate": "reject",
         "extent_gate_reason": "extent_capability_exceeded",
         "extent_threshold_fraction": "4503599627370497/4503599627370496",
+        "outcome": "reject",
         "reject_reason": "extent_capability_exceeded"
       },
       "mismatches": []
@@ -469,11 +469,11 @@
         "p_star": 1,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/1",
-        "outcome": "adopt",
         "extent_m_text": "1000",
         "extent_gate": "accept",
         "extent_gate_reason": "accept",
         "extent_threshold_fraction": "625/562949953421312",
+        "outcome": "adopt",
         "publication_results": [
           "publishable",
           "publishable",
@@ -501,6 +501,10 @@
         "p_star": 1,
         "b1_exact_boundary": true,
         "token": "decimal-fixed/1",
+        "extent_m_text": "1000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/562949953421312",
         "outcome": "adopt",
         "tie_quantized": [
           "0.2",
@@ -549,6 +553,10 @@
         "p_star": 1,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/1",
+        "extent_m_text": "1000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/562949953421312",
         "outcome": "adopt",
         "token_probe_results": [
           "accept",
@@ -614,6 +622,10 @@
         "p_star": 1,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/1",
+        "extent_m_text": "1000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/562949953421312",
         "outcome": "adopt",
         "rounding_probe_results": [
           "accept",
@@ -645,11 +657,251 @@
         "p_star": 0,
         "b1_exact_boundary": false,
         "token": "decimal-fixed/0",
-        "outcome": "adopt",
         "extent_m_text": "1000000",
         "extent_gate": "accept",
         "extent_gate_reason": "accept",
-        "extent_threshold_fraction": "78125/70368744177664"
+        "extent_threshold_fraction": "78125/70368744177664",
+        "outcome": "adopt"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-EXT-M01",
+      "kind": "product-signoff",
+      "category": "product-signoff-extent",
+      "pass": true,
+      "computed": {
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "outcome": "reject",
+        "reject_reason": "extent_missing"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-EXT-M02",
+      "kind": "product-signoff",
+      "category": "product-signoff-extent",
+      "pass": true,
+      "computed": {
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "outcome": "reject",
+        "reject_reason": "extent_invalid"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-EXT-M03",
+      "kind": "product-signoff",
+      "category": "product-signoff-extent",
+      "pass": true,
+      "computed": {
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "outcome": "reject",
+        "reject_reason": "extent_edge_missing"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-EXT-M04",
+      "kind": "product-signoff",
+      "category": "product-signoff-extent",
+      "pass": true,
+      "computed": {
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "outcome": "reject",
+        "reject_reason": "extent_invalid"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-EXT-R01",
+      "kind": "product-signoff",
+      "category": "product-signoff-extent",
+      "pass": true,
+      "computed": {
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "outcome": "reject",
+        "reject_reason": "extent_inverted"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-EXT-R02",
+      "kind": "product-signoff",
+      "category": "product-signoff-extent",
+      "pass": true,
+      "computed": {
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "outcome": "reject",
+        "reject_reason": "extent_inverted"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-EXT-R03",
+      "kind": "product-signoff",
+      "category": "product-signoff-extent",
+      "pass": true,
+      "computed": {
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "outcome": "reject",
+        "reject_reason": "extent_degenerate"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-EXT-R04",
+      "kind": "product-signoff",
+      "category": "product-signoff-extent",
+      "pass": true,
+      "computed": {
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "outcome": "reject",
+        "reject_reason": "extent_degenerate"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-EXT-R05",
+      "kind": "product-signoff",
+      "category": "product-signoff-extent",
+      "pass": true,
+      "computed": {
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "500000000000000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "152587890625/274877906944",
+        "outcome": "adopt"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-EXT-R06",
+      "kind": "product-signoff",
+      "category": "product-signoff-extent",
+      "pass": true,
+      "computed": {
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "2000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/281474976710656",
+        "outcome": "adopt"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-EXT-R07",
+      "kind": "product-signoff",
+      "category": "product-signoff-extent",
+      "pass": true,
+      "computed": {
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "2500",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "3125/1125899906842624",
+        "outcome": "adopt"
+      },
+      "mismatches": []
+    },
+    {
+      "fixture_id": "SIGN-EXT-R08",
+      "kind": "product-signoff",
+      "category": "product-signoff-extent",
+      "pass": true,
+      "computed": {
+        "s_text": "2",
+        "t_text": "1",
+        "t_normalized_scale": 0,
+        "q_text": "0.1",
+        "q_scale": 1,
+        "p_star": 1,
+        "b1_exact_boundary": false,
+        "token": "decimal-fixed/1",
+        "extent_m_text": "1000",
+        "extent_gate": "accept",
+        "extent_gate_reason": "accept",
+        "extent_threshold_fraction": "625/562949953421312",
+        "outcome": "adopt"
       },
       "mismatches": []
     }

@@ -801,8 +801,15 @@ internal static class Program
     // Binding decisions (EXTENT-N2-N3-OPEN-DECISIONS.md, PRODUCT-DECISIONS-01):
     //   OD-N2-1 L0      : the author supplies s; no scale levels; Extent derives no profile param.
     //   OD-N2-3         : t = s/2 exactly (5·nS·10^−(sS+1)); no rounding/truncation/saturation.
-    //   OD-N3-3         : t must be a positive System.Decimal value (normalized scale ≤ 28,
-    //                     |coeff| ≤ 2^96−1); Q = t/10 must pass Gate Q1.
+    //   OD-N3-3         : s and t = s/2 must be positive System.Decimal values (carrier: scale ≤ 28,
+    //                     |coeff| ≤ 2^96−1) — but carrier legality alone is NOT the legal t domain.
+    //                     The decision register fixes the legal t domain as normalized scale ≤ 27
+    //                     (equivalent to R7's carrier characterization {sT ≤ 27} ∪ {sT = 28 ∧ 10 | nT}):
+    //                     a t whose NORMALIZED scale is 28 has a coefficient not divisible by 10, so
+    //                     Q = t/10 lands at exact scale 29 and Gate Q1 rejects it. Checking
+    //                     "t scale ≤ 28" alone would therefore wrongly admit a gap above 10^-27;
+    //                     the effective chain gate is Gate Q1 on Q, and the register's ≤ 27 rule is
+    //                     its exact closed form. Minimum realizable t = 10^-27.
     //   OD-N3-1 / N3-2  : p* = min{p ≥ 0 : 2nQ·10^p ≥ 10^sQ} (nearest/ToEven, Gate Q2 defensive);
     //                     token = decimal-fixed/<p*>.
     //   OD-N2-4 A       : adoption gate M = max(|MinX|,|MaxX|,|MinY|,|MaxY|);
@@ -899,20 +906,35 @@ internal static class Program
         computed["p_star"] = pStar;
         computed["b1_exact_boundary"] = exactAtP;
         computed["token"] = $"{ProductTokenPrefix}{pStar}";
-        computed["outcome"] = "adopt";
 
-        // ---- Extent adoption capability gate (OD-N2-4 A): t ≥ 10·u·M, equality accepts.
-        // Exact integer form: nT·2^53·10^sM ≥ 10·|nM|·10^sT — never a Decimal multiplication
-        // of 10·u·M and never a float (decision 7 of the binding decisions).
-        if (input.TryGetProperty("extent", out var extentEl))
+        // ---- Extent adoption capability gate (OD-N2-4 A): REQUIRED for every successful adoption.
+        // SIGNOFF-01-FIX1 P1: the pre-review code only entered this block when the "extent" property
+        // existed, so a missing Extent silently left outcome=adopt with the capability gate skipped
+        // (fail-open), and an extent:null input crashed the whole process. An adoption candidate must
+        // now provide a well-formed Extent: present, a JSON object, four string edges that parse as
+        // legal System.Decimals, and a valid rectangle (MinX < MaxX ∧ MinY < MaxY, contract §5.1) —
+        // all checked BEFORE M is computed and the capability gate is executed. Any failure is a
+        // stable typed rejection; only a fully valid Extent that passes the exact gate yields adopt.
+        if (!input.TryGetProperty("extent", out var extentEl))
         {
-            var (m, extentReject) = ProductMaxEdgeMagnitude(extentEl);
-            if (extentReject is not null)
-            {
-                computed["outcome"] = "reject";
-                computed["reject_reason"] = extentReject;
-                return;
-            }
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = "extent_missing";
+            return;
+        }
+        if (extentEl.ValueKind is not JsonValueKind.Object) // null / array / string / number
+        {
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = "extent_invalid";
+            return;
+        }
+        var (m, extentReject) = ProductValidateExtentAndMaxEdge(extentEl);
+        if (extentReject is not null)
+        {
+            computed["outcome"] = "reject";
+            computed["reject_reason"] = extentReject;
+            return;
+        }
+        {
             var tn = tHalf.Normalized();
             var mn = m.Normalized();
             var lhs = tn.Coeff * TwoPow53 * BigInteger.Pow(10, mn.Scale);
@@ -928,8 +950,10 @@ internal static class Program
             {
                 computed["outcome"] = "reject";
                 computed["reject_reason"] = "extent_capability_exceeded";
+                return;
             }
         }
+        computed["outcome"] = "adopt"; // only after a fully valid Extent passes the exact gate
 
         // ---- optional probe blocks (full result vectors pinned in `expected`, FIX1 style;
         //      per-probe expected annotations are compared inline like the b3/b4 probe harness)
@@ -940,27 +964,55 @@ internal static class Program
         EmitPublicationProbes(input, mismatches, computed, q.Value, pStar);
     }
 
-    /// M = max(|MinX|, |MaxX|, |MinY|, |MaxY|) with typed edge validation (fail-closed).
-    private static (Dec m, string? reject) ProductMaxEdgeMagnitude(JsonElement extent)
+    /// Extent structural validation + M = max(|MinX|, |MaxX|, |MinY|, |MaxY|), fail-closed
+    /// (SIGNOFF-01-FIX1 P1: rectangle validity is checked BEFORE M / capability gate).
+    /// Deterministic order: edge presence → edge value type → typed decimal parse →
+    /// System.Decimal cross-check → rectangle validity (MinX &lt; MaxX ∧ MinY &lt; MaxY, contract §5.1;
+    /// the X axis is examined first, so an X-axis fault takes precedence over a Y-axis fault) → M.
+    private static (Dec m, string? reject) ProductValidateExtentAndMaxEdge(JsonElement extent)
     {
-        Dec? best = null;
-        foreach (var name in new[] { "min_x", "max_x", "min_y", "max_y" })
+        var names = new[] { "min_x", "max_x", "min_y", "max_y" };
+        var edges = new Dec?[4];
+        for (var i = 0; i < 4; i++)
         {
-            if (!extent.TryGetProperty(name, out var edgeEl))
-                return (default, "extent_edge_missing");
-            var text = edgeEl.GetString()!;
-            var (v, err) = ParseExact(text);
-            if (err is null)
-            {
-                var cross = CrossCheckDecimal(text, v!.Value);
-                if (cross is not null) return (default, "extent_edge_cross_check_failed");
-            }
-            if (err is "unparseable" or "empty") return (default, $"extent_edge_{err}");
-            if (err is not null) return (default, "extent_edge_not_decimal_representable");
-            var mag = new Dec(BigInteger.Abs(v!.Value.Coeff), v.Value.Scale);
+            var (v, rej) = ParseExtentEdge(extent, names[i]);
+            if (rej is not null) return (default, rej);
+            edges[i] = v;
+        }
+        var cx = Cmp(edges[0]!.Value, edges[1]!.Value);
+        if (cx == 0) return (default, "extent_degenerate"); // zero width
+        if (cx > 0) return (default, "extent_inverted");    // MinX > MaxX
+        var cy = Cmp(edges[2]!.Value, edges[3]!.Value);
+        if (cy == 0) return (default, "extent_degenerate"); // zero height
+        if (cy > 0) return (default, "extent_inverted");    // MinY > MaxY
+        Dec? best = null;
+        foreach (var v in edges)
+        {
+            var mag = new Dec(BigInteger.Abs(v!.Value.Coeff), v.Value.Scale); // magnitude as a non-negative rational
             if (best is null || Cmp(mag, best.Value) > 0) best = mag;
         }
         return (best!.Value, null);
+    }
+
+    /// One edge: presence, value type, exact decimal parse, System.Decimal cross-check.
+    /// Negative magnitudes and zero edges are legal here — rectangle validity is a separate,
+    /// later check, so legal all-negative / mixed-sign / zero-containing rectangles pass.
+    private static (Dec? value, string? reject) ParseExtentEdge(JsonElement extent, string name)
+    {
+        if (!extent.TryGetProperty(name, out var edgeEl))
+            return (null, "extent_edge_missing");
+        if (edgeEl.ValueKind is not JsonValueKind.String)
+            return (null, "extent_invalid"); // edge value type incorrect (number/bool/object/array/null)
+        var text = edgeEl.GetString()!;
+        var (v, err) = ParseExact(text);
+        if (err is null)
+        {
+            var cross = CrossCheckDecimal(text, v!.Value);
+            if (cross is not null) return (null, "extent_edge_cross_check_failed");
+        }
+        if (err is "unparseable" or "empty") return (null, $"extent_edge_{err}");
+        if (err is not null) return (null, "extent_edge_not_decimal_representable");
+        return (v!.Value, null);
     }
 
     /// s_variants block: each variant must yield its own stable typed reason (SIGN-NEG-007).

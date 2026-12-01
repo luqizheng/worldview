@@ -6,12 +6,23 @@ Second, fully independent implementation of the recorded N2/N3 product-decision 
 register and work-package text in pure Python integers — no floats anywhere:
 
     s (author input, legal System.Decimal, > 0)
-    -> t = s/2 EXACT (5*nS * 10^-(sS+1)); must be a legal System.Decimal value
+    -> t = s/2 EXACT (5*nS * 10^-(sS+1)); must be a legal System.Decimal value. Carrier legality
+       (scale <= 28) alone is NOT the legal t domain: the decision register (OD-N3-3) fixes it as
+       NORMALIZED scale <= 27, because a t with normalized scale 28 has a coefficient not divisible
+       by 10, so Q = t/10 lands at exact scale 29 and Gate Q1 rejects it (no gap above 10^-27).
     -> Q = t/10 exact rational; Gate Q1 (normalized scale <= 28, |coeff| <= 2^96-1)
     -> p* = min{p >= 0 : 2nQ*10^p >= 10^sQ}  (nearest, ties-to-even; Gate Q2 defensive)
     -> token = decimal-fixed/<p*>
-    -> Extent adoption gate: M = max(|MinX|,|MaxX|,|MinY|,|MaxY|);
-       t >= 10*u*M exactly via nT*2^53*10^sM >= 10*|nM|*10^sT (equality accepts, fail-closed)
+    -> Extent adoption gate (REQUIRED for every successful adoption — SIGNOFF-01-FIX1 P1): the
+       extent must be present, a JSON object, and carry four string edges that parse as legal
+       System.Decimals; rectangle validity (MinX < MaxX AND MinY < MaxY, contract §5.1) is checked
+       BEFORE M = max(|MinX|,|MaxX|,|MinY|,|MaxY|) and the exact gate
+       t >= 10*u*M via nT*2^53*10^sM >= 10*|nM|*10^sT (equality accepts, fail-closed).
+       Stable typed rejection codes: extent_missing / extent_invalid / extent_edge_missing /
+       extent_edge_unparseable / extent_edge_empty / extent_edge_not_decimal_representable /
+       extent_edge_cross_check_failed / extent_inverted / extent_degenerate /
+       extent_capability_exceeded. Negative-magnitude, mixed-sign and zero-containing edges are
+       legal — only strict Min<Max per axis is required.
     -> ToEven coordinate quantizer, token/rounding vocabularies, B3/B4' publication probes.
 
 Comparisons performed (in this order, per work-package §5):
@@ -147,6 +158,48 @@ def max_abs_edge(edges):
         if bc * 10 ** (shift - bs) < c * 10 ** (shift - s):
             best = (c, s)
     return best
+
+
+def cmp_decimal(a, b):
+    """Exact three-way compare of two (coeff, scale) decimal rationals — no floats."""
+    ac, as_ = normalize(*a)
+    bc, bs = normalize(*b)
+    shift = max(as_, bs)
+    lhs = ac * 10 ** (shift - as_)
+    rhs = bc * 10 ** (shift - bs)
+    return (lhs > rhs) - (lhs < rhs)
+
+
+def validate_extent_and_max_edge(extent):
+    """Extent structural validation + M, fail-closed (SIGNOFF-01-FIX1 P1).
+
+    Deterministic order: edge presence -> edge value type -> typed decimal parse ->
+    rectangle validity (MinX < MaxX AND MinY < MaxY; X axis examined first, so an X-axis
+    fault takes precedence) -> M = max of the four absolute edges.
+    Returns (edges_or_None, m_or_None, reject_code_or_None).
+    """
+    edges = []
+    for k in ("min_x", "max_x", "min_y", "max_y"):
+        if k not in extent:
+            return None, None, "extent_edge_missing"
+        v = extent[k]
+        if not isinstance(v, str):
+            return None, None, "extent_invalid"  # edge value type incorrect
+        try:
+            edges.append(parse_exact(v))
+        except ValueError as e:
+            code = str(e)
+            return None, None, (f"extent_edge_{code}" if code in ("unparseable", "empty")
+                                else "extent_edge_not_decimal_representable")
+    if cmp_decimal(edges[0], edges[1]) == 0:
+        return None, None, "extent_degenerate"  # zero width
+    if cmp_decimal(edges[0], edges[1]) > 0:
+        return None, None, "extent_inverted"    # MinX > MaxX
+    if cmp_decimal(edges[2], edges[3]) == 0:
+        return None, None, "extent_degenerate"  # zero height
+    if cmp_decimal(edges[2], edges[3]) > 0:
+        return None, None, "extent_inverted"    # MinY > MaxY
+    return edges, max_abs_edge(edges), None
 
 
 def quantize_to_even(x, p):
@@ -291,28 +344,30 @@ def _evaluate(fx):
     pin("p_star", p, exp.get("p_star"))
     pin("b1_exact_boundary", exact, exp.get("b1_exact_boundary"))
     pin("token", f"{TOKEN_PREFIX}{p}", exp.get("token"))
-    comp["outcome"] = "adopt"
 
-    # Extent adoption capability gate (OD-N2-4 A)
-    if "extent" in inp:
-        try:
-            edges = [parse_exact(inp["extent"][k]) for k in ("min_x", "max_x", "min_y", "max_y")]
-        except KeyError:
-            pin_reject("extent_edge_missing")
-            return comp, problems
-        except ValueError as e:
-            code = str(e)
-            pin_reject(f"extent_edge_{code}" if code in ("unparseable", "empty")
-                       else "extent_edge_not_decimal_representable")
-            return comp, problems
-        m = max_abs_edge(edges)
-        accept, reason, fraction = extent_gate(t, m)
-        pin("extent_m_text", format_scaled(*m), exp.get("extent_m_text"))
-        pin("extent_gate", "accept" if accept else "reject", exp.get("extent_gate"))
-        pin("extent_gate_reason", reason, exp.get("extent_gate_reason"))
-        pin("extent_threshold_fraction", fraction, exp.get("extent_threshold_fraction"))
-        if not accept:
-            pin_reject("extent_capability_exceeded")
+    # Extent adoption capability gate (OD-N2-4 A) — REQUIRED for every successful adoption.
+    # SIGNOFF-01-FIX1 P1: a missing/malformed Extent must never silently skip the gate
+    # (the pre-review code left outcome=adopt when the property was absent — fail-open).
+    if "extent" not in inp:
+        pin_reject("extent_missing")
+        return comp, problems
+    extent = inp["extent"]
+    if not isinstance(extent, dict):
+        pin_reject("extent_invalid")  # null / array / string / number extent
+        return comp, problems
+    edges, m, extent_reject = validate_extent_and_max_edge(extent)
+    if extent_reject is not None:
+        pin_reject(extent_reject)
+        return comp, problems
+    accept, reason, fraction = extent_gate(t, m)
+    pin("extent_m_text", format_scaled(*m), exp.get("extent_m_text"))
+    pin("extent_gate", "accept" if accept else "reject", exp.get("extent_gate"))
+    pin("extent_gate_reason", reason, exp.get("extent_gate_reason"))
+    pin("extent_threshold_fraction", fraction, exp.get("extent_threshold_fraction"))
+    if not accept:
+        pin_reject("extent_capability_exceeded")
+        return comp, problems
+    comp["outcome"] = "adopt"  # only after a fully valid Extent passes the exact gate
 
     # probe vectors — only for blocks the fixture actually carries
     pin_s_variants()
@@ -449,6 +504,9 @@ def main():
             ("neg-extent-flip", "SIGN-EXT-001", lambda fx: fx["expected"].__setitem__("extent_gate", "reject")),
             ("neg-reject-code", "SIGN-NEG-005",
              lambda fx: fx["expected"].__setitem__("reject_reason", "gate_q2_p_star_exceeds_decimal_scale")),
+            # SIGNOFF-01-FIX1: deleting the extent from a legal adoption fixture must be detected
+            # (the fixed evaluator rejects with extent_missing; the pre-review evaluator stayed adopt).
+            ("neg-extent-removed", "SIGN-EXT-003", lambda fx: fx["input"].pop("extent")),
         ):
             if mutate(fid, fn):
                 print(f"negative [{label}]: corruption detected at {fid}")

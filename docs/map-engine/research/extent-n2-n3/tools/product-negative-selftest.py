@@ -12,10 +12,10 @@ on the mutated copy as a subprocess, and the driver requires:
      failure, parsed from product-signoff-results.json — not log observation);
   3. a control mutation of an informational field (description) keeps the validator green
      (exit 0) — proving detection comes from real expectation validation;
-  4. pristine runs of BOTH corpora (71 research fixtures + 29 product fixtures) exit 0
+  4. pristine runs of BOTH corpora (71 research fixtures + 41 product fixtures) exit 0
      with every fixture PASS.
 
-Mutation inventory (work-package §6, all seven required classes):
+Mutation inventory (work-package §6, all seven required classes + SIGNOFF-01-FIX1 §5):
   m-t                  : expected t changed                        (SIGN-003)
   m-q                  : expected Q changed                        (SIGN-002)
   m-pstar              : expected p* changed                       (SIGN-004)
@@ -27,6 +27,13 @@ Mutation inventory (work-package §6, all seven required classes):
                          gate verdict flips                        (SIGN-EXT-004)
   m-toeven-probe       : ToEven tie expectation broken (per-probe)   (SIGN-TIE-001)
   m-toeven-vector      : ToEven tie expectation broken (result vector, SIGN-TIE-001)
+  fix1-extent-removed  : extent property DELETED from a legal adoption fixture —
+                         the fixed validator must reject (extent_missing), the
+                         pre-review fail-open tool would have stayed green (SIGN-EXT-003)
+  fix1-extent-inverted : a legal extent made INVERTED (MinX > MaxX) — must reject
+                         extent_inverted                            (SIGN-EXT-005)
+  fix1-extent-degenerate: a legal extent made DEGENERATE (MinX == MaxX, zero width) —
+                         must reject extent_degenerate               (SIGN-EXT-005)
   control-description  : informational description mutated — must stay green
 
 Usage: python -I product-negative-selftest.py <path-to-ExtentN2N3Research.dll> [Debug|Release-tag]
@@ -98,6 +105,15 @@ MUTATIONS = [
      lambda fx: fx["input"]["tie_probes"][0].__setitem__("expected_quantized", "0.3"), True),
     ("m-toeven-vector", "SIGN-TIE-001",
      lambda fx: fx["expected"]["tie_quantized"].__setitem__(0, "0.3"), True),
+    # SIGNOFF-01-FIX1 §5: Extent presence / rectangle-validity mutations. Each of these was
+    # accepted (or crashed) by the pre-review fail-open validator — the fixed validator must
+    # fail the mutated fixture with a typed extent rejection.
+    ("fix1-extent-removed", "SIGN-EXT-003",
+     lambda fx: fx["input"].pop("extent"), True),
+    ("fix1-extent-inverted", "SIGN-EXT-005",
+     lambda fx: fx["input"]["extent"].__setitem__("min_x", "1000"), True),
+    ("fix1-extent-degenerate", "SIGN-EXT-005",
+     lambda fx: fx["input"]["extent"].__setitem__("min_x", fx["input"]["extent"]["max_x"]), True),
     ("control-description", "SIGN-001",
      lambda fx: fx.__setitem__("description", "mutated informational text — validator must stay green"), False),
 ]
