@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using WorldView.Application.Bootstrap;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
 using WorldView.Domain.Persistence;
@@ -25,13 +24,10 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
 {
     private const long Now = 1_000L;
 
-    private readonly ApplicationBootstrapper _bootstrapper = new();
     private readonly SqliteMemoryDatabase _database = new();
 
     public Cd02ObjectPersistenceTests()
     {
-        _bootstrapper.InitializeNewDatabaseAsync(_database.PackageDatabase, DateTimeOffset.UtcNow)
-            .GetAwaiter().GetResult();
         _ = _database.Core;
     }
 
@@ -802,8 +798,6 @@ public sealed class Cd02ObjectPersistenceTests : IDisposable
         var (projectA, _) = SeedProjectAndMap("A");
         var coreA = Core();
         await using var databaseB = new SqliteMemoryDatabase();
-        var bootstrap = await _bootstrapper.InitializeNewDatabaseAsync(databaseB.PackageDatabase, DateTimeOffset.UtcNow);
-        Assert.True(bootstrap.Success, string.Join("; ", bootstrap.Issues.Select(i => i.Message)));
         {
             var coreB = databaseB.Core;
             var projectB = ProjectRules.CreateProject("B", Now);
