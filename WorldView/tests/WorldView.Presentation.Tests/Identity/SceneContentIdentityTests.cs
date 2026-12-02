@@ -90,6 +90,35 @@ public sealed class SceneContentIdentityTests
     }
 
     [Fact]
+    public void Scid2V2ToV8_MatchPinnedDigestVectors()
+    {
+        Assert.Equal("af06bc760b27a23fd6120cb2c9caf2490ef08299bda72272b06abd0af1f286af",
+            SceneContentIdentity.Compute(Context(), MapIdentity(revisionId: new Guid("40414243-4445-4647-4849-4a4b4c4d4e4f")), SpatialIdentity()).ToHex());
+        Assert.Equal("e90b3852ad8381dddbca10dd68674bdaf577ddeeabd25d7ec65eed28c05dae3d",
+            SceneContentIdentity.Compute(Context(), MapIdentity(), SpatialIdentity(fingerprint: "bbccddeeff00112233445566778899aabbccddeeff00112233445566778899aa")).ToHex());
+        Assert.Equal("a812e9a58d2cab16f384b3cc23f4535af6f77ed63e27590eeab2ded1c1f3ae38",
+            SceneContentIdentity.Compute(Context(), MapIdentity(), SpatialIdentity(version: 3)).ToHex());
+        Assert.Equal("b47a3d5a7946d5727a0c21ce60182779825643a768c475f3e6f9f899ec290562",
+            SceneContentIdentity.Compute(Context(), MapIdentity(), SpatialIdentity(spatialReferenceId: "test.spatial-reference/adopted")).ToHex());
+
+        var alternateProject = new Guid("50515253-5455-5657-5859-5a5b5c5d5e5f");
+        var projectIdentity = MapInitialStateContentIdentity.FromAuthoritativeRead(
+            alternateProject, MapId, RevisionId);
+        var projectSpatial = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
+            alternateProject, SpatialReferenceId, 2, DefinitionFingerprint);
+        Assert.Equal("cf906f0fd6b1c92d5ce9489357a2dcd45bade6cea3eff67f4df2f270f73adce4",
+            SceneContentIdentity.Compute(Context(), projectIdentity, projectSpatial).ToHex());
+
+        var alternateMap = new Guid("60616263-6465-6667-6869-6a6b6c6d6e6f");
+        Assert.Equal("f2f695e38b25a746da54bee1f8695106235d15539812be5e155671ebac6dc1c2",
+            SceneContentIdentity.Compute(Context(mapId: alternateMap), MapIdentity(mapId: alternateMap), SpatialIdentity()).ToHex());
+
+        var branch = new Guid("70717273-7475-7677-7879-7a7b7c7d7e7f");
+        Assert.Equal("6dc01bb732891f12c35828a8733cbc01c4977be03d08ee4a62ce928f019675ce",
+            SceneContentIdentity.Compute(Context(branchId: branch), MapIdentity(), SpatialIdentity()).ToHex());
+    }
+
+    [Fact]
     public void ProjectAndMapIdentityMismatchesAreRejectedBeforeEncoding()
     {
         Assert.Throws<ArgumentException>(() =>
