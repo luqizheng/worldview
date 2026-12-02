@@ -243,11 +243,19 @@ public static class MapSceneContentProjector
             || !string.Equals(asset.Descriptor.GeometryFamily, descriptor.GeometryFamily, StringComparison.Ordinal)
             || asset.Descriptor.Dimension != descriptor.Dimension
             || !string.Equals(asset.Descriptor.SpatialReferenceId, descriptor.SpatialReferenceId, StringComparison.Ordinal)
-            || asset.Descriptor.GeometrySchemaVersion != descriptor.GeometrySchemaVersion)
+            || asset.Descriptor.GeometrySchemaVersion != descriptor.GeometrySchemaVersion
+            || !string.Equals(asset.Descriptor.Provenance, descriptor.Provenance, StringComparison.Ordinal)
+            || !string.Equals(asset.Descriptor.ValidityMetadata, descriptor.ValidityMetadata, StringComparison.Ordinal)
+            || !string.Equals(asset.Descriptor.HashAlgorithm, descriptor.HashAlgorithm, StringComparison.Ordinal)
+            || !string.Equals(asset.Descriptor.MediaType, descriptor.MediaType, StringComparison.Ordinal)
+            || !string.Equals(asset.Descriptor.FormatVersion, descriptor.FormatVersion, StringComparison.Ordinal)
+            || !string.Equals(asset.Descriptor.RelativePath, descriptor.RelativePath, StringComparison.Ordinal))
             throw new InvalidOperationException("Loaded Asset provenance/manifest metadata differs from the immutable source snapshot.");
 
         if (descriptor.Dimension != 2
             || !string.Equals(descriptor.SpatialReferenceId, source.SpatialReferenceIdentity.SpatialReferenceId, StringComparison.Ordinal)
+            || !string.Equals(asset.ValidatedGeometry.Envelope.FormatId, GeometryAssetEnvelope.FormatId, StringComparison.Ordinal)
+            || asset.ValidatedGeometry.Envelope.FormatVersion != GeometryAssetEnvelope.CurrentFormatVersion
             || !string.Equals(asset.ValidatedGeometry.Envelope.SpatialReferenceId,
                 source.SpatialReferenceIdentity.SpatialReferenceId, StringComparison.Ordinal)
             || !string.Equals(asset.ValidatedGeometry.Envelope.AxisOrder, "XY", StringComparison.Ordinal)
