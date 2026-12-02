@@ -61,4 +61,4 @@ macOS CI remains temporarily disabled by explicit product-owner decision. macOS 
 
 ## Disposition
 
-**I6 implementation, focused fallback regression coverage and exact-head Windows Debug/Release CI are ACCEPTED at HEAD `e26c9ab6f5497636c66236d44c2011864a0036a9`. No P0/P1/P2 findings remain.** PR #83 is ready for product-owner integration authorization but remains unmerged. I7 must not start until I6 is integrated into master.
+**I6 implementation, focused fallback regression coverage and exact-head Windows Debug/Release CI are ACCEPTED at HEAD `e26c9ab6f5497636c66236d44c2011864a0036a9`. No P0/P1/P2 findings remain.** PR #83 was subsequently merged into `master` after explicit product-owner authorization (merge commit `8ff698abc9aa58647d3c903612e05ce9a8968767`). I6 is integrated; I7 may proceed as the next serial slice after reviewing the integrated master baseline.
