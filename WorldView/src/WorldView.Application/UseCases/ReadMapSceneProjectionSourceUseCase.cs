@@ -177,7 +177,7 @@ public static class ReadMapSceneProjectionSourceUseCase
             || revision.InitialStateId != cursor.InitialStateId
             || revision.RevisionId == Guid.Empty
             || cursor.ActiveRevisionId != revision.RevisionId
-            || cursor.CursorVersion < 1)
+            || cursor.CursorVersion < 0)
             throw new CoreDomainDataException(
                 "Map Initial State active revision/cursor pair is inconsistent or belongs to another owner.");
     }
