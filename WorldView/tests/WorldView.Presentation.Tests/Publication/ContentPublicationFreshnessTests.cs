@@ -63,7 +63,7 @@ public sealed class ContentPublicationFreshnessTests
     {
         var mapIdentity = MapIdentity();
         var spatialIdentity = SpatialIdentity();
-        var preparationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var preparationStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var runtime = ViewportPresentationRuntime.Create(
             contentPreparationFactory: request => new ContentScenePreparationPlan(
                 request.Context,
@@ -71,7 +71,7 @@ public sealed class ContentPublicationFreshnessTests
                 spatialIdentity,
                 cancellationToken =>
                 {
-                    preparationStarted.TrySetResult();
+                    preparationStarted.TrySetResult(true);
                     cancellationToken.ThrowIfCancellationRequested();
                     return Task.FromResult(EmptyOutput(request, mapIdentity, spatialIdentity));
                 }));
@@ -114,7 +114,7 @@ public sealed class ContentPublicationFreshnessTests
                     {
                         if (call == 1)
                             return EmptyOutput(request, mapIdentity, spatialIdentity);
-                        secondPreparationStarted.TrySetResult();
+                        secondPreparationStarted.TrySetResult(true);
                         await releaseSecondPreparation.Task.ConfigureAwait(false);
                         return EmptyOutput(request, mapIdentity, spatialIdentity);
                     });
