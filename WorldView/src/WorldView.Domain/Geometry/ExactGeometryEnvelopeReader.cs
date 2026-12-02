@@ -30,11 +30,17 @@ public sealed record ExactMultiPolygonGeometryPayload(
 /// Reference have all been validated. It is a read-only value; no persistence/evidence state is
 /// written by this reader.
 /// </summary>
-public sealed record ValidatedGeometryAsset
+public sealed class ValidatedGeometryAsset
 {
-    public required GeometryEnvelopeFacts Envelope { get; init; }
+    internal ValidatedGeometryAsset(GeometryEnvelopeFacts envelope, ExactGeometryPayload geometry)
+    {
+        Envelope = envelope ?? throw new ArgumentNullException(nameof(envelope));
+        Geometry = geometry ?? throw new ArgumentNullException(nameof(geometry));
+    }
 
-    public required ExactGeometryPayload Geometry { get; init; }
+    public GeometryEnvelopeFacts Envelope { get; }
+
+    public ExactGeometryPayload Geometry { get; }
 }
 
 /// <summary>
@@ -111,11 +117,9 @@ public static class ExactGeometryEnvelopeReader
                 $"Geometry manifest schema version {manifest.GeometrySchemaVersion} 与 envelope format_version {facts.FormatVersion} 不一致。");
         }
 
-        return new ValidatedGeometryAsset
-        {
-            Envelope = facts,
-            Geometry = ReadTypedBody(envelopeJson, facts.GeometryFamily),
-        };
+        return new ValidatedGeometryAsset(
+            facts,
+            ReadTypedBody(envelopeJson, facts.GeometryFamily));
     }
 
     private static string RequireCanonicalTypeKey(string typeKey)
