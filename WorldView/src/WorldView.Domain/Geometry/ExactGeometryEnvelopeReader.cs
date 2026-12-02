@@ -324,4 +324,25 @@ public static class InitialStateGeometryMemberValidator
         return Array.AsReadOnly(
             manifests is GeometryComponentManifest[] array ? array : new List<GeometryComponentManifest>(manifests).ToArray());
     }
+
+    private static string RequireCanonicalTypeKey(string typeKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(typeKey);
+        string normalized;
+        try
+        {
+            normalized = ObjectRules.NormalizeTypeKey(typeKey);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new CoreDomainDataException("权威 Object Type type_key 非法，拒绝解释 Initial State membership。", ex);
+        }
+
+        if (!string.Equals(normalized, typeKey, StringComparison.Ordinal))
+        {
+            throw new CoreDomainDataException("权威 Object Type type_key 不是规范形式，拒绝解释 Initial State membership。");
+        }
+
+        return normalized;
+    }
 }
