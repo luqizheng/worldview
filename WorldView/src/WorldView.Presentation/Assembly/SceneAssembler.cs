@@ -134,7 +134,11 @@ public sealed class SceneAssembler : ISceneAssembler
             }
         }
 
-        var snapshot = new SceneSnapshot(context, candidateSnapshotVersion, layers);
+        var snapshot = new SceneSnapshot(
+            context,
+            candidateSnapshotVersion,
+            layers,
+            SceneContentIdentity.ComputeBlankScene(context));
         return SceneAssemblyResult.Ok(snapshot);
     }
 }
