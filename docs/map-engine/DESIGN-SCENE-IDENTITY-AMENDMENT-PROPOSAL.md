@@ -116,7 +116,7 @@ The sole creation path is Application code consuming authoritative Map and Spati
 6. Validate the definition and its DefinitionFingerprint through the Domain Spatial Reference rules.
 7. Copy the validated immutable identity fields into the Application-owned result type.
 
-A missing active binding, missing definition, cross-Project definition, invalid definition fingerprint, or invalid precision-profile payload is a fail-closed content-projection failure. The WP-40-B1 geometry content path also requires a non-null precision profile because the first-slice geometry publication gate requires one. The background-only blank-scene path does not require this identity.
+A missing active binding, missing definition, cross-Project definition, or invalid definition fingerprint is a fail-closed content-projection failure. A profile-free Spatial Reference is valid for an empty content projection; when any first-slice geometry manifest is present, the active definition must carry a non-null precision profile and that profile must match every manifest. The background-only blank-scene path does not require this identity.
 
 Profile Adoption may install a new immutable definition and change the active Map binding. Such a change changes SceneContentIdentity even when the active Map Initial State revision remains unchanged.
 
@@ -309,7 +309,7 @@ All vectors below use these values unless a row states otherwise:
 | StyleToken / FontToken | `BuiltinNeutralStyle/v1` / `BuiltinFontBaseline/v1` |
 | SceneAssemblerVersion | 2 |
 
-The SpatialReferenceId and fingerprint bytes above are synthetic serializer-fixture inputs. The fingerprint is opaque, format-valid input for SCID/2 byte testing; it is not a claim that those bytes are the result of computing SpatialReferenceRules over the illustrative identifier. Source-definition fingerprint correctness is separately enforced by Domain validation before an Application identity can be minted.
+All GUIDs and the SpatialReferenceId in this vector table are synthetic serializer-fixture inputs. The fingerprint is opaque, format-valid input for SCID/2 byte testing; it is not a claim that those bytes are the result of computing SpatialReferenceRules over the illustrative identifier. Source-definition fingerprint correctness is separately enforced by Domain validation before an Application identity can be minted. The field-isolation vectors deliberately bypass source-record validation and are never admissible production identities.
 
 ### 7.2 Pinned streams
 
@@ -450,7 +450,7 @@ For the SCID2-V1 fixture:
   - generation 8: 115-byte context stream; SHA-256 `851b42584b399321207040c9ec17b05cdcabbc71035a1b8b715ac9bc465d867a`.
 - CursorVersion 1 and 2 produce the same SCID/2 bytes and digest when active revision and active Spatial Reference identity are unchanged; cursor version is not a field.
 - Changing Map Initial State RevisionId changes the digest (SCID2-V2).
-- Changing SpatialReferenceId, DefinitionVersion or DefinitionFingerprint changes the digest (SCID2-V3/V4/V5). Changing ProjectId and MapId changes the digest (SCID2-V6/V7). V4–V6 are raw serializer-field isolation fixtures; they are deliberately not admissible source-definition tuples. Production identity minting still requires a fingerprint validated against the complete immutable Domain definition.
+- Changing SpatialReferenceId, DefinitionVersion or DefinitionFingerprint changes the digest (SCID2-V3/V4/V5). Changing ProjectId and MapId changes the digest (SCID2-V6/V7). V3–V6 are raw serializer-field isolation fixtures; they are deliberately not admissible source-definition tuples. Production identity minting still requires a fingerprint validated against the complete immutable Domain definition.
 
 ### 7.4 Invalid identity vectors
 
@@ -538,8 +538,8 @@ Append, without renumbering or rewriting SCN-001…056:
 
 ## 11. Versioning and downstream dependencies
 
-- Background-only M1 blank-scene path remains assembler v1 and uses SCID/1.
-- First content-scene path uses SceneAssemblerVersion 2, content-result schema version 2 and SCID/2.
+- Background-only M1 blank-scene path that consumes no Map Initial State or Spatial Reference source remains assembler v1 and uses SCID/1.
+- Every content-projection path, including an empty content result, uses SceneAssemblerVersion 2, content-result schema version 2 and SCID/2.
 - No change to PRA-01 ContextFingerprint schema 1 or canonicalizer.
 - No change to §5.6 SceneItem ContentFingerprint encoding or its pinned vectors.
 - No database migration is required: both source identities are derived from existing immutable Domain records.
