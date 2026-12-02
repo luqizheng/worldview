@@ -519,7 +519,23 @@ The following do not independently trigger content projection:
 
 ## 10. Required SCN additions
 
-Append, without renumbering or rewriting SCN-001…056:
+The existing scenario identifiers remain stable, but the following r12 expectations must be revised because they encode the superseded single-identity / blank-only admission model. All other SCN-001…056 remain unchanged.
+
+| Existing ID | r13 disposition |
+|---|---|
+| SCN-004 | Clarify as the **source-free blank-scene** case only: no Map Initial State revision or Spatial Reference source is read; background-only assembler v1 / SCID/1. An empty but authoritative Map Initial State revision is a content projection and is covered by SCN-070 / SCID/2. |
+| SCN-035 | Replace the blanket NotEvaluated rejection: the closed Map Initial State Point/Line/Polygon set is admitted while NotEvaluated; components requiring reconstructed World State are rejected; non-Epoch remains Unsupported. |
+| SCN-043 | Compare every item's MapId/RevisionId with MapInitialStateContentIdentity; never compare it with WorldStateRevision.Evaluated. |
+| SCN-044 | Validate both typed identities: MapInitialStateContentIdentity (ProjectId/MapId/RevisionId) and SpatialReferenceDefinitionIdentity (ProjectId/SpatialReferenceId/DefinitionVersion/DefinitionFingerprint), including null/empty/invalid cases. |
+| SCN-045 | Reject invalid or mismatched source identities before SCID/2 encoding; current content path remains NotEvaluated and no Map/SR identity is admitted into Evaluated. |
+| SCN-046 | Verify SCID/1 historical vectors remain byte-identical and SCID/2 uses its own versioned encoding; no Map revision is serialized as Evaluated. |
+| SCN-052 | Reflection/compile probes confirm both Application-owned identity types have private constructors, internal-only factories and no public init setters. |
+| SCN-053 | Application minting tests prove Map Initial State identity comes from ReadActiveState and Spatial Reference identity from the active Map binding plus validated immutable definition. |
+| SCN-054 | Architecture tests prove both identity types live in WorldView.Application and preserve Domain ← Application ← Presentation; Desktop orchestrates the handoff. |
+| SCN-055 | No empty, cross-Project, cross-Map, stale, UI-supplied or otherwise forged source identity can reach SCID/2; Evaluated remains prohibited for the current M1 content path. |
+| SCN-056 | Recheck historical SCID/1 vectors, active SCID1-BLANK-V1, SCID2-V1…V8 and ContextFingerprint schema-1 vectors; schema 1 and old bytes remain unchanged. |
+
+Append the new SCN-057…070 cases below without renumbering any existing scenario identifier:
 
 | ID | Test | Input | Expected |
 |---|---|---|---|
