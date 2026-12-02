@@ -283,7 +283,7 @@ Before emitting any byte, the encoder requires:
 - the Spatial Reference identity belongs to the same Project and matches the active Map binding;
 - DefinitionVersion is positive;
 - DefinitionFingerprint is canonical lowercase SHA-256;
-- WorldStateRevision and Projection are recognized closed types;
+- WorldStateRevision and Projection are recognized closed types; for the current M1 content assembler v2, WorldStateRevision must specifically be NotEvaluated (the reserved Evaluated wire branch is rejected);
 - SceneAssemblerVersion is supported by the SCID/2 content assembler.
 
 Any failure is a typed rejection before a partial stream or digest is returned. Unknown schema versions are rejected; cross-schema digest comparison is forbidden.
