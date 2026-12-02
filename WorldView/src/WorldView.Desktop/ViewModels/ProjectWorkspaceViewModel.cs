@@ -656,10 +656,11 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         WorkspaceViewportEntry? entry;
         lock (_lifecycleGate)
         {
-            if (!_viewportBindings.TryGetValue(workspace.WorkspaceId, out entry)
+            if (_closeLifetimeStarted
+                || !_viewportBindings.TryGetValue(workspace.WorkspaceId, out entry)
                 || !ReferenceEquals(entry.Workspace, workspace)
                 || entry.Binding.IsClosed)
-                throw new InvalidOperationException("The Map workspace has no active viewport binding.");
+                throw new InvalidOperationException("The Map workspace has no active viewport binding or the project is closing.");
         }
 
         return entry.Binding.ExecuteSourceMutationAsync(() => workspace.Context, mutation, cancellationToken);
