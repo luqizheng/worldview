@@ -746,48 +746,47 @@ internal class MapViewportBinding
         if (declaredExtent?.Extent is { } extent
             && !string.IsNullOrWhiteSpace(declaredExtent.SpatialReferenceId))
         {
-            FitDefaultCamera(
-                (double)extent.MinX,
-                (double)extent.MinY,
-                (double)extent.MaxX,
-                (double)extent.MaxY);
-            return;
+            if (FitDefaultCamera(
+                    (double)extent.MinX,
+                    (double)extent.MinY,
+                    (double)extent.MaxX,
+                    (double)extent.MaxY))
+                return;
         }
 
         var renderBounds = _runtime.Publisher.Current?.RenderBounds ?? WorldView.Presentation.Scene.SceneBounds.Empty;
-        if (renderBounds.HasContent)
-        {
-            FitDefaultCamera(
+        if (renderBounds.HasContent
+            && FitDefaultCamera(
                 renderBounds.MinX,
                 renderBounds.MinY,
                 renderBounds.MaxX,
-                renderBounds.MaxY);
+                renderBounds.MaxY))
             return;
-        }
 
         _viewState.CameraX = ViewportCamera.Default.CenterX;
         _viewState.CameraY = ViewportCamera.Default.CenterY;
         _viewState.Zoom = ViewportCamera.Default.Zoom;
     }
 
-    private void FitDefaultCamera(double minX, double minY, double maxX, double maxY)
+    private bool FitDefaultCamera(double minX, double minY, double maxX, double maxY)
     {
         var extentWidth = maxX - minX;
         var extentHeight = maxY - minY;
         if (!double.IsFinite(extentWidth) || !double.IsFinite(extentHeight)
             || extentWidth <= 0 || extentHeight <= 0)
-            return;
+            return false;
 
         const double margin = 36;
         var usableWidth = Math.Max(1, _width - margin * 2);
         var usableHeight = Math.Max(1, _height - margin * 2);
         var zoom = Math.Min(usableWidth / extentWidth, usableHeight / extentHeight);
         if (!double.IsFinite(zoom) || zoom <= 0)
-            return;
+            return false;
 
         _viewState.CameraX = minX / 2 + maxX / 2;
         _viewState.CameraY = minY / 2 + maxY / 2;
         _viewState.Zoom = zoom;
+        return true;
     }
 
     /// <summary>
