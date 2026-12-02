@@ -25,6 +25,9 @@ public static class PresentationSubsystems
 {
     /// <summary>M1 空白场景（中性背景）子系统。</summary>
     public const string BlankScene = "scene.blank";
+
+    /// <summary>M1 Map Initial State geometry content projection.</summary>
+    public const string ContentScene = "scene.content";
 }
 
 /// <summary>子系统输出 schema 版本。</summary>
@@ -35,6 +38,9 @@ public static class PresentationResultSchemas
 
     /// <summary>可选图层描述 schema V1。</summary>
     public const int SceneLayerDescriptor = 1;
+
+    /// <summary>Content projection result schema V2.</summary>
+    public const int ContentScene = 2;
 }
 
 /// <summary>
