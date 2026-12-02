@@ -172,7 +172,7 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
                         MapId = context.MapId,
                         BranchId = context.BranchId,
                         HistoricalTimeCanonical = context.HistoricalTime.Canonical(),
-                        State = PresentationRequestState.RejectedStale,
+                        State = PresentationRequestState.Superseded,
                         Diagnostic = "Map source mutation is in progress; content refresh is deferred until the mutation completes.",
                         CompletedAtUtc = DateTimeOffset.UtcNow,
                     });
