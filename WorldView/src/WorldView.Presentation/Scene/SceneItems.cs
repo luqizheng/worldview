@@ -156,6 +156,8 @@ public sealed class ScenePolygonItem : SceneContentItem
     private ScenePolygonItem(SceneItemSource source, System.Collections.Immutable.ImmutableArray<ScenePolygonRings> polygons, SceneStyle style)
         : base("polygon", source, style, GetBounds(polygons), GetRenderMargin(style), SceneContentFingerprint.ComputePolygon(polygons, style))
     {
+        if (style.FillColor is null && style.StrokeColor is null)
+            throw new ArgumentException("Polygon item requires fill or stroke.", nameof(style));
         _polygons = polygons;
     }
 
