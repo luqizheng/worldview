@@ -24,7 +24,9 @@ public readonly struct SceneContentIdentity : IEquatable<SceneContentIdentity>
     }
 
     public int IdentitySchemaVersion { get; }
-    public bool IsValid => IdentitySchemaVersion > 0 && _digest is { Length: 32 };
+    public bool IsValid
+        => (IdentitySchemaVersion is BlankSceneSchemaVersion or CurrentSchemaVersion)
+            && _digest is { Length: 32 };
 
     public static SceneContentIdentity ComputeBlankScene(PresentationContext context)
     {
