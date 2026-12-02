@@ -297,7 +297,9 @@ public class MapSceneRendererPixelTests
         {
             await binding.RequestClose();
         }
-        private static ViewportPresentationRuntime ContentRuntime()
+    }
+
+    private static ViewportPresentationRuntime ContentRuntime()
         => ViewportPresentationRuntime.Create(contentPreparationFactory: request =>
         {
             var projectId = Guid.NewGuid();
@@ -365,6 +367,4 @@ public class MapSceneRendererPixelTests
         }
     }
 
-}
-
-}
+}}
