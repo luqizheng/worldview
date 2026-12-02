@@ -917,3 +917,27 @@ PR #82 was merged into `master` after explicit product-owner authorization.
 **I5 is COMPLETE and INTEGRATED. I6 Desktop Renderer is now the sole admitted active implementation slice** under WP-40-B1 Taskbook R13 §5.8. I6 is limited to rendering real Point/Line/Polygon SceneSnapshot content in deterministic Landmass → River → POI order, using the existing camera/viewport transform and approved STYLE-01 values, with binary64 map coordinates retained through camera transformation and default framing resolved from validated Map Extent → RenderBounds → neutral default. Keep ViewportDemoScene as a separate Desktop-only acceptance fixture.
 
 I6 must not add hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, distributed or generalized concurrency infrastructure, or other out-of-scope subsystems. Proceed serially: inspect current master and existing renderer/tests first, implement the bounded slice, run Windows Debug/Release CI, then request independent review. Do not claim macOS validation while its CI matrix remains disabled.
+
+## 10.33 WP-40-B1 I6 implementation and second-pass review — 2026-12-02
+
+I6 Desktop Renderer is implemented on PR #83: https://github.com/luqizheng/worldview/pull/83
+
+- Branch: `feat/wp-40-b1-i6-desktop-renderer`
+- Reviewed implementation HEAD: `eca2e8cf59354673ac542216ddae50bbbc808aac`
+- Review report: `docs/map-engine/WP-40-B1-I6-INDEPENDENT-REVIEW-01.md`
+- Second-pass technical review: **ACCEPTED**, no P0/P1/P2 findings.
+- Exact reviewed implementation-head Windows CI run #1063 (`46890116571`): Debug PASS (Desktop.Tests 192/192); Release PASS (Desktop.Tests 188/188); complete solution tests passed in both configurations.
+- macOS CI remains temporarily disabled by product-owner decision; macOS remains a supported platform and is not claimed validated.
+
+I6 delivers:
+1. Formal SceneSnapshot rendering from `SceneLayerIds.MapGeometry` only.
+2. Deterministic Landmass polygon → River line → POI point draw order.
+3. Approved STYLE-01 colors, map-space stroke widths and marker radii.
+4. Binary64 map-to-logical-viewport transformation; DPI scaling is applied before narrowing to Skia device coordinates.
+5. Default framing from the authoritative declared Map Extent only when its Map Initial State and Spatial Reference identities match the published snapshot; otherwise the last-known-good snapshot RenderBounds is used. Empty bounds fall back to the neutral default camera.
+6. The declared extent stays outside SceneSnapshot and is carried from the same authoritative source capture. Camera state is applied on the UI thread, and frame capture retains the single atomic snapshot read.
+7. Explicit user camera changes are preserved across source refreshes; ViewportDemoScene remains a separate Desktop-only fixture.
+
+No hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, or generalized/distributed concurrency infrastructure were introduced.
+
+**I6 implementation and second-pass technical review are COMPLETE/ACCEPTED. PR #83 remains open pending integration authorization. I7 remains the next serial slice after I6 is integrated.**
