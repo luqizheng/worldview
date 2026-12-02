@@ -231,16 +231,19 @@ Extend the existing per-viewport coordinator/publisher; do not introduce a new g
 - Preserve the ViewportDemoScene as a separate Desktop-only acceptance fixture until real-content acceptance; never convert it into Presentation SceneItems.
 - Do not add hit testing, selection, editing, labels, culling, spatial index or LOD in this work package.
 
-## 6. Required product decision — STYLE-01
+## 6. STYLE-01 product decision — APPROVED
 
-The current contract defines SceneStyle's value shape and BuiltinNeutralStyle/v1 token but does not pin exact fill/stroke RGBA values, stroke widths and marker radii for POI, River and Landmass. Demo fixture colors are not normative.
+The product owner approved the recommended neutral palette on 2026-12-02. DESIGN-SCENE r14 §5.7 is the normative source for the exact values and semantics:
 
-Before renderer implementation, the product owner must either:
+| Content item | Fill RGBA | Stroke RGBA | Stroke width | Marker radius |
+|---|---|---|---:|---:|
+| POI Point | (231, 184, 91, 255) | (70, 82, 94, 255) | 0.30 map units | 1.25 map units |
+| River Line | none | (86, 140, 175, 255) | 0.55 map units | 0 |
+| Landmass Polygon | (213, 222, 208, 255) | (122, 135, 116, 255) | 0.35 map units | 0 |
 
-1. approve a deterministic V1 palette table for all three first-slice types (fill RGBA, stroke RGBA, stroke width, marker radius, units and alpha behavior); or
-2. authorize a separate narrowly scoped style-contract amendment.
+All specified colors are opaque sRGB; dimensions are Map-space units. River has no fill. Non-point marker radius is zero. The projection assigns these values by stable content type/role. No labels, textures, patterns, shadows, interaction variants or zoom-dependent style changes are included in V1. Demo fixture colors remain non-normative.
 
-Do not silently choose colors or copy demo fixture values. STYLE-01 is an explicit implementation blocker; the taskbook itself may be independently reviewed while this decision remains open.
+STYLE-01 is therefore **CLOSED / G2 SATISFIED**. This approval does not authorize production implementation. G3 remains a separate explicit product-owner authorization gate.
 
 ## 7. Implementation sequence and gates
 
@@ -248,7 +251,7 @@ Do not silently choose colors or copy demo fixture values. STYLE-01 is an explic
 |---|---|---|
 | G0 | Source re-audit | Complete; report WP-40-B1-SOURCE-REAUDIT-R13.md |
 | G1 | Implementation taskbook review | Independent review ACCEPTED; scope and source paths fixed |
-| G2 | STYLE-01 | Product owner approves V1 palette or separate style amendment |
+| G2 | STYLE-01 | **SATISFIED** — product owner approved neutral palette; DESIGN-SCENE r14 §5.7 pins exact values |
 | G3 | Implementation authorization | Explicit product-owner go-ahead after G1/G2 |
 | I1 | Domain geometry reader + pin/manifest validation | Pure exact geometry parser and fail-closed source validation tests pass |
 | I2 | Application identity + source snapshot + asset loader | Read-only immutable source DTO and actual byte verification tests pass |
@@ -315,7 +318,7 @@ No implementation work may start before G1, G2 and G3. Gates I1–I7 are serial 
 - No demo fixture enters Presentation or SceneSnapshot.
 - Renderer uses binary64 camera transform and only narrows to device coordinates after transformation.
 - Default camera framing uses declared Map Extent first, then SceneSnapshot.RenderBounds, then neutral default; source refresh after an extent revision change updates the default framing without overwriting an explicitly user-adjusted camera.
-- STYLE-01 palette values are pinned in tests after product-owner approval.
+- STYLE-01 exact RGBA values, null-fill behavior, alpha=255, map-space stroke widths and marker radii are pinned in tests against DESIGN-SCENE r14 §5.7.
 
 ## 9. Acceptance criteria
 
@@ -336,12 +339,12 @@ This implementation package is complete only when:
 
 ## 10. Authorization boundary
 
-Current status: **ACCEPTED BY INDEPENDENT IMPLEMENTATION-TASKBOOK REVIEW 01 — IMPLEMENTATION BLOCKED**.
+Current status: **ACCEPTED BY INDEPENDENT IMPLEMENTATION-TASKBOOK REVIEW 01; STYLE-01 APPROVED AND CONTRACTUALLY PINNED — IMPLEMENTATION BLOCKED PENDING G3**.
 
 The source re-audit and this taskbook do not authorize production implementation. Implementation requires all of:
 
 - independent acceptance of this taskbook;
-- product-owner decision on STYLE-01;
+- product-owner decision on STYLE-01 (satisfied by the approved r14 palette);
 - explicit product-owner authorization to begin implementation.
 
 PR #73 is documentation-only and remains open/Draft. No PR merge is implied or authorized by this taskbook.
