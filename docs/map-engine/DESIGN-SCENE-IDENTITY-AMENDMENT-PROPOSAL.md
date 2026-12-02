@@ -200,19 +200,15 @@ No cursor version, wall-clock timestamp, SnapshotVersion, worker/task identity, 
 
 PRA-01 ContextFingerprint schema 1 is unchanged. It continues to stamp each subsystem result with the exact PresentationContext of the request that produced it; no result is relabelled.
 
-For the content-projection subsystem, the scene-specific desired request key is the pair:
-
-`(ContextFingerprint, SceneContentIdentity)`
-
-This is a subsystem freshness key, not a replacement for ContextFingerprint.
+For the content-projection subsystem, the scene-specific desired freshness key is **SceneContentIdentity alone**. ContextFingerprint remains the exact stamp of the request that produced the result; it is not part of the content-rebuild key because it includes ViewportGeneration.
 
 - A Map Initial State revision change may leave ContextFingerprint unchanged but changes SCID/2 and issues a new content projection request.
 - An active Spatial Reference definition change may leave ContextFingerprint unchanged but changes SCID/2 and issues a new content projection request.
 - A semantic PresentationContext change changes SCID/2 and issues a new request.
-- A ViewportGeneration-only change changes ContextFingerprint but not SCID/2 and does not issue a content projection request.
+- A ViewportGeneration-only change changes ContextFingerprint but not SCID/2 and does not issue a content projection request; the already-published snapshot remains usable by later frames under the existing viewport/frame contract.
 - A cursor-version-only change that retains the active revision and active Spatial Reference definition changes neither identity and does not issue a content projection request.
 
-The content coordinator must compare a completed candidate's SceneContentIdentity to the latest desired SceneContentIdentity immediately before assembly/publication. A result with an old SceneContentIdentity is rejected even if its ContextFingerprint equals the current request's fingerprint. This is the scene-specific stale-result gate; it does not alter PRA-01's generic result envelope, canonicalizer or ContextFingerprint schema.
+The content coordinator must compare a completed candidate's SceneContentIdentity to the latest desired SceneContentIdentity immediately before assembly/publication. A result with an old SceneContentIdentity is rejected even if its ContextFingerprint equals the current request's fingerprint. The result must also retain the exact ContextFingerprint of the request that produced it; it is never re-stamped. This is the scene-specific stale-result gate; it does not alter PRA-01's generic result envelope, canonicalizer or ContextFingerprint schema.
 
 A content result carries:
 - the exact ContextFingerprint of the request that produced it;
@@ -229,7 +225,7 @@ The assembler requires all four identities to match the expected request and req
 - Before publication, the content coordinator rechecks that the candidate SceneContentIdentity is still the latest desired identity.
 - A superseded candidate is rejected as a whole. The previously published complete snapshot remains available until a valid replacement is ready.
 - The existing PRA-01 atomic snapshot reference exchange and last-known-good behavior remain unchanged.
-- No content result is reused across a different ContextFingerprint. No cache/reuse mechanism is introduced by this amendment.
+- No result is re-stamped or relabelled with a different ContextFingerprint. A published immutable snapshot may remain in use across viewport-only changes as existing DESIGN-SCENE §6.2.2 S4 permits; its original ContextFingerprint remains attached. No cache/reuse mechanism is introduced by this amendment.
 - The design remains local single-user desktop software; this amendment adds no distributed, multi-user or generalized concurrency architecture.
 
 ## 6. SCID/2 canonical binary encoding
@@ -373,30 +369,59 @@ Each stream is hexadecimal bytes, wrapped only for display. Concatenate its line
 
 **SCID2-V4 — Spatial Reference DefinitionVersion changes**
 
-- Variation: DefinitionVersion = 3; DefinitionFingerprint bytes = `ccddeeff00112233445566778899aabbccddeeff00112233445566778899aabb` (changed with the immutable definition version)
+- Variation: DefinitionVersion = 3; the fingerprint remains the same synthetic serializer input to isolate the encoded version field (not a valid source-definition tuple)
 - Length: 208 bytes
-- SHA-256: `b7ca6eb3340e9c261235fb7a1460fe340add28667cc63a003f684d692f26ceb9`
+- SHA-256: `ce607544cf41050ca1ed971fa1ad8e2994406b5735936bb0284aa550dd858d86`
 
 ```text
 5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f3332313035343736
 38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
-7370617469616c2d7265666572656e63652f763203000000ccddeeff00112233445566778899aabbccddeeff00112233
-445566778899aabb160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
+7370617469616c2d7265666572656e63652f763203000000aabbccddeeff00112233445566778899aabbccddeeff0011
+2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
 74426173656c696e652f763102000000
 ```
 
 **SCID2-V5 — SpatialReferenceId changes**
 
-- Variation: SpatialReferenceId = `test.spatial-reference/adopted`; DefinitionFingerprint bytes = `bbccddeeff00112233445566778899aabbccddeeff00112233445566778899aa` (changed with the immutable definition identity)
+- Variation: SpatialReferenceId = `test.spatial-reference/adopted`; the fingerprint remains the same synthetic serializer input to isolate the encoded identifier field (not a valid source-definition tuple)
 - Length: 213 bytes
-- SHA-256: `75abb4c5dc9cd39553c47a9f1f57704c6cc85005ecc8c550921c0bba3cfb6e33`
+- SHA-256: `6d4184b085cc95fdb0a2dc499c31c101fd3329181e8db95dd7c189ef807bfd2c`
 
 ```text
 5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f3332313035343736
 38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f00000000000000000000000001011e000000746573742e
-7370617469616c2d7265666572656e63652f61646f7074656402000000bbccddeeff00112233445566778899aabbccdd
-eeff00112233445566778899aa160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74
+7370617469616c2d7265666572656e63652f61646f7074656402000000aabbccddeeff00112233445566778899aabbcc
+ddeeff00112233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74
 696e466f6e74426173656c696e652f763102000000
+```
+
+
+**SCID2-V6 — ProjectId changes**
+
+- Variation: ProjectId = `50515253-5455-5657-5859-5a5b5c5d5e5f` in both typed source identities; other serialized fields unchanged.
+- Length: 208 bytes
+- SHA-256: `8b6163b41e421a5082f2e043f97a096fd36fea89b858d947a730d6a07f9ad787`
+
+```text
+5343494402000000535251505554575658595a5b5c5d5e5f030201000504070608090a0b0c0d0e0f3332313035343736
+38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
+7370617469616c2d7265666572656e63652f763202000000aabbccddeeff00112233445566778899aabbccddeeff0011
+2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
+74426173656c696e652f763102000000
+```
+
+**SCID2-V7 — MapId changes**
+
+- Variation: MapId = `60616263-6465-6667-6869-6a6b6c6d6e6f`; the same value is supplied by PresentationContext and MapInitialStateContentIdentity.
+- Length: 208 bytes
+- SHA-256: `5b0f452bb824859ecb9cfe3799ea54854da01ccaa729ab3c497f2e65ff8b8ffd`
+
+```text
+5343494402000000232221202524272628292a2b2c2d2e2f636261606564676668696a6b6c6d6e6f3332313035343736
+38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
+7370617469616c2d7265666572656e63652f763202000000aabbccddeeff00112233445566778899aabbccddeeff0011
+2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
+74426173656c696e652f763102000000
 ```
 
 ### 7.3 Required invariance relations
@@ -410,7 +435,7 @@ For the SCID2-V1 fixture:
   - generation 8: 115-byte context stream; SHA-256 `851b42584b399321207040c9ec17b05cdcabbc71035a1b8b715ac9bc465d867a`.
 - CursorVersion 1 and 2 produce the same SCID/2 bytes and digest when active revision and active Spatial Reference identity are unchanged; cursor version is not a field.
 - Changing Map Initial State RevisionId changes the digest (SCID2-V2).
-- Changing SpatialReferenceId, DefinitionVersion or DefinitionFingerprint changes the digest (SCID2-V3/V4/V5).
+- Changing SpatialReferenceId, DefinitionVersion or DefinitionFingerprint changes the digest (SCID2-V3/V4/V5). V4 and V5 are raw serializer-field isolation fixtures; they are deliberately not admissible source-definition tuples. Production identity minting still requires a fingerprint validated against the complete immutable Domain definition.
 
 ### 7.4 Invalid identity vectors
 
@@ -491,7 +516,7 @@ Append, without renumbering or rewriting SCN-001…056:
 | SCN-063 | World-State-required component | inject post-zero or reconstructed-state component under NotEvaluated | rejected before snapshot publication |
 | SCN-064 | Dual-identity stale result | result has old Map identity or old SR identity while ContextFingerprint matches | whole candidate rejected; last-known-good snapshot retained |
 | SCN-065 | SCID/2 pinned vectors | V1–V5 streams and digests | exact bytes/lengths/digests match §7.2 on Windows/macOS, Debug/Release |
-| SCN-066 | SCID/1 preservation | re-encode legacy SCID-V1…V4 | all historical bytes/digests remain unchanged; SCID/1 is used only for blank-scene path |
+| SCN-066 | SCID/1 preservation | re-encode legacy SCID-V1…V4 | all historical bytes/digests remain unchanged; SCID/1 production encoding is used only for the blank-scene path; historical Evaluated vectors are test-only references |
 | SCN-067 | SCID/2 invalid inputs | Project/Map mismatch, invalid fingerprint, empty identity, unknown version | typed rejection before any byte is emitted |
 | SCN-068 | Spatial Reference manifest binding | manifest SR ID/axis/unit/profile differs from active immutable definition | projection rejected; no partial content |
 
