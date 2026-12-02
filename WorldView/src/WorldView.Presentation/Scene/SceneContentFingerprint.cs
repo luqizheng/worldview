@@ -17,6 +17,20 @@ public readonly struct SceneContentFingerprint : IEquatable<SceneContentFingerpr
 
     public bool IsValid => _bytes is { Length: 32 };
 
+    public static SceneContentFingerprint Compute(in SceneFingerprintInput input)
+        => input.Kind switch
+        {
+            SceneFingerprintKind.Point => ComputePoint(input.Position, input.Style
+                ?? throw new ArgumentException("Point fingerprint input requires a style.", nameof(input))),
+            SceneFingerprintKind.Line => ComputeLine(input.Parts, input.Style
+                ?? throw new ArgumentException("Line fingerprint input requires a style.", nameof(input))),
+            SceneFingerprintKind.Polygon => ComputePolygon(input.Polygons, input.Style
+                ?? throw new ArgumentException("Polygon fingerprint input requires a style.", nameof(input))),
+            SceneFingerprintKind.Background => ComputeBackground(input.BackgroundToken
+                ?? throw new ArgumentException("Background fingerprint input requires a token.", nameof(input))),
+            _ => throw new ArgumentOutOfRangeException(nameof(input), "Unknown scene fingerprint input kind."),
+        };
+
     public static SceneContentFingerprint ComputePoint(ScenePoint position, SceneStyle style)
     {
         ArgumentNullException.ThrowIfNull(style);
