@@ -19,6 +19,23 @@ public static class PresentationContextFactory
     /// <summary>构建 M1 空白场景的 PresentationContext。</summary>
     /// <param name="validated">经 Core Domain 校验的工作区上下文（含 RootHistoryId 与 typed HistoricalTime）。</param>
     /// <param name="viewportGeneration">本次请求捕获的视口代（≥ 1）。</param>
+    public static PresentationContext ForContentProjection(PresentationContext source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (source.WorldStateRevision is not WorldStateRevision.NotEvaluated)
+            throw new ArgumentException("M1 content projection requires WorldStateRevision.NotEvaluated.", nameof(source));
+        if (source.Projection is not ProjectionDefinition.NotConfigured)
+            throw new ArgumentException("M1 content projection requires ProjectionDefinition.NotConfigured.", nameof(source));
+        if (source.HistoricalTime != WorldView.Domain.Time.HistoricalTime.Epoch)
+            throw new ArgumentException("M1 content projection supports Epoch only.", nameof(source));
+
+        return new PresentationContext(
+            source.MapId, source.BranchId, source.RootHistoryId, source.HistoricalTime,
+            WorldStateRevision.NotEvaluated.Instance, ProjectionDefinition.NotConfigured.Instance,
+            source.StyleToken, source.FontToken, source.ViewportGeneration,
+            PresentationAssemblerVersions.ContentProjection);
+    }
+
     public static PresentationContext FromValidatedWorkspace(
         ValidatedWorkspaceContext validated,
         long viewportGeneration)
@@ -58,4 +75,7 @@ public static class PresentationAssemblerVersions
 {
     /// <summary>M1 空白场景装配（行为影响输出时递增）。</summary>
     public const int BlankScene = 1;
+
+    /// <summary>WP-40-B1 content projection and SCID/2 assembly.</summary>
+    public const int ContentProjection = 3;
 }
