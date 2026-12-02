@@ -2,6 +2,7 @@ using System;
 using WorldView.Presentation.Identity;
 using WorldView.Presentation.Results;
 using WorldView.Presentation.Scene;
+using WorldView.Presentation.Projection;
 
 namespace WorldView.Presentation.Assembly;
 
@@ -18,6 +19,19 @@ internal interface ISceneAssembler
         PresentationResult<BlankSceneContent> requiredBlankScene,
         IReadOnlyList<PresentationResult<SceneLayerDescriptor>>? explicitlyOptionalLayers,
         long candidateSnapshotVersion);
+
+    /// <summary>Content projection assembly; legacy test assemblers fail closed by default.</summary>
+    SceneAssemblyResult AssembleContent(
+        PresentationContext context,
+        PresentationResult<BlankSceneContent> requiredBackground,
+        PresentationResult<ContentSceneProjection> requiredContent,
+        MapInitialStateContentIdentity expectedMapInitialState,
+        SpatialReferenceDefinitionIdentity expectedSpatialReference,
+        long candidateSnapshotVersion,
+        IReadOnlyList<PresentationResult<SceneLayerDescriptor>>? explicitlyOptionalLayers = null)
+        => SceneAssemblyResult.Rejected(
+            "content_assembler_unavailable",
+            "The configured scene assembler does not support content projection.");
 }
 
 /// <summary>呈现子系统名（M1 唯一子系统：空白场景）。</summary>
