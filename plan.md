@@ -900,3 +900,20 @@ Regression coverage includes empty SCID/2 publication, identity activation befor
 No I6 renderer work, database/schema/migration changes, new project/assembly, event bus, polling, worker pool, distributed lock or generalized concurrency service was introduced.
 
 **I5 implementation, regression tests, independent review and active Windows CI gates are COMPLETE/ACCEPTED. PR #82 is ready for integration but remains unmerged pending explicit product-owner authorization. I6 remains blocked until I5 is integrated into master.**
+
+## 10.32 WP-40-B1 I5 integration and I6 admission — 2026-12-02
+
+PR #82 was merged into `master` after explicit product-owner authorization.
+
+- PR: https://github.com/luqizheng/worldview/pull/82
+- Branch: `feat/wp-40-b1-i5-publication-source-refresh`
+- Merged PR HEAD: `a49b0ffc2d0100f5a7929c2bacbb1f884834f84d`
+- Merge commit: `9ef9e166a97e17e86675512a205d0bff75660481`
+- GitHub confirms PR #82 is CLOSED / MERGED.
+- Exact current PR-head Windows CI run #1045 (`46883549910`): Debug and Release passed; the reviewed implementation-head run #1043 also passed.
+- Independent technical review: ACCEPTED, no P0/P1/P2 findings.
+- macOS remains a supported target; its CI is temporarily disabled by product-owner decision and is not claimed validated by I5.
+
+**I5 is COMPLETE and INTEGRATED. I6 Desktop Renderer is now the sole admitted active implementation slice** under WP-40-B1 Taskbook R13 §5.8. I6 is limited to rendering real Point/Line/Polygon SceneSnapshot content in deterministic Landmass → River → POI order, using the existing camera/viewport transform and approved STYLE-01 values, with binary64 map coordinates retained through camera transformation and default framing resolved from validated Map Extent → RenderBounds → neutral default. Keep ViewportDemoScene as a separate Desktop-only acceptance fixture.
+
+I6 must not add hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, distributed or generalized concurrency infrastructure, or other out-of-scope subsystems. Proceed serially: inspect current master and existing renderer/tests first, implement the bounded slice, run Windows Debug/Release CI, then request independent review. Do not claim macOS validation while its CI matrix remains disabled.
