@@ -27,8 +27,12 @@ public static class ReadMapSceneProjectionSourceUseCase
 
         var map = database.FindMap(projectId, mapId)
             ?? throw new CoreDomainConflictException($"Map {mapId:D} does not exist in Project {projectId:D}.");
-        if (map.ProjectId != projectId || map.MapId != mapId || string.IsNullOrWhiteSpace(map.MapSpaceId))
-            throw new CoreDomainDataException("Map identity or immutable MapSpaceId is invalid.");
+        if (map.ProjectId != projectId || map.MapId != mapId
+            || !string.Equals(map.LifecycleStatus, MapLifecycle.ActiveStatus, StringComparison.Ordinal)
+            || !Guid.TryParseExact(map.MapSpaceId, "D", out var mapSpaceId)
+            || mapSpaceId == Guid.Empty
+            || !string.Equals(mapSpaceId.ToString("D"), map.MapSpaceId, StringComparison.Ordinal))
+            throw new CoreDomainDataException("Map identity, active lifecycle or canonical immutable MapSpaceId is invalid.");
 
         var spatialReferenceId = map.SpatialReferenceId;
         if (string.IsNullOrWhiteSpace(spatialReferenceId))
