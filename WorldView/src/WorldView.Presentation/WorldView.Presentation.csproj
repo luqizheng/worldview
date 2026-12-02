@@ -14,6 +14,7 @@
   <ItemGroup>
     <!-- Canonical 序列化器为 internal；测试程序集验证字节级稳定性（Profile §3.6）。 -->
     <InternalsVisibleTo Include="WorldView.Presentation.Tests" />
+    <InternalsVisibleTo Include="WorldView.Desktop.Tests" />
   </ItemGroup>
 
 </Project>
