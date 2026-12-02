@@ -42,6 +42,7 @@ public sealed class SceneContentModelTests
         Assert.Equal(
             "contentfp:e68464f8b7c1e92d92ef9971b9ab7fc899619d60a2228416acfabf0ec16a5d51",
             SceneContentFingerprint.Compute(in input).ToString());
+        Assert.Throws<ArgumentException>(() => SceneContentFingerprint.ComputeBackground("   "));
     }
 
     [Fact]
