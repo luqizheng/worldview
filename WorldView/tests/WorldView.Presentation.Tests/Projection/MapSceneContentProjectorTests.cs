@@ -7,6 +7,7 @@ using WorldView.Domain.Maps;
 using WorldView.Application.Abstractions;
 using WorldView.Presentation.Identity;
 using WorldView.Presentation.Projection;
+using WorldView.Presentation.Scene;
 using WorldView.Presentation.Tests.TestSupport;
 using Xunit;
 
@@ -153,7 +154,8 @@ public sealed class MapSceneContentProjectorTests
         var lineItem = Assert.IsType<SceneLineItem>(result.Payload.Items[1]);
         var pointItem = Assert.IsType<ScenePointItem>(result.Payload.Items[2]);
         Assert.Equal(new ScenePoint(1.25, 2.50), pointItem.Position);
-        Assert.Equal(2, lineItem.Parts.Count);
+        Assert.Single(lineItem.Parts);
+        Assert.Equal(2, lineItem.Parts[0].Vertices.Count);
         Assert.Single(polygonItem.Polygons);
         Assert.Equal(3, polygonItem.Polygons[0].Rings[0].Vertices.Count); // repeated closure removed
         Assert.Equal(BuiltinNeutralSceneStyles.PoiPoint, pointItem.Style);
@@ -168,7 +170,6 @@ public sealed class MapSceneContentProjectorTests
         var objectId = Guid.NewGuid();
         var componentId = Guid.NewGuid();
         var assetId = Guid.NewGuid();
-        var hashPlaceholder = new string('0', 64);
         var envelope = $$"""
         {
           "format_id":"worldview.geometry-json",
