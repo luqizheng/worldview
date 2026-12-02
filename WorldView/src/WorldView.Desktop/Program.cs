@@ -16,6 +16,7 @@ using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using WorldView.Infrastructure.RecentProjects;
 using WorldView.Infrastructure.Settings;
+using WorldView.Presentation.Assembly;
 using WorldView.Presentation.Publication;
 using WorldView.Presentation.Projection;
 using WorldView.Presentation.Results;
