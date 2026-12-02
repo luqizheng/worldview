@@ -156,7 +156,7 @@ For the current M1 time-zero content path:
 - No World State reconstruction is claimed.
 - `HistoricalTime` must equal `HistoricalTime.Epoch`; a non-zero time remains `Unsupported` for this first-slice projection.
 
-A future `Evaluated` state is allowed only when the authoritative Core Domain/Application World State reconstruction read path exists and produces stable identity semantics tied to Map, Branch and HistoricalTime.
+A future `Evaluated` state is allowed only when the authoritative Core Domain/Application World State reconstruction read path exists and produces stable identity semantics tied to Map, Branch and HistoricalTime. This proposal does not define or authorize a future Evaluated identity type or any arbitrary string input; a separate accepted contract amendment must define that typed authority before such content is implemented.
 
 ### 4.2 Component authority matrix
 
@@ -422,6 +422,21 @@ ddeeff00112233445566778899160000004275696c74696e4e65757472616c5374796c652f763116
 7370617469616c2d7265666572656e63652f763202000000aabbccddeeff00112233445566778899aabbccddeeff0011
 2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
 74426173656c696e652f763102000000
+```
+
+
+**SCID2-V8 — BranchId presence and value**
+
+- Variation: BranchId = `70717273-7475-7677-7879-7a7b7c7d7e7f`.
+- Length: 224 bytes
+- SHA-256: `df1419b99ed708ea3d335206738461502f7354247079ceff707f6e966371414f`
+
+```text
+5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f3332313035343736
+38393a3b3c3d3e3f01737271707574777678797a7b7c7d7e7f131211101514171618191a1b1c1d1e1f00000000000000
+0000000000010119000000746573742e7370617469616c2d7265666572656e63652f763202000000aabbccddeeff0011
+2233445566778899aabbccddeeff00112233445566778899160000004275696c74696e4e65757472616c5374796c652f
+7631160000004275696c74696e466f6e74426173656c696e652f763102000000
 ```
 
 ### 7.3 Required invariance relations
