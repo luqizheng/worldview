@@ -92,7 +92,7 @@ public sealed class MapSceneContentProjectorTests
             Context(), Source(new[] { member }), Array.Empty<MapSceneLoadedGeometryAsset>());
 
         Assert.Equal(WorldView.Presentation.Results.PresentationResultStatus.Failed, result.Status);
-        Assert.Contains("Loaded geometry count", result.Diagnostic, StringComparison.Ordinal);
+        Assert.Contains("was not loaded", result.Diagnostic, StringComparison.Ordinal);
         Assert.Null(result.Payload);
     }
 
