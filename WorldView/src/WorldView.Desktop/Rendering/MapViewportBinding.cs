@@ -474,6 +474,7 @@ internal class MapViewportBinding
     {
         ArgumentNullException.ThrowIfNull(contextProvider);
         ArgumentNullException.ThrowIfNull(mutation);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!InvalidateForSourceMutation())
             throw new InvalidOperationException("The viewport is closed or another source mutation is already active.");
 
@@ -525,6 +526,7 @@ internal class MapViewportBinding
         Func<T> mutation,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(mutation);
         cancellationToken.ThrowIfCancellationRequested();
         return ExecuteSourceMutationAsync(() => context, _ => Task.FromResult(mutation()), cancellationToken);
