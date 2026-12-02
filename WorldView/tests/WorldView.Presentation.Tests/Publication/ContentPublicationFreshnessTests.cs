@@ -177,5 +177,4 @@ public sealed class ContentPublicationFreshnessTests
         Assert.Equal("source_identity_mismatch", reason);
         Assert.Null(publisher.Current);
     }
-
-
+}
