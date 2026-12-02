@@ -181,6 +181,8 @@ The Point/Line/Polygon components are projections of the formal Map Initial Stat
 
 SceneContentIdentity equality is the pair `(IdentitySchemaVersion, SHA-256 digest)`. Identities from different schema versions are never compared as equal.
 
+Within a content-scene assembly, the background subsystem result is not a standalone blank-scene identity. It is produced under the same content-request `PresentationContext` (`SceneAssemblerVersion = 3`), carries the exact same request `ContextFingerprint` as the content result, and contributes the background layer. Its subsystem result schema remains the blank/background schema v1. It does not carry or compare a separate SCID/1 identity. SCID/1 is used only when the published snapshot itself is a source-free background-only blank scene with `PresentationContext.SceneAssemblerVersion = 1` and no content-projection request.
+
 The first content assembler uses `SceneAssemblerVersion = 3` and content-result schema version 2. The r12 draft's proposed content assembler v2 is superseded before implementation; §8 requires the assembler and result-schema versions to advance together when identity semantics change. This is a new, unreleased capability; no compatibility adapter for a previously released content schema is required.
 
 ### 5.2 SceneContentIdentity inputs
@@ -553,11 +555,13 @@ Append the new SCN-057…070 cases below without renumbering any existing scenar
 | SCN-068 | Spatial Reference manifest binding | manifest SR ID/axis/unit/profile differs from active immutable definition | projection rejected; no partial content |
 | SCN-069 | Mutable definition exclusion / type pin | change ObjectDefinitionRecord payload or ObjectTypeRecord.DisplayName without changing the Map Initial State revision; attempt to change the ObjectRecord's pinned ObjectTypeSemanticsId/schema | first-slice geometry output and SCID/2 remain unchanged for mutable display/definition data that is not a projection input; pinned type-semantics mutation is rejected; if a mutable definition is intentionally consumed, its immutable hash must be added to SCID/2 before acceptance |
 | SCN-070 | Empty content projection identity | valid empty Map Initial State revision with active profile-free Spatial Reference and zero geometry manifests | content projection returns a complete empty snapshot under SCID/2; SCID/1 is reserved for the source-free background-only path |
+| SCN-071 | Background result context alignment | content request with SceneAssemblerVersion 3 requires both background subsystem result and content result | both results carry the exact same ContextFingerprint; background result schema remains v1 and is not assigned a standalone SCID/1 identity; standalone blank-only request uses context version 1 / SCID/1 |
 
 ## 11. Versioning and downstream dependencies
 
-- Background-only M1 blank-scene path that consumes no Map Initial State or Spatial Reference source remains assembler v1 and uses SCID/1.
-- Every content-projection path, including an empty content result, uses SceneAssemblerVersion 3, content-result schema version 2 and SCID/2. The assembler-version increment and result-schema increment are paired as required by the existing §8 rule 4.
+- A source-free background-only M1 blank-scene path, when no content projection is requested and no Map Initial State or Spatial Reference source is consumed, uses `PresentationContext.SceneAssemblerVersion = 1` and SCID/1.
+- Within a content-scene assembly, the background subsystem result is produced under the same content-request context (`PresentationContext.SceneAssemblerVersion = 3`) and carries the same ContextFingerprint as the content result; its own background-result schema remains v1. It is a background layer result, not a separate SCID/1 scene identity.
+- Every content-projection path, including an empty content result, uses `PresentationContext.SceneAssemblerVersion = 3`, content-result schema version 2 and SCID/2. The assembler-version increment and result-schema increment are paired as required by the existing §8 rule 4.
 - No change to PRA-01 ContextFingerprint schema 1 or canonicalizer.
 - No change to §5.6 SceneItem ContentFingerprint encoding or its pinned vectors.
 - No database migration is required: both source identities are derived from existing immutable Domain records.
