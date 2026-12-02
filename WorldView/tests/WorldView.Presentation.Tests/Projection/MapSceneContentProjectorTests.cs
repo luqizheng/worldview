@@ -132,10 +132,19 @@ public sealed class MapSceneContentProjectorTests
             CreatedAtUtcMs = 0,
         });
 
-        var poi = CreateLoaded("point_of_interest", "location", "point", "[1.25,2.50]");
-        var river = CreateLoaded("river", "centerline", "line_string", "[[0.00,0.00],[1.00,2.00]]");
+        var poi = CreateLoaded("point_of_interest", "location", "point", "[1.25,2.50]",
+            Guid.Parse("00000000-0000-0000-0000-000000000001"),
+            Guid.Parse("10000000-0000-0000-0000-000000000001"),
+            Guid.Parse("20000000-0000-0000-0000-000000000001"));
+        var river = CreateLoaded("river", "centerline", "line_string", "[[0.00,0.00],[1.00,2.00]]",
+            Guid.Parse("00000000-0000-0000-0000-000000000002"),
+            Guid.Parse("10000000-0000-0000-0000-000000000002"),
+            Guid.Parse("20000000-0000-0000-0000-000000000002"));
         var landmass = CreateLoaded("landmass", "extent", "polygon",
-            "[[[0.00,0.00],[0.00,3.00],[3.00,3.00],[3.00,0.00],[0.00,0.00]]]");
+            "[[[0.00,0.00],[0.00,3.00],[3.00,3.00],[3.00,0.00],[0.00,0.00]]]",
+            Guid.Parse("00000000-0000-0000-0000-000000000003"),
+            Guid.Parse("10000000-0000-0000-0000-000000000003"),
+            Guid.Parse("20000000-0000-0000-0000-000000000003"));
 
         var members = new[]
         {
@@ -161,15 +170,16 @@ public sealed class MapSceneContentProjectorTests
         Assert.Equal(BuiltinNeutralSceneStyles.PoiPoint, pointItem.Style);
         Assert.Equal(BuiltinNeutralSceneStyles.RiverLine, lineItem.Style);
         Assert.Equal(BuiltinNeutralSceneStyles.LandmassPolygon, polygonItem.Style);
+        Assert.Equal($"scene.item.polygon.v1/{MapId:D}/00000000-0000-0000-0000-000000000003/10000000-0000-0000-0000-000000000003", polygonItem.ItemId);
+        Assert.Equal($"scene.item.line.v1/{MapId:D}/00000000-0000-0000-0000-000000000002/10000000-0000-0000-0000-000000000002", lineItem.ItemId);
+        Assert.Equal($"scene.item.point.v1/{MapId:D}/00000000-0000-0000-0000-000000000001/10000000-0000-0000-0000-000000000001", pointItem.ItemId);
         Assert.All(result.Payload.Items, item => Assert.True(item.ContentFingerprint.IsValid));
     }
 
     private static (MapSceneProjectionMemberSnapshot Member, MapSceneLoadedGeometryAsset Asset) CreateLoaded(
-        string typeKey, string role, string family, string body)
+        string typeKey, string role, string family, string body,
+        Guid objectId, Guid componentId, Guid assetId)
     {
-        var objectId = Guid.NewGuid();
-        var componentId = Guid.NewGuid();
-        var assetId = Guid.NewGuid();
         var envelope = $$"""
         {
           "format_id":"worldview.geometry-json",
