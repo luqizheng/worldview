@@ -124,7 +124,9 @@ public class MapSceneRendererPixelTests
         {
             await runtime.DisposeAsync();
         }
-        private static SKColor RenderAt(SceneSnapshot snapshot, int x, int y,
+    }
+
+    private static SKColor RenderAt(SceneSnapshot snapshot, int x, int y,
         double cameraX = 0, double cameraY = 0, double zoom = 1)
     {
         const int size = 64;
@@ -293,5 +295,4 @@ public class MapSceneRendererPixelTests
         }
     }
 
-}
 }
