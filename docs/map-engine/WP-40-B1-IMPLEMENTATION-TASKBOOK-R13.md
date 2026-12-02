@@ -524,7 +524,7 @@ The pre-integration status in §10.31 is superseded. PR #82 was merged into `mas
 - Independent technical review: ACCEPTED, no P0/P1/P2 findings.
 - macOS remains a supported target platform; its CI is temporarily disabled by product-owner decision and I5 has not been validated on macOS.
 
-**I5 is COMPLETE and INTEGRATED. I6 Desktop Renderer is now admitted as the sole active serial slice.**
+**I5 is COMPLETE and INTEGRATED. I6 Desktop Renderer was admitted as the sole active serial slice.**
 
 I6 scope is exactly §5.8:
 1. Extend `MapSceneRenderer` to draw real `SceneSnapshot` content items from the content layer.
@@ -535,9 +535,9 @@ I6 scope is exactly §5.8:
 6. Keep `ViewportDemoScene` as a separate Desktop-only acceptance fixture; never convert demo fixtures into Presentation SceneItems.
 7. Apply the already-approved STYLE-01 palette and semantics from DESIGN-SCENE r14 §5.7.
 
-Explicit exclusions remain: hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, distributed coordination and generalized concurrency infrastructure. Preserve the single-machine desktop product boundary; V1.0 validation is Windows-only, with macOS deferred until after V1.0. Current blocking CI is Windows Debug and Release; macOS is still a supported target but its CI matrix is temporarily disabled and must not be represented as validated.
+Explicit exclusions remain: hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, distributed coordination and generalized concurrency infrastructure. Preserve the single-machine desktop product boundary. V1.0 implementation and validation are Windows-only; macOS is deferred until after V1.0. Current blocking CI is Windows Debug and Release.
 
-Before implementation, re-audit current `master`, renderer composition, camera/viewport code and existing tests. Implement only I6, add regression tests for real content rendering, deterministic order, style semantics, binary64 transform behavior and the three-level default-framing fallback. Then run exact-head Windows Debug/Release CI and obtain independent technical review. I7 cross-platform acceptance remains a later serial gate; do not start it in parallel.
+Before implementation, re-audit current `master`, renderer composition, camera/viewport code and existing tests. Implement only I6, add regression tests for real content rendering, deterministic order, style semantics, binary64 transform behavior and the three-level default-framing fallback. Then run exact-head Windows Debug/Release CI and obtain independent technical review. I7 Windows V1.0 end-to-end acceptance remains the next serial gate; do not start it in parallel.
 
 ## 10.33 I6 Desktop Renderer implementation, corrected independent review and exact-head CI — 2026-12-02
 
