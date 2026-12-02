@@ -203,21 +203,20 @@ public sealed class SceneContentModelTests
             PresentationTokens.BuiltinNeutralStyle,
             PresentationTokens.BuiltinFontBaseline,
             1, PresentationAssemblerVersions.ContentProjection);
-        var contentIdentity = SceneContentIdentity.Compute(
-            context,
-            MapInitialStateContentIdentity.FromAuthoritativeRead(
-                Guid.Parse("51525354-5556-5758-595a-5b5c5d5e5f60"),
-                context.MapId,
-                Guid.Parse("61626364-6566-6768-696a-6b6c6d6e6f70")),
-            SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
-                Guid.Parse("51525354-5556-5758-595a-5b5c5d5e5f60"),
-                "test.spatial-reference/v1",
-                1,
-                "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899"));
+        var mapIdentity = MapInitialStateContentIdentity.FromAuthoritativeRead(
+            Guid.Parse("51525354-5556-5758-595a-5b5c5d5e5f60"),
+            context.MapId,
+            Guid.Parse("61626364-6566-6768-696a-6b6c6d6e6f70"));
+        var spatialIdentity = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
+            Guid.Parse("51525354-5556-5758-595a-5b5c5d5e5f60"),
+            "test.spatial-reference/v1",
+            1,
+            "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899");
+        var contentIdentity = SceneContentIdentity.Compute(context, mapIdentity, spatialIdentity);
         var snapshot = new SceneSnapshot(context, 1, new[]
         {
             new SceneLayer("content", 1, new SceneItem[] { point, line })
-        }, contentIdentity);
+        }, contentIdentity, mapIdentity, spatialIdentity);
 
         Assert.Equal(1, snapshot.Diagnostics.PointItemCount);
         Assert.Equal(1, snapshot.Diagnostics.LineItemCount);
