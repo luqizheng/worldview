@@ -129,7 +129,7 @@ public static class MapSceneContentProjector
                 throw new InvalidOperationException("Loaded geometry list contains an invalid asset.");
             var key = (ObjectId: asset.ObjectIdentityId, ComponentId: asset.Descriptor.GeometryComponentId);
             if (!loaded.TryAdd(key, asset))
-                throw new InvalidOperationException($"Duplicate loaded geometry {key.ObjectId:D}/{key.GeometryComponentId:D}.");
+                throw new InvalidOperationException($"Duplicate loaded geometry {key.ObjectId:D}/{key.ComponentId:D}.");
         }
 
         var ordered = new List<OrderedItem>(expected.Count);
