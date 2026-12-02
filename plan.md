@@ -941,3 +941,24 @@ I6 delivers:
 No hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, or generalized/distributed concurrency infrastructure were introduced.
 
 **I6 implementation and second-pass technical review are COMPLETE/ACCEPTED. PR #83 remains open pending integration authorization. I7 remains the next serial slice after I6 is integrated.**
+
+
+## 10.34 WP-40-B1 I6 corrected review, fallback regression coverage and exact-head verification — 2026-12-02
+
+This entry supersedes the I6 review disposition recorded in §10.33. The earlier review at `eca2e8cf59354673ac542216ddae50bbbc808aac` incorrectly claimed that focused tests existed for each identity mismatch and the neutral fallback. Those tests were absent at that revision, so its ACCEPTED disposition is withdrawn and must not be treated as acceptance evidence.
+
+The defect in review evidence was corrected on PR #83:
+
+- PR: https://github.com/luqizheng/worldview/pull/83
+- Branch: `feat/wp-40-b1-i6-desktop-renderer`
+- Corrected implementation/test HEAD: `e26c9ab6f5497636c66236d44c2011864a0036a9`
+- New isolated identity cases: Map Initial State mismatch with Spatial Reference matching; Spatial Reference mismatch with Map Initial State matching. Each proves the stale extent is ignored and the current snapshot RenderBounds is used.
+- Empty-bounds fallback case: publishes a real SCID/2 snapshot with empty content bounds and asserts exact `ViewportCamera.Default` values.
+- Corrected review report: `docs/map-engine/WP-40-B1-I6-INDEPENDENT-REVIEW-01.md`.
+- Exact-head Windows CI run #1070 (`46914780485`): Debug PASS, Desktop.Tests 195/195; Release PASS, Desktop.Tests 191/191. Both new mismatch cases and the empty-bounds test executed successfully.
+- The implementation's numeric fit guard rejects non-finite/non-positive dimensions and zoom; a dedicated invalid-bounds fixture is not included, and the review records this distinction rather than overstating test coverage.
+- macOS remains a supported target, but its CI matrix is temporarily disabled and this work has not been validated on macOS.
+
+The corrected review found no remaining P0/P1/P2 findings in the I6 scope. I6 implementation, focused fallback tests, corrected independent review and active Windows Debug/Release CI are **ACCEPTED at the corrected HEAD**.
+
+PR #83 remains open and unmerged pending explicit product-owner authorization. Do not merge autonomously. I7 remains blocked until I6 is integrated into master. Continue to honor the single-machine Windows/macOS desktop boundary; do not introduce distributed or generalized concurrency infrastructure.
