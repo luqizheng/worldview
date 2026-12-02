@@ -272,4 +272,35 @@ public sealed class MapSceneContentProjectorTests
             snapshot, null, members);
     }
 
+
+    [Fact]
+    public void MultiLineAndMultiPolygonAssets_PreserveCanonicalPartAndPolygonOrder()
+    {
+        var multiLine = CreateLoaded("river", "centerline", "multi_line_string",
+            "[[[0.00,0.00],[1.00,1.00]],[[2.00,2.00],[3.00,3.00]]]",
+            Guid.Parse("00000000-0000-0000-0000-000000000011"),
+            Guid.Parse("10000000-0000-0000-0000-000000000011"),
+            Guid.Parse("20000000-0000-0000-0000-000000000011"));
+        var multiPolygon = CreateLoaded("landmass", "extent", "multi_polygon",
+            "[[[[0.00,0.00],[0.00,1.00],[1.00,1.00],[0.00,0.00]]],[[[2.00,2.00],[2.00,3.00],[3.00,3.00],[2.00,2.00]]]]",
+            Guid.Parse("00000000-0000-0000-0000-000000000012"),
+            Guid.Parse("10000000-0000-0000-0000-000000000012"),
+            Guid.Parse("20000000-0000-0000-0000-000000000012"));
+        var source = CreateSource(BuildDomainSpatialReference(), new[] { multiLine.Member, multiPolygon.Member });
+
+        var result = MapSceneContentProjector.Project(
+            Context(), source, new[] { multiLine.Asset, multiPolygon.Asset });
+
+        Assert.Equal(WorldView.Presentation.Results.PresentationResultStatus.Completed, result.Status);
+        Assert.Equal(2, result.Payload!.Items.Count);
+        var polygonItem = Assert.IsType<ScenePolygonItem>(result.Payload.Items[0]);
+        var lineItem = Assert.IsType<SceneLineItem>(result.Payload.Items[1]);
+        Assert.Equal(2, polygonItem.Polygons.Count);
+        Assert.Equal(3, polygonItem.Polygons[0].Rings[0].Vertices.Count);
+        Assert.Equal(3, polygonItem.Polygons[1].Rings[0].Vertices.Count);
+        Assert.Equal(2, lineItem.Parts.Count);
+        Assert.Equal(new ScenePoint(0, 0), lineItem.Parts[0].Vertices[0]);
+        Assert.Equal(new ScenePoint(2, 2), lineItem.Parts[1].Vertices[0]);
+    }
+
 }
