@@ -268,4 +268,23 @@ public sealed class ContentSceneAssemblerTests
         Assert.Equal(2, result.Snapshot.Layers[2].Order);
     }
 
+
+    [Fact]
+    public void OptionalLayerCannotDuplicateReservedContentLayerIdentity()
+    {
+        var context = Context();
+        var mapIdentity = MapIdentity(context.MapId);
+        var spatial = SpatialIdentity();
+        var optional = PresentationResult<SceneLayerDescriptor>.Completed(
+            context.Fingerprint, "scene.optional", PresentationResultSchemas.SceneLayerDescriptor,
+            new SceneLayerDescriptor(SceneLayerIds.MapGeometry, Array.Empty<SceneItem>()));
+
+        var result = new SceneAssembler().AssembleContent(
+            context, Background(context), Content(context, mapIdentity, spatial, Array.Empty<SceneItem>()),
+            mapIdentity, spatial, 1, new[] { optional });
+
+        Assert.False(result.Success);
+        Assert.Equal("duplicate_layer_id", result.RejectionStage);
+    }
+
 }
