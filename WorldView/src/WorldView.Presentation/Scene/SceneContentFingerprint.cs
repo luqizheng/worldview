@@ -36,6 +36,8 @@ public readonly struct SceneContentFingerprint : IEquatable<SceneContentFingerpr
         ArgumentNullException.ThrowIfNull(style);
         if (style.MarkerRadius <= 0)
             throw new ArgumentException("Point fingerprint requires a positive marker radius.", nameof(style));
+        if (style.FillColor is null && style.StrokeColor is null)
+            throw new ArgumentException("Point fingerprint requires fill or stroke paint.", nameof(style));
         var bytes = new List<byte>();
         WriteHeader(bytes, 1);
         WritePoint(bytes, position);
@@ -49,6 +51,8 @@ public readonly struct SceneContentFingerprint : IEquatable<SceneContentFingerpr
         ArgumentNullException.ThrowIfNull(style);
         if (style.FillColor is not null || style.MarkerRadius != 0)
             throw new ArgumentException("Line fingerprint style cannot have fill or marker radius.", nameof(style));
+        if (style.StrokeColor is null)
+            throw new ArgumentException("Line fingerprint requires a stroke.", nameof(style));
         if (parts.Count == 0)
             throw new ArgumentException("A line item requires at least one part.", nameof(parts));
         var bytes = new List<byte>();
