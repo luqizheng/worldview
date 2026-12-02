@@ -63,6 +63,133 @@ public sealed class SceneContentIdentityTests
         Assert.NotEqual(identity, SceneContentIdentity.Compute(Context(), MapIdentity(), SpatialIdentity()));
     }
 
+
+    [Fact]
+    public void HistoricalScid1V1ToV4_ReferenceFixturesRemainByteIdentical()
+    {
+        var evaluated = new WorldStateRevision.Evaluated("aabbccdd-eeff-0011-2233-445566778899");
+        var baseMap = MapId;
+        var reverseMap = new Guid("0f0e0d0c-0b0a-0908-0706-050403020100");
+
+        var v1Gen7 = LegacyContext(baseMap, evaluated, ProjectionDefinition.NotConfigured.Instance, 7);
+        var v1Gen8 = LegacyContext(baseMap, evaluated, ProjectionDefinition.NotConfigured.Instance, 8);
+        AssertLegacyVector(v1Gen7, 151, "239e8413d27bc5bd048faa08e5ea43757c4f51d70be202d64389f09dad1c434c");
+        AssertLegacyVector(v1Gen8, 151, "239e8413d27bc5bd048faa08e5ea43757c4f51d70be202d64389f09dad1c434c");
+        Assert.Equal("9363eb9a150f92c461bb7508d9217e389a5aa480da6be64878da247a39858808", v1Gen7.Fingerprint.ToHex());
+        Assert.Equal("061985195a686b1b1cc27c57a1bc403bd66fd9c0e42d8a51aa7a3ba349063e6f", v1Gen8.Fingerprint.ToHex());
+
+        AssertLegacyVector(
+            LegacyContext(reverseMap, evaluated, ProjectionDefinition.NotConfigured.Instance, 7),
+            151,
+            "a11b298269392a15cf87c81fafb4cd6a59ca809c4c116ab9d39d058d68ebd1b3");
+        AssertLegacyVector(
+            LegacyContext(baseMap, WorldStateRevision.NotEvaluated.Instance, ProjectionDefinition.NotConfigured.Instance, 7),
+            111,
+            "d9f3b305579927b60d69ea70d8938f2c8f37e42191167175f89fa027f3852b22");
+        AssertLegacyVector(
+            LegacyContext(baseMap, evaluated, new ProjectionDefinition.Configured("map.projection.identity/v1", "1"), 7),
+            186,
+            "0908b9d31372dc7ad808d4cedaec1ef8cde08e9e897931c7dd078013f2bb62a1");
+    }
+
+    private static PresentationContext LegacyContext(
+        Guid mapId,
+        WorldStateRevision worldStateRevision,
+        ProjectionDefinition projection,
+        long viewportGeneration)
+        => new(
+            mapId,
+            null,
+            RootHistoryId,
+            HistoricalTime.Epoch,
+            worldStateRevision,
+            projection,
+            PresentationTokens.BuiltinNeutralStyle,
+            PresentationTokens.BuiltinFontBaseline,
+            viewportGeneration,
+            sceneAssemblerVersion: 2);
+
+    private static void AssertLegacyVector(PresentationContext context, int expectedLength, string expectedDigest)
+    {
+        var bytes = SerializeHistoricalScid1(context);
+        Assert.Equal(expectedLength, bytes.Length);
+        Assert.Equal(expectedDigest, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
+    }
+
+    // Test-only reference encoder for the four superseded SCID/1 fixtures. Production
+    // SCID/1 admission remains restricted to the current source-free blank-scene path.
+    private static byte[] SerializeHistoricalScid1(PresentationContext context)
+    {
+        var bytes = new System.Collections.Generic.List<byte>();
+        bytes.AddRange(System.Text.Encoding.ASCII.GetBytes("SCID"));
+        WriteInt32(bytes, 1);
+        bytes.AddRange(context.MapId.ToByteArray());
+        if (context.BranchId is { } branch)
+        {
+            bytes.Add(1);
+            bytes.AddRange(branch.ToByteArray());
+        }
+        else
+        {
+            bytes.Add(0);
+        }
+        bytes.AddRange(context.RootHistoryId.ToByteArray());
+        WriteInt64(bytes, context.HistoricalTime.DayNumber);
+        WriteInt32(bytes, context.HistoricalTime.OffsetSeconds);
+        switch (context.WorldStateRevision)
+        {
+            case WorldStateRevision.NotEvaluated:
+                bytes.Add(1);
+                break;
+            case WorldStateRevision.Evaluated evaluated:
+                bytes.Add(2);
+                WriteString(bytes, evaluated.RevisionIdentity);
+                break;
+            default:
+                throw new ArgumentException("Unknown historical WorldStateRevision.", nameof(context));
+        }
+        switch (context.Projection)
+        {
+            case ProjectionDefinition.NotConfigured:
+                bytes.Add(1);
+                break;
+            case ProjectionDefinition.Configured configured:
+                bytes.Add(2);
+                WriteString(bytes, configured.DefinitionId);
+                WriteString(bytes, configured.DefinitionVersion);
+                break;
+            default:
+                throw new ArgumentException("Unknown historical ProjectionDefinition.", nameof(context));
+        }
+        WriteString(bytes, context.StyleToken);
+        WriteString(bytes, context.FontToken);
+        WriteInt32(bytes, context.SceneAssemblerVersion);
+        return bytes.ToArray();
+    }
+
+    private static void WriteInt32(System.Collections.Generic.List<byte> bytes, int value)
+    {
+        var number = unchecked((uint)value);
+        bytes.Add((byte)number);
+        bytes.Add((byte)(number >> 8));
+        bytes.Add((byte)(number >> 16));
+        bytes.Add((byte)(number >> 24));
+    }
+
+    private static void WriteInt64(System.Collections.Generic.List<byte> bytes, long value)
+    {
+        var number = unchecked((ulong)value);
+        for (var shift = 0; shift < 64; shift += 8)
+            bytes.Add((byte)(number >> shift));
+    }
+
+    private static void WriteString(System.Collections.Generic.List<byte> bytes, string value)
+    {
+        var encoded = new System.Text.UTF8Encoding(false, true).GetBytes(value);
+        WriteInt32(bytes, encoded.Length);
+        bytes.AddRange(encoded);
+    }
+
     [Fact]
     public void Scid2V1_MatchesPinnedByteLengthAndSha256()
     {
