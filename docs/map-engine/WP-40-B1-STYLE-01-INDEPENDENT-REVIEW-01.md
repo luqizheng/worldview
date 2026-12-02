@@ -22,7 +22,7 @@ All colors are opaque sRGB byte tuples; dimensions use Map-space units. River ha
 
 ## 3. Review checks
 
-- [x] Exact values are present as both hex and RGBA in DESIGN-SCENE r14 §5.7.
+- [x] Exact values are present as both hex and RGBA in DESIGN-SCENE r14 §5.7; the legacy compact table and construction rules in §21.2/§21.3 are reconciled to the same values.
 - [x] Alpha behavior is explicit (A=255 for every specified color).
 - [x] Null fill and zero non-point marker radius are explicit and consistent with SceneStyle's existing value shape.
 - [x] Stroke widths and marker radius are explicitly Map-space units, consistent with §5.7's existing zoom-scaling rule.
@@ -31,7 +31,7 @@ All colors are opaque sRGB byte tuples; dimensions use Map-space units. River ha
 - [x] No changes are made to SCID/1, SCID/2, ContextFingerprint schema 1, SceneItem content fingerprint schema, content assembler v3 or content result schema 2.
 - [x] Taskbook G2 and required palette tests now reference the exact contract values.
 - [x] G3 remains an independent explicit implementation-authorization gate; approving the palette does not authorize production code.
-- [x] `plan.md` records the correct status and keeps implementation blocked.
+- [x] The prior §21.2 palette conflict and stale r13 contract footer status are corrected; the contract header/footer, taskbook and `plan.md` consistently keep only G3 as the remaining implementation blocker.
 
 ## 4. Findings
 
