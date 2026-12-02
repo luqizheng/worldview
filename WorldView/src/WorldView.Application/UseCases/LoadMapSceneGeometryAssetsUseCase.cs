@@ -8,6 +8,7 @@ using WorldView.Application.Abstractions;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Geometry;
 using WorldView.Domain.Maps;
+using WorldView.Domain.Objects;
 using WorldView.Domain.Persistence;
 
 namespace WorldView.Application.UseCases;
@@ -33,9 +34,17 @@ public static class LoadMapSceneGeometryAssetsUseCase
         var loaded = new List<MapSceneLoadedGeometryAsset>();
         foreach (var member in source.Members)
         {
+            if (member.ObjectIdentityId == Guid.Empty)
+                throw new CoreDomainDataException("Map scene member has an empty Object identity.");
+            ObjectRules.ValidateKnownPin(
+                member.TypeKey, member.ObjectTypeSchemaVersion, member.ObjectTypeSemanticsId);
+
             foreach (var descriptor in member.GeometryAssets)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (descriptor.GeometryComponentId == Guid.Empty || descriptor.AssetId == Guid.Empty
+                    || !string.Equals(descriptor.SpatialReferenceId, source.SpatialReference.SpatialReferenceId, StringComparison.Ordinal))
+                    throw new CoreDomainDataException("Geometry manifest identity or active Spatial Reference binding is invalid.");
                 var bytes = await ReadAndVerifyBytesAsync(assetStore, descriptor, cancellationToken).ConfigureAwait(false);
                 string envelopeJson;
                 try
