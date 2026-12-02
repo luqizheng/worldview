@@ -245,4 +245,27 @@ public sealed class ContentSceneAssemblerTests
         Assert.Equal("historical_time_unsupported", result.RejectionStage);
     }
 
+
+    [Fact]
+    public void ExplicitOptionalLayers_AreAppendedAfterContentInDeclaredOrder()
+    {
+        var context = Context();
+        var mapIdentity = MapIdentity(context.MapId);
+        var spatial = SpatialIdentity();
+        var optional = PresentationResult<SceneLayerDescriptor>.Completed(
+            context.Fingerprint, "scene.optional", PresentationResultSchemas.SceneLayerDescriptor,
+            new SceneLayerDescriptor("scene.layer.optional.v1", Array.Empty<SceneItem>()));
+
+        var result = new SceneAssembler().AssembleContent(
+            context, Background(context), Content(context, mapIdentity, spatial, Array.Empty<SceneItem>()),
+            mapIdentity, spatial, 1, new[] { optional });
+
+        Assert.True(result.Success, result.Diagnostic);
+        Assert.Equal(3, result.Snapshot!.Layers.Count);
+        Assert.Equal(SceneLayerIds.Background, result.Snapshot.Layers[0].LayerId);
+        Assert.Equal(SceneLayerIds.MapGeometry, result.Snapshot.Layers[1].LayerId);
+        Assert.Equal("scene.layer.optional.v1", result.Snapshot.Layers[2].LayerId);
+        Assert.Equal(2, result.Snapshot.Layers[2].Order);
+    }
+
 }
