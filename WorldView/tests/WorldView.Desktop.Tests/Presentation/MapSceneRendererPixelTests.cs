@@ -196,7 +196,7 @@ public class MapSceneRendererPixelTests
             BuiltinNeutralSceneStyles.RiverLine);
         var snapshot = ContentSnapshot(item);
 
-        var center = RenderAt(snapshot, 32, 32);
+        var center = RenderAt(snapshot, 32, 32, zoom: 4);
 
         Assert.Equal(new SKColor(86, 140, 175, 255), center);
     }
@@ -285,6 +285,7 @@ public class MapSceneRendererPixelTests
             binding.SetDeclaredMapExtent(
                 new MapSceneExtentSnapshot(-500m, -250m, 500m, 250m),
                 "local-cartesian");
+            _ = binding.CaptureFrame();
 
             Assert.Equal(20, viewState.CameraX);
             Assert.Equal(30, viewState.CameraY);
