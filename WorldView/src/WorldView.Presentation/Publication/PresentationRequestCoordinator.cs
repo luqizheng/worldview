@@ -412,6 +412,21 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
         PresentationRequest request,
         PresentationRequestOutcome outcomeBase)
     {
+        if (request.IsSuperseded)
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Superseded,
+                Diagnostic = "Content request was superseded before synchronous source capture.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+        if (request.CancellationToken.IsCancellationRequested)
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Cancelled,
+                Diagnostic = "Content request was cancelled before synchronous source capture.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+
         request.TransitionTo(PresentationRequestState.Preparing);
         ContentScenePreparationPlan plan;
         try
