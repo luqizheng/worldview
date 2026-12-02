@@ -27,6 +27,11 @@ internal sealed record SceneRequestResult(
     long RequestIdentity,
     Exception? Failure = null);
 
+/// <summary>Authoritative source mutation result plus the post-mutation scene refresh outcome.</summary>
+internal sealed record SourceMutationExecution<T>(
+    T MutationResult,
+    SceneRequestResult RefreshRequest);
+
 /// <summary>
 /// 视口生命周期协调的单一执行者（WP-30B ADR-07 / ADR-10，Desktop 内部具体类）：
 /// 一个工作区视口私有的呈现管线所有权——持有 <see cref="ViewportPresentationRuntime"/>
@@ -62,6 +67,7 @@ internal class MapViewportBinding
     private readonly ViewportPresentationRuntime _runtime;
     private readonly MapSceneRenderer _renderer;
     private readonly WorkspaceViewState _viewState;
+    private readonly bool _contentProjectionEnabled;
     private ViewportDemoScene? _demoScene;
     private readonly object _closeGate = new();
     private readonly List<string> _closeStageLog = new();
@@ -90,10 +96,12 @@ internal class MapViewportBinding
     public MapViewportBinding(
         WorkspaceViewState viewState,
         ViewportPresentationRuntime? runtime = null,
-        MapSceneRenderer? renderer = null)
+        MapSceneRenderer? renderer = null,
+        ContentScenePreparationFactory? contentPreparationFactory = null)
     {
         _viewState = viewState ?? throw new ArgumentNullException(nameof(viewState));
-        _runtime = runtime ?? ViewportPresentationRuntime.Create();
+        _contentProjectionEnabled = contentPreparationFactory is not null || runtime?.SupportsContentProjection == true;
+        _runtime = runtime ?? ViewportPresentationRuntime.Create(contentPreparationFactory: contentPreparationFactory);
         _renderer = renderer ?? new MapSceneRenderer();
     }
 
@@ -378,8 +386,11 @@ internal class MapViewportBinding
         PresentationContext presentationContext;
         try
         {
-            presentationContext = PresentationContextFactory.FromValidatedWorkspace(
+            var validatedContext = PresentationContextFactory.FromValidatedWorkspace(
                 context, _runtime.ViewportGeneration.Current);
+            presentationContext = _contentProjectionEnabled
+                ? PresentationContextFactory.ForContentProjection(validatedContext)
+                : validatedContext;
         }
         catch (Exception ex)
         {
@@ -425,6 +436,100 @@ internal class MapViewportBinding
 
         RecordOutcomeIfCurrent(identity, outcome);
         return new SceneRequestResult(outcome, identity);
+    }
+
+    /// <summary>
+    /// Synchronously invalidates the active content candidate before a source-changing command.
+    /// The last-known-good published snapshot remains visible while the command runs.
+    /// </summary>
+    internal bool InvalidateForSourceMutation()
+    {
+        lock (_stateGate)
+        {
+            if (_isClosed || !_runtime.Coordinator.InvalidateForSourceMutation())
+                return false;
+            _latestInitiatedRequestIdentity++;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Runs a Map Initial State / Spatial Reference mutation through the per-viewport freshness
+    /// barrier. On success it re-reads the authoritative source and refreshes; on failure it
+    /// re-reads the unchanged source and reissues the request before propagating the mutation error.
+    /// </summary>
+    internal Task<SourceMutationExecution<T>> ExecuteSourceMutationAsync<T>(
+        ValidatedWorkspaceContext context,
+        Func<CancellationToken, Task<T>> mutation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return ExecuteSourceMutationAsync(() => context, mutation, cancellationToken);
+    }
+
+    internal async Task<SourceMutationExecution<T>> ExecuteSourceMutationAsync<T>(
+        Func<ValidatedWorkspaceContext> contextProvider,
+        Func<CancellationToken, Task<T>> mutation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(contextProvider);
+        ArgumentNullException.ThrowIfNull(mutation);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!InvalidateForSourceMutation())
+            throw new InvalidOperationException("The viewport is closed or another source mutation is already active.");
+
+        var barrierActive = true;
+        try
+        {
+            T result;
+            try
+            {
+                result = await mutation(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception mutationException)
+            {
+                _runtime.Coordinator.CompleteSourceMutation();
+                barrierActive = false;
+                try
+                {
+                    // This request performs a fresh synchronous source read before any Asset I/O.
+                    await RequestSceneAsync(
+                        contextProvider(), CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception refreshException)
+                {
+                    throw new AggregateException(
+                        "The source mutation failed and the unchanged-source refresh also failed.",
+                        mutationException,
+                        refreshException);
+                }
+
+                throw;
+            }
+
+            _runtime.Coordinator.CompleteSourceMutation();
+            barrierActive = false;
+            var refresh = await RequestSceneAsync(
+                contextProvider(), CancellationToken.None).ConfigureAwait(false);
+            return new SourceMutationExecution<T>(result, refresh);
+        }
+        finally
+        {
+            if (barrierActive)
+                _runtime.Coordinator.CompleteSourceMutation();
+        }
+    }
+
+    /// <summary>Adapter for synchronous source-changing Application use cases such as Map Extent declaration.</summary>
+    internal Task<SourceMutationExecution<T>> ExecuteSourceMutationAsync<T>(
+        ValidatedWorkspaceContext context,
+        Func<T> mutation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(mutation);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ExecuteSourceMutationAsync(() => context, _ => Task.FromResult(mutation()), cancellationToken);
     }
 
     /// <summary>

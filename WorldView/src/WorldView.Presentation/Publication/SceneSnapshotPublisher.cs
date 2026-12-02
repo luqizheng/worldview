@@ -1,7 +1,9 @@
 using System;
+using WorldView.Application.Abstractions;
 using System.Threading;
 using WorldView.Presentation.Identity;
 using WorldView.Presentation.Scene;
+using WorldView.Presentation.Projection;
 
 namespace WorldView.Presentation.Publication;
 
@@ -32,6 +34,9 @@ public sealed class SceneSnapshotPublisher : IDisposable
     private long _activeRequestSequence;
     private ContextFingerprint _desiredFingerprint;
     private WorkspaceSemanticIdentity _activeSemanticIdentity;
+    private SceneContentIdentity? _desiredContentIdentity;
+    private MapInitialStateContentIdentity? _desiredMapInitialStateIdentity;
+    private SpatialReferenceDefinitionIdentity? _desiredSpatialReferenceIdentity;
     private bool _hasActiveSemanticIdentity;
     private bool _coordinatorClosed;
     private bool _disposed;
@@ -154,6 +159,9 @@ public sealed class SceneSnapshotPublisher : IDisposable
 
             _activeRequestSequence = requestSequence;
             _desiredFingerprint = desiredFingerprint;
+            _desiredContentIdentity = null;
+            _desiredMapInitialStateIdentity = null;
+            _desiredSpatialReferenceIdentity = null;
 
             if (_hasActiveSemanticIdentity
                 && !_activeSemanticIdentity.Equals(semanticIdentity)
@@ -165,6 +173,80 @@ public sealed class SceneSnapshotPublisher : IDisposable
 
             _activeSemanticIdentity = semanticIdentity;
             _hasActiveSemanticIdentity = true;
+        }
+    }
+
+    /// <summary>
+    /// Activate the source identity captured synchronously for a content request. This call is
+    /// made by the coordinator before the first asynchronous Asset load.
+    /// </summary>
+    internal void ActivateContentRequest(
+        long requestSequence,
+        ContextFingerprint desiredFingerprint,
+        SceneContentIdentity desiredContentIdentity,
+        MapInitialStateContentIdentity mapInitialStateIdentity,
+        SpatialReferenceDefinitionIdentity spatialReferenceIdentity)
+    {
+        if (!desiredContentIdentity.IsValid
+            || desiredContentIdentity.IdentitySchemaVersion != SceneContentIdentity.CurrentSchemaVersion)
+            throw new ArgumentException("A content request requires a valid SCID/2 identity.", nameof(desiredContentIdentity));
+        ArgumentNullException.ThrowIfNull(mapInitialStateIdentity);
+        ArgumentNullException.ThrowIfNull(spatialReferenceIdentity);
+
+        lock (_gate)
+        {
+            if (_disposed || _coordinatorClosed)
+                return;
+            if (_activeRequestSequence != requestSequence || _desiredFingerprint != desiredFingerprint)
+                return;
+
+            _desiredContentIdentity = desiredContentIdentity;
+            _desiredMapInitialStateIdentity = mapInitialStateIdentity;
+            _desiredSpatialReferenceIdentity = spatialReferenceIdentity;
+        }
+    }
+
+    /// <summary>
+    /// Checks whether the captured SCID/2 and its two authoritative source identities are still
+    /// the latest desired content request. The coordinator calls this before assembly; TryPublish
+    /// repeats the same checks at the final atomic publication gate.
+    /// </summary>
+    internal bool IsDesiredContentRequest(
+        long requestSequence,
+        ContextFingerprint fingerprint,
+        SceneContentIdentity contentIdentity,
+        MapInitialStateContentIdentity mapInitialStateIdentity,
+        SpatialReferenceDefinitionIdentity spatialReferenceIdentity)
+    {
+        lock (_gate)
+        {
+            return !_disposed
+                && !_coordinatorClosed
+                && _activeRequestSequence == requestSequence
+                && _desiredFingerprint == fingerprint
+                && _desiredContentIdentity is { } desiredContent
+                && desiredContent == contentIdentity
+                && _desiredMapInitialStateIdentity is not null
+                && _desiredMapInitialStateIdentity.Equals(mapInitialStateIdentity)
+                && _desiredSpatialReferenceIdentity is not null
+                && _desiredSpatialReferenceIdentity.Equals(spatialReferenceIdentity);
+        }
+    }
+
+    /// <summary>
+    /// Synchronously invalidates any in-flight content candidate before a source mutation.
+    /// The currently published complete snapshot is deliberately retained as last-known-good.
+    /// </summary>
+    internal void InvalidateForSourceMutation(long invalidationSequence)
+    {
+        lock (_gate)
+        {
+            if (_disposed || _coordinatorClosed)
+                return;
+            _activeRequestSequence = invalidationSequence;
+            _desiredContentIdentity = null;
+            _desiredMapInitialStateIdentity = null;
+            _desiredSpatialReferenceIdentity = null;
         }
     }
 
@@ -210,6 +292,25 @@ public sealed class SceneSnapshotPublisher : IDisposable
             if (requestSequence != _activeRequestSequence)
             {
                 rejectionReason = Reject("stale_request");
+                return false;
+            }
+
+            if (candidate.ContentIdentity.IdentitySchemaVersion == SceneContentIdentity.CurrentSchemaVersion)
+            {
+                if (_desiredContentIdentity is not { } desiredContent
+                    || candidate.ContentIdentity != desiredContent
+                    || _desiredMapInitialStateIdentity is null
+                    || !_desiredMapInitialStateIdentity.Equals(candidate.MapInitialStateIdentity)
+                    || _desiredSpatialReferenceIdentity is null
+                    || !_desiredSpatialReferenceIdentity.Equals(candidate.SpatialReferenceIdentity))
+                {
+                    rejectionReason = Reject("source_identity_mismatch");
+                    return false;
+                }
+            }
+            else if (_desiredContentIdentity is not null)
+            {
+                rejectionReason = Reject("content_identity_missing");
                 return false;
             }
 

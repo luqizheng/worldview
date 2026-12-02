@@ -40,12 +40,14 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
     private readonly SceneSnapshotPublisher _publisher;
     private readonly ISceneAssembler _assembler;
     private readonly ScenePreparation? _preparationOverride;
+    private readonly ContentScenePreparationFactory? _contentPreparationFactory;
     private readonly object _gate = new();
     private readonly CancellationTokenSource _closeCts = new();
 
     private PresentationRequest? _activeRequest;
     private long _lastSequence;
     private bool _closed;
+    private bool _sourceMutationInProgress;
 
     private long _requested;
     private long _rejectedClosed;
@@ -64,8 +66,9 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
     public PresentationRequestCoordinator(
         SceneSnapshotPublisher publisher,
         SceneAssembler assembler,
-        ScenePreparation? preparationOverride = null)
-        : this(publisher, (ISceneAssembler?)assembler, preparationOverride)
+        ScenePreparation? preparationOverride = null,
+        ContentScenePreparationFactory? contentPreparationFactory = null)
+        : this(publisher, (ISceneAssembler?)assembler, preparationOverride, contentPreparationFactory)
     {
     }
 
@@ -76,15 +79,20 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
     internal PresentationRequestCoordinator(
         SceneSnapshotPublisher publisher,
         ISceneAssembler? assembler,
-        ScenePreparation? preparationOverride = null)
+        ScenePreparation? preparationOverride = null,
+        ContentScenePreparationFactory? contentPreparationFactory = null)
     {
         _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
         _assembler = assembler ?? throw new ArgumentNullException(nameof(assembler));
         _preparationOverride = preparationOverride;
+        _contentPreparationFactory = contentPreparationFactory;
     }
 
     /// <summary>所属发布器（每视口私有）。</summary>
     public SceneSnapshotPublisher Publisher => _publisher;
+
+    /// <summary>Whether this coordinator has an authoritative content source-capture pipeline configured.</summary>
+    public bool SupportsContentProjection => _contentPreparationFactory is not null;
 
     /// <summary>协调器是否已关闭（关闭后拒绝新请求，未完成请求一律不得发布）。</summary>
     public bool IsClosed
@@ -158,6 +166,21 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
                     return Record(outcome: RejectedClosedOutcome(sequence: 0, context, "协调器已关闭或发布器已释放：拒绝新请求。"));
                 }
 
+                if (_sourceMutationInProgress)
+                {
+                    return Record(new PresentationRequestOutcome
+                    {
+                        Sequence = 0,
+                        FingerprintHex = context.Fingerprint.ToHex(),
+                        MapId = context.MapId,
+                        BranchId = context.BranchId,
+                        HistoricalTimeCanonical = context.HistoricalTime.Canonical(),
+                        State = PresentationRequestState.Superseded,
+                        Diagnostic = "Map source mutation is in progress; content refresh is deferred until the mutation completes.",
+                        CompletedAtUtc = DateTimeOffset.UtcNow,
+                    });
+                }
+
                 if (cancellationToken.IsCancellationRequested)
                 {
                     // 调用方在发起前已取消：不激活、不取代旧请求、不触碰快照状态。
@@ -210,6 +233,36 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Invalidates an in-flight candidate before a Map Initial State or Spatial Reference
+    /// mutation starts. It preserves the last-known-good snapshot and advances the existing
+    /// per-viewport request sequence; no new scheduler or queue is introduced.
+    /// </summary>
+    public bool InvalidateForSourceMutation()
+    {
+        lock (_gate)
+        {
+            if (_closed || _publisher.IsDisposed || _sourceMutationInProgress)
+                return false;
+
+            _sourceMutationInProgress = true;
+            _lastSequence += 1;
+            _activeRequest?.MarkSuperseded();
+            _activeRequest = null;
+            _publisher.InvalidateForSourceMutation(_lastSequence);
+            return true;
+        }
+    }
+
+    /// <summary>Releases the source-mutation barrier so the caller can issue the authoritative refresh.</summary>
+    public void CompleteSourceMutation()
+    {
+        lock (_gate)
+        {
+            _sourceMutationInProgress = false;
+        }
+    }
+
     private async Task<PresentationRequestOutcome> PrepareAndPublishAsync(PresentationRequest request)
     {
         var outcomeBase = new PresentationRequestOutcome
@@ -221,7 +274,10 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
             HistoricalTimeCanonical = request.Context.HistoricalTime.Canonical(),
         };
 
-        // 1. 准备（可注入；M1 默认 = 空白场景组合）。
+        if (request.Context.SceneAssemblerVersion == PresentationAssemblerVersions.ContentProjection)
+            return await PrepareAndPublishContentAsync(request, outcomeBase).ConfigureAwait(false);
+
+        // 1. 准备（可注入；source-free blank-only path）。
         request.TransitionTo(PresentationRequestState.Preparing);
         ScenePreparationOutput? output;
         try
@@ -353,6 +409,316 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
             PublishedSnapshotVersion = published!.SnapshotVersion,
             CompletedAtUtc = DateTimeOffset.UtcNow,
         };
+    }
+
+    private async Task<PresentationRequestOutcome> PrepareAndPublishContentAsync(
+        PresentationRequest request,
+        PresentationRequestOutcome outcomeBase)
+    {
+        if (request.IsSuperseded)
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Superseded,
+                Diagnostic = "Content request was superseded before synchronous source capture.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+        if (request.CancellationToken.IsCancellationRequested)
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Cancelled,
+                Diagnostic = "Content request was cancelled before synchronous source capture.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+
+        request.TransitionTo(PresentationRequestState.Preparing);
+        ContentScenePreparationPlan plan;
+        try
+        {
+            var factory = _contentPreparationFactory
+                ?? throw new InvalidOperationException("Content projection request has no synchronous source-capture factory.");
+            plan = factory(request)
+                ?? throw new InvalidOperationException("Content source-capture factory returned null.");
+        }
+        catch (Exception ex)
+        {
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Failed,
+                Diagnostic = $"权威内容来源同步读取失败：{ex.Message}",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+        }
+
+        // Source capture and desired SCID/2 activation are separated by no asynchronous yield.
+        // A mutation invalidation that wins while the source read is running makes this request
+        // stale here, so it cannot proceed to Asset I/O.
+        lock (_gate)
+        {
+            if (_closed || _publisher.IsDisposed)
+                return RejectedClosedOutcome(request.Sequence, request.Context, "内容来源捕获完成时视口已关闭。");
+            if (request.IsSuperseded || !ReferenceEquals(_activeRequest, request))
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Superseded,
+                    Diagnostic = "同步来源读取期间请求已被来源变更或更新请求取代；未启动 Asset I/O。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+            if (request.CancellationToken.IsCancellationRequested)
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Cancelled,
+                    Diagnostic = "权威内容来源读取期间请求已取消；未启动 Asset I/O。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+
+            _publisher.ActivateContentRequest(
+                request.Sequence,
+                request.Fingerprint,
+                plan.ContentIdentity,
+                plan.MapInitialStateIdentity,
+                plan.SpatialReferenceIdentity);
+        }
+
+        Task<ContentScenePreparationOutput> preparationTask;
+        lock (_gate)
+        {
+            if (_closed || _publisher.IsDisposed)
+                return RejectedClosedOutcome(request.Sequence, request.Context, "视口在内容 Asset 准备开始前已关闭。");
+            if (request.IsSuperseded || !ReferenceEquals(_activeRequest, request))
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Superseded,
+                    Diagnostic = "内容 Asset 准备开始前请求已被来源变更或更新请求取代。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+            if (request.CancellationToken.IsCancellationRequested)
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Cancelled,
+                    Diagnostic = "内容 Asset 准备开始前请求已取消。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+            if (!_publisher.IsDesiredContentRequest(
+                    request.Sequence,
+                    request.Fingerprint,
+                    plan.ContentIdentity,
+                    plan.MapInitialStateIdentity,
+                    plan.SpatialReferenceIdentity))
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.RejectedStale,
+                    Diagnostic = "内容 Asset 准备开始前 SCID/2 已不再是当前期望身份。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+
+            try
+            {
+                // Invoke the async preparation while holding the coordinator gate only until its
+                // synchronous prefix returns. A source mutation cannot win the barrier and then
+                // allow a not-yet-started Asset read to begin behind it.
+                preparationTask = plan.PrepareAsync(request.CancellationToken);
+            }
+            catch (Exception ex)
+            {
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Failed,
+                    Diagnostic = $"内容准备函数同步启动失败：{ex.Message}",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+            }
+        }
+
+        ContentScenePreparationOutput? output;
+        try
+        {
+            output = await preparationTask.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (request.IsSuperseded)
+        {
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Superseded,
+                Diagnostic = "内容准备期间被来源变更或更新请求取代。",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+        }
+        catch (OperationCanceledException) when (request.CancellationToken.IsCancellationRequested)
+        {
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Cancelled,
+                Diagnostic = "内容准备期间协作取消令牌触发。",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+        }
+        catch (Exception ex)
+        {
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Failed,
+                Diagnostic = $"内容准备阶段失败：{ex.Message}",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+        }
+
+        if (output is null)
+        {
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Failed,
+                Diagnostic = "内容准备函数返回 null 输出。",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+        }
+
+        if (output.Background is null || output.Content is null)
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Failed,
+                Diagnostic = "Content preparation omitted the required background or content result envelope.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+
+        if (output.Background.Fingerprint != request.Fingerprint
+            || output.Content.Fingerprint != request.Fingerprint)
+            return outcomeBase with
+            {
+                State = PresentationRequestState.RejectedStale,
+                Diagnostic = "Background/content result ContextFingerprint does not match the exact producing request.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+
+        if (output.Background.Status != PresentationResultStatus.Completed
+            || output.Background.Payload is null
+            || output.Background.SchemaVersion != PresentationResultSchemas.BlankScene
+            || !string.Equals(output.Background.SubsystemName, PresentationSubsystems.BlankScene, StringComparison.Ordinal))
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Failed,
+                Diagnostic = "Content assembly background result is incomplete or has an unsupported schema/subsystem.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+
+        if (output.Content.Status != PresentationResultStatus.Completed
+            || output.Content.Payload is null
+            || output.Content.SchemaVersion != PresentationResultSchemas.ContentScene
+            || !string.Equals(output.Content.SubsystemName, PresentationSubsystems.ContentScene, StringComparison.Ordinal))
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Failed,
+                Diagnostic = "Content projection result is incomplete or has an unsupported schema/subsystem.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+
+        if (output.Content is { Status: PresentationResultStatus.Completed, Payload: not null } completedContent
+            && (completedContent.Payload.ContentIdentity != plan.ContentIdentity
+                || !completedContent.Payload.MapInitialStateIdentity.Equals(plan.MapInitialStateIdentity)
+                || !completedContent.Payload.SpatialReferenceIdentity.Equals(plan.SpatialReferenceIdentity)))
+        {
+            return outcomeBase with
+            {
+                State = PresentationRequestState.RejectedStale,
+                Diagnostic = "Completed content payload does not match the synchronously activated SCID/2 source identity.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+        }
+
+        // The latest desired SCID/2 check, assembly and final publisher call share the coordinator
+        // gate. Source mutation invalidation therefore cannot slip between freshness validation
+        // and the atomic publication attempt; TryPublish independently repeats the source checks.
+        lock (_gate)
+        {
+            if (_closed || _publisher.IsDisposed)
+                return RejectedClosedOutcome(request.Sequence, request.Context, "内容准备完成时视口已关闭。");
+            if (request.IsSuperseded || !ReferenceEquals(_activeRequest, request))
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Superseded,
+                    Diagnostic = "内容准备完成前已被来源变更或更新请求取代。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+
+            if (!_publisher.IsDesiredContentRequest(
+                    request.Sequence,
+                    request.Fingerprint,
+                    plan.ContentIdentity,
+                    plan.MapInitialStateIdentity,
+                    plan.SpatialReferenceIdentity))
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.RejectedStale,
+                    Diagnostic = "内容候选的 SCID/2 或来源身份已不再是当前期望身份。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+
+            request.TransitionTo(PresentationRequestState.Assembling);
+            long candidateVersion;
+            try
+            {
+                candidateVersion = _publisher.AllocateCandidateVersion();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return RejectedClosedOutcome(request.Sequence, request.Context, $"候选版本分配被拒绝：{ex.Message}");
+            }
+
+            SceneAssemblyResult assembly;
+            try
+            {
+                assembly = _assembler.AssembleContent(
+                    request.Context,
+                    output.Background,
+                    output.Content,
+                    plan.MapInitialStateIdentity,
+                    plan.SpatialReferenceIdentity,
+                    candidateVersion,
+                    output.ExplicitlyOptionalLayers);
+            }
+            catch (Exception ex)
+            {
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Failed,
+                    Diagnostic = $"内容装配异常：{ex.Message}",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+            }
+
+            if (!assembly.Success || assembly.Snapshot is null)
+            {
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Failed,
+                    Diagnostic = $"内容装配被拒绝（{assembly.RejectionStage}）：{assembly.Diagnostic}",
+                    RejectionStage = assembly.RejectionStage,
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+            }
+
+            request.TransitionTo(PresentationRequestState.Ready);
+            if (!_publisher.TryPublish(assembly.Snapshot, request.Sequence, out var published, out var rejectionReason))
+            {
+                if (rejectionReason is SceneSnapshotPublisher.RejectCoordinatorClosed
+                    or SceneSnapshotPublisher.RejectPublisherDisposed)
+                    return RejectedClosedOutcome(request.Sequence, request.Context, $"内容发布被拒绝（{rejectionReason}）。");
+
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.RejectedStale,
+                    Diagnostic = $"内容发布被拒绝（{rejectionReason}）。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+            }
+
+            request.TransitionTo(PresentationRequestState.Published);
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Published,
+                PublishedSnapshotVersion = published!.SnapshotVersion,
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+        }
     }
 
     private static PresentationRequestOutcome RejectedClosedOutcome(long sequence, PresentationContext context, string diagnostic)

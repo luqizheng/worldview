@@ -43,6 +43,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     private readonly IMapQueryService? _mapQuery;
     private readonly IWorkspaceContextResolver? _contextResolver;
     private readonly IAppLog? _log;
+    private readonly ContentScenePreparationFactory? _contentPreparationFactory;
 
     /// <summary>
     /// UI Dispatcher 边界（WP-RA-02-A R1-P1-01）：<c>ContextSwitched</c> 由
@@ -84,7 +85,8 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         IWorkspaceContextResolver? contextResolver,
         CreateMapUseCase createMap,
         IAppLog? log = null,
-        IUiDispatcher? uiDispatcher = null)
+        IUiDispatcher? uiDispatcher = null,
+        ContentScenePreparationFactory? contentPreparationFactory = null)
     {
         Session = session;
         _mapQuery = mapQuery;
@@ -92,6 +94,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         CreateMap = createMap;
         _log = log;
         _uiDispatcher = uiDispatcher ?? AvaloniaUiDispatcher.Instance;
+        _contentPreparationFactory = contentPreparationFactory;
 
         // WP-30C-UI-TABS-01：集合增删 → 派生布尔属性的可见性通知（空工作区状态）。
         Workspaces.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasOpenWorkspaces));
@@ -637,9 +640,46 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// 唯一 Desktop host entry point for commands that mutate a Map's active Initial State or
+    /// Spatial Reference. Callers must route every such command through this method so the
+    /// current candidate is invalidated before mutation and the authoritative source is
+    /// re-read/refreshed after success or failure.
+    /// </summary>
+    internal Task<SourceMutationExecution<T>> ExecuteMapSourceMutationAsync<T>(
+        MapWorkspaceSession workspace,
+        Func<CancellationToken, Task<T>> mutation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(workspace);
+        ArgumentNullException.ThrowIfNull(mutation);
+        WorkspaceViewportEntry? entry;
+        lock (_lifecycleGate)
+        {
+            if (_closeLifetimeStarted
+                || !_viewportBindings.TryGetValue(workspace.WorkspaceId, out entry)
+                || !ReferenceEquals(entry.Workspace, workspace)
+                || entry.Binding.IsClosed)
+                throw new InvalidOperationException("The Map workspace has no active viewport binding or the project is closing.");
+        }
+
+        return entry.Binding.ExecuteSourceMutationAsync(() => workspace.Context, mutation, cancellationToken);
+    }
+
+    /// <summary>Adapter for synchronous source-changing Application commands.</summary>
+    internal Task<SourceMutationExecution<T>> ExecuteMapSourceMutationAsync<T>(
+        MapWorkspaceSession workspace,
+        Func<T> mutation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mutation);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ExecuteMapSourceMutationAsync(workspace, _ => Task.FromResult(mutation()), cancellationToken);
+    }
+
     /// <summary>视口 Binding 工厂（创建者唯一：工作区打开时创建，每工作区一个，M1 1:1）。</summary>
     internal virtual MapViewportBinding CreateViewportBinding(MapWorkspaceSession workspace)
-        => new(workspace.ViewState);
+        => new(workspace.ViewState, contentPreparationFactory: _contentPreparationFactory);
 
     /// <summary>
     /// 订阅工作区的语义上下文切换事件（WP-RA-02-A §3.4）：SwitchContextAsync 成功替换
