@@ -555,6 +555,23 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
             };
         }
 
+        if (output.Background is null || output.Content is null)
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Failed,
+                Diagnostic = "Content preparation omitted the required background or content result envelope.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+
+        if (output.Background.Fingerprint != request.Fingerprint
+            || output.Content.Fingerprint != request.Fingerprint)
+            return outcomeBase with
+            {
+                State = PresentationRequestState.RejectedStale,
+                Diagnostic = "Background/content result ContextFingerprint does not match the exact producing request.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+
         if (output.Content is { Status: PresentationResultStatus.Completed, Payload: not null } completedContent
             && (completedContent.Payload.ContentIdentity != plan.ContentIdentity
                 || !completedContent.Payload.MapInitialStateIdentity.Equals(plan.MapInitialStateIdentity)
