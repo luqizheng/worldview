@@ -3,7 +3,7 @@
 - Date: 2026-12-02
 - Branch: `feat/wp-40-b1-i1-domain-geometry-reader`
 - Base: PR #74 head `acf2484428799807681f27fa710c1aece8d89f2c`
-- Status: **IMPLEMENTATION SUBMITTED — CI VERIFICATION PENDING**
+- Status: **IMPLEMENTATION VERIFIED — TECHNICAL REVIEW ACCEPTED**
 
 ## Scope
 
@@ -44,4 +44,13 @@ I1 implements the Domain-only geometry and Initial State member validation requi
 
 ## Verification
 
-Pending Windows Debug and Release CI. macOS Debug/Release results are informational and non-blocking. I1 is not complete until required CI checks pass and any findings are resolved.
+- Verification-only mirror PR: #78 (closed after evidence capture; DO NOT MERGE).
+- Workflow run: `46826547084` / run #902.
+- Windows Debug: success.
+- Windows Release: success.
+- macOS Debug: success (informational).
+- macOS Release: success (informational).
+- The three source/test file blob SHAs on PR #75 were verified byte-identical to the files tested by PR #78.
+- Independent technical review: ACCEPTED; no P0/P1/P2 findings. Review record: `docs/map-engine/WP-40-B1-I1-INDEPENDENT-REVIEW-01.md`.
+
+I1 is complete for its bounded Domain-reader scope. No I2 work has started. The PR merge and dependency integration remain subject to explicit product-owner authorization.
