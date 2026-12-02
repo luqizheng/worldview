@@ -103,7 +103,7 @@ Consequently, `PresentationContext fields + Map Initial State RevisionId` alone 
 Define a typed, Application-owned identity for the immutable Map Initial State revision used by content projection. Its semantic binding is `ProjectId + MapId + RevisionId` (MapId must equal the PresentationContext MapId); the encoder may avoid duplicating MapId because it is already encoded in the context, but the type and boundary validation must retain it. The design must normatively specify:
 
 - the identity's semantic name and fields;
-- whether MapId is part of the identity value or is guaranteed by the enclosing validated context;
+- explicit validation that the identity's MapId equals the MapId in the validated PresentationContext;
 - that the immutable revision identity is sourced only from the authoritative `ReadActiveState` result;
 - that the active cursor/version is a read-consistency token, not a World State revision and not automatically part of content identity;
 - how the identity is carried from Application to Presentation without introducing a project-reference cycle;
@@ -136,7 +136,8 @@ Keep PRA-01 `PresentationContext` and ContextFingerprint schema 1 unchanged.
 The amended DESIGN-SCENE contract must define SceneContentIdentity as a scene-specific identity over:
 
 - the semantic PresentationContext fields currently used by SCID, excluding `ViewportGeneration`; and
-- the separate typed Map Initial State content identity.
+- the separate typed Map Initial State content identity; and
+- the separate typed active Spatial Reference definition identity.
 
 The encoding must retain the WorldStateRevision category/value as a distinct field. For the current M1 path that field is `NotEvaluated`. It must not replace that field with the Map Initial State identity.
 
