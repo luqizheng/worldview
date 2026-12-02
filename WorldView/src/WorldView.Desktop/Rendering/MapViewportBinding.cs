@@ -69,7 +69,10 @@ internal class MapViewportBinding
     private readonly WorkspaceViewState _viewState;
     private readonly bool _contentProjectionEnabled;
     private ViewportDemoScene? _demoScene;
-    private sealed record DeclaredMapExtentState(MapSceneExtentSnapshot? Extent, string SpatialReferenceId);
+    private sealed record DeclaredMapExtentState(
+        MapSceneExtentSnapshot? Extent,
+        MapInitialStateContentIdentity MapInitialStateIdentity,
+        SpatialReferenceDefinitionIdentity SpatialReferenceIdentity);
     private DeclaredMapExtentState? _declaredExtentState;
     private bool _cameraExplicitlyAdjusted;
     private readonly object _closeGate = new();
@@ -722,15 +725,22 @@ internal class MapViewportBinding
     /// Supplies the declared extent from the same authoritative source capture that
     /// activates SCID/2. It is Desktop viewport state, never written into SceneSnapshot.
     /// </summary>
-    internal void SetDeclaredMapExtent(MapSceneExtentSnapshot? extent, string spatialReferenceId)
+    internal void SetDeclaredMapExtent(
+        MapSceneExtentSnapshot? extent,
+        MapInitialStateContentIdentity mapInitialStateIdentity,
+        SpatialReferenceDefinitionIdentity spatialReferenceIdentity)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(spatialReferenceId);
+        ArgumentNullException.ThrowIfNull(mapInitialStateIdentity);
+        ArgumentNullException.ThrowIfNull(spatialReferenceIdentity);
+        if (mapInitialStateIdentity.ProjectId != spatialReferenceIdentity.ProjectId)
+            throw new ArgumentException("Declared Map Extent source identities must belong to the same Project.");
         if (extent is not null && (extent.MinX >= extent.MaxX || extent.MinY >= extent.MaxY))
             throw new ArgumentException("Declared Map Extent must have positive width and height.", nameof(extent));
 
-        // One immutable reference prevents a frame from observing extent/SR values from
-        // different source captures. Camera application itself remains on the UI thread.
-        _declaredExtentState = new DeclaredMapExtentState(extent, spatialReferenceId);
+        // One immutable reference prevents a frame from observing extent/source identities
+        // from different captures. Camera application itself remains on the UI thread.
+        _declaredExtentState = new DeclaredMapExtentState(
+            extent, mapInitialStateIdentity, spatialReferenceIdentity);
     }
 
     /// <summary>
@@ -743,8 +753,12 @@ internal class MapViewportBinding
             return;
 
         var declaredExtent = _declaredExtentState;
-        if (declaredExtent?.Extent is { } extent
-            && !string.IsNullOrWhiteSpace(declaredExtent.SpatialReferenceId))
+        var declaredSourceMatchesPublishedSnapshot = snapshot is null
+            || (snapshot.MapInitialStateIdentity is { } publishedMapInitialState
+                && publishedMapInitialState.Equals(declaredExtent?.MapInitialStateIdentity)
+                && snapshot.SpatialReferenceIdentity is { } publishedSpatialReference
+                && publishedSpatialReference.Equals(declaredExtent?.SpatialReferenceIdentity));
+        if (declaredExtent?.Extent is { } extent && declaredSourceMatchesPublishedSnapshot)
         {
             if (FitDefaultCamera(
                     (double)extent.MinX,
