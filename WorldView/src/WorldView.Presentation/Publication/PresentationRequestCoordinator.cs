@@ -91,6 +91,9 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
     /// <summary>所属发布器（每视口私有）。</summary>
     public SceneSnapshotPublisher Publisher => _publisher;
 
+    /// <summary>Whether this coordinator has an authoritative content source-capture pipeline configured.</summary>
+    public bool SupportsContentProjection => _contentPreparationFactory is not null;
+
     /// <summary>协调器是否已关闭（关闭后拒绝新请求，未完成请求一律不得发布）。</summary>
     public bool IsClosed
     {
