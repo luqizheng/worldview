@@ -1,0 +1,347 @@
+# WP-40-B1 — R13 Implementation Taskbook
+
+- Version: 1.0
+- Date: 2026-12-02
+- Status: **ACCEPTED BY INDEPENDENT IMPLEMENTATION-TASKBOOK REVIEW 01 — IMPLEMENTATION BLOCKED**
+- Repository: https://github.com/luqizheng/worldview
+- Source baseline: master `5a6f26e80068a46a983b495955763719fa695700`
+- Design baseline: DESIGN-SCENE r13 identity amendment, accepted by independent contract review 01 on PR #72 branch
+- Source audit: `docs/map-engine/WP-40-B1-SOURCE-REAUDIT-R13.md`
+- Predecessor audit: WP-40-B1 source audit / contract conflict record in PR #70
+- Execution model: single-machine desktop application; serial source mutations; reuse existing per-viewport request lifecycle; no distributed or multi-user concurrency architecture
+- Platforms: Windows and macOS desktop; Windows Debug and Release are mandatory CI gates; macOS is informational/non-blocking
+
+---
+
+## 1. Objective
+
+Implement the first real Map Initial State content projection and rendering path under DESIGN-SCENE r13.
+
+The first slice is deliberately closed:
+
+- POI `location` → Point;
+- River `centerline` → Line;
+- Landmass `extent` → Polygon.
+
+The scene is a projection of authoritative time-zero Map Initial State content. It does not claim reconstructed World State. The current M1 PresentationContext therefore remains `WorldStateRevision.NotEvaluated`.
+
+This taskbook is implementation planning only. It does not authorize production code changes, test changes, database changes or implementation start.
+
+## 2. Governing contracts and authority
+
+1. **M1 Profile §3.2** owns the meaning of `WorldStateRevision`. Map Initial State revision/cursor, active Spatial Reference, Map Extent, profile provenance, ContextFingerprint and SceneSnapshot identities are not WorldStateRevision.
+2. **DESIGN-SCENE r13 §6.2** owns the dual-source identity model, SCID/1 vs SCID/2, content assembler v3/result schema 2, source provenance, freshness and stale-result rules.
+3. **PRA-01 V0.1** owns ContextFingerprint schema 1, request/result envelope stamping, immutable snapshot publication, latest-request-wins and last-known-good behavior. No schema-1 byte or never-relabel rule changes are permitted.
+4. **Core Domain** owns Map Initial State revisions/cursors, Map active Spatial Reference binding, immutable Spatial Reference definitions, Object Type pins and Asset integrity facts.
+5. **Application** composes authoritative reads and returns immutable DTOs. Presentation must not query persistence or mint source identities.
+6. **Desktop** orchestrates source mutation invalidation/refresh and viewport requests. No event bus or distributed worker layer is introduced.
+
+Do not reintroduce the withdrawn r8 design that wraps Map Initial State RevisionId in `WorldStateRevision.Evaluated`.
+
+## 3. Source-backed baseline and constraints
+
+The full source re-audit is in `WP-40-B1-SOURCE-REAUDIT-R13.md`. The critical findings are:
+
+- `MapInitialStateService.ReadActiveState` returns the authoritative active revision snapshot/cursor and validates revision/member/geometry-link integrity, but does not compose the active Spatial Reference definition or verify actual Asset bytes.
+- The active Map Spatial Reference identity can change while Map Initial State RevisionId remains unchanged. Both identities are required in SCID/2.
+- `ObjectRecord` pins ObjectTypeSemanticsId and ObjectTypeSchemaVersion. `ObjectRules.ValidateKnownPin` exists, but the active Initial State read path does not invoke it as part of the returned snapshot. The new content-source read must validate the pin before using the registry descriptor.
+- The active Spatial Reference definition fingerprint includes semantic coordinate and precision-profile facts. Its DefinitionVersion is an integer; its DefinitionFingerprint is canonical SHA-256.
+- The existing GeometryAssetEnvelope validation uses exact decimal parsing and precision-profile validation, but does not expose a typed geometry-coordinate payload for SceneItem construction.
+- The AssetStore read is content-addressed but does not itself prove the bytes still match the manifest hash. Existing asset verification use cases persist integrity/evidence state and are not suitable as side-effecting calls from a scene read.
+- Presentation and Desktop currently implement only the blank-scene path. There is no SCID/2, content result schema 2, content assembler v3, SceneContentIdentity publication gate, real Point/Line/Polygon SceneItems, or real content rendering.
+- The existing SceneSnapshotPublisher has a serialized publication gate, request sequence and ContextFingerprint checks. Extend it with SceneContentIdentity rather than replacing it with a new coordination framework.
+- The existing MapSceneRenderer renders background and a separate Desktop demo fixture; it does not render real SceneSnapshot content.
+- The concrete V1 content palette is not numerically pinned in the current contract/source. STYLE-01 below is a required product-owner gate before renderer implementation.
+
+## 4. Scope
+
+### Included
+
+- Application-owned source identity types and an immutable source snapshot DTO.
+- A read-only source composition path for Map Initial State + active Spatial Reference.
+- Read-only Asset byte/hash/envelope validation and exact geometry payload extraction.
+- SCID/2 identity canonicalization and content context creation.
+- SceneItem content model, per-item ContentFingerprint, provenance and bounds.
+- First-slice Point/Line/Polygon content projection.
+- Content result schema 2 and content assembler v3.
+- SceneContentIdentity-aware request freshness and final publication gate.
+- Desktop source-mutation invalidation and content refresh orchestration.
+- Rendering the real content items from SceneSnapshot.
+- Tests for SCN-001…071 and SCID2-V1…V8, with the additional source/renderer tests below.
+
+### Explicitly excluded
+
+- No database schema/table/column changes or migrations.
+- No scene persistence or export format.
+- No ObjectDefinition-driven geometry projection.
+- No labels/text, symbols/decorations, raster/field tiles or other geometry families.
+- No curve/Bézier projection or silent linearization.
+- No chunking, LOD, batching, spatial index, hit testing, snapping or editing UI.
+- No Theme System or user-configurable style editor.
+- No cache/result reuse across ContextFingerprints.
+- No multi-user, distributed, generalized concurrency or worker-pool architecture.
+- No Windows/macOS product split; both remain supported desktop targets.
+
+## 5. Required architecture
+
+### 5.1 Application-owned identities
+
+Add both immutable identity types under `WorldView.Application.Abstractions` inside the existing `WorldView.Application` assembly.
+
+**MapInitialStateContentIdentity**
+
+- Fields: ProjectId, MapId, RevisionId.
+- Sealed immutable record reference type.
+- Private constructor; internal Application-assembly factory only.
+- Reject empty GUIDs.
+- Mint only from the authoritative `MapInitialStateService.ReadActiveState` result after verifying snapshot/cursor ProjectId, MapId and active RevisionId consistency.
+- CursorVersion is read-consistency evidence only; it is not part of the identity.
+
+**SpatialReferenceDefinitionIdentity**
+
+- Fields: ProjectId, SpatialReferenceId, DefinitionVersion, DefinitionFingerprint.
+- Sealed immutable record reference type.
+- Private constructor; internal Application-assembly factory only.
+- Reject empty ProjectId, blank SpatialReferenceId, DefinitionVersion below 1, and fingerprints not exactly 64 lowercase hexadecimal SHA-256 characters.
+- Mint only from the active Map.SpatialReferenceId binding plus the validated immutable Domain definition.
+- Require the Map and definition ProjectId/SpatialReferenceId to match.
+
+Do not add a new project/assembly. Do not expose public factories, public constructors or public init setters. Presentation receives these values; it never creates them.
+
+### 5.2 Application source snapshot and projection DTO
+
+Add a synchronous Application read use case, e.g. `ReadMapSceneProjectionSourceUseCase`, that:
+
+1. Validates ProjectId and MapId.
+2. Reads the Map record and its active SpatialReferenceId/MapSpaceId.
+3. Calls `MapInitialStateService.ReadActiveState`.
+4. Requires snapshot/cursor ProjectId and MapId to match and Snapshot.Revision.RevisionId to equal Cursor.ActiveRevisionId.
+5. Reads the immutable active Spatial Reference definition selected by Map.SpatialReferenceId and validates its canonical fingerprint.
+6. Validates every member's ObjectRecord lifecycle and `ObjectRules.ValidateKnownPin` using the stored ObjectTypeSemanticsId/ObjectTypeSchemaVersion and stable TypeKey.
+7. Reads only the immutable membership payload/manifests and required ObjectRecord pins. It must not read current ObjectDefinitionRecord payload/hash or ObjectTypeRecord.DisplayName.
+8. Validates any declared Map Extent from the active revision against the active SpatialReferenceId and the Domain extent rules; carries the declared/undeclared extent state as a Map-space DTO for camera framing. A mismatched extent fails closed.
+9. Validates every first-slice manifest against the active Spatial Reference id, geometry family/dimension/schema and precision-profile identity.
+10. Returns an immutable Application.Abstractions DTO containing both typed identities, the validated active Spatial Reference/precision descriptor, the declared/undeclared Map Extent, member/type-pin data, geometry manifest descriptors and content-addressed Asset descriptors.
+
+The DTO must not expose persistence handles or mutable Domain records to Presentation. Use dedicated immutable DTOs in Application.Abstractions.
+
+The source read is synchronous and contains no await. This allows the Desktop host to compute/activate the new SCID/2 identity before asynchronous Asset loading begins. CursorVersion may be retained as a source-read consistency token but must not enter SCID/2.
+
+### 5.3 Read-only Asset validation and exact geometry payload
+
+Add an asynchronous Application loader that consumes the immutable source snapshot and loads the referenced content-addressed Assets.
+
+Requirements:
+
+- Read through IAssetStore.OpenReadAsync.
+- Verify actual byte length and recompute SHA-256 from the bytes; require equality with both AssetRecord.ContentHash and manifest ContentHash.
+- Parse and validate the envelope against the active Spatial Reference definition and precision profile.
+- Require envelope SpatialReferenceId, axis/unit, family, dimension, geometry schema and precision-profile identity to match the manifest and active definition.
+- Fail the whole content projection if an Asset is missing, corrupt, malformed or incompatible. Never publish partial content.
+- Do not call VerifyAssetIntegrityUseCase or ValidateGeometryAssetEnvelopeUseCase as side-effecting read operations; those persist integrity/evidence state.
+- Factor/reuse pure Domain validation helpers and add a typed validated geometry reader that returns exact decimal coordinate values in a Domain/Application DTO. Do not reparse JSON numbers through double.TryParse or a lossy decimal conversion path.
+- Presentation receives validated immutable geometry data/bytes; it does not open AssetStore or query persistence.
+
+The Presentation projection boundary converts validated exact coordinates to finite binary64 values using one deterministic conversion helper and tests its rounding/boundary behavior. No geometry coordinate may be cast to float before the map-to-viewport transform.
+
+### 5.4 Presentation context and SCID/2
+
+- Keep `PresentationContext` fields and `PresentationContextCanonicalizer` schema 1 unchanged.
+- Keep current content `WorldStateRevision.NotEvaluated`.
+- Add an explicit content-context factory path with `SceneAssemblerVersion = 3`; retain source-free blank-only context version 1.
+- Implement `SceneContentIdentity` as (identity schema version, SHA-256 digest).
+- Implement SCID/2 exactly as DESIGN-SCENE r13 §6.2.4 specifies, including ProjectId, MapId, Map Initial State RevisionId, active SpatialReferenceId/DefinitionVersion/DefinitionFingerprint and all semantic PresentationContext fields except ViewportGeneration.
+- Validate the ProjectId/MapId and active binding relationships before encoding.
+- Reject invalid/mismatched identities before emitting bytes.
+- Keep SCID/1 only for a source-free blank-only published snapshot. In a content assembly, the background subsystem result is stamped with the same content-request ContextFingerprint and context version 3, retains background-result schema v1, and has no separate SCID/1 identity.
+- Content projection uses result schema 2 and assembler v3.
+- Preserve every existing ContextFingerprint schema-1 vector, SceneItem ContentFingerprint vector and historical SCID/1 vector byte-for-byte.
+
+### 5.5 Scene item model, content fingerprints and bounds
+
+Implement the types and semantics defined by DESIGN-SCENE §5:
+
+- ScenePointItem for POI location.
+- SceneLineItem for River centerline.
+- ScenePolygonItem for Landmass extent.
+- SceneItemSource with MapId, RevisionId, ObjectIdentityId, GeometryComponentId and stable ObjectTypeKey provenance.
+- SceneStyle and geometry payloads with immutable values.
+- SceneContentFingerprint using the existing §5.6 byte-exact encoding; do not change its schema.
+- SceneBounds with the contract's Empty/Expand/Union semantics.
+- SceneSnapshot.GeometryBounds and SceneSnapshot.RenderBounds, computed from all content items; presentation-only background contributes Empty.
+- SceneSnapshotDiagnostics content-item counts (Point, Line, Polygon and total) as defined by §6.3; diagnostic counts do not enter any fingerprint.
+- Stable ItemId format and deterministic item ordering from §5.
+- Equality: same runtime content-item type, ItemId and ContentFingerprint; hash code from stable ItemId as specified.
+- Every item's SceneItemSource.MapId and RevisionId must equal the MapInitialStateContentIdentity used for the projection.
+- Item ContentFingerprint is content equality, not source lineage; SceneContentIdentity is source/context freshness. Do not conflate them.
+
+### 5.6 Content projection and assembler
+
+Add a content projection subsystem and content assembler v3:
+
+- Input: PresentationContext version 3 + immutable Application source snapshot + loaded/validated geometry payloads.
+- Output: content result schema 2 stamped with the exact request ContextFingerprint, SceneContentIdentity, MapInitialStateContentIdentity and SpatialReferenceDefinitionIdentity.
+- Only the closed Point/Line/Polygon component set is accepted.
+- Current M1 content remains NotEvaluated; reject any component that requires reconstructed World State, any unknown Object Type/geometry role/family, and any mixed-authority component.
+- Non-Epoch HistoricalTime remains Unsupported.
+- Deterministic layer/order and SceneItemId generation must follow DESIGN-SCENE §5.
+- Content assembler validates the content result envelope, SCID/2, both source identities, result schema, every item provenance field and all per-item content fingerprints before constructing a complete snapshot.
+- The background subsystem result in a content assembly is result schema v1 under the same content request ContextFingerprint. The source-free blank-only path remains a separate assembler v1 / SCID/1 request.
+- Empty content is still a content projection and uses SCID/2 + assembler v3 + result schema 2.
+
+### 5.7 Publication freshness and source mutation barrier
+
+Extend the existing per-viewport coordinator/publisher; do not introduce a new generic concurrency subsystem.
+
+**Required publication state**
+
+- Desired ContextFingerprint.
+- Desired SceneContentIdentity.
+- Active request sequence.
+- Workspace semantic identity.
+- Last-known-good published snapshot.
+
+**Required checks**
+
+- Before assembly: result ContextFingerprint, SceneContentIdentity and both typed source identities match the request.
+- Every item source MapId/RevisionId matches the Map Initial State identity.
+- Immediately before publication: candidate SceneContentIdentity equals the publisher's latest desired identity; request sequence and ContextFingerprint remain current; snapshot version is newer.
+- The final identity check and publisher call are serialized in the existing publication gate. No asynchronous yield may occur between them.
+- A stale candidate is rejected atomically; last-known-good complete snapshot remains published.
+
+**Source mutation orchestration**
+
+- Add a Desktop per-Map source-mutation invalidation entry point using the existing request sequence/publisher gate.
+- Before starting any asynchronous command that can change active Map Initial State or active Spatial Reference, synchronously invalidate/cancel the current in-flight request. The already published complete snapshot remains visible.
+- On command success, synchronously read the new source snapshot, create the content context, compute/activate the new SceneContentIdentity and request sequence before the first asynchronous Asset load/projection await.
+- On command failure, re-read the unchanged authoritative source and reissue its content request if needed; do not leave a pending candidate permanently invalidated.
+- Wire the currently exposed source-changing commands (including first-slice geometry and Map Extent declaration) through this host orchestration wherever they are invoked.
+- Any future append/undo/redo/redo-child selection or Spatial Reference adoption command must use the same entry point.
+- Context/Branch/HistoricalTime switches trigger a content request with the new semantic context.
+- Viewport-only changes do not issue a content projection request.
+- No event bus, polling, distributed lock or worker pool is added.
+
+### 5.8 Desktop renderer
+
+- Extend MapSceneRenderer to draw real SceneSnapshot content items from the content layer.
+- Draw in the contract's deterministic layer/item order: Landmass polygons, River lines, then POI points.
+- Use the existing camera/viewport pipeline: map space → logical viewport → device pixels.
+- Keep map coordinates as binary64 through the camera transform; do not narrow to float before transformation.
+- Use the declared Map Extent from the active Map Initial State revision for default framing when present; otherwise use SceneSnapshot.RenderBounds; otherwise use the neutral default camera. Validate the extent's SpatialReferenceId against the active Spatial Reference identity before use.
+- Preserve the ViewportDemoScene as a separate Desktop-only acceptance fixture until real-content acceptance; never convert it into Presentation SceneItems.
+- Do not add hit testing, selection, editing, labels, culling, spatial index or LOD in this work package.
+
+## 6. Required product decision — STYLE-01
+
+The current contract defines SceneStyle's value shape and BuiltinNeutralStyle/v1 token but does not pin exact fill/stroke RGBA values, stroke widths and marker radii for POI, River and Landmass. Demo fixture colors are not normative.
+
+Before renderer implementation, the product owner must either:
+
+1. approve a deterministic V1 palette table for all three first-slice types (fill RGBA, stroke RGBA, stroke width, marker radius, units and alpha behavior); or
+2. authorize a separate narrowly scoped style-contract amendment.
+
+Do not silently choose colors or copy demo fixture values. STYLE-01 is an explicit implementation blocker; the taskbook itself may be independently reviewed while this decision remains open.
+
+## 7. Implementation sequence and gates
+
+| Gate | Work | Exit condition |
+|---|---|---|
+| G0 | Source re-audit | Complete; report WP-40-B1-SOURCE-REAUDIT-R13.md |
+| G1 | Implementation taskbook review | Independent review ACCEPTED; scope and source paths fixed |
+| G2 | STYLE-01 | Product owner approves V1 palette or separate style amendment |
+| G3 | Implementation authorization | Explicit product-owner go-ahead after G1/G2 |
+| I1 | Domain geometry reader + pin/manifest validation | Pure exact geometry parser and fail-closed source validation tests pass |
+| I2 | Application identity + source snapshot + asset loader | Read-only immutable source DTO and actual byte verification tests pass |
+| I3 | Presentation SCID/2 + context + scene model | SCID2-V1…V8, SCID1-BLANK-V1, item fingerprint and bounds vectors pass |
+| I4 | Content projection + assembler v3 | Content result schema 2, NotEvaluated capability matrix and empty-content cases pass |
+| I5 | Publisher/coordinator + Desktop source refresh | Same-ContextFingerprint stale-source interleavings reject old results and preserve last-known-good snapshot |
+| I6 | Renderer | POI/River/Landmass render from real SceneSnapshot content using approved STYLE-01 palette |
+| I7 | Cross-platform acceptance | Windows Debug and Release mandatory CI green; macOS Debug/Release informational results recorded |
+
+No implementation work may start before G1, G2 and G3. Gates I1–I7 are serial and may not be silently parallelized.
+
+## 8. Required tests
+
+### 8.1 Domain/Application source tests
+
+- Map Initial State active revision/cursor match; empty/invalid identity rejection.
+- CursorVersion-only change with same active RevisionId does not change MapInitialStateContentIdentity.
+- Active RevisionId change changes MapInitialStateContentIdentity.
+- Active SpatialReferenceId/DefinitionVersion/DefinitionFingerprint change changes SpatialReferenceDefinitionIdentity while InitialState RevisionId may remain unchanged.
+- Missing, cross-Project or cross-Map Spatial Reference definition fails closed.
+- Map/definition ProjectId and active SpatialReferenceId binding mismatch fails closed.
+- Unknown ObjectTypeSemanticsId or unsupported ObjectTypeSchemaVersion fails closed through ValidateKnownPin.
+- Current mutable ObjectDefinitionRecord payload and ObjectTypeRecord.DisplayName are not read as projection inputs.
+- Profile-free Spatial Reference + zero geometry manifests is accepted; any first-slice geometry manifest requires the active profile and exact manifest/profile/definition agreement.
+- Declared Map Extent is returned from the active revision snapshot and must match the active SpatialReferenceId; missing extent uses SceneSnapshot.RenderBounds, then neutral default framing.
+- Asset bytes: correct hash/length, wrong hash, truncated stream, missing file, malformed envelope, wrong SpatialReferenceId, wrong axis/unit, wrong family/dimension/schema, wrong precision profile.
+- Asset validation from the scene read path performs no database writes and does not mutate AssetIntegrityState or envelope evidence.
+- Exact decimal coordinate parsing and decimal→binary64 boundary/rounding tests; reject non-finite or out-of-budget values.
+
+### 8.2 Presentation identity/model tests
+
+- SCID1-BLANK-V1 and historical SCID-V1…V4 remain byte-identical.
+- SCID2-V1…V8 byte streams and SHA-256 match §6.2.5.
+- ContextFingerprint schema-1 streams/digests remain unchanged, including generation 7/8 relation with SceneAssemblerVersion 3.
+- Invalid ProjectId/MapId/revision/SR identity pairs fail before encoding.
+- SceneContentIdentity equality includes schema version and digest; SCID/1 and SCID/2 never compare equal.
+- SceneItemId, equality, GetHashCode and per-item ContentFingerprint vectors match §5.
+- GeometryBounds/RenderBounds Empty/Expand/Union and snapshot aggregation vectors pass; SceneSnapshotDiagnostics item counts match the assembled layer contents and do not affect fingerprints.
+- Item provenance mismatch rejects the entire content assembly.
+
+### 8.3 Coordinator/publication tests
+
+- Content request uses context version 3, content result schema 2, and background result schema 1 under the same ContextFingerprint.
+- Background result inside content assembly has no separate SCID/1 identity.
+- Source-free blank-only request uses context version 1 / SCID/1.
+- NotEvaluated admits only the closed POI/River/Landmass set; World-State-required and unknown/mixed-authority components reject.
+- Empty content projection publishes under SCID/2; it is not treated as source-free blank.
+- Map Initial State revision change with unchanged ContextFingerprint supersedes an older candidate.
+- Active Spatial Reference identity change with unchanged ContextFingerprint supersedes an older candidate.
+- ViewportGeneration-only change does not trigger content projection and does not change SceneContentIdentity.
+- CursorVersion-only change with unchanged active RevisionId does not trigger content rebuild.
+- Source mutation begins while a candidate is in flight: old candidate cannot publish; last-known-good remains.
+- Mutation success activates new identity before async Asset loading; only new candidate may publish.
+- Mutation failure reissues the unchanged source request if necessary.
+- Superseded candidate rejected atomically; no partial scene and no blank interval.
+
+### 8.4 Desktop/rendering tests
+
+- Opening/creating a Map loads the active source snapshot and requests content projection, including empty content.
+- Branch/HistoricalTime context switch issues the correct content request.
+- Source-changing commands use the mutation invalidation/refresh entry point.
+- Viewport pan/zoom/resize/DPI updates frame camera without content rebuild.
+- MapSceneRenderer draws Point, Line and Polygon items from SceneSnapshot with correct deterministic order.
+- No demo fixture enters Presentation or SceneSnapshot.
+- Renderer uses binary64 camera transform and only narrows to device coordinates after transformation.
+- Default camera framing uses declared Map Extent first, then SceneSnapshot.RenderBounds, then neutral default; source refresh after an extent revision change updates the default framing without overwriting an explicitly user-adjusted camera.
+- STYLE-01 palette values are pinned in tests after product-owner approval.
+
+## 9. Acceptance criteria
+
+This implementation package is complete only when:
+
+1. Both Application-owned identities are minted exclusively from authoritative Domain source reads.
+2. The Application source DTO is immutable and Presentation receives no persistence handles or mutable Domain records.
+3. Object Type pins, active Spatial Reference binding, manifest/profile compatibility and actual Asset bytes are validated fail-closed.
+4. Asset validation on the read path is side-effect-free.
+5. SCID/2 and content result/assembler versions match r13; ContextFingerprint schema 1 and SceneItem ContentFingerprint remain unchanged.
+6. Current M1 content remains NotEvaluated and only the closed first-slice component set is admitted.
+7. SceneContentIdentity is checked before assembly and atomically at publication; stale candidates cannot publish when ContextFingerprint is unchanged.
+8. The last-known-good snapshot is retained across stale/failing requests.
+9. Real SceneItems are produced and rendered; the demo fixture remains outside Presentation.
+10. STYLE-01 is approved and pinned.
+11. All required tests pass; Windows Debug and Release CI are green; macOS results are recorded as informational.
+12. No database/migration/schema changes, no new project/assembly, no distributed concurrency architecture and no out-of-scope subsystem are introduced.
+
+## 10. Authorization boundary
+
+Current status: **ACCEPTED BY INDEPENDENT IMPLEMENTATION-TASKBOOK REVIEW 01 — IMPLEMENTATION BLOCKED**.
+
+The source re-audit and this taskbook do not authorize production implementation. Implementation requires all of:
+
+- independent acceptance of this taskbook;
+- product-owner decision on STYLE-01;
+- explicit product-owner authorization to begin implementation.
+
+PR #73 is documentation-only and remains open/Draft. No PR merge is implied or authorized by this taskbook.
