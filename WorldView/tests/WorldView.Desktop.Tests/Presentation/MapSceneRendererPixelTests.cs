@@ -275,6 +275,7 @@ public class MapSceneRendererPixelTests
             binding.SetDeclaredMapExtent(
                 new MapSceneExtentSnapshot(-100m, -50m, 100m, 50m),
                 "local-cartesian");
+            _ = binding.CaptureFrame();
 
             Assert.Equal(0, viewState.CameraX);
             Assert.Equal(0, viewState.CameraY);
