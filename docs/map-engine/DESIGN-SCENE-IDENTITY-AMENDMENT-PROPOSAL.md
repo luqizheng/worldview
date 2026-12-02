@@ -237,7 +237,7 @@ The canonical byte stream is:
 
 | Order | Field | Encoding |
 |---:|---|---|
-| 1 | Domain header | ASCII `SCID` (4 bytes) + `u32 LE` identity schema version = 2 |
+| 1 | Domain header | ASCII `SCID` (4 bytes) + `i32 LE` identity schema version = 2 |
 | 2 | ProjectId | 16 bytes using .NET `Guid.ToByteArray()` fixed mixed-endian form |
 | 3 | MapId | 16 bytes using the same Guid form; must equal MapInitialStateContentIdentity.MapId |
 | 4 | MapInitialStateRevisionId | 16 bytes using the same Guid form |
