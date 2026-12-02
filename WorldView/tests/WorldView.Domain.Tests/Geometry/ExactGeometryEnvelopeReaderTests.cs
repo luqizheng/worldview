@@ -236,7 +236,7 @@ public sealed class ExactGeometryEnvelopeReaderTests
         var json = ExactGeometryEnvelopeWriter.WritePoint(
             spatialReference.SpatialReferenceId, "XY", "world-unit",
             spatialReference.PrecisionProfile!.ProfileId, new ExactGeometryPoint(1m, 2m))
-            .Replace("\\"format_version\\":1", "\\"format_version\\":2", StringComparison.Ordinal);
+            .Replace("\"format_version\":1", "\"format_version\":2", StringComparison.Ordinal);
 
         Assert.Throws<CoreDomainDataException>(() =>
             ExactGeometryEnvelopeReader.ReadFirstSlice(json, "point_of_interest", manifest, spatialReference));
