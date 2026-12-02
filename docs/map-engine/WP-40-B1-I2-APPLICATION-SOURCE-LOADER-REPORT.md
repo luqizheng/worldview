@@ -76,7 +76,7 @@ No database schema, migration, new project/assembly, renderer, Presentation, Des
 
 ## 3. CI evidence
 
-Workflow run: `46834918145` (run #913), exact HEAD `90812543f181d1e44f31782f1ae913e3eceddc4f`.
+Implementation CI: run `46836180680` (#917), exact code HEAD `5fc18a06c7a0338be35fa04894b9330336cdd933`. Final branch-head documentation CI: run `46836869389` (#918), exact HEAD `4950dcef9af8a90a5baf49642f6aadca39062181`.
 
 | Platform | Debug | Release |
 |---|---|---|
@@ -97,7 +97,8 @@ Each matrix job passed all test assemblies:
 Remediation history is retained for traceability:
 1. Initial run exposed a missing `WorldView.Domain.Persistence` test namespace import; fixed.
 2. Follow-up run exposed the mistaken assumption that the initial Map cursor version must be >=1. The authoritative Map creation contract initializes it to 0; validation now accepts non-negative versions and keeps CursorVersion out of semantic identity.
-3. Final run #917 is green on the exact implementation HEAD.
+3. Final implementation run #917 is green on the exact implementation HEAD; Windows Debug/Release and macOS Debug/Release all passed (Application 200, Domain 649, Infrastructure 422, Presentation 111; Desktop 182 Debug / 178 Release).
+4. The subsequent documentation-only branch-head commit `4950dcef9af8a90a5baf49642f6aadca39062181` passed run #918 on all four matrix jobs. It contains no production-code changes.
 
 ---
 
