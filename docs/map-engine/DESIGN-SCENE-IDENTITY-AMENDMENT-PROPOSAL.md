@@ -181,7 +181,7 @@ The Point/Line/Polygon components are projections of the formal Map Initial Stat
 
 SceneContentIdentity equality is the pair `(IdentitySchemaVersion, SHA-256 digest)`. Identities from different schema versions are never compared as equal.
 
-The first content assembler uses `SceneAssemblerVersion = 2` and content-result schema version 2. This is a new, unreleased capability; no compatibility adapter for a previously released content schema is required.
+The first content assembler uses `SceneAssemblerVersion = 3` and content-result schema version 2. The r12 draft's proposed content assembler v2 is superseded before implementation; §8 requires the assembler and result-schema versions to advance together when identity semantics change. This is a new, unreleased capability; no compatibility adapter for a previously released content schema is required.
 
 ### 5.2 SceneContentIdentity inputs
 
@@ -244,14 +244,14 @@ The canonical byte stream is:
 | 5 | BranchId | `u8 0x00` absent, or `u8 0x01` + 16-byte Guid |
 | 6 | RootHistoryId | 16-byte Guid |
 | 7 | HistoricalTime | `i64 LE DayNumber` + `i32 LE OffsetSeconds` |
-| 8 | WorldStateRevision | `u8 0x01` = NotEvaluated; or reserved `u8 0x02` + strict SCID string (not admitted by current M1 content assembler v2) |
+| 8 | WorldStateRevision | `u8 0x01` = NotEvaluated; or reserved `u8 0x02` + strict SCID string (not admitted by current M1 content assembler v3) |
 | 9 | Projection | `u8 0x01` = NotConfigured; or `u8 0x02` + two strict SCID strings (DefinitionId, DefinitionVersion) |
 | 10 | SpatialReferenceId | strict SCID string |
 | 11 | Spatial Reference DefinitionVersion | positive `i32 LE` |
 | 12 | Spatial Reference DefinitionFingerprint | exactly 32 raw bytes decoded from the validated 64-character lowercase hexadecimal SHA-256 |
 | 13 | StyleToken | strict SCID string |
 | 14 | FontToken | strict SCID string |
-| 15 | SceneAssemblerVersion | `i32 LE` (= 2 for the first content assembler) |
+| 15 | SceneAssemblerVersion | `i32 LE` (= 3 for the first content assembler) |
 
 All Guid fields use the exact mixed-endian 16-byte representation already pinned by ContextFingerprint schema 1 and SCID/1. Every multi-byte integer is signed two's-complement little-endian. The stream excludes ViewportGeneration.
 
@@ -283,7 +283,7 @@ Before emitting any byte, the encoder requires:
 - the Spatial Reference identity belongs to the same Project and matches the active Map binding;
 - DefinitionVersion is positive;
 - DefinitionFingerprint is canonical lowercase SHA-256;
-- WorldStateRevision and Projection are recognized closed types; for the current M1 content assembler v2, WorldStateRevision must specifically be NotEvaluated (the reserved Evaluated wire branch is rejected);
+- WorldStateRevision and Projection are recognized closed types; for the current M1 content assembler v3, WorldStateRevision must specifically be NotEvaluated (the reserved Evaluated wire branch is rejected);
 - SceneAssemblerVersion is supported by the SCID/2 content assembler.
 
 Any failure is a typed rejection before a partial stream or digest is returned. Unknown schema versions are rejected; cross-schema digest comparison is forbidden.
@@ -308,7 +308,7 @@ All vectors below use these values unless a row states otherwise:
 | Spatial Reference DefinitionVersion | 2 |
 | Spatial Reference DefinitionFingerprint bytes | `aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899` |
 | StyleToken / FontToken | `BuiltinNeutralStyle/v1` / `BuiltinFontBaseline/v1` |
-| SceneAssemblerVersion | 2 |
+| SceneAssemblerVersion | 3 |
 
 All GUIDs and the SpatialReferenceId in this vector table are synthetic serializer-fixture inputs. The fingerprint is opaque, format-valid input for SCID/2 byte testing; it is not a claim that those bytes are the result of computing SpatialReferenceRules over the illustrative identifier. These vectors test only the Presentation canonical byte encoder. Their identity objects may be constructed through a test-only internal/friend-assembly fixture path; no public factory is permitted. Separate Application/Domain tests must prove that production identities can be minted only from actual source records validated by Domain rules. The field-isolation vectors deliberately bypass source-record validation and are never admissible production identities.
 
@@ -330,114 +330,112 @@ Each stream is hexadecimal bytes, wrapped only for display. Concatenate its line
 **SCID2-V1 — base identity**
 
 - Length: 208 bytes
-- SHA-256: `59d47babe87b3cc91fe79dfb6f5a1da4347bef37a904318234010231d93d8580`
+- SHA-256: `913be55b7f42a68aeaeeaab72f7de70c383569131074f4d2d0f8c22ce1e6c1ea`
 
 ```text
 5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f3332313035343736
 38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
 7370617469616c2d7265666572656e63652f763202000000aabbccddeeff00112233445566778899aabbccddeeff0011
 2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
-74426173656c696e652f763102000000
+74426173656c696e652f763103000000
 ```
 
 **SCID2-V2 — active Map Initial State revision changes**
 
 - Variation: MapInitialStateRevisionId = `40414243-4445-4647-4849-4a4b4c4d4e4f`
 - Length: 208 bytes
-- SHA-256: `a0f782f486794758f0b8e46c96a68acac2f78dbfadff0e2758038f5813c435bb`
+- SHA-256: `af06bc760b27a23fd6120cb2c9caf2490ef08299bda72272b06abd0af1f286af`
 
 ```text
 5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f4342414045444746
 48494a4b4c4d4e4f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
 7370617469616c2d7265666572656e63652f763202000000aabbccddeeff00112233445566778899aabbccddeeff0011
 2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
-74426173656c696e652f763102000000
+74426173656c696e652f763103000000
 ```
 
 **SCID2-V3 — Spatial Reference DefinitionFingerprint changes**
 
 - Variation: DefinitionFingerprint bytes = `bbccddeeff00112233445566778899aabbccddeeff00112233445566778899aa`
 - Length: 208 bytes
-- SHA-256: `ec8031b71c135c765344aa8745a941530196cf04d8aa48a33c56901d1c9ae73a`
+- SHA-256: `e90b3852ad8381dddbca10dd68674bdaf577ddeeabd25d7ec65eed28c05dae3d`
 
 ```text
 5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f3332313035343736
 38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
 7370617469616c2d7265666572656e63652f763202000000bbccddeeff00112233445566778899aabbccddeeff001122
 33445566778899aa160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
-74426173656c696e652f763102000000
+74426173656c696e652f763103000000
 ```
 
 **SCID2-V4 — Spatial Reference DefinitionVersion changes**
 
 - Variation: DefinitionVersion = 3; the fingerprint remains the same synthetic serializer input to isolate the encoded version field (not a valid source-definition tuple)
 - Length: 208 bytes
-- SHA-256: `ce607544cf41050ca1ed971fa1ad8e2994406b5735936bb0284aa550dd858d86`
+- SHA-256: `a812e9a58d2cab16f384b3cc23f4535af6f77ed63e27590eeab2ded1c1f3ae38`
 
 ```text
 5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f3332313035343736
 38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
 7370617469616c2d7265666572656e63652f763203000000aabbccddeeff00112233445566778899aabbccddeeff0011
 2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
-74426173656c696e652f763102000000
+74426173656c696e652f763103000000
 ```
 
 **SCID2-V5 — SpatialReferenceId changes**
 
 - Variation: SpatialReferenceId = `test.spatial-reference/adopted`; the fingerprint remains the same synthetic serializer input to isolate the encoded identifier field (not a valid source-definition tuple)
 - Length: 213 bytes
-- SHA-256: `6d4184b085cc95fdb0a2dc499c31c101fd3329181e8db95dd7c189ef807bfd2c`
+- SHA-256: `b47a3d5a7946d5727a0c21ce60182779825643a768c475f3e6f9f899ec290562`
 
 ```text
 5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f3332313035343736
 38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f00000000000000000000000001011e000000746573742e
 7370617469616c2d7265666572656e63652f61646f7074656402000000aabbccddeeff00112233445566778899aabbcc
 ddeeff00112233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74
-696e466f6e74426173656c696e652f763102000000
+696e466f6e74426173656c696e652f763103000000
 ```
-
 
 **SCID2-V6 — ProjectId changes**
 
 - Variation: ProjectId = `50515253-5455-5657-5859-5a5b5c5d5e5f` in both typed source identities; the fingerprint remains the same synthetic serializer input to isolate the encoded ProjectId field (not a valid source-definition tuple).
 - Length: 208 bytes
-- SHA-256: `8b6163b41e421a5082f2e043f97a096fd36fea89b858d947a730d6a07f9ad787`
+- SHA-256: `cf906f0fd6b1c92d5ce9489357a2dcd45bade6cea3eff67f4df2f270f73adce4`
 
 ```text
 5343494402000000535251505554575658595a5b5c5d5e5f030201000504070608090a0b0c0d0e0f3332313035343736
 38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
 7370617469616c2d7265666572656e63652f763202000000aabbccddeeff00112233445566778899aabbccddeeff0011
 2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
-74426173656c696e652f763102000000
+74426173656c696e652f763103000000
 ```
 
 **SCID2-V7 — MapId changes**
 
 - Variation: MapId = `60616263-6465-6667-6869-6a6b6c6d6e6f`; the same value is supplied by PresentationContext and MapInitialStateContentIdentity.
 - Length: 208 bytes
-- SHA-256: `5b0f452bb824859ecb9cfe3799ea54854da01ccaa729ab3c497f2e65ff8b8ffd`
+- SHA-256: `f2f695e38b25a746da54bee1f8695106235d15539812be5e155671ebac6dc1c2`
 
 ```text
 5343494402000000232221202524272628292a2b2c2d2e2f636261606564676668696a6b6c6d6e6f3332313035343736
 38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
 7370617469616c2d7265666572656e63652f763202000000aabbccddeeff00112233445566778899aabbccddeeff0011
 2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
-74426173656c696e652f763102000000
+74426173656c696e652f763103000000
 ```
-
 
 **SCID2-V8 — BranchId presence and value**
 
 - Variation: BranchId = `70717273-7475-7677-7879-7a7b7c7d7e7f`.
 - Length: 224 bytes
-- SHA-256: `df1419b99ed708ea3d335206738461502f7354247079ceff707f6e966371414f`
+- SHA-256: `6dc01bb732891f12c35828a8733cbc01c4977be03d08ee4a62ce928f019675ce`
 
 ```text
 5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f3332313035343736
 38393a3b3c3d3e3f01737271707574777678797a7b7c7d7e7f131211101514171618191a1b1c1d1e1f00000000000000
 0000000000010119000000746573742e7370617469616c2d7265666572656e63652f763202000000aabbccddeeff0011
 2233445566778899aabbccddeeff00112233445566778899160000004275696c74696e4e65757472616c5374796c652f
-7631160000004275696c74696e466f6e74426173656c696e652f763102000000
+7631160000004275696c74696e466f6e74426173656c696e652f763103000000
 ```
 
 ### 7.3 Required invariance relations
