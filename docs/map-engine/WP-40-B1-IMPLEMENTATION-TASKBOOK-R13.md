@@ -417,3 +417,31 @@ I4 scope is strictly content projection + assembler v3:
 - preserve deterministic layer/item ordering and fail closed for unsupported, unknown, mixed-authority or World-State-required input.
 
 I4 does not include I5 publisher/coordinator or Desktop source refresh, I6 renderer integration, database/schema/migration changes, new projects/assemblies, event buses, polling, worker pools or distributed concurrency infrastructure. I5 and later slices remain blocked until I4 is implemented, tested and independently reviewed. Current mandatory CI remains Windows Debug and Release; macOS is deferred.
+
+
+## 10.28 I4 implementation, second-pass review and exact-head CI acceptance — 2026-12-02
+
+I4 is implemented on PR #81: https://github.com/luqizheng/worldview/pull/81
+
+- Branch: \`feat/wp-40-b1-i4-content-projection-assembler-v3\`
+- Base: I3 merge commit \`0d3b5d598e0f5857134e11df67ad8ea041d6eb78\`
+- Reviewed implementation HEAD: \`0a0aead2f314ba2a1834bd538d47e8bfad23e4e2\`
+- Review report: \`docs/map-engine/WP-40-B1-I4-INDEPENDENT-REVIEW-01.md\`
+- Review disposition: **ACCEPTED**, no P0/P1/P2 findings.
+- Exact reviewed HEAD CI run #1012 (\`46872970443\`): Windows Debug and Windows Release both PASS Restore, Build and Test. Debug: 1,607/1,607; Release: 1,603/1,603.
+- macOS CI remains temporarily disabled by explicit product-owner decision. macOS remains a supported target platform; this I4 review does not claim macOS validation.
+
+I4 implementation provides:
+- immutable projection from the I2 Application source snapshot and validated geometry payloads, with no database/persistence access in Presentation;
+- schema-v2 content result stamped with the exact request ContextFingerprint, SCID/2, MapInitialStateContentIdentity and SpatialReferenceDefinitionIdentity;
+- closed M1 NotEvaluated POI Point / River Line / Landmass Polygon projection, including multi-line and multi-polygon families;
+- exact canonical-decimal to binary64 conversion, with B3/B4′ validation remaining in Domain;
+- complete manifest/envelope/source identity checks, fail-closed unknown/missing/unexpected/mixed-authority input handling and component-specific diagnostics;
+- deterministic Polygon → Line → Point item ordering, stable item identities, per-item content fingerprints and exact STYLE-01 values;
+- assembler v3 validation of request fingerprint, both typed source identities, SCID/2, schema, provenance, item identity/fingerprint/order, background result and optional-layer order;
+- SceneSnapshot retention and independent verification of both typed source identities;
+- valid zero-item SCID/2 content projection, distinct from source-free blank-only SCID/1.
+
+The review also verified that no I5 publisher/coordinator/Desktop refresh, I6 renderer, database/schema/migration changes, new project/assembly, event bus, polling, worker pool, distributed coordination or generalized concurrency infrastructure entered I4.
+
+**I4 implementation, regression tests, second-pass technical review and active Windows CI gates are COMPLETE/ACCEPTED. PR #81 remains Open/Draft and unmerged pending explicit product-owner merge authorization. I5 remains blocked until I4 is integrated into master.** Do not infer merge authorization from the request to continue implementation/review.
