@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using WorldView.Domain.Maps;
 
 namespace WorldView.Application.Abstractions;
 
@@ -225,6 +224,23 @@ public sealed record MapSceneProjectionMemberSnapshot
     public IReadOnlyList<MapSceneGeometryAssetDescriptor> GeometryAssets { get; }
 }
 
+/// <summary>Immutable declared Map Extent copied from the active Initial State revision.</summary>
+public sealed record MapSceneExtentSnapshot
+{
+    internal MapSceneExtentSnapshot(decimal minX, decimal minY, decimal maxX, decimal maxY)
+    {
+        MinX = minX;
+        MinY = minY;
+        MaxX = maxX;
+        MaxY = maxY;
+    }
+
+    public decimal MinX { get; }
+    public decimal MinY { get; }
+    public decimal MaxX { get; }
+    public decimal MaxY { get; }
+}
+
 /// <summary>
 /// Complete immutable source snapshot for one Map content projection. CursorVersion is retained
 /// only as coherent-read evidence and is never part of MapInitialStateContentIdentity or SCID/2.
@@ -236,7 +252,7 @@ public sealed record MapSceneProjectionSourceSnapshot
         MapInitialStateContentIdentity mapInitialStateIdentity,
         SpatialReferenceDefinitionIdentity spatialReferenceIdentity,
         MapSceneSpatialReferenceSnapshot spatialReference,
-        MapExtent? declaredExtent,
+        MapSceneExtentSnapshot? declaredExtent,
         IReadOnlyList<MapSceneProjectionMemberSnapshot> members)
     {
         ProjectId = projectId;
@@ -257,6 +273,6 @@ public sealed record MapSceneProjectionSourceSnapshot
     public MapInitialStateContentIdentity MapInitialStateIdentity { get; }
     public SpatialReferenceDefinitionIdentity SpatialReferenceIdentity { get; }
     public MapSceneSpatialReferenceSnapshot SpatialReference { get; }
-    public MapExtent? DeclaredExtent { get; }
+    public MapSceneExtentSnapshot? DeclaredExtent { get; }
     public IReadOnlyList<MapSceneProjectionMemberSnapshot> Members { get; }
 }
