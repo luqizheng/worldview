@@ -831,12 +831,12 @@ The prior §10.26 pre-integration status is superseded. After explicit product-o
 
 I4 implementation is complete on PR #81: https://github.com/luqizheng/worldview/pull/81
 
-- Branch: \`feat/wp-40-b1-i4-content-projection-assembler-v3\`
-- Base: \`0d3b5d598e0f5857134e11df67ad8ea041d6eb78\`
-- Reviewed implementation HEAD: \`0a0aead2f314ba2a1834bd538d47e8bfad23e4e2\`
-- Review report: \`docs/map-engine/WP-40-B1-I4-INDEPENDENT-REVIEW-01.md\`
+- Branch: `feat/wp-40-b1-i4-content-projection-assembler-v3`
+- Base: `0d3b5d598e0f5857134e11df67ad8ea041d6eb78`
+- Reviewed implementation HEAD: `0a0aead2f314ba2a1834bd538d47e8bfad23e4e2`
+- Review report: `docs/map-engine/WP-40-B1-I4-INDEPENDENT-REVIEW-01.md`
 - Second-pass technical review: **ACCEPTED**, no P0/P1/P2 findings.
-- Exact-head Windows CI run #1012 (\`46872970443\`): Debug PASS (1,607/1,607 tests); Release PASS (1,603/1,603 tests).
+- Exact-head Windows CI run #1012 (`46872970443`): Debug PASS (1,607/1,607 tests); Release PASS (1,603/1,603 tests).
 - macOS CI remains temporarily disabled by product-owner decision; macOS remains a supported target platform and is not claimed validated by this I4 gate.
 
 I4 delivers the immutable M1 content projector, result schema 2, assembler v3, SCID/2 source identity retention, deterministic Polygon→Line→Point ordering, exact decimal-to-binary64 conversion, closed POI/River/Landmass geometry handling (including multi-part families), fail-closed validation, SCID/2 empty-content semantics, and optional-layer ordering after the content layer. Source-free blank-only SCID/1 remains separate.
@@ -849,9 +849,9 @@ I4 delivers the immutable M1 content projector, result schema 2, assembler v3, S
 PR #81 was marked **Ready for review** after the implementation review and exact-head verification.
 
 - PR: https://github.com/luqizheng/worldview/pull/81
-- Current branch HEAD: \`3f387e612c67a72572c9574a49c51944f79f0312\`
-- This HEAD contains only the implementation/review record and plan/taskbook documentation; the reviewed implementation HEAD remains \`0a0aead2f314ba2a1834bd538d47e8bfad23e4e2\`.
-- Exact current-HEAD Windows Debug/Release CI: run #1014 (\`46873801570\`), both PASS Restore, Build and Test.
+- Current branch HEAD: `3f387e612c67a72572c9574a49c51944f79f0312`
+- This HEAD contains only the implementation/review record and plan/taskbook documentation; the reviewed implementation HEAD remains `0a0aead2f314ba2a1834bd538d47e8bfad23e4e2`.
+- Exact current-HEAD Windows Debug/Release CI: run #1014 (`46873801570`), both PASS Restore, Build and Test.
 - PR is open, Ready for review, mergeable and unmerged.
 
 **I4 is review-accepted and ready for integration. It must not be merged without explicit product-owner authorization. I5 remains blocked until the merge commit is present on master.**
@@ -871,3 +871,32 @@ PR #81 was merged into master using a regular merge commit after explicit produc
 **I4 is COMPLETE and INTEGRATED. I5 is now the sole active WP-40-B1 implementation slice**, on branch `feat/wp-40-b1-i5-publication-source-refresh`, based on merge commit `be0383c37a55e0a9d2af1fb8b05de5a248b3fd37`.
 
 I5 extends the existing per-viewport coordinator/publisher and Desktop host path only. It must activate the authoritative SCID/2 source identity synchronously before the first asynchronous Asset load, invalidate in-flight candidates before any source-changing command, preserve the last-known-good snapshot across same-semantic source refresh, and reissue from the unchanged authoritative source after a failed mutation. The existing publication gate remains the single atomic publication authority. No event bus, polling, worker pool, distributed lock, generalized concurrency service, new project/assembly, database/schema/migration change or I6 renderer work is admitted.
+
+
+## 10.31 WP-40-B1 I5 implementation, review and CI acceptance — 2026-12-02
+
+I5 is implemented and technically accepted on PR #82: https://github.com/luqizheng/worldview/pull/82
+
+- Branch: \`feat/wp-40-b1-i5-publication-source-refresh\`
+- Base: I4 merge commit \`be0383c37a55e0a9d2af1fb8b05de5a248b3fd37\`
+- Reviewed implementation HEAD: \`108417fd28328022795b3760f75b51746658a221\`
+- Review report: \`docs/map-engine/WP-40-B1-I5-INDEPENDENT-REVIEW-01.md\`
+- Independent technical review: **ACCEPTED**, no P0/P1/P2 findings.
+- Exact reviewed-head Windows CI run #1043 (\`46882502069\`): Debug PASS (1,617/1,617); Release PASS (1,613/1,613).
+- macOS CI remains temporarily disabled by product-owner decision; macOS remains a supported target platform and is not claimed validated by I5.
+
+I5 delivers:
+1. The real Desktop map-workspace composition path now captures the authoritative Map Initial State and Spatial Reference source snapshot synchronously, computes SCID/2, and activates it with the exact request ContextFingerprint and request sequence before asynchronous Asset loading begins.
+2. The coordinator validates both required result envelopes, exact ContextFingerprint, result schema/subsystem, SCID/2 and both typed source identities before assembly. It checks the desired SCID/2 again immediately before assembly.
+3. Assembly and the final publisher call are serialized in the existing per-viewport coordinator gate. The publisher's atomic final gate independently checks request sequence, ContextFingerprint, SCID/2, both typed source identities and monotonically increasing snapshot version.
+4. The Desktop host exposes one source-mutation entry point. It invalidates/cancels the active candidate before invoking a source-changing command, blocks new refresh requests while the command is active, and retains the last-known-good complete snapshot.
+5. After success or failure, the host re-reads through the latest workspace semantic context and reissues the content request. A failed command is propagated after the unchanged authoritative source refresh has been attempted.
+6. Viewport-only generation changes do not request content projection. Semantic Branch changes and Map Initial State / Spatial Reference identity changes produce new content identities. Empty content is published as SCID/2; source-free blank-only SCID/1 remains separate.
+
+Regression coverage includes empty SCID/2 publication, identity activation before preparation, same-ContextFingerprint Map Initial State revision and Spatial Reference changes, semantic Branch switching, synchronous-source-capture invalidation races, stale-source publisher rejection, last-known-good retention, Desktop source-mutation success/failure refresh and viewport-resize no-refresh behavior.
+
+**Desktop scope note:** the current Desktop UI has no invocation sites for \`AuthorFirstSliceGeometryUseCase\` or \`DeclareMapExtentUseCase\`; these Application use cases are not currently exposed as Desktop commands. The new ViewModel host entry point is the required route for any future command call sites. No existing Desktop source-changing command was left bypassing the barrier.
+
+No I6 renderer work, database/schema/migration changes, new project/assembly, event bus, polling, worker pool, distributed lock or generalized concurrency service was introduced.
+
+**I5 implementation, regression tests, independent review and active Windows CI gates are COMPLETE/ACCEPTED. PR #82 is ready for integration but remains unmerged pending explicit product-owner authorization. I6 remains blocked until I5 is integrated into master.**
