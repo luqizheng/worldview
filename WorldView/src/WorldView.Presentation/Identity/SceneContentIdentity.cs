@@ -210,11 +210,6 @@ internal static class SceneContentIdentityCanonicalizer
             throw new ArgumentException("SCID/2 content identity requires SceneAssemblerVersion 3.", nameof(context));
         if (context.WorldStateRevision is not WorldStateRevision.NotEvaluated)
             throw new ArgumentException("The current M1 content path requires WorldStateRevision.NotEvaluated.", nameof(context));
-        if (context.Projection is not ProjectionDefinition.NotConfigured)
-            throw new ArgumentException("The current M1 content path requires ProjectionDefinition.NotConfigured.", nameof(context));
-        if (context.HistoricalTime != HistoricalTime.Epoch)
-            throw new ArgumentException("The current M1 content path supports Epoch only.", nameof(context));
-
         // Validate every string before any output bytes are emitted.
         ValidateString(spatialReference.SpatialReferenceId, nameof(spatialReference));
         ValidateString(context.StyleToken, nameof(context));
