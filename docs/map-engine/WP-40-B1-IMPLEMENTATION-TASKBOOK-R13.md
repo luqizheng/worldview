@@ -119,8 +119,9 @@ Add a synchronous Application read use case, e.g. `ReadMapSceneProjectionSourceU
 5. Reads the immutable active Spatial Reference definition selected by Map.SpatialReferenceId and validates its canonical fingerprint.
 6. Validates every member's ObjectRecord lifecycle and `ObjectRules.ValidateKnownPin` using the stored ObjectTypeSemanticsId/ObjectTypeSchemaVersion and stable TypeKey.
 7. Reads only the immutable membership payload/manifests and required ObjectRecord pins. It must not read current ObjectDefinitionRecord payload/hash or ObjectTypeRecord.DisplayName.
-8. Validates every first-slice manifest against the active Spatial Reference id, geometry family/dimension/schema and precision-profile identity.
-9. Returns an immutable Application.Abstractions DTO containing both typed identities, the validated active Spatial Reference/precision descriptor, member/type-pin data, geometry manifest descriptors and content-addressed Asset descriptors.
+8. Validates any declared Map Extent from the active revision against the active SpatialReferenceId and the Domain extent rules; carries the declared/undeclared extent state as a Map-space DTO for camera framing. A mismatched extent fails closed.
+9. Validates every first-slice manifest against the active Spatial Reference id, geometry family/dimension/schema and precision-profile identity.
+10. Returns an immutable Application.Abstractions DTO containing both typed identities, the validated active Spatial Reference/precision descriptor, the declared/undeclared Map Extent, member/type-pin data, geometry manifest descriptors and content-addressed Asset descriptors.
 
 The DTO must not expose persistence handles or mutable Domain records to Presentation. Use dedicated immutable DTOs in Application.Abstractions.
 
@@ -225,7 +226,7 @@ Extend the existing per-viewport coordinator/publisher; do not introduce a new g
 - Draw in the contract's deterministic layer/item order: Landmass polygons, River lines, then POI points.
 - Use the existing camera/viewport pipeline: map space → logical viewport → device pixels.
 - Keep map coordinates as binary64 through the camera transform; do not narrow to float before transformation.
-- Use SceneSnapshot.RenderBounds for content framing according to DESIGN-SCENE/DESIGN-EXTENT precedence.
+- Use the declared Map Extent from the active Map Initial State revision for default framing when present; otherwise use SceneSnapshot.RenderBounds; otherwise use the neutral default camera. Validate the extent's SpatialReferenceId against the active Spatial Reference identity before use.
 - Preserve the ViewportDemoScene as a separate Desktop-only acceptance fixture until real-content acceptance; never convert it into Presentation SceneItems.
 - Do not add hit testing, selection, editing, labels, culling, spatial index or LOD in this work package.
 
@@ -271,6 +272,7 @@ No implementation work may start before G1, G2 and G3. Gates I1–I7 are serial 
 - Unknown ObjectTypeSemanticsId or unsupported ObjectTypeSchemaVersion fails closed through ValidateKnownPin.
 - Current mutable ObjectDefinitionRecord payload and ObjectTypeRecord.DisplayName are not read as projection inputs.
 - Profile-free Spatial Reference + zero geometry manifests is accepted; any first-slice geometry manifest requires the active profile and exact manifest/profile/definition agreement.
+- Declared Map Extent is returned from the active revision snapshot and must match the active SpatialReferenceId; missing extent uses SceneSnapshot.RenderBounds, then neutral default framing.
 - Asset bytes: correct hash/length, wrong hash, truncated stream, missing file, malformed envelope, wrong SpatialReferenceId, wrong axis/unit, wrong family/dimension/schema, wrong precision profile.
 - Asset validation from the scene read path performs no database writes and does not mutate AssetIntegrityState or envelope evidence.
 - Exact decimal coordinate parsing and decimal→binary64 boundary/rounding tests; reject non-finite or out-of-budget values.
