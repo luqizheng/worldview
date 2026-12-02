@@ -94,16 +94,19 @@ public static class MapSceneContentProjector
         ValidateRequestAndSources(context, source);
 
         var expected = new Dictionary<(Guid ObjectId, Guid ComponentId), (MapSceneProjectionMemberSnapshot Member, MapSceneGeometryAssetDescriptor Descriptor)>();
+        var memberIds = new HashSet<Guid>();
         foreach (var member in source.Members)
         {
             if (member is null || member.ObjectIdentityId == Guid.Empty)
                 throw new InvalidOperationException("Source snapshot contains a missing member or empty ObjectIdentityId.");
+            if (!memberIds.Add(member.ObjectIdentityId))
+                throw new InvalidOperationException($"Duplicate Map Initial State member ObjectIdentityId {member.ObjectIdentityId:D}.");
 
             if (member.TypeKey is not (PoiType or RiverType or LandmassType))
             {
                 if (member.GeometryAssets.Count != 0)
                     throw new InvalidOperationException(
-                        $"Unsupported Object Type '{member.TypeKey}' has geometry components; M1 content projection fails closed.");
+                        $"Unsupported Object Type '{member.TypeKey}' on Object {member.ObjectIdentityId:D} has geometry components; M1 content projection fails closed.");
                 continue;
             }
 
@@ -117,20 +120,31 @@ public static class MapSceneContentProjector
             }
         }
 
-        if (loadedAssets.Count != expected.Count)
-            throw new InvalidOperationException(
-                $"Loaded geometry count {loadedAssets.Count} does not match the source manifest count {expected.Count}.");
         if (expected.Count > 0 && source.SpatialReference.PrecisionProfile is null)
             throw new InvalidOperationException("Geometry-bearing content requires an active precision profile.");
 
         var loaded = new Dictionary<(Guid ObjectId, Guid ComponentId), MapSceneLoadedGeometryAsset>();
         foreach (var asset in loadedAssets)
         {
-            if (asset is null || asset.ObjectIdentityId == Guid.Empty || asset.Descriptor is null || asset.ValidatedGeometry is null)
-                throw new InvalidOperationException("Loaded geometry list contains an invalid asset.");
+            if (asset is null)
+                throw new InvalidOperationException("Loaded geometry list contains a null asset.");
+            if (asset.ObjectIdentityId == Guid.Empty || asset.Descriptor is null || asset.ValidatedGeometry is null)
+                throw new InvalidOperationException($"Loaded geometry asset for Object {asset.ObjectIdentityId:D} is invalid.");
             var key = (ObjectId: asset.ObjectIdentityId, ComponentId: asset.Descriptor.GeometryComponentId);
             if (!loaded.TryAdd(key, asset))
                 throw new InvalidOperationException($"Duplicate loaded geometry {key.ObjectId:D}/{key.ComponentId:D}.");
+        }
+        foreach (var pair in expected)
+        {
+            if (!loaded.ContainsKey(pair.Key))
+                throw new InvalidOperationException(
+                    $"Geometry component {pair.Key.ComponentId:D} for Object {pair.Key.ObjectId:D} was not loaded.");
+        }
+        foreach (var pair in loaded)
+        {
+            if (!expected.ContainsKey(pair.Key))
+                throw new InvalidOperationException(
+                    $"Unexpected loaded geometry component {pair.Key.ComponentId:D} for Object {pair.Key.ObjectId:D} has no source manifest.");
         }
 
         var ordered = new List<OrderedItem>(expected.Count);
