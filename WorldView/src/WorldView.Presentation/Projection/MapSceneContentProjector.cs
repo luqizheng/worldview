@@ -119,6 +119,8 @@ public static class MapSceneContentProjector
         if (loadedAssets.Count != expected.Count)
             throw new InvalidOperationException(
                 $"Loaded geometry count {loadedAssets.Count} does not match the source manifest count {expected.Count}.");
+        if (expected.Count > 0 && source.SpatialReference.PrecisionProfile is null)
+            throw new InvalidOperationException("Geometry-bearing content requires an active precision profile.");
 
         var loaded = new Dictionary<(Guid ObjectId, Guid ComponentId), MapSceneLoadedGeometryAsset>();
         foreach (var asset in loadedAssets)
@@ -213,10 +215,12 @@ public static class MapSceneContentProjector
             || source.SpatialReference.Dimension != 2)
             throw new InvalidOperationException("M1 projection only admits LocalCartesian / XY / world-unit 2D Spatial Reference.");
 
-        var profile = source.SpatialReference.PrecisionProfile
-            ?? throw new InvalidOperationException("Active Spatial Reference has no precision profile.");
-        if (!string.Equals(profile.AxisOrder, "XY", StringComparison.Ordinal)
-            || !string.Equals(profile.CoordinateUnit, "world-unit", StringComparison.Ordinal))
+        // A source with no geometry manifests is still a valid empty content projection;
+        // the canonical Map-local Spatial Reference may therefore have no precision profile.
+        // Any geometry-bearing source is required to carry one by the Application loader.
+        if (source.SpatialReference.PrecisionProfile is { } profile
+            && (!string.Equals(profile.AxisOrder, "XY", StringComparison.Ordinal)
+                || !string.Equals(profile.CoordinateUnit, "world-unit", StringComparison.Ordinal)))
             throw new InvalidOperationException("Precision profile axis/unit does not match the M1 Map coordinate contract.");
     }
 
@@ -245,8 +249,9 @@ public static class MapSceneContentProjector
                 source.SpatialReferenceIdentity.SpatialReferenceId, StringComparison.Ordinal)
             || !string.Equals(asset.ValidatedGeometry.Envelope.AxisOrder, "XY", StringComparison.Ordinal)
             || !string.Equals(asset.ValidatedGeometry.Envelope.Unit, "world-unit", StringComparison.Ordinal)
+            || source.SpatialReference.PrecisionProfile is null
             || !string.Equals(asset.ValidatedGeometry.Envelope.CoordinatePrecisionProfileId,
-                source.SpatialReference.PrecisionProfile!.ProfileId, StringComparison.Ordinal)
+                source.SpatialReference.PrecisionProfile.ProfileId, StringComparison.Ordinal)
             || !string.Equals(asset.ValidatedGeometry.Envelope.GeometryFamily, descriptor.GeometryFamily, StringComparison.Ordinal)
             || asset.ValidatedGeometry.Envelope.Dimension != 2)
             throw new InvalidOperationException("Validated geometry envelope identity differs from the active Spatial Reference or manifest.");
