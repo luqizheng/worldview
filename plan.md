@@ -855,3 +855,19 @@ PR #81 was marked **Ready for review** after the implementation review and exact
 - PR is open, Ready for review, mergeable and unmerged.
 
 **I4 is review-accepted and ready for integration. It must not be merged without explicit product-owner authorization. I5 remains blocked until the merge commit is present on master.**
+
+
+## 10.30 WP-40-B1 I4 integration and I5 admission — 2026-12-02
+
+PR #81 was merged into master using a regular merge commit after explicit product-owner authorization.
+
+- PR: https://github.com/luqizheng/worldview/pull/81
+- Reviewed PR HEAD: 7929db8a30bdc580afeac9e189c990d96bc903ad
+- Merge commit and verified master HEAD: be0383c37a55e0a9d2af1fb8b05de5a248b3fd37
+- I4 review: ACCEPTED, no P0/P1/P2 findings.
+- Exact current-head Windows Debug/Release CI run #1015 (46874416551): both PASS Restore, Build and Test.
+- macOS remains a supported target; macOS CI remains temporarily disabled by product-owner decision.
+
+**I4 is COMPLETE and INTEGRATED. I5 is now the sole active WP-40-B1 implementation slice**, on branch `feat/wp-40-b1-i5-publication-source-refresh`, based on merge commit `be0383c37a55e0a9d2af1fb8b05de5a248b3fd37`.
+
+I5 extends the existing per-viewport coordinator/publisher and Desktop host path only. It must activate the authoritative SCID/2 source identity synchronously before the first asynchronous Asset load, invalidate in-flight candidates before any source-changing command, preserve the last-known-good snapshot across same-semantic source refresh, and reissue from the unchanged authoritative source after a failed mutation. The existing publication gate remains the single atomic publication authority. No event bus, polling, worker pool, distributed lock, generalized concurrency service, new project/assembly, database/schema/migration change or I6 renderer work is admitted.
