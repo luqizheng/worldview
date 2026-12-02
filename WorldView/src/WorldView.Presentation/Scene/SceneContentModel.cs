@@ -147,6 +147,8 @@ public sealed class SceneRing
         }
         if (owned.Distinct().Count() < 3)
             throw new ArgumentException("A ring requires at least three distinct vertices.", nameof(vertices));
+        if (owned.Length > 3 && owned[0] == owned[^1])
+            throw new ArgumentException("Ring closure is implicit; the first vertex must not be repeated at the end.", nameof(vertices));
         _vertices = owned;
     }
 
