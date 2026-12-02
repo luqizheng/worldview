@@ -2,7 +2,7 @@
 
 - Version: 0.1
 - Date: 2026-12-02
-- Status: **PROPOSED — READY FOR INDEPENDENT DESIGN REVIEW**
+- Status: **ACCEPTED FOR CONTRACT INTEGRATION — MAIN CONTRACT REVIEW PENDING**
 - Target: `docs/map-engine/DESIGN-SCENE-contract-v0.1.md`, current revision r12 draft
 - Prerequisite: accepted taskbook `DESIGN-SCENE-IDENTITY-AMENDMENT-TASKBOOK.md` v0.2 (independent reviews 01 and 02)
 - Governing contract: M1 Profile §3.2, integrated by PR #69
@@ -568,4 +568,4 @@ The amendment may be marked accepted only after an independent technical review 
 - the scene-specific request key prevents stale results when ContextFingerprint remains unchanged but either source identity changes;
 - no mutable projection input is omitted from SceneContentIdentity.
 
-**Current disposition: PROPOSED — READY FOR INDEPENDENT DESIGN REVIEW. The main DESIGN-SCENE r12 file is not yet modified, the amendment is not yet accepted, and WP-40-B1 production implementation remains blocked.**
+**Current disposition: ACCEPTED FOR CONTRACT INTEGRATION. The main DESIGN-SCENE r12 file is not yet modified; the integrated r13 contract still requires a separate independent review. WP-40-B1 production implementation remains blocked.**
