@@ -7,6 +7,7 @@ using WorldView.Application.UseCases;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Geometry;
 using WorldView.Domain.Maps;
+using WorldView.Domain.Persistence;
 using Xunit;
 
 namespace WorldView.Application.Tests.UseCases;
