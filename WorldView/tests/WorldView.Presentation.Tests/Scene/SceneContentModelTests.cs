@@ -9,13 +9,13 @@ namespace WorldView.Presentation.Tests.Scene;
 
 public sealed class SceneContentModelTests
 {
-    private static SceneItemSource Source(Guid? map = null, Guid? obj = null, Guid? component = null, Guid? revision = null)
+    private static SceneItemSource Source(Guid? map = null, Guid? obj = null, Guid? component = null, Guid? revision = null, string objectTypeKey = "point_of_interest")
         => new(
             map ?? Guid.Parse("00010203-0405-0607-0809-0a0b0c0d0e0f"),
             obj ?? Guid.Parse("11121314-1516-1718-191a-1b1c1d1e1f20"),
             component ?? Guid.Parse("21222324-2526-2728-292a-2b2c2d2e2f30"),
             revision ?? Guid.Parse("31323334-3536-3738-393a-3b3c3d3e3f40"),
-            "point_of_interest");
+            objectTypeKey);
 
     [Fact]
     public void SceneContentFingerprint_PinnedPointVectorMatches()
@@ -131,6 +131,7 @@ public sealed class SceneContentModelTests
         Assert.Throws<ArgumentException>(() => new SceneRing(new[] { new ScenePoint(0, 0), new ScenePoint(0, 0), new ScenePoint(0, 0) }));
         Assert.Throws<ArgumentException>(() => new SceneRing(new[] { new ScenePoint(0, 0), new ScenePoint(1, 0), new ScenePoint(0, 1), new ScenePoint(0, 0) }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ScenePolyline(new[] { new ScenePoint(double.NaN, 0), new ScenePoint(1, 1) }));
+        Assert.Throws<ArgumentException>(() => Source(objectTypeKey: "unknown"));
     }
 
     [Fact]
@@ -157,14 +158,14 @@ public sealed class SceneContentModelTests
         var ring = new SceneRing(new[] { new ScenePoint(0, 0), new ScenePoint(2, 0), new ScenePoint(1, 1) });
         var polygon = new ScenePolygonRings(new[] { ring });
         var style = new SceneStyle(new SceneColor(213, 222, 208, 255), null, 0, 0);
-        var item = new ScenePolygonItem(Source(), new[] { polygon }, style);
+        var item = new ScenePolygonItem(Source(objectTypeKey: "landmass"), new[] { polygon }, style);
 
         Assert.Equal("scene.item.polygon.v1/00010203-0405-0607-0809-0a0b0c0d0e0f/11121314-1516-1718-191a-1b1c1d1e1f20/21222324-2526-2728-292a-2b2c2d2e2f30", item.ItemId);
         Assert.Equal(SceneBounds.FromCorners(0, 0, 2, 1), item.GeometryBounds);
         Assert.Equal(item.GeometryBounds, item.RenderBounds);
         Assert.True(item.ContentFingerprint.IsValid);
         Assert.Throws<ArgumentException>(() =>
-            new ScenePolygonItem(Source(), new[] { polygon }, new SceneStyle(null, null, 0, 0)));
+            new ScenePolygonItem(Source(objectTypeKey: "landmass"), new[] { polygon }, new SceneStyle(null, null, 0, 0)));
     }
 
     [Fact]
@@ -173,7 +174,7 @@ public sealed class SceneContentModelTests
         var pointStyle = new SceneStyle(new SceneColor(1, 2, 3, 255), new SceneColor(4, 5, 6, 255), 0.4, 1.25);
         var lineStyle = new SceneStyle(null, new SceneColor(7, 8, 9, 255), 0.6, 0);
         var point = new ScenePointItem(Source(), new ScenePoint(1, 2), pointStyle);
-        var lineSource = Source(component: Guid.Parse("41424344-4546-4748-494a-4b4c4d4e4f50"));
+        var lineSource = Source(component: Guid.Parse("41424344-4546-4748-494a-4b4c4d4e4f50"), objectTypeKey: "river");
         var line = new SceneLineItem(lineSource,
             new[] { new ScenePolyline(new[] { new ScenePoint(5, 6), new ScenePoint(7, 8) }) }, lineStyle);
         var context = new PresentationContext(
