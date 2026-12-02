@@ -6,8 +6,10 @@ using WorldView.Application.Abstractions;
 using WorldView.Application.Sessions;
 using WorldView.Desktop.Rendering;
 using WorldView.Domain.Time;
+using WorldView.Presentation.Assembly;
 using WorldView.Presentation.Identity;
 using WorldView.Presentation.Publication;
+using WorldView.Presentation.Projection;
 using WorldView.Presentation.Results;
 using WorldView.Presentation.Scene;
 using Xunit;
@@ -295,6 +297,74 @@ public class MapSceneRendererPixelTests
         {
             await binding.RequestClose();
         }
+        private static ViewportPresentationRuntime ContentRuntime()
+        => ViewportPresentationRuntime.Create(contentPreparationFactory: request =>
+        {
+            var projectId = Guid.NewGuid();
+            var mapInitialState = MapInitialStateContentIdentity.FromAuthoritativeRead(
+                projectId, request.Context.MapId, Guid.NewGuid());
+            var spatialReference = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
+                projectId, "local-cartesian", 1, new string('b', 64));
+            var identity = SceneContentIdentity.Compute(request.Context, mapInitialState, spatialReference);
+            var item = new ScenePointItem(
+                new SceneItemSource(
+                    request.Context.MapId,
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    mapInitialState.RevisionId,
+                    "point_of_interest"),
+                new ScenePoint(100, 200),
+                BuiltinNeutralSceneStyles.PoiPoint);
+            var content = new ContentSceneProjection(identity, mapInitialState, spatialReference, new[] { item });
+            var background = PresentationResult<BlankSceneContent>.Completed(
+                request.Fingerprint,
+                PresentationSubsystems.BlankScene,
+                PresentationResultSchemas.BlankScene,
+                new BlankSceneContent(new BlankBackgroundItem(
+                    SceneItemIds.BlankBackground,
+                    NeutralBackgroundTokens.BuiltinNeutralV1)));
+            var contentResult = PresentationResult<ContentSceneProjection>.Completed(
+                request.Fingerprint,
+                PresentationSubsystems.ContentScene,
+                PresentationResultSchemas.ContentScene,
+                content);
+            return new ContentScenePreparationPlan(
+                request.Context,
+                mapInitialState,
+                spatialReference,
+                _ => Task.FromResult(new ContentScenePreparationOutput(background, contentResult)));
+        });
+
+    [Fact]
+    public async Task Binding_WithoutDeclaredExtent_FitsPublishedRenderBounds()
+    {
+        var viewState = new WorkspaceViewState();
+        var runtime = ContentRuntime();
+        var binding = new MapViewportBinding(viewState, runtime: runtime);
+        try
+        {
+            binding.OnViewportChanged(800, 600, 1);
+            var outcome = await binding.RequestSceneAsync(new ValidatedWorkspaceContext
+            {
+                MapId = Guid.NewGuid(),
+                BranchId = null,
+                RootHistoryId = Guid.NewGuid(),
+                HistoricalTime = HistoricalTime.Epoch
+            });
+
+            Assert.Equal(PresentationRequestState.Published, outcome.Outcome.State);
+            _ = binding.CaptureFrame();
+
+            Assert.Equal(100, viewState.CameraX, 8);
+            Assert.Equal(200, viewState.CameraY, 8);
+            Assert.True(viewState.Zoom > 0);
+        }
+        finally
+        {
+            await binding.RequestClose();
+        }
     }
+
+}
 
 }
