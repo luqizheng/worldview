@@ -260,7 +260,7 @@ public sealed class MapSceneGeometryAssetLoaderTests
         return new MapSceneProjectionSourceSnapshot(
             projectId,
             mapId,
-            "test-map-space",
+            Guid.NewGuid().ToString("D"),
             1,
             MapInitialStateContentIdentity.FromAuthoritativeRead(projectId, mapId, Guid.NewGuid()),
             SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
