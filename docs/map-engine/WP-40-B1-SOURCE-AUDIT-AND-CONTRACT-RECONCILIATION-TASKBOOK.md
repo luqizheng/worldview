@@ -58,9 +58,9 @@ The former dependency gate is therefore satisfied. However, satisfaction of the 
 
 ## 4. Blocking contract conflict — P1
 
-Two normative documents currently prescribe incompatible meanings for the same identity:
+Two current normative sources prescribe incompatible meanings for the same identity: the M1 Profile §3.2 amendment is accepted and integrated, while the conflicting DESIGN-SCENE identity clauses remain in the r12 draft. DESIGN-SCENE r12 is marked READY FOR THIRD INDEPENDENT DESIGN REVIEW; combined Extent/Scene/Ownership acceptance is still pending.
 
-### 4.1 DESIGN-SCENE r10
+### 4.1 DESIGN-SCENE r10-era identity clauses (retained in current r12 draft)
 
 - §6.2 / §6.2.3 defines `SceneContentIdentity` from the PresentationContext fields, including `WorldStateRevision`.
 - §12 item 1 and §14.3 Note 1 require WP-40-B1 to mint `MapInitialStateRevisionIdentity` in Application from `MapInitialStateService.ReadActiveState`, then wrap it as `WorldStateRevision.Evaluated` in Presentation.
