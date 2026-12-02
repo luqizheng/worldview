@@ -125,7 +125,7 @@ public static class MapSceneContentProjector
         {
             if (asset is null || asset.ObjectIdentityId == Guid.Empty || asset.Descriptor is null || asset.ValidatedGeometry is null)
                 throw new InvalidOperationException("Loaded geometry list contains an invalid asset.");
-            var key = (asset.ObjectIdentityId, asset.Descriptor.GeometryComponentId);
+            var key = (ObjectId: asset.ObjectIdentityId, ComponentId: asset.Descriptor.GeometryComponentId);
             if (!loaded.TryAdd(key, asset))
                 throw new InvalidOperationException($"Duplicate loaded geometry {key.ObjectId:D}/{key.GeometryComponentId:D}.");
         }
