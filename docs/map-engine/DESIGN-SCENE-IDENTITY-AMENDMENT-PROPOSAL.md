@@ -126,7 +126,7 @@ Both identity result types live in the existing `WorldView.Application.Abstracti
 
 `WorldView.Domain ← WorldView.Application ← WorldView.Presentation`
 
-Application owns the authority/read composition. Domain owns the underlying records and validation. Presentation only receives and validates the immutable result types. The Map record, active Initial State snapshot/cursor and Spatial Reference definition are gathered sequentially within one Application scene-input read. The existing scene refresh path is invoked directly after successful Application commands that change the active Map Initial State revision/cursor or active Map Spatial Reference binding; no generic event bus, polling service, distributed coordination or multi-user concurrency infrastructure is introduced. No new assembly or project-reference cycle is introduced.
+Application owns the authority/read composition. Domain owns the underlying records and validation. Presentation only receives and validates the immutable result types. The Map record, active Initial State snapshot/cursor and Spatial Reference definition are gathered sequentially within one Application scene-input read. The existing scene refresh path is invoked directly after successful Application commands that change the active Map Initial State revision/cursor or the active Map Spatial Reference definition identity/binding; no generic event bus, polling service, distributed coordination or multi-user concurrency infrastructure is introduced. No new assembly or project-reference cycle is introduced.
 
 The current Map Space contract establishes one immutable MapSpaceId per Map, with MapSpaceId not independently mutable or shareable between Maps. Therefore MapId is the scene identity anchor; SCID/2 does not duplicate MapSpaceId. The amendment does not redefine Map Space ownership.
 
@@ -491,7 +491,7 @@ A content projection is required when any of these changes:
 - WorldStateRevision category/value when a future authoritative reconstruction path exists;
 - Projection, StyleToken, FontToken or SceneAssemblerVersion.
 
-Trigger wiring is direct: after a successful Application command that appends/undoes/redoes/selects a redo branch or changes the Map's active Spatial Reference binding, invoke the existing scene refresh path so it recomputes the desired source identities. A CursorVersion-only change may refresh the desired identity but must not start a new content projection when SCID/2 is unchanged. No global event bus or polling is introduced.
+Trigger wiring is direct: after a successful Application command that appends/undoes/redoes/selects a redo branch or changes the Map's active Spatial Reference definition identity/binding, invoke the existing scene refresh path so it recomputes the desired source identities. A CursorVersion-only change may refresh the desired identity but must not start a new content projection when SCID/2 is unchanged. No global event bus or polling is introduced.
 
 The following do not independently trigger content projection:
 
