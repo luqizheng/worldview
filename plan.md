@@ -76,7 +76,7 @@ Use a design-first, vertical-slice delivery strategy:
 2. Confirm the owning architecture and contracts for each capability.
 3. Implement the smallest end-to-end slice through UI → Application → Domain → persistence/read model → presentation where applicable.
 4. Add automated tests and failure-path evidence with the implementation, not afterward.
-5. Integrate and verify on Windows and macOS.
+5. Run mandatory CI on Windows Debug and Windows Release. macOS remains a target platform, but its CI matrix is temporarily disabled by product-owner decision and will be revisited separately.
 6. Expand capability only after the vertical slice is stable.
 
 Avoid two extremes:
@@ -97,7 +97,7 @@ The following is the planning baseline inferred from the repository documentatio
 | ME-07 / PRA | Rendering architecture and implementation sequencing exist; PRA-01 is the snapshot foundation; PRA-02 onward require evidence and dependency gates | Execute in the order defined below |
 | Spatial Chunk & LOD | Contract V0.1 merged by PR #41 at `73da06f0ef143c9a2df9a690aaed0acf1268e6e6`; it is a presentation design contract, not an implementation | Use as PRA-05 design authority; implementation remains gated by PRA-02/03 correctness and representative fixtures |
 | WP-RA-02-A | Desktop presentation integration merged by PR #40 at `6ec34ea`; BASELINE-01 source audit verified the integrated pipeline and test evidence | Reuse the existing implementation; do not reimplement PRA-01/viewport plumbing |
-| macOS | Existing reports identify macOS evidence as incomplete in several foundational areas | Treat macOS as a first-class validation lane, not a late optional check |
+| macOS | Remains a supported target platform; current macOS CI is temporarily disabled by product-owner decision | Windows Debug/Release are the only blocking CI jobs for current development; revisit macOS validation separately |
 
 At the start of each phase, verify the actual default-branch code, open PRs, CI and relevant implementation reports. Never infer implementation completion from a document's existence.
 
