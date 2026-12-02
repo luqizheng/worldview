@@ -398,7 +398,7 @@ ddeeff00112233445566778899160000004275696c74696e4e65757472616c5374796c652f763116
 
 **SCID2-V6 — ProjectId changes**
 
-- Variation: ProjectId = `50515253-5455-5657-5859-5a5b5c5d5e5f` in both typed source identities; other serialized fields unchanged.
+- Variation: ProjectId = `50515253-5455-5657-5859-5a5b5c5d5e5f` in both typed source identities; the fingerprint remains the same synthetic serializer input to isolate the encoded ProjectId field (not a valid source-definition tuple).
 - Length: 208 bytes
 - SHA-256: `8b6163b41e421a5082f2e043f97a096fd36fea89b858d947a730d6a07f9ad787`
 
@@ -515,10 +515,11 @@ Append, without renumbering or rewriting SCN-001…056:
 | SCN-062 | NotEvaluated content admission | background, POI point, River line, Landmass polygon | all closed Map Initial State components admitted under NotEvaluated |
 | SCN-063 | World-State-required component | inject post-zero or reconstructed-state component under NotEvaluated | rejected before snapshot publication |
 | SCN-064 | Dual-identity stale result | result has old Map identity or old SR identity while ContextFingerprint matches | whole candidate rejected; last-known-good snapshot retained |
-| SCN-065 | SCID/2 pinned vectors | V1–V5 streams and digests | exact bytes/lengths/digests match §7.2 on Windows/macOS, Debug/Release |
-| SCN-066 | SCID/1 preservation | re-encode legacy SCID-V1…V4 | all historical bytes/digests remain unchanged; SCID/1 production encoding is used only for the blank-scene path; historical Evaluated vectors are test-only references |
+| SCN-065 | SCID/2 pinned vectors | V1–V7 streams and digests | exact bytes/lengths/digests match §7.2 on Windows/macOS, Debug/Release |
+| SCN-066 | SCID/1 preservation | verify legacy SCID-V1…V4 against test-only reference fixtures and encode active SCID1-BLANK-V1 | all historical bytes/digests remain unchanged; the blank-scene vector matches §7.2; SCID/1 production encoding is used only for the blank-scene path; historical Evaluated vectors are test-only references |
 | SCN-067 | SCID/2 invalid inputs | Project/Map mismatch, invalid fingerprint, empty identity, unknown version | typed rejection before any byte is emitted |
 | SCN-068 | Spatial Reference manifest binding | manifest SR ID/axis/unit/profile differs from active immutable definition | projection rejected; no partial content |
+| SCN-069 | Mutable definition exclusion / type pin | change ObjectDefinitionRecord payload or ObjectTypeRecord.DisplayName without changing the Map Initial State revision; attempt to change the ObjectRecord's pinned ObjectTypeSemanticsId/schema | first-slice geometry output and SCID/2 remain unchanged for mutable display/definition data that is not a projection input; pinned type-semantics mutation is rejected; if a mutable definition is intentionally consumed, its immutable hash must be added to SCID/2 before acceptance |
 
 ## 11. Versioning and downstream dependencies
 
