@@ -825,3 +825,20 @@ The prior §10.26 pre-integration status is superseded. After explicit product-o
 - macOS remains a supported target, but its CI is temporarily disabled by product-owner decision and is not a current gate.
 
 **I3 is COMPLETE and INTEGRATED. I4 is now the sole active implementation slice.** I4 must implement content projection and assembler v3 per R13 §§5.6, 8.2 and 9. It must consume the immutable I2 source snapshot/validated geometry payloads and I3 scene models/SCID2 identity. Keep the closed M1 NotEvaluated capability set (POI Point, River Line, Landmass Polygon), content result schema 2, context version 3, and correct empty-content semantics. Source-free blank-only SCID/1 remains a separate path. Do not start I5, publication coordination, Desktop refresh or renderer integration in this slice.
+
+
+## 10.28 WP-40-B1 I4 implementation, review and CI acceptance (2026-12-02)
+
+I4 implementation is complete on PR #81: https://github.com/luqizheng/worldview/pull/81
+
+- Branch: \`feat/wp-40-b1-i4-content-projection-assembler-v3\`
+- Base: \`0d3b5d598e0f5857134e11df67ad8ea041d6eb78\`
+- Reviewed implementation HEAD: \`0a0aead2f314ba2a1834bd538d47e8bfad23e4e2\`
+- Review report: \`docs/map-engine/WP-40-B1-I4-INDEPENDENT-REVIEW-01.md\`
+- Second-pass technical review: **ACCEPTED**, no P0/P1/P2 findings.
+- Exact-head Windows CI run #1012 (\`46872970443\`): Debug PASS (1,607/1,607 tests); Release PASS (1,603/1,603 tests).
+- macOS CI remains temporarily disabled by product-owner decision; macOS remains a supported target platform and is not claimed validated by this I4 gate.
+
+I4 delivers the immutable M1 content projector, result schema 2, assembler v3, SCID/2 source identity retention, deterministic Polygon→Line→Point ordering, exact decimal-to-binary64 conversion, closed POI/River/Landmass geometry handling (including multi-part families), fail-closed validation, SCID/2 empty-content semantics, and optional-layer ordering after the content layer. Source-free blank-only SCID/1 remains separate.
+
+**I4 implementation, regression tests, review and active Windows CI are COMPLETE/ACCEPTED. PR #81 remains unmerged pending explicit product-owner merge authorization. I5 is blocked until I4 is integrated into master.** No I5 publisher/coordinator/Desktop refresh or I6 renderer work has been started.
