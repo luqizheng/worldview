@@ -2,7 +2,7 @@
 
 - Version: 1.0
 - Date: 2026-12-02
-- Status: **TASKBOOK ACCEPTED; G0–G3 SATISFIED; I1 INTEGRATED; I2 IN PROGRESS**
+- Status: **TASKBOOK ACCEPTED; G0–G3 SATISFIED; I1 INTEGRATED; I2 IMPLEMENTATION COMPLETE — INDEPENDENT REVIEW PENDING**
 - Repository: https://github.com/luqizheng/worldview
 - Source baseline: master `5a6f26e80068a46a983b495955763719fa695700`
 - Design baseline: DESIGN-SCENE r13 identity amendment, accepted by independent contract review 01 on PR #72 branch
@@ -254,7 +254,7 @@ STYLE-01 is **CLOSED / G2 SATISFIED**. The product owner subsequently granted ex
 | G2 | STYLE-01 | **SATISFIED** — product owner approved neutral palette; DESIGN-SCENE r14 §5.7 pins exact values |
 | G3 | Implementation authorization | **SATISFIED** — explicit product-owner authorization received 2026-12-02 |
 | I1 | Domain geometry reader + pin/manifest validation | **COMPLETE** — independent technical review accepted; run #902 passed Windows Debug/Release and macOS Debug/Release on byte-identical source/test blobs (verification mirror PR #78, now closed) |
-| I2 | Application identity + source snapshot + asset loader | **IN PROGRESS** — implementing Application-owned identities, authoritative immutable source snapshot and side-effect-free actual Asset byte verification |
+| I2 | Application identity + source snapshot + asset loader | **IMPLEMENTATION COMPLETE** — immutable Application DTOs, synchronous authoritative source read, read-only actual Asset SHA-256/length/UTF-8/envelope validation; CI run #913 4/4 green; independent review pending |
 | I3 | Presentation SCID/2 + context + scene model | SCID2-V1…V8, SCID1-BLANK-V1, item fingerprint and bounds vectors pass |
 | I4 | Content projection + assembler v3 | Content result schema 2, NotEvaluated capability matrix and empty-content cases pass |
 | I5 | Publisher/coordinator + Desktop source refresh | Same-ContextFingerprint stale-source interleavings reject old results and preserve last-known-good snapshot |
@@ -339,7 +339,7 @@ This implementation package is complete only when:
 
 ## 10. Authorization boundary
 
-Current status: **TASKBOOK ACCEPTED; STYLE-01 APPROVED; G3 AUTHORIZED — I1 INTEGRATED; I2 IN PROGRESS**.
+Current status: **TASKBOOK ACCEPTED; STYLE-01 APPROVED; G3 AUTHORIZED — I1 INTEGRATED; I2 IMPLEMENTATION COMPLETE; INDEPENDENT REVIEW PENDING**.
 
 The source re-audit and this taskbook defined the implementation boundary. The required gates were:
 
@@ -348,3 +348,8 @@ The source re-audit and this taskbook defined the implementation boundary. The r
 - explicit product-owner authorization to begin implementation — **received 2026-12-02**.
 
 PRs #70–#75 were merged sequentially into `master` on 2026-12-02 after explicit product-owner authorization. I1 is integrated by PR #75 merge commit `076d85014e6c955a0a3a84e886d1244216123a41`; its technical review is recorded in `WP-40-B1-I1-INDEPENDENT-REVIEW-01.md`. I2 is now proceeding serially on branch `feat/wp-40-b1-i2-application-source-loader`, based on that master commit. No database/schema/migration changes, new project/assembly or distributed/concurrent architecture are authorized by this taskbook.
+
+
+## 10.1 I2 implementation status — 2026-12-02
+
+I2 implementation is complete on branch `feat/wp-40-b1-i2-application-source-loader` and is recorded in `docs/map-engine/WP-40-B1-I2-APPLICATION-SOURCE-LOADER-REPORT.md`. CI run #913 (`46834918145`) passed Windows Debug/Release and macOS Debug/Release. Application 194, Domain 649, Infrastructure 422, Presentation 111 and Desktop 182 tests passed in each matrix job. PR #79 remains open/Draft and unmerged; independent review is pending. I3 is blocked until I2 review and integration.
