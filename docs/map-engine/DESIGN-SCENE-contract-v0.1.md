@@ -1216,20 +1216,22 @@ This section resolves RV-05. It is a normative completion of §5.7. It does not 
 
 ### 21.2 Built-in neutral palette
 
-| Scene item kind | FillColor (RGBA) | StrokeColor (RGBA) | StrokeWidth (map units) | MarkerRadius (map units) |
-|---|---:|---:|---:|---:|
-| Point | (226, 232, 240, 255) | (51, 65, 85, 255) | 0.25 | 1.0 |
-| Line | null | (71, 85, 105, 255) | 0.25 | 0 |
-| Polygon | (226, 232, 240, 255) | (100, 116, 139, 255) | 0.25 | 0 |
+This table is a compact normative restatement of the STYLE-01 palette defined in §5.7. If a future editorial copy differs, §5.7's exact per-content-type mapping and field semantics govern.
 
-The tuples are literal channel values, not CSS colors or platform-native color objects.
+| Scene item kind | FillColor (RGBA) | StrokeColor (RGBA) | StrokeWidth (map units) | MarkerRadius (map units) |
+|---|---|---|---:|---:|
+| Point (POI) | (231, 184, 91, 255) | (70, 82, 94, 255) | 0.30 | 1.25 |
+| Line (River) | null | (86, 140, 175, 255) | 0.55 | 0 |
+| Polygon (Landmass) | (213, 222, 208, 255) | (122, 135, 116, 255) | 0.35 | 0 |
+
+The tuples are literal sRGB channel values, not CSS colors or platform-native color objects. Every specified color is opaque (A=255).
 
 ### 21.3 Construction rules
 
-1. Every Point item receives the Point row exactly: fill and stroke are present, width is 0.25 and marker radius is 1.0.
-2. Every Line item receives the Line row exactly: no fill, stroke is present, width is 0.25 and marker radius is 0.
-3. Every Polygon item receives the Polygon row exactly: fill and stroke are present, width is 0.25 and marker radius is 0.
-4. These are the complete V1 content style defaults. A projection implementation may not substitute its own palette or use an unspecified platform default.
+1. Every POI Point item receives the Point row exactly: fill and stroke are present, stroke width is 0.30 Map-space units and marker radius is 1.25 Map-space units.
+2. Every River Line item receives the Line row exactly: no fill, stroke is present, stroke width is 0.55 Map-space units and marker radius is 0.
+3. Every Landmass Polygon item receives the Polygon row exactly: fill and stroke are present, stroke width is 0.35 Map-space units and marker radius is 0.
+4. These are the complete V1 content style defaults. A projection implementation may not substitute its own palette or use an unspecified platform default. Labels, textures, patterns, shadows, interaction variants and zoom-dependent style changes are outside V1.
 5. The values are supplied to the existing `SceneStyle` fields and all four fields continue to be encoded in the style block under §5.6. Consequently, the neutral baseline is fingerprint-deterministic.
 6. `BlankBackgroundItem` remains governed by its existing background token and SCN-V2 fingerprint vector. This section does not assign it a `SceneStyle`.
 
@@ -1245,4 +1247,4 @@ The governing M1 Profile §3.2 amendment integrated by PR #69 remains authoritat
 
 SCID/1 remains active only for source-free background-only blank scenes (context version 1). In a content assembly, the background subsystem result uses the content request context version 3 and background-result schema v1 without a separate SCID/1 identity. Every content projection, including zero-item content, uses SCID/2, content assembler v3 and result schema 2. PRA-01 ContextFingerprint schema 1, the SceneItem ContentFingerprint schema and all legacy SCID/1 vectors remain byte-identical. SceneContentIdentity alone controls content freshness; source identity changes trigger refresh even when ContextFingerprint is unchanged, and stale candidates are rejected before assembly and publication.
 
-This revision is design-only. No production source, tests, project files, database, migrations, scripts or CI were changed or run. The r13 identity amendment is **ACCEPTED BY INDEPENDENT CONTRACT REVIEW 01**; combined Extent/Scene/Ownership acceptance remains pending. WP-40-B1 production implementation remains BLOCKED until r13 is independently accepted, a new source-backed implementation taskbook is accepted, and the product owner authorizes implementation.
+This revision is design-only. No production source, tests, project files, database, migrations, scripts or CI were changed or run. The r13 identity amendment is **ACCEPTED BY INDEPENDENT CONTRACT REVIEW 01**; combined Extent/Scene/Ownership acceptance remains pending. WP-40-B1 source re-audit and implementation taskbook are accepted, and STYLE-01 is approved and pinned in r14; production implementation remains BLOCKED pending explicit G3 product-owner authorization.
