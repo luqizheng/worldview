@@ -7,9 +7,9 @@ using WorldView.Presentation.Scene;
 namespace WorldView.Desktop.Rendering;
 
 /// <summary>
-/// Stateless renderer. Formal scene snapshots continue to use the neutral M1 background;
-/// an explicitly requested transient demo fixture is rendered through the same camera
-/// transform so viewport interaction can be visually accepted before formal geometry lands.
+/// Stateless desktop renderer. Formal immutable SceneSnapshot content is drawn using the
+/// approved STYLE-01 palette and the captured binary64 camera transform. An explicitly
+/// requested transient demo fixture remains a separate Desktop-only acceptance path.
 /// </summary>
 internal class MapSceneRenderer : IDisposable
 {
