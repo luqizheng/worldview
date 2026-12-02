@@ -120,8 +120,12 @@ public static class MapSceneContentProjector
             }
         }
 
-        if (expected.Count > 0 && source.SpatialReference.PrecisionProfile is null)
-            throw new InvalidOperationException("Geometry-bearing content requires an active precision profile.");
+        if (source.SpatialReference.PrecisionProfile is null && expected.FirstOrDefault() is { Key: var firstKey })
+        {
+            if (expected.Count > 0)
+                throw new InvalidOperationException(
+                    $"Geometry component {firstKey.ComponentId:D} for Object {firstKey.ObjectId:D} requires an active precision profile.");
+        }
 
         var loaded = new Dictionary<(Guid ObjectId, Guid ComponentId), MapSceneLoadedGeometryAsset>();
         foreach (var asset in loadedAssets)
