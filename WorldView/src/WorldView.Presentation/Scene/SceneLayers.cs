@@ -86,4 +86,7 @@ public static class SceneLayerIds
 {
     /// <summary>M1 背景图层（唯一背景权威）。</summary>
     public const string Background = "scene.layer.background.v1";
+
+    /// <summary>Single V1 Map Initial State geometry content layer.</summary>
+    public const string MapGeometry = "scene.layer.map.geometry.v1";
 }
