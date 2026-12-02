@@ -12,6 +12,7 @@ namespace WorldView.Presentation.Identity;
 /// </summary>
 public readonly struct SceneContentIdentity : IEquatable<SceneContentIdentity>
 {
+    public const int BlankSceneSchemaVersion = 1;
     public const int CurrentSchemaVersion = 2;
 
     private readonly byte[]? _digest;
@@ -28,7 +29,7 @@ public readonly struct SceneContentIdentity : IEquatable<SceneContentIdentity>
     public static SceneContentIdentity ComputeBlankScene(PresentationContext context)
     {
         var bytes = SceneContentIdentityCanonicalizer.SerializeBlankScene(context);
-        return new SceneContentIdentity(1, SHA256.HashData(bytes));
+        return new SceneContentIdentity(BlankSceneSchemaVersion, SHA256.HashData(bytes));
     }
 
     public static SceneContentIdentity Compute(
@@ -98,7 +99,7 @@ internal static class SceneContentIdentityCanonicalizer
 
         var buffer = new List<byte>(capacity: 160);
         buffer.AddRange(Encoding.ASCII.GetBytes("SCID"));
-        WriteInt32(buffer, 1);
+        WriteInt32(buffer, SceneContentIdentity.BlankSceneSchemaVersion);
         WriteGuid(buffer, context.MapId);
         if (context.BranchId is { } branch)
         {
