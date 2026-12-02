@@ -54,6 +54,25 @@ public sealed class SceneContentModelTests
     }
 
     [Fact]
+    public void Style01Palette_IsPinnedToApprovedOpaqueRgbaValues()
+    {
+        Assert.Equal(new SceneColor(231, 184, 91, 255), BuiltinNeutralSceneStyles.PoiPoint.FillColor);
+        Assert.Equal(new SceneColor(70, 82, 94, 255), BuiltinNeutralSceneStyles.PoiPoint.StrokeColor);
+        Assert.Equal(0.30, BuiltinNeutralSceneStyles.PoiPoint.StrokeWidth);
+        Assert.Equal(1.25, BuiltinNeutralSceneStyles.PoiPoint.MarkerRadius);
+
+        Assert.Null(BuiltinNeutralSceneStyles.RiverLine.FillColor);
+        Assert.Equal(new SceneColor(86, 140, 175, 255), BuiltinNeutralSceneStyles.RiverLine.StrokeColor);
+        Assert.Equal(0.55, BuiltinNeutralSceneStyles.RiverLine.StrokeWidth);
+        Assert.Equal(0, BuiltinNeutralSceneStyles.RiverLine.MarkerRadius);
+
+        Assert.Equal(new SceneColor(213, 222, 208, 255), BuiltinNeutralSceneStyles.LandmassPolygon.FillColor);
+        Assert.Equal(new SceneColor(122, 135, 116, 255), BuiltinNeutralSceneStyles.LandmassPolygon.StrokeColor);
+        Assert.Equal(0.35, BuiltinNeutralSceneStyles.LandmassPolygon.StrokeWidth);
+        Assert.Equal(0, BuiltinNeutralSceneStyles.LandmassPolygon.MarkerRadius);
+    }
+
+    [Fact]
     public void SceneBounds_EmptyIsDefaultAndUnionIdentity()
     {
         Assert.Equal(default, SceneBounds.Empty);
