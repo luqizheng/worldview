@@ -1,8 +1,8 @@
 # DESIGN-SCENE Identity Model Amendment — Source Audit and Contract Amendment Taskbook
 
-- Version: 0.1
+- Version: 0.2 (review 02 amendment)
 - Date: 2026-12-02
-- Status: **PROPOSED — READY FOR INDEPENDENT DESIGN REVIEW**
+- Status: **AMENDED — READY FOR INDEPENDENT REVIEW 02**
 - Repository: https://github.com/luqizheng/worldview
 - Baseline: WP-40-B1 admission branch `docs/wp-40-b1-admission-audit`, HEAD `4e9edbd2ecddd5b59ac4735e4f956dfaf425566e`
 - Predecessor: PR #70 (WP-40-B1 source audit / contract conflict record; not yet merged)
@@ -14,7 +14,7 @@
 
 ## 1. Objective
 
-Resolve the two P1 contract conflicts recorded by WP-40-B1 source audit without weakening the accepted M1 Profile §3.2 semantics. The source-audit record calls the conflicting DESIGN-SCENE clauses “accepted r10”; that acceptance label is not supported by the current contract header and is corrected here: the relevant clauses persist in the current r12 draft, while combined Extent/Scene/Ownership acceptance remains pending.
+Resolve the two P1 contract conflicts recorded by WP-40-B1 source audit without weakening the accepted M1 Profile §3.2 semantics, and ensure the replacement scene identity covers every mutable authoritative input that affects geometry interpretation. The source-audit record calls the conflicting DESIGN-SCENE clauses “accepted r10”; that acceptance label is not supported by the current contract header and is corrected here: the relevant clauses persist in the current r12 draft, while combined Extent/Scene/Ownership acceptance remains pending.
 
 The amendment must distinguish:
 
@@ -75,6 +75,20 @@ At the PR #69 merge baseline (source-audit baseline `5a6f26e80068a46a983b4959557
 
 The exact source paths and blob identities are recorded in the predecessor WP-40-B1 audit taskbook. Reconfirm them against the then-current source before implementation; this design taskbook does not treat a historical blob as proof of future source state.
 
+
+### 3.4 Additional source facts: Spatial Reference is a separate scene-content input
+
+The follow-up source audit found a third identity-completeness issue that was not included in the original two WP-40-B1 P1 findings:
+
+- `MapInitialStateRevisionRecord` carries `ProjectId`, `MapId`, immutable `RevisionId`, and the complete revision content/fingerprint. `MapInitialStateCursorRecord` separately carries the mutable active-revision pointer and `CursorVersion`.
+- `MapRecord` carries `ProjectId`, `MapId`, stable `MapSpaceId`, and the active `SpatialReferenceId` binding.
+- `SpatialReferenceDefinitionRecord` is immutable and carries `ProjectId`, `SpatialReferenceId`, `DefinitionVersion`, and `DefinitionFingerprint`; the fingerprint covers the definition's typed interpretation and precision-profile content.
+- `MapSpatialReferenceService.AdoptDefinition` is an explicit path that installs a new immutable Spatial Reference definition and rebinds the Map. Therefore the active Spatial Reference identity can change while the Map Initial State revision remains unchanged.
+- DESIGN-SCENE §5.4 defines scene coordinates in the Map's bound Spatial Reference and states that context/revision provenance pins their interpretation. However, current `PresentationContext` contains MapId but no ProjectId or Spatial Reference identity; ContextFingerprint schema 1 likewise contains no Spatial Reference fields.
+- First-slice geometry manifests bind `spatial_reference_id`, axis order, unit and precision-profile identity; their Asset content hashes are embedded in the immutable Initial State membership payload. Asset bytes are content-addressed and immutable. The current source path stores the manifests in `InitialObjectRecord.MembershipPayloadJson`, not in the active cursor.
+
+Consequently, `PresentationContext fields + Map Initial State RevisionId` alone are not a complete SceneContentIdentity. If the Map's active Spatial Reference definition is re-adopted, the scene's coordinate interpretation / validation context may change without changing the active Initial State RevisionId or ContextFingerprint. A cached/published scene identity could then be incorrectly treated as fresh.
+
 ## 4. Required semantic model
 
 ### 4.1 Preserve WorldStateRevision unchanged in meaning
@@ -86,7 +100,7 @@ The exact source paths and blob identities are recorded in the predecessor WP-40
 
 ### 4.2 Introduce a separate Map Initial State content identity
 
-Define a typed, Application-owned identity for the immutable Map Initial State revision used by content projection. The design must settle and normatively specify:
+Define a typed, Application-owned identity for the immutable Map Initial State revision used by content projection. Its semantic binding is `ProjectId + MapId + RevisionId` (MapId must equal the PresentationContext MapId); the encoder may avoid duplicating MapId because it is already encoded in the context, but the type and boundary validation must retain it. The design must normatively specify:
 
 - the identity's semantic name and fields;
 - whether MapId is part of the identity value or is guaranteed by the enclosing validated context;
@@ -95,11 +109,27 @@ Define a typed, Application-owned identity for the immutable Map Initial State r
 - how the identity is carried from Application to Presentation without introducing a project-reference cycle;
 - how a result proves which Map Initial State revision it projected.
 
-Recommended default: the identity value contains both MapId and the immutable Map Initial State RevisionId, while the active cursor/version remains read-snapshot validation evidence. This avoids cross-Map aliasing and avoids forcing a persistence cursor token into semantic content identity. If source contracts demonstrate that the revision ID is already globally unique and Map-bound, the design may simplify the value shape, but must retain an explicit Map binding check at the Application boundary.
+Recommended and now required shape: the identity value contains ProjectId, MapId and the immutable Map Initial State RevisionId. The active cursor/version remains read-snapshot validation evidence, not scene identity. This avoids cross-Project/Map aliasing and avoids forcing a persistence cursor token into semantic content identity.
 
 Presentation consumes the validated typed value. Presentation must not query persistence, mint the identity, infer it from UI/cache state, or accept a caller-supplied arbitrary string/GUID as authoritative.
 
-### 4.3 Separate scene-content identity from ContextFingerprint
+
+### 4.3 Introduce a separate active Spatial Reference definition identity
+
+The scene-content input set must also carry a typed Application-owned identity for the Spatial Reference definition actively bound to the Map. Its semantic fields are:
+
+- `ProjectId`;
+- `SpatialReferenceId`;
+- `DefinitionVersion`;
+- `DefinitionFingerprint`.
+
+The Application boundary obtains the Map's current binding from the authoritative Map record, reads the matching immutable definition, validates its fingerprint and Project ownership, and constructs the typed identity. The identity must be rejected if the Map binding is absent, the definition is missing, the definition belongs to another Project, or its fingerprint fails validation. For the WP-40-B1 Point/Line/Polygon content path, a missing active Spatial Reference is a fail-closed projection failure; the blank-scene path remains unaffected.
+
+The Spatial Reference identity is not a `WorldStateRevision` and must not be placed into that field. It is a separate scene-content input because DESIGN-SCENE §5.4's coordinate interpretation and the first-slice geometry manifests depend on it. The Map's stable `MapSpaceId` is already functionally bound one-to-one to MapId under the current Map Space contract and is not independently mutable; the amendment must cite that guarantee and may therefore use MapId as its scene identity anchor rather than duplicating MapSpaceId.
+
+The identity must be carried Application → Presentation as validated immutable data. Presentation must not query the Map, Spatial Reference store or persistence. Profile Adoption changes the active immutable definition identity and therefore changes SceneContentIdentity even if the Map Initial State revision is unchanged.
+
+### 4.4 Separate scene-content identity from ContextFingerprint
 
 Keep PRA-01 `PresentationContext` and ContextFingerprint schema 1 unchanged.
 
@@ -113,40 +143,43 @@ The encoding must retain the WorldStateRevision category/value as a distinct fie
 The content projection result must carry enough typed evidence to bind:
 - the request's unchanged ContextFingerprint;
 - the expected SceneContentIdentity;
-- the Map Initial State content identity actually read/projected.
+- the Map Initial State content identity actually read/projected;
+- the active Spatial Reference identity actually used to interpret and validate the geometry.
 
 Assembly must reject a mismatch between any of those values and the expected request. Each projected item's source/provenance revision must match the Map Initial State revision from which it was projected; it must not be compared to a fabricated WorldStateRevision value.
 
-### 4.4 Versioned encoding and vector migration
+### 4.5 Versioned encoding and vector migration
 
 SCID/1 currently encodes PresentationContext only and has four pinned vectors SCID-V1…V4. Do not silently change its bytes or redefine its meaning under the same schema label.
 
 The amendment must choose and fully specify an explicit new identity schema (recommended: **SCID/2**) whose domain header/version and field table include the separate Map Initial State identity. It must specify:
 
 - exact field order, byte widths, byte order, null/presence rules and string rules;
-- MapId/revision identity encoding and any cursor-token exclusion;
+- ProjectId + MapId + Map Initial State RevisionId identity encoding and cursor-token exclusion;
+- active Spatial Reference identity encoding (ProjectId, SpatialReferenceId, DefinitionVersion, DefinitionFingerprint); MapId must match the identity's Map binding;
+- explicit validation that the active Spatial Reference identity and Map Initial State identity belong to the same Project/Map;
 - hash algorithm and complete byte-exact examples;
 - unknown-schema and invalid-identity fail-closed behavior;
 - whether old SCID/1 remains as a context-only historical encoding or is retired from active V1 use;
-- new pinned vectors proving that changing the active Map Initial State revision changes SceneContentIdentity while changing only ViewportGeneration does not;
+- new pinned vectors proving that changing the active Map Initial State revision changes SceneContentIdentity; changing the active Spatial Reference identity changes SceneContentIdentity; changing only ViewportGeneration or cursor version while the active revision and Spatial Reference definition remain unchanged does not;
 - preservation of all existing SCID/1 and ContextFingerprint schema-1 vectors as historical regression evidence;
 - the required scene-content assembler/result-schema version bump and compatibility rejection rules.
 
 Do not change ContextFingerprint schema 1, its canonicalizer, its byte streams or its pinned vectors. Do not change the independent §5.6 SceneItem ContentFingerprint encoding unless a separate finding proves it is necessary; scene-level freshness and item-content equality are different identities.
 
-### 4.5 Request, cache, publication and stale-result rules
+### 4.6 Request, cache, publication and stale-result rules
 
 Reconcile §6.2.2 S1–S5 and §8 against the new identity:
 
-1. A change to the active Map Initial State content identity triggers a new scene-content projection even when the PresentationContext and ContextFingerprint are unchanged.
+1. A change to the active Map Initial State content identity or active Spatial Reference definition identity triggers a new scene-content projection even when the PresentationContext and ContextFingerprint are unchanged.
 2. Viewport-only changes still do not trigger scene-content projection.
 3. The latest desired SceneContentIdentity, not ContextFingerprint alone, governs whether a result is stale.
-4. A result may publish only if its ContextFingerprint matches the request envelope, its SceneContentIdentity matches the latest desired content identity, its typed Map Initial State identity matches the read/projected identity, and the request is still the latest issued request under PRA-01 publication rules.
+4. A result may publish only if its ContextFingerprint matches the request envelope, its SceneContentIdentity matches the latest desired content identity, its typed Map Initial State identity and Spatial Reference identity match the identities actually used for projection, and the request is still the latest issued request under PRA-01 publication rules.
 5. A superseded candidate is rejected atomically; the previously published complete snapshot remains live until a valid replacement is ready.
 6. Do not add cross-fingerprint result reuse or caching beyond existing DESIGN-SCENE rules. Any future viewport-dependent reuse remains a separate PRA-01 amendment.
-7. Cursor-version changes that leave the immutable active revision unchanged must not cause a content rebuild solely because a persistence cursor token changed, unless the source audit proves that the cursor change changes the projected content. The implementation must still use the authoritative snapshot/cursor read to establish a coherent source read.
+7. Cursor-version changes that leave the immutable active revision unchanged must not cause a content rebuild solely because a persistence cursor token changed, unless the source audit proves that the cursor change changes the projected content. A Spatial Reference binding/definition change must cause a rebuild. The implementation must use authoritative Map/Spatial Reference reads plus the snapshot/cursor read to establish a coherent source input set.
 
-### 4.6 NotEvaluated scene admission
+### 4.7 NotEvaluated scene admission
 
 Replace the blanket rule “NotEvaluated permits only blank-scene assembly” with an explicit content-capability admission model:
 
@@ -164,10 +197,11 @@ At minimum, reconcile:
 - §3 overview / identity vocabulary if it currently implies a single generic revision;
 - §5.2 source/provenance identity fields and their Map Initial State semantics;
 - §6.1–§6.2.3 content result envelope, identity definition, canonical encoding and assembly admission;
+- the Application read boundary for the active immutable Spatial Reference definition and its typed identity;
 - §6.2.2 request/publication rules;
 - §8 rebuild/freshness/version rules;
 - §9 failure handling;
-- §10 SCN-001…056 test corpus, adding cases for dual identity, NotEvaluated content admission, active revision change with unchanged ContextFingerprint, viewport-generation invariance, stale-result rejection and vector/version guards;
+- §10 SCN-001…056 test corpus, adding cases for the separate Map revision and Spatial Reference identities, NotEvaluated content admission, active revision or Spatial Reference change with unchanged ContextFingerprint, cursor-version-only invariance, viewport-generation invariance, stale-result rejection and vector/version guards;
 - §12 downstream implementation dependencies;
 - §14.3–§14.5 historical notes/sign-off/open items so they no longer direct the reader to apply the prohibited Note 1;
 - §15.2 and later revision-history sections, preserving prior vectors and historical review records.
@@ -204,11 +238,11 @@ This taskbook is accepted only when an independent technical review confirms:
 
 - no path remains that treats Map Initial State revision/cursor identity as `WorldStateRevision.Evaluated`;
 - the M1 `NotEvaluated` semantics are preserved while non-World-State content is explicitly admitted;
-- the separate Map-content identity has a single authoritative source and a non-cyclic Application → Presentation flow;
+- the separate Map-content and active Spatial Reference identities each have a single authoritative source and a non-cyclic Application → Presentation flow;
 - SCID/2 (or an explicitly justified alternative) is byte-exact, versioned and testable;
 - ContextFingerprint schema 1 and all existing pinned vectors remain unchanged;
-- scene request freshness, assembly and stale-result rejection use both the request envelope and the separate content identity correctly;
+- scene request freshness, assembly and stale-result rejection use the request envelope plus both separate source identities correctly;
 - current scene components are classified by authority requirement;
 - implementation, tests, database and CI remain out of scope.
 
-**Current disposition: PROPOSED — READY FOR INDEPENDENT DESIGN REVIEW. No DESIGN-SCENE amendment or production implementation is authorized by this taskbook alone.**
+**Current disposition: AMENDED — READY FOR INDEPENDENT REVIEW 02. No DESIGN-SCENE amendment or production implementation is authorized by this taskbook alone.**
