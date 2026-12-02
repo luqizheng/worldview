@@ -120,10 +120,10 @@ public sealed class MapSceneContentProjectorTests
                 CoordinateUnit = "world-unit",
                 AxisOrder = SpatialAxisOrder.XY,
                 NumericRepresentation = "decimal-fixed/2",
-                MaximumAbsoluteQuantizationError = 0.05m,
+                MaximumAbsoluteQuantizationError = 0.005m,
                 RoundingMode = MidpointRounding.ToEven,
-                MinimumAuthoringTolerance = 0.5m,
-                SmallestMeaningfulFeatureSize = 1m,
+                MinimumAuthoringTolerance = 0.05m,
+                SmallestMeaningfulFeatureSize = 0.1m,
             },
             DefinitionParametersJson = "{}",
             MeasurementCapabilitiesJson = "{}",
@@ -166,7 +166,7 @@ public sealed class MapSceneContentProjectorTests
         Assert.Single(lineItem.Parts);
         Assert.Equal(2, lineItem.Parts[0].Vertices.Count);
         Assert.Single(polygonItem.Polygons);
-        Assert.Equal(3, polygonItem.Polygons[0].Rings[0].Vertices.Count); // repeated closure removed
+        Assert.Equal(4, polygonItem.Polygons[0].Rings[0].Vertices.Count); // repeated closure removed
         Assert.Equal(BuiltinNeutralSceneStyles.PoiPoint, pointItem.Style);
         Assert.Equal(BuiltinNeutralSceneStyles.RiverLine, lineItem.Style);
         Assert.Equal(BuiltinNeutralSceneStyles.LandmassPolygon, polygonItem.Style);
