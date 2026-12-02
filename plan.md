@@ -76,7 +76,7 @@ Use a design-first, vertical-slice delivery strategy:
 2. Confirm the owning architecture and contracts for each capability.
 3. Implement the smallest end-to-end slice through UI → Application → Domain → persistence/read model → presentation where applicable.
 4. Add automated tests and failure-path evidence with the implementation, not afterward.
-5. Integrate and verify on Windows and macOS.
+5. Run mandatory CI on Windows Debug and Windows Release. macOS remains a target platform, but its CI matrix is temporarily disabled by product-owner decision and will be revisited separately.
 6. Expand capability only after the vertical slice is stable.
 
 Avoid two extremes:
@@ -97,7 +97,7 @@ The following is the planning baseline inferred from the repository documentatio
 | ME-07 / PRA | Rendering architecture and implementation sequencing exist; PRA-01 is the snapshot foundation; PRA-02 onward require evidence and dependency gates | Execute in the order defined below |
 | Spatial Chunk & LOD | Contract V0.1 merged by PR #41 at `73da06f0ef143c9a2df9a690aaed0acf1268e6e6`; it is a presentation design contract, not an implementation | Use as PRA-05 design authority; implementation remains gated by PRA-02/03 correctness and representative fixtures |
 | WP-RA-02-A | Desktop presentation integration merged by PR #40 at `6ec34ea`; BASELINE-01 source audit verified the integrated pipeline and test evidence | Reuse the existing implementation; do not reimplement PRA-01/viewport plumbing |
-| macOS | Existing reports identify macOS evidence as incomplete in several foundational areas | Treat macOS as a first-class validation lane, not a late optional check |
+| macOS | Remains a supported target platform; current macOS CI is temporarily disabled by product-owner decision | Windows Debug/Release are the only blocking CI jobs for current development; revisit macOS validation separately |
 
 At the start of each phase, verify the actual default-branch code, open PRs, CI and relevant implementation reports. Never infer implementation completion from a document's existence.
 
@@ -576,7 +576,7 @@ This queue is updated after BASELINE-01 and PR #41. Statuses below are grounded 
 | 10 | DESIGN-EXTENT + DESIGN-SCENE — Map Extent / Scene contracts incl. N2/N3 | COMPLETE — PR #60 merged (`4ef8d1e`, 2026-12-01) | Accepted Extent/Scene/Ownership contracts integrated; independent review 03 accepted; Windows/macOS × Debug/Release CI passed |
 | 11 | MAP-EXTENT-01 — Authoritative Initial State Extent persistence and Domain operations | ACCEPTED / INTEGRATED — PR #65 (`51552f3`) plus corrective PR #66 (`26d2cf4`); four-platform CI passed on both exact PR heads; user-authorized technical review acceptance | Revision-backed Extent, v3 fingerprint, SQLite persistence/migration, Domain operations, Undo/Redo, active/historical reads, P2-1 projection and v1 write guard integrated |
 | 12 | PROFILE-ADOPTION-01 — Production precision-profile adoption and exact geometry numeric gate | ACCEPTED / INTEGRATED — PR #68 merged at `b3afbae793191f137480bd6dbce0b9412e652e15`; FIX1 technical review accepted; exact-head CI run `46789366900` passed | Exact r10 derivation, provenance/fingerprint, persistence-port transaction enforcement, immutable evidence versioning and decimal-exact geometry B3/B4′ validation |
-| 13 | WP-40-B1 — Real Domain Map content projection and scene rendering | SOURCE RE-AUDIT COMPLETE; R13 implementation taskbook ACCEPTED by independent review 01; STYLE-01 neutral palette APPROVED and pinned in DESIGN-SCENE r14; production implementation BLOCKED pending explicit G3 authorization | Real active-Initial-State content projection, immutable scene assembly, separate Map Initial State + active Spatial Reference identities, NotEvaluated admission, SCID/2 and renderer integration |
+| 13 | WP-40-B1 — Real Domain Map content projection and scene rendering | I1/I2 integrated; I3 implementation + independent review ACCEPTED on PR #80 with Windows Debug/Release green; PR #80 integration pending explicit authorization; I4–I7 blocked until I3 integrates | Real active-Initial-State content projection, immutable scene assembly, separate Map Initial State + active Spatial Reference identities, NotEvaluated admission, SCID/2 and renderer integration |
 | 14 | PRA-03 — Projection, spatial index and geometry interaction | PENDING | Coordinate transforms, broad/narrow phase, hit-test/snap correctness |
 | 15 | PRA-04 — Text shaping, glyph drawing and viewport-wide labels | PENDING | HarfBuzz/package proof, CJK/mixed-script shaping and deterministic label layout |
 | 16 | PRA-05 — Batching, Spatial Chunks, LOD, caches and performance | DESIGN READY / IMPLEMENTATION BLOCKED | Implement only after PRA-02/03 correctness and representative fixtures; consume PRA-04 label capabilities where applicable |
@@ -804,3 +804,10 @@ PR #79 (`feat: implement WP-40-B1 I2 scene source snapshot and Asset loader`) wa
 **I2 is COMPLETE and INTEGRATED.** This supersedes the pre-merge status in §10.22 and §10.23 that PR #79 was still open/Draft and integration was pending.
 
 The next serial implementation slice is I3, as defined by the current WP-40-B1 implementation taskbook. I3 may now be admitted for its prescribed source/contract checks; do not expand its scope or start later slices in parallel. Preserve the project constraints: local-first single-user Windows/macOS desktop application, no multi-user/concurrency infrastructure, and no unnecessary compatibility work for nonexistent production data.
+
+
+## 10.26 WP-40-B1 I3 implementation and review acceptance (2026-12-02)
+
+I3 is implemented on PR #80 (`feat/wp-40-b1-i3-presentation-scid2-scene-model`), exact reviewed HEAD `14485074deb869e6bc6b62ff606fb751380ccdda`, based on master `acfda8617623034a095da7a5943acf51f14893ae`. Independent technical review 01 ACCEPTED the bounded I3 scope with no P0/P1/P2 findings; report: `docs/map-engine/WP-40-B1-I3-INDEPENDENT-REVIEW-01.md`. Windows Debug and Release both passed Restore, Build and Test on exact HEAD in workflow run #979 (`46851159818`). The P2 no-visible-ink Point/Line style defect identified in the earlier review was fixed and regression-tested. The temporary CI policy is Windows Debug/Release only; macOS remains a supported target platform but its CI is deferred and is not a current blocking gate.
+
+**I3 implementation, Windows CI and technical review are COMPLETE; integration is PENDING explicit product-owner authorization. PR #80 remains Open/Draft and unmerged. I4 remains blocked until I3 is integrated into master.** Do not infer merge authorization from the request to continue implementation/review.

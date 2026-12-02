@@ -81,6 +81,57 @@ public sealed class PresentationContextFactoryTests
     }
 
     [Fact]
+    public void ContentProjectionContext_PreservesSemanticInputsAndUsesAssemblerV3()
+    {
+        var blank = PresentationContextFactory.FromValidatedWorkspace(
+            Validated(branchId: TestContexts.BranchA, historicalTime: HistoricalTime.Epoch), viewportGeneration: 7);
+        var content = PresentationContextFactory.ForContentProjection(blank);
+
+        Assert.Equal(blank.MapId, content.MapId);
+        Assert.Equal(blank.BranchId, content.BranchId);
+        Assert.Equal(blank.RootHistoryId, content.RootHistoryId);
+        Assert.Equal(blank.HistoricalTime, content.HistoricalTime);
+        Assert.Equal(blank.StyleToken, content.StyleToken);
+        Assert.Equal(blank.FontToken, content.FontToken);
+        Assert.Equal(blank.ViewportGeneration, content.ViewportGeneration);
+        Assert.Equal(PresentationAssemblerVersions.ContentProjection, content.SceneAssemblerVersion);
+        Assert.NotEqual(blank.Fingerprint, content.Fingerprint);
+        Assert.Same(WorldStateRevision.NotEvaluated.Instance, content.WorldStateRevision);
+        Assert.Same(ProjectionDefinition.NotConfigured.Instance, content.Projection);
+    }
+
+    [Fact]
+    public void ContentProjectionContext_PreservesHistoricalTimeAndConfiguredProjection()
+    {
+        var time = new HistoricalTime(1, 0);
+        var projection = new ProjectionDefinition.Configured("crs", "v1");
+        var source = new PresentationContext(
+            TestContexts.MapA, null, TestContexts.RootA, time,
+            WorldStateRevision.NotEvaluated.Instance,
+            projection,
+            PresentationTokens.BuiltinNeutralStyle, PresentationTokens.BuiltinFontBaseline,
+            1, PresentationAssemblerVersions.BlankScene);
+
+        var content = PresentationContextFactory.ForContentProjection(source);
+
+        Assert.Equal(time, content.HistoricalTime);
+        Assert.Same(projection, content.Projection);
+        Assert.Equal(PresentationAssemblerVersions.ContentProjection, content.SceneAssemblerVersion);
+    }
+
+    [Fact]
+    public void ContentProjectionContext_RejectsEvaluatedWorldState()
+    {
+        var evaluated = new PresentationContext(
+            TestContexts.MapA, null, TestContexts.RootA, HistoricalTime.Epoch,
+            new WorldStateRevision.Evaluated("future"),
+            ProjectionDefinition.NotConfigured.Instance,
+            PresentationTokens.BuiltinNeutralStyle, PresentationTokens.BuiltinFontBaseline,
+            1, PresentationAssemblerVersions.BlankScene);
+        Assert.Throws<ArgumentException>(() => PresentationContextFactory.ForContentProjection(evaluated));
+    }
+
+    [Fact]
     public void Mapping_NullValidatedContext_Rejected()
     {
         Assert.Throws<ArgumentNullException>(() =>

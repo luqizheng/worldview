@@ -41,6 +41,11 @@ public sealed class SceneSnapshotTests
         var background = Assert.IsType<BlankBackgroundItem>(item);
         Assert.Equal(SceneItemIds.BlankBackground, background.ItemId);
         Assert.Equal(NeutralBackgroundTokens.BuiltinNeutralV1, background.NeutralBackgroundToken);
+        Assert.True(snapshot.GeometryBounds.IsEmpty);
+        Assert.True(snapshot.RenderBounds.IsEmpty);
+        Assert.True(background.ContentFingerprint.IsValid);
+        Assert.True(snapshot.ContentIdentity.IsValid);
+        Assert.Equal(1, snapshot.ContentIdentity.IdentitySchemaVersion);
     }
 
     [Fact]
@@ -103,13 +108,19 @@ public sealed class SceneSnapshotTests
     }
 
     [Fact]
-    public void Snapshot_ContainsNoBoundsOrExtentFields()
+    public void Snapshot_ExposesContentBoundsButNeverMapExtentOrDimensions()
     {
-        // M1 Profile §5.2：MapRecord 无 extent/bounds——快照类型层面不得出现。
+        var snapshotProperties = typeof(SceneSnapshot)
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Select(property => property.Name)
+            .ToList();
+        Assert.Contains(nameof(SceneSnapshot.GeometryBounds), snapshotProperties);
+        Assert.Contains(nameof(SceneSnapshot.RenderBounds), snapshotProperties);
+
+        // Content bounds are derived presentation metadata, never the authoritative Map Extent.
         foreach (var type in new[] { typeof(SceneSnapshot), typeof(SceneLayer), typeof(SceneItem), typeof(BlankSceneContent) })
         {
             var propertyNames = type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name).ToList();
-            Assert.DoesNotContain(propertyNames, name => name.Contains("Bounds", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(propertyNames, name => name.Contains("Extent", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(propertyNames, name => name.Contains("Width", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(propertyNames, name => name.Contains("Height", StringComparison.OrdinalIgnoreCase));

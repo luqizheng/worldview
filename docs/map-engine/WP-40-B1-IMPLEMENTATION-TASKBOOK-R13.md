@@ -2,14 +2,14 @@
 
 - Version: 1.0
 - Date: 2026-12-02
-- Status: **TASKBOOK ACCEPTED; G0–G3 SATISFIED; I1 INTEGRATED; I2 IMPLEMENTATION AND TECHNICAL REVIEW ACCEPTED — INTEGRATION PENDING**
+- Status: **TASKBOOK ACCEPTED; G0–G3 SATISFIED; I1/I2 INTEGRATED; I3 IMPLEMENTATION AND INDEPENDENT TECHNICAL REVIEW ACCEPTED — PR #80 INTEGRATION PENDING EXPLICIT AUTHORIZATION**
 - Repository: https://github.com/luqizheng/worldview
 - Source baseline: master `5a6f26e80068a46a983b495955763719fa695700`
 - Design baseline: DESIGN-SCENE r13 identity amendment, accepted by independent contract review 01 on PR #72 branch
 - Source audit: `docs/map-engine/WP-40-B1-SOURCE-REAUDIT-R13.md`
 - Predecessor audit: WP-40-B1 source audit / contract conflict record in PR #70
 - Execution model: single-machine desktop application; serial source mutations; reuse existing per-viewport request lifecycle; no distributed or multi-user concurrency architecture
-- Platforms: Windows and macOS desktop; Windows Debug and Release are mandatory CI gates; macOS is informational/non-blocking
+- Platforms: Windows and macOS desktop; Windows Debug and Release are the only active mandatory CI gates. macOS CI is temporarily disabled by product-owner decision and deferred for later re-evaluation.
 
 ---
 
@@ -255,11 +255,11 @@ STYLE-01 is **CLOSED / G2 SATISFIED**. The product owner subsequently granted ex
 | G3 | Implementation authorization | **SATISFIED** — explicit product-owner authorization received 2026-12-02 |
 | I1 | Domain geometry reader + pin/manifest validation | **COMPLETE** — independent technical review accepted; run #902 passed Windows Debug/Release and macOS Debug/Release on byte-identical source/test blobs (verification mirror PR #78, now closed) |
 | I2 | Application identity + source snapshot + asset loader | **COMPLETE** — immutable Application DTOs, synchronous authoritative source read, read-only actual Asset SHA-256/length/UTF-8/envelope validation; CI run #917 4/4 green; second-pass technical review accepted with no P0/P1/P2 findings |
-| I3 | Presentation SCID/2 + context + scene model | SCID2-V1…V8, SCID1-BLANK-V1, item fingerprint and bounds vectors pass |
+| I3 | Presentation SCID/2 + context + scene model | **COMPLETE for implementation/review** — SCID2-V1…V8, SCID1-BLANK-V1, item fingerprint and bounds vectors pass; Windows Debug/Release green; independent review ACCEPTED. PR #80 integration pending explicit authorization |
 | I4 | Content projection + assembler v3 | Content result schema 2, NotEvaluated capability matrix and empty-content cases pass |
 | I5 | Publisher/coordinator + Desktop source refresh | Same-ContextFingerprint stale-source interleavings reject old results and preserve last-known-good snapshot |
 | I6 | Renderer | POI/River/Landmass render from real SceneSnapshot content using approved STYLE-01 palette |
-| I7 | Cross-platform acceptance | Windows Debug and Release mandatory CI green; macOS Debug/Release informational results recorded |
+| I7 | Cross-platform acceptance | Windows Debug and Release mandatory CI green; macOS CI is temporarily disabled and is not a current completion gate |
 
 No implementation work may start before G1, G2 and G3. Gates I1–I7 are serial and may not be silently parallelized.
 
@@ -334,7 +334,7 @@ This implementation package is complete only when:
 8. The last-known-good snapshot is retained across stale/failing requests.
 9. Real SceneItems are produced and rendered; the demo fixture remains outside Presentation.
 10. STYLE-01 is approved and pinned.
-11. All required tests pass; Windows Debug and Release CI are green; macOS results are recorded as informational.
+11. All required tests pass; Windows Debug and Release CI are green. macOS CI is temporarily disabled and is not a current completion gate.
 12. No database/migration/schema changes, no new project/assembly, no distributed concurrency architecture and no out-of-scope subsystem are introduced.
 
 ## 10. Authorization boundary
@@ -371,3 +371,24 @@ The pre-integration status above is superseded. PR #79 was marked ready for revi
 - I2 implementation, verification and review are COMPLETE; I2 is INTEGRATED.
 
 **I3 is now dependency-unblocked, but has not been started by this addendum.** It remains the next serial slice and must follow the I3 scope, vectors and acceptance gates already defined in this taskbook. Do not start I4 or any later slice in parallel. No implementation authorization beyond the already completed I2 merge is inferred here.
+
+
+## 10.25 Temporary CI matrix policy (2026-12-02)
+
+By product-owner decision, the GitHub Actions matrix temporarily runs only `windows-latest` with both `Debug` and `Release` configurations. The `macos-latest` matrix entry is commented out in the workflow configuration and is not a blocking CI gate during current development. macOS remains a supported target platform; its CI validation will be reconsidered separately. Historical four-platform CI evidence above remains historical evidence and is not rewritten.
+
+
+## 10.26 I3 implementation, independent review and Windows CI acceptance — 2026-12-02
+
+I3 is implemented on PR #80: https://github.com/luqizheng/worldview/pull/80
+
+- Branch: `feat/wp-40-b1-i3-presentation-scid2-scene-model`
+- Exact independently reviewed HEAD: `14485074deb869e6bc6b62ff606fb751380ccdda`
+- Base: `acfda8617623034a095da7a5943acf51f14893ae`
+- Review report: `docs/map-engine/WP-40-B1-I3-INDEPENDENT-REVIEW-01.md`
+- Review disposition: **ACCEPTED**, no P0/P1/P2 findings.
+- CI run #979 (`46851159818`) on the exact reviewed HEAD: Windows Debug and Windows Release both SUCCESS, including Restore, Build and Test.
+- By product-owner decision, macOS CI is temporarily disabled and is not a current blocking gate. macOS remains a supported target platform; its CI validation is deferred for later re-evaluation.
+- The prior P2 invisible Point/Line style finding was fixed and regression-tested before the reviewed HEAD.
+
+**I3 implementation, Windows CI and independent technical review are COMPLETE. I3 is not yet integrated: PR #80 remains Open/Draft pending explicit product-owner merge authorization. I4 and later slices remain blocked until I3 is integrated into master.**

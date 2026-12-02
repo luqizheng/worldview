@@ -13,6 +13,7 @@
     <!-- Session lifecycle internals are exposed only for focused application tests. -->
     <InternalsVisibleTo Include="WorldView.Application.Tests" />
     <InternalsVisibleTo Include="WorldView.Desktop.Tests" />
+    <InternalsVisibleTo Include="WorldView.Presentation.Tests" />
   </ItemGroup>
 
   <ItemGroup>

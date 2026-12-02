@@ -19,6 +19,10 @@ public sealed record SceneSnapshotDiagnostics
 
     /// <summary>场景项总数。</summary>
     public int ItemCount { get; init; }
+
+    public int PointItemCount { get; init; }
+    public int LineItemCount { get; init; }
+    public int PolygonItemCount { get; init; }
 }
 
 /// <summary>
@@ -27,7 +31,8 @@ public sealed record SceneSnapshotDiagnostics
 /// 所有权与不可变性：图层集合在构造时复制为私有数组；图层内的场景项集合
 /// 同样私有复制；上下文与项均为不可变值——不存在经保留的可变引用改写
 /// 快照内容的路径。快照不包含 Avalonia/Skia 后端资源、数据库句柄、
-/// ViewModel、会话或任何地图 bounds/extent（当前 MapRecord 无边界数据）。
+/// ViewModel、会话或权威 Map Extent。GeometryBounds/RenderBounds 仅是从正式内容派生的
+/// map-space presentation bounds，不写回 Domain，也不替代 Map Extent。
 ///
 /// 生命周期：快照逻辑数据在被引用期间保持有效；发布器 Dispose 不使其失效；
 /// 后端资源的所有权与释放归渲染管线（WP-30B），不进入本类型。
@@ -51,13 +56,23 @@ public sealed class SceneSnapshot
     /// <summary>显式稳定排序的图层（私有副本；外部无法修改）。</summary>
     public IReadOnlyList<SceneLayer> Layers => _layers;
 
+    /// <summary>Scene content identity: SCID/1 for source-free blank scenes, SCID/2 for content projections.</summary>
+    public SceneContentIdentity ContentIdentity { get; }
+
+    /// <summary>Union of formal content geometry bounds; presentation-only items contribute Empty.</summary>
+    public SceneBounds GeometryBounds { get; }
+
+    /// <summary>Union of formal content render bounds; presentation-only items contribute Empty.</summary>
+    public SceneBounds RenderBounds { get; }
+
     /// <summary>装配诊断。</summary>
     public SceneSnapshotDiagnostics Diagnostics { get; }
 
     internal SceneSnapshot(
         PresentationContext context,
         long snapshotVersion,
-        IEnumerable<SceneLayer> layers)
+        IEnumerable<SceneLayer> layers,
+        SceneContentIdentity contentIdentity)
     {
         ArgumentNullException.ThrowIfNull(context);
         if (snapshotVersion < 1)
@@ -77,11 +92,45 @@ public sealed class SceneSnapshot
         SnapshotVersion = snapshotVersion;
         SceneAssemblerVersion = context.SceneAssemblerVersion;
         _layers = owned;
+        if (!contentIdentity.IsValid)
+            throw new ArgumentException("Scene snapshot requires a valid SceneContentIdentity.", nameof(contentIdentity));
+        var expectedIdentitySchema = context.SceneAssemblerVersion switch
+        {
+            PresentationAssemblerVersions.BlankScene => SceneContentIdentity.BlankSceneSchemaVersion,
+            PresentationAssemblerVersions.ContentProjection => SceneContentIdentity.CurrentSchemaVersion,
+            _ => throw new ArgumentException("Unsupported scene assembler version for snapshot identity.", nameof(context)),
+        };
+        if (contentIdentity.IdentitySchemaVersion != expectedIdentitySchema)
+            throw new ArgumentException("SceneContentIdentity schema does not match the scene assembler version.", nameof(contentIdentity));
+        ContentIdentity = contentIdentity;
+        var geometryBounds = SceneBounds.Empty;
+        var renderBounds = SceneBounds.Empty;
+        var pointCount = 0;
+        var lineCount = 0;
+        var polygonCount = 0;
+        foreach (var item in owned.SelectMany(static layer => layer.Items))
+        {
+            if (item is not SceneContentItem contentItem)
+                continue;
+            geometryBounds = SceneBounds.Union(geometryBounds, contentItem.GeometryBounds);
+            renderBounds = SceneBounds.Union(renderBounds, contentItem.RenderBounds);
+            switch (contentItem)
+            {
+                case ScenePointItem: pointCount++; break;
+                case SceneLineItem: lineCount++; break;
+                case ScenePolygonItem: polygonCount++; break;
+            }
+        }
+        GeometryBounds = geometryBounds;
+        RenderBounds = renderBounds;
         Diagnostics = new SceneSnapshotDiagnostics
         {
             UtcAssembledAt = DateTimeOffset.UtcNow,
             LayerCount = owned.Length,
             ItemCount = owned.Sum(static layer => layer.Items.Count),
+            PointItemCount = pointCount,
+            LineItemCount = lineCount,
+            PolygonItemCount = polygonCount,
         };
     }
 
