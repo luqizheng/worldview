@@ -55,8 +55,8 @@ public sealed class SceneSnapshot
     /// <summary>显式稳定排序的图层（私有副本；外部无法修改）。</summary>
     public IReadOnlyList<SceneLayer> Layers => _layers;
 
-    /// <summary>SCID/2 content identity; null only for source-free SCID/1 blank scenes.</summary>
-    public SceneContentIdentity? ContentIdentity { get; }
+    /// <summary>Scene content identity: SCID/1 for source-free blank scenes, SCID/2 for content projections.</summary>
+    public SceneContentIdentity ContentIdentity { get; }
 
     /// <summary>Union of formal content geometry bounds; presentation-only items contribute Empty.</summary>
     public SceneBounds GeometryBounds { get; }
@@ -71,7 +71,7 @@ public sealed class SceneSnapshot
         PresentationContext context,
         long snapshotVersion,
         IEnumerable<SceneLayer> layers,
-        SceneContentIdentity? contentIdentity = null)
+        SceneContentIdentity contentIdentity)
     {
         ArgumentNullException.ThrowIfNull(context);
         if (snapshotVersion < 1)
@@ -91,6 +91,8 @@ public sealed class SceneSnapshot
         SnapshotVersion = snapshotVersion;
         SceneAssemblerVersion = context.SceneAssemblerVersion;
         _layers = owned;
+        if (!contentIdentity.IsValid)
+            throw new ArgumentException("Scene snapshot requires a valid SceneContentIdentity.", nameof(contentIdentity));
         ContentIdentity = contentIdentity;
         var geometryBounds = SceneBounds.Empty;
         var renderBounds = SceneBounds.Empty;
