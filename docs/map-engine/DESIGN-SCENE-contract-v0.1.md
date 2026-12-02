@@ -2,9 +2,9 @@
 
 - Version: 0.1 (revision **r13**, 2026-12-02 — integrates the dual-source SceneContentIdentity amendment: Map Initial State + active Spatial Reference identities, M1 NotEvaluated content admission, SCID/2, content assembler v3/result schema 2; SceneItem schema and §5.6 item-content fingerprint remain unchanged)
 - Date: 2026-12-02 (r1 2026-11-29; r2–r8 2026-11-30; r9–r12 2026-12-01; r13 2026-12-02)
-- Status: READY FOR INDEPENDENT DESIGN REVIEW — r13 integrates the accepted identity amendment proposal (proposal reviews 01–04); combined Extent/Scene/Ownership acceptance remains pending; WP-40-B1 production implementation remains blocked pending r13 acceptance and a new source-backed implementation taskbook
+- Status: IDENTITY AMENDMENT ACCEPTED BY INDEPENDENT CONTRACT REVIEW 01 — combined Extent/Scene/Ownership acceptance remains pending; WP-40-B1 production implementation remains blocked pending a new source-backed implementation taskbook and explicit product-owner authorization
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10)
-- Baseline: source facts remain anchored to master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b`; r13 is a design-only amendment integrated from proposal branch `docs/design-scene-identity-contract-amendment` after proposal reviews 01–03. The r13 source-identity types and content assembler v3 are contract proposals, not implemented production code. Earlier source re-verification records remain historical.
+- Baseline: source facts remain anchored to master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b`; r13 is a design-only amendment integrated from proposal branch `docs/design-scene-identity-contract-amendment` after proposal reviews 01–04 and integrated-contract review 01. The r13 source-identity types and content assembler v3 are contract proposals, not implemented production code. Earlier source re-verification records remain historical.
 - Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1; Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r10)
 - Companion contract: [DESIGN-EXTENT-contract-v0.1.md](DESIGN-EXTENT-contract-v0.1.md) — Map Space, Map Extent, the declared/undeclared extent state and the numeric model of precision are defined there and only referenced here
 
@@ -962,7 +962,7 @@ The work-package task statement requires decision records D1–D6. D1, D2, D3 an
 
 ### 14.5 Sign-off readiness
 
-| Ready for independent contract review | Still requires follow-up / separate gate |
+| Accepted by independent contract review 01 | Still requires follow-up / separate gate |
 |---|---|
 | Scene schema types + equality matrix (§5.2); bounds GB/RB with `Expand` rules (§5.5) | Per-item degradation policy (post-WP-40-B1 evidence) |
 | SceneItem ContentFingerprint type, byte-exact encoding and existing vectors (§5.6) | Future viewport-dependent result reuse + PRA-01 §5.2 amendment |
