@@ -346,7 +346,7 @@ Each stream is hexadecimal bytes, wrapped only for display. Concatenate its line
 **SCID2-V2 — active Map Initial State revision changes**
 
 - Variation: MapInitialStateRevisionId = `40414243-4445-4647-4849-4a4b4c4d4e4f`
-- Length: 245 bytes
+- Length: 208 bytes
 - SHA-256: `a0f782f486794758f0b8e46c96a68acac2f78dbfadff0e2758038f5813c435bb`
 
 ```text
@@ -360,7 +360,7 @@ Each stream is hexadecimal bytes, wrapped only for display. Concatenate its line
 **SCID2-V3 — Spatial Reference DefinitionFingerprint changes**
 
 - Variation: DefinitionFingerprint bytes = `bbccddeeff00112233445566778899aabbccddeeff00112233445566778899aa`
-- Length: 245 bytes
+- Length: 208 bytes
 - SHA-256: `ec8031b71c135c765344aa8745a941530196cf04d8aa48a33c56901d1c9ae73a`
 
 ```text
@@ -374,7 +374,7 @@ Each stream is hexadecimal bytes, wrapped only for display. Concatenate its line
 **SCID2-V4 — Spatial Reference DefinitionVersion changes**
 
 - Variation: DefinitionVersion = 3
-- Length: 245 bytes
+- Length: 208 bytes
 - SHA-256: `ce607544cf41050ca1ed971fa1ad8e2994406b5735936bb0284aa550dd858d86`
 
 ```text
@@ -404,7 +404,7 @@ ddeeff00112233445566778899160000004275696c74696e4e65757472616c5374796c652f763116
 For the SCID2-V1 fixture:
 
 - ViewportGeneration 7 and 8 produce the same SCID/2 byte stream and digest:
-  `4fc9ccee9d51d8e0f5102fe4feb88765edbd0e8ac3e045e4b3db7501d335f3c5`.
+  `59d47babe87b3cc91fe79dfb6f5a1da4347bef37a904318234010231d93d8580`.
 - ContextFingerprint schema 1 remains different because it includes ViewportGeneration:
   - generation 7: 115-byte context stream; SHA-256 `16de2ece76477c6bfa3b9e7f158c4a7977ab5537ed2403c48310cbe4b15c4720`;
   - generation 8: 115-byte context stream; SHA-256 `851b42584b399321207040c9ec17b05cdcabbc71035a1b8b715ac9bc465d867a`.
@@ -504,7 +504,7 @@ Append, without renumbering or rewriting SCN-001…056:
 - No database migration is required: both source identities are derived from existing immutable Domain records.
 - No Map Initial State, Spatial Reference or Profile Adoption semantics are changed.
 - WP-40-B1 implementation must be re-audited against the accepted amendment; its taskbook must cover both source identities, Application read plumbing, result stamping, assembly checks, SCN-057…068 and mandatory Windows Debug/Release CI.
-- The amendment does not authorize WP-40-B1 implementation.
+- The amendment does not authorize WP-40-B1 implementation. SCID/2 is the M1 first-slice content identity; any future content family that introduces new authoritative input categories must re-evaluate the input closure and bump the identity schema/assembler version if the encoded input set changes.
 
 ## 12. Historical clauses and sign-off
 
