@@ -741,10 +741,10 @@ Additional existing fail-closed rules remain:
 | **SCN-044** | Map Initial State identity admission | valid ProjectId/MapId/RevisionId; Guid.Empty in any field; null | valid identity accepted only from the internal Application factory; empty/null rejected; no default identity instance exists |
 | **SCN-045** | No Map identity may become Evaluated | attempt to pass MapInitialStateContentIdentity into WorldStateRevision.Evaluated or encode an arbitrary string/GUID as authority | current M1 content remains NotEvaluated; Map identity cannot be wrapped into Evaluated; typed rejection and no SCID bytes |
 | **SCN-046** | Historical SCID/1 Evaluated serialization | test-only serializer fixtures for old SCID-V1…V4 | exact historical bytes/digests remain unchanged; no production M1 path constructs Evaluated from a Map Initial State revision |
-| **SCN-047** | SCID/1 string encoding basics (r7 — SCN-R6-F02) | 1-byte ASCII; `U+4E2D`; `U+00E9`; `U+1F600`; valid surrogate pair `U+10437` | byte-count lengths 1 / 3 / 2 / 4 / 4; each prefix = `i32 LE` of the UTF-8 byte count; the pair encodes as `F0 90 90 B7` |
-| **SCN-048** | SCID/1 length bounds (r7 — SCN-R6-F02) | 65,535 UTF-8 bytes; 65,536 bytes; empty string; an absent optional field | 65,535 accepted; 65,536 rejected with a typed failure (no truncation, no clamp); empty string rejected (absence is expressed only by presence flags); absent fields never encode an empty string |
-| **SCN-049** | SCID/1 strict encoding (r7 — SCN-R6-F02) | unpaired high surrogate `U+D800`; unpaired low surrogate `U+DC00` | both rejected with a typed failure before any byte is emitted; no `U+FFFD` substitution (the lossy default fallback is not used); the emitted stream never contains `EF BF BD` from substitution |
-| **SCN-050** | SCID/1 normalization / case neutrality (r7 — SCN-R6-F02) | NFC `U+00E9` vs NFD `e`+`U+0301`; `A` vs `a` | no normalization, no folding: 2 bytes vs 3 bytes, different streams, different digests; different identities by contract |
+| **SCN-047** | SCID/1 and SCID/2 string encoding basics (r7 — SCN-R6-F02) | 1-byte ASCII; `U+4E2D`; `U+00E9`; `U+1F600`; valid surrogate pair `U+10437` | byte-count lengths 1 / 3 / 2 / 4 / 4; each prefix = `i32 LE` of the UTF-8 byte count; the pair encodes as `F0 90 90 B7` |
+| **SCN-048** | SCID/1 and SCID/2 length bounds (r7 — SCN-R6-F02) | 65,535 UTF-8 bytes; 65,536 bytes; empty string; an absent optional field | 65,535 accepted; 65,536 rejected with a typed failure (no truncation, no clamp); empty string rejected (absence is expressed only by presence flags); absent fields never encode an empty string |
+| **SCN-049** | SCID/1 and SCID/2 strict encoding (r7 — SCN-R6-F02) | unpaired high surrogate `U+D800`; unpaired low surrogate `U+DC00` | both rejected with a typed failure before any byte is emitted; no `U+FFFD` substitution (the lossy default fallback is not used); the emitted stream never contains `EF BF BD` from substitution |
+| **SCN-050** | SCID/1 and SCID/2 normalization / case neutrality (r7 — SCN-R6-F02) | NFC `U+00E9` vs NFD `e`+`U+0301`; `A` vs `a` | no normalization, no folding: 2 bytes vs 3 bytes, different streams, different digests; different identities by contract |
 | **SCN-051** | SCID/1 boundary with ContextFingerprint schema 1 (r7 — SCN-R6-F02) | existing canonicalizer streams re-encoded through the shared field conventions; §5.6 content encoding exercised | ContextFingerprint streams and digests unchanged (including SCID-V1's gen-7/gen-8 relation, §15.2); canonicalizer schema stays 1; the 65,535-byte bound is not applied to §5.6 count fields |
 | **SCN-052** | Identity construction authority | reflection/compile probes from a Presentation caller for MapInitialStateContentIdentity and SpatialReferenceDefinitionIdentity; inspect public constructors/factories/init and declaring assembly | no public constructor, factory or init accessor; both types reside in WorldView.Application; Presentation can only receive values returned by Application |
 | **SCN-053** | Application authoritative minting | Application read path obtains MapInitialStateService.ReadActiveState and the active Map Spatial Reference binding/definition; construct each identity twice | Map identity equals authoritative ProjectId/MapId/RevisionId; Spatial Reference identity equals the active validated definition fields; values compare equal; no public or Presentation minting path exists |
@@ -922,7 +922,9 @@ Verified from the repository's project files and type definitions — not inferr
 | Reverse dependency / cycle? | None: Application's csproj contains no reference to Presentation; Domain references no project. The graph is the strict chain `Domain ← Application ← Presentation` (with Presentation's consumers in Desktop, outside these three). Adding `MapInitialStateRevisionIdentity` to `WorldView.Application.Abstractions` keeps the graph acyclic. |
 | Verdict | r4's placement is **legal with zero new projects or abstraction layers**: `WorldStateRevision.Evaluated` (Presentation) can take the typed parameter; the identity authority stays in Application; Presentation only receives it. No change to r4 was needed; this section is the evidence. |
 
-### 15.5 r5 open items
+### 15.5 r5 open items (historical status as of r5)
+
+> The M1 Profile §3.2 amendment listed below as proposed was later integrated by PR #69; the r5 hard-precondition statement is superseded by r13 §14.3.
 
 | Issue | Why unresolved | Owner / next gate |
 |---|---|---|
@@ -1063,9 +1065,9 @@ The CLR-enforced boundary is the `WorldView.Application` assembly; a stricter pe
 | Vectors / encodings | unchanged | unchanged; independently re-hashed (§18.3) |
 | Sections revised | — | header, §6.2.1, §6.2.3, §10, §12 item 1, §14.3, §14.4, §15.4, §17.3, new §18 — each directly required by R8-01…R8-04; the EXTENT contract is untouched |
 
-### 18.5 r8 open items and sign-off
+### 18.5 r8 open items and sign-off (historical status as of r8)
 
-Carried unchanged: the M1 Profile §3.2 amendment remains **PROPOSED — NOT APPLIED** and a WP-40-B1 hard precondition; cross-platform `Guid.ToByteArray()` stability awaits the fixture runs; result reuse across generations (rule S5 + §14.3 Note 2) belongs to the first viewport-dependent package; per-item degradation policy awaits real content. Narrowed, not newly opened: WP-40-B1's "application plumbing" item now covers only use-case wiring — the identity's home, creation entry and authority path are fixed by r8. No parent contract is modified; no new contradiction is introduced; the modification scope is limited to the SCENE contract plus the required delivery report.
+At r8, the M1 Profile §3.2 amendment was still proposed and treated as a WP-40-B1 hard precondition; that item was closed by PR #69 and the r13 amendment. Cross-platform `Guid.ToByteArray()` stability remains an implementation test gate; result reuse across generations belongs to the first viewport-dependent package; per-item degradation policy awaits real content. The r8 Application plumbing boundary is superseded by r13's two source identities and Desktop-host orchestration. Current implementation gates are listed in r13 §12 and §14.4.
 
 **r8 status: READY FOR INDEPENDENT REVIEW.** WP-40-B1 remains unapproved.
 
@@ -1075,11 +1077,11 @@ Carried unchanged: the M1 Profile §3.2 amendment remains **PROPOSED — NOT APP
 - Updated the companion dependency from DESIGN-EXTENT V0.1 r7 to r10, which now normatively closes N2/N3 and defines the V1 precision policy and Extent capability-coverage adoption gate.
 - DESIGN-SCENE continues to consume Map Extent and the numeric model by reference; it does not duplicate or redefine `s`, `t`, `Q`, rounding, `p*`, Gate M, B3 or B4′.
 - No SceneItem schema, source/provenance rule, SCID/SCN/ContextFingerprint byte stream, digest, vector, rendering behavior or lifecycle rule changed. All existing vectors remain byte-identical.
-- The implementation dependency is now explicit: Map Extent schema/operations and active read projection → Profile Adoption → WP-40-B1; the M1 Profile §3.2 amendment remains an additional hard precondition. This dependency-only revision changes no SceneItem schema, identity encoding or lifecycle semantics and does not authorize WP-40-B1.
+- Historical r9 status: the implementation dependency was recorded as Map Extent schema/operations and active read projection → Profile Adoption → WP-40-B1, with the M1 Profile §3.2 amendment still an additional hard precondition. PR #69 later integrated that amendment; r13 supersedes this historical precondition. This dependency-only revision did not authorize WP-40-B1.
 
 ## 20. r10 — dependency sequence and verification-state clarification
 
-- The implementation dependency is explicit and sequential: Map Extent persistence/schema, Domain operations and active-state read projection → Profile Adoption → WP-40-B1. The M1 Profile §3.2 amendment remains an additional hard precondition to WP-40-B1; its position relative to Profile Adoption is a roadmap sequencing decision.
+- Historical r10 status: the implementation dependency was explicit and sequential: Map Extent persistence/schema, Domain operations and active-state read projection → Profile Adoption → WP-40-B1. At r10 the M1 Profile §3.2 amendment remained a hard precondition; PR #69 later integrated it and r13 supersedes that historical gate.
 - The Guid.ToByteArray mixed-endian byte encoding remains unchanged. Its deterministic cross-platform requirement is normative, but Windows/macOS Debug/Release execution of SCN-019/040/043 remains outstanding; this document does not claim that those platform runs have already passed.
 - No SceneItem schema, ItemId semantics, SceneStyle, SceneBounds, SCID/SCN/ContextFingerprint byte stream, digest, pinned vector, rendering behavior or lifecycle rule changed.
 - Theme coordination C-13 remains OPEN: this revision does not ratify scene.item.background.neutral.v1 as a theme-agnostic Item type identity and does not declare DESIGN-THEME V0.3 accepted.
