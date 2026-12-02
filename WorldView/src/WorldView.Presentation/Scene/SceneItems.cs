@@ -55,6 +55,15 @@ public abstract class SceneContentItem : SceneItem
             throw new ArgumentException("Content item geometry bounds cannot be Empty.", nameof(geometryBounds));
         if (!contentFingerprint.IsValid)
             throw new ArgumentException("Content item fingerprint must be valid.", nameof(contentFingerprint));
+        var expectedObjectType = kind switch
+        {
+            "point" => "point_of_interest",
+            "line" => "river",
+            "polygon" => "landmass",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), "Unknown V1 scene content item kind."),
+        };
+        if (!string.Equals(source.ObjectTypeKey, expectedObjectType, StringComparison.Ordinal))
+            throw new ArgumentException($"A {kind} item requires ObjectTypeKey '{expectedObjectType}'.", nameof(source));
         ItemId = CreateItemId(kind, source);
         GeometryBounds = geometryBounds;
         RenderBounds = geometryBounds.Expand(renderMargin);
