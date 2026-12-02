@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using WorldView.Application.Abstractions;
+using WorldView.Application.Sessions;
 using WorldView.Domain.Time;
 using WorldView.Desktop.Rendering;
 using Xunit;
