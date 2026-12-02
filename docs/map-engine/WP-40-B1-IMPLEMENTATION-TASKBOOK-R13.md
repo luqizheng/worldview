@@ -2,7 +2,7 @@
 
 - Version: 1.0
 - Date: 2026-12-02
-- Status: **ACCEPTED BY INDEPENDENT IMPLEMENTATION-TASKBOOK REVIEW 01 — IMPLEMENTATION BLOCKED**
+- Status: **TASKBOOK ACCEPTED; G0–G3 SATISFIED; I1 COMPLETE; I2 BLOCKED UNTIL I1 INTEGRATION**
 - Repository: https://github.com/luqizheng/worldview
 - Source baseline: master `5a6f26e80068a46a983b495955763719fa695700`
 - Design baseline: DESIGN-SCENE r13 identity amendment, accepted by independent contract review 01 on PR #72 branch
@@ -243,7 +243,7 @@ The product owner approved the recommended neutral palette on 2026-12-02. DESIGN
 
 All specified colors are opaque sRGB; dimensions are Map-space units. River has no fill. Non-point marker radius is zero. The projection assigns these values by stable content type/role. No labels, textures, patterns, shadows, interaction variants or zoom-dependent style changes are included in V1. Demo fixture colors remain non-normative.
 
-STYLE-01 is therefore **CLOSED / G2 SATISFIED**. This approval does not authorize production implementation. G3 remains a separate explicit product-owner authorization gate.
+STYLE-01 is **CLOSED / G2 SATISFIED**. The product owner subsequently granted explicit G3 implementation authorization on 2026-12-02; implementation is now proceeding serially from I1.
 
 ## 7. Implementation sequence and gates
 
@@ -252,8 +252,8 @@ STYLE-01 is therefore **CLOSED / G2 SATISFIED**. This approval does not authoriz
 | G0 | Source re-audit | Complete; report WP-40-B1-SOURCE-REAUDIT-R13.md |
 | G1 | Implementation taskbook review | Independent review ACCEPTED; scope and source paths fixed |
 | G2 | STYLE-01 | **SATISFIED** — product owner approved neutral palette; DESIGN-SCENE r14 §5.7 pins exact values |
-| G3 | Implementation authorization | Explicit product-owner go-ahead after G1/G2 |
-| I1 | Domain geometry reader + pin/manifest validation | Pure exact geometry parser and fail-closed source validation tests pass |
+| G3 | Implementation authorization | **SATISFIED** — explicit product-owner authorization received 2026-12-02 |
+| I1 | Domain geometry reader + pin/manifest validation | **COMPLETE** — independent technical review accepted; run #902 passed Windows Debug/Release and macOS Debug/Release on byte-identical source/test blobs (verification mirror PR #78, now closed) |
 | I2 | Application identity + source snapshot + asset loader | Read-only immutable source DTO and actual byte verification tests pass |
 | I3 | Presentation SCID/2 + context + scene model | SCID2-V1…V8, SCID1-BLANK-V1, item fingerprint and bounds vectors pass |
 | I4 | Content projection + assembler v3 | Content result schema 2, NotEvaluated capability matrix and empty-content cases pass |
@@ -339,12 +339,12 @@ This implementation package is complete only when:
 
 ## 10. Authorization boundary
 
-Current status: **ACCEPTED BY INDEPENDENT IMPLEMENTATION-TASKBOOK REVIEW 01; STYLE-01 APPROVED AND CONTRACTUALLY PINNED — IMPLEMENTATION BLOCKED PENDING G3**.
+Current status: **TASKBOOK ACCEPTED; STYLE-01 APPROVED; G3 AUTHORIZED — I1 COMPLETE; I2 NOT STARTED**.
 
-The source re-audit and this taskbook do not authorize production implementation. Implementation requires all of:
+The source re-audit and this taskbook defined the implementation boundary. The required gates were:
 
 - independent acceptance of this taskbook;
 - product-owner decision on STYLE-01 (satisfied by the approved r14 palette);
-- explicit product-owner authorization to begin implementation.
+- explicit product-owner authorization to begin implementation — **received 2026-12-02**.
 
-PR #73 remains documentation-only and open/Draft; PR #74 carries this STYLE-01 amendment and remains open/Draft. No PR merge is implied or authorized by this taskbook.
+PR #73 remains documentation-only and open/Draft; PR #74 carries this STYLE-01 amendment and remains open/Draft. No PR merge is implied or authorized by this taskbook. Production implementation is being developed on `feat/wp-40-b1-i1-domain-geometry-reader`, stacked on PR #74; I1 is complete at reviewed implementation HEAD `1c10f0595ca132bcd67b8aafe4cecb96688c4aae`; the technical review is recorded in `WP-40-B1-I1-INDEPENDENT-REVIEW-01.md`. I2 must not start until I1 is integrated through the authorized PR dependency chain.
