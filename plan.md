@@ -780,3 +780,11 @@ The asynchronous Asset loader reads through `IAssetStore.OpenReadAsync`, bounds 
 CI run `46836180680` / #917 passed all four jobs on exact I2 implementation HEAD `5fc18a06c7a0338be35fa04894b9330336cdd933`: Windows Debug, Windows Release, macOS Debug and macOS Release. All five test assemblies passed in each matrix job. Release: Application 200, Domain 649, Infrastructure 422, Presentation 111, Desktop 178 (1,560 total). Debug: Application 200, Domain 649, Infrastructure 422, Presentation 111, Desktop 182 (1,564 total). The two earlier failed attempts exposed and corrected (1) a missing test namespace import and (2) the incorrect assumption that the initial Map cursor version must be >=1; Map creation intentionally initializes cursor_version=0. The final run is fully green.
 
 A second-pass technical review accepted I2 with no P0/P1/P2 findings. Review record: `docs/map-engine/WP-40-B1-I2-INDEPENDENT-REVIEW-01.md`. **I2 implementation and technical review: COMPLETE; integration: PENDING.** PR #79 remains open/Draft and unmerged. I3 must not start until I2 is integrated.
+
+## 10.23 WP-40-B1 I2 macOS remediation and final branch verification (2026-12-02)
+
+The final I2 branch was rechecked after the macOS-related correction was pushed. Commit `99f3610c28078ea8748cb697755a0441d1af19ef` hardens the Asset loader to require canonical non-empty GUID MapSpace identity and to revalidate Spatial Reference ProjectId ownership. Commit `5fc18a06c7a0338be35fa04894b9330336cdd933` updates the source DTO test fixture to use a canonical GUID MapSpace identity. The latter is the exact implementation HEAD used by CI run #917 (`46836180680`), which passed Windows Debug/Release and macOS Debug/Release; all five test assemblies passed in each matrix job.
+
+The branch tip is `4950dcef9af8a90a5baf49642f6aadca39062181`. Its only change after the reviewed implementation HEAD is documentation (commit `docs: record WP-40-B1 I2 review and final CI evidence`). CI run #918 (`46836869389`) passed all four Windows/macOS Debug/Release jobs on that exact branch tip. The implementation review remains ACCEPTED with no P0/P1/P2 findings.
+
+**I2 implementation, review and cross-platform CI are complete. PR #79 remains open/Draft and unmerged; I2 integration and I3 remain blocked pending explicit product-owner merge authorization.**
