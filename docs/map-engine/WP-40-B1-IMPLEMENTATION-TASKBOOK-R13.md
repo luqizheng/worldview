@@ -51,7 +51,7 @@ The full source re-audit is in `WP-40-B1-SOURCE-REAUDIT-R13.md`. The critical fi
 - Presentation and Desktop currently implement only the blank-scene path. There is no SCID/2, content result schema 2, content assembler v3, SceneContentIdentity publication gate, real Point/Line/Polygon SceneItems, or real content rendering.
 - The existing SceneSnapshotPublisher has a serialized publication gate, request sequence and ContextFingerprint checks. Extend it with SceneContentIdentity rather than replacing it with a new coordination framework.
 - The existing MapSceneRenderer renders background and a separate Desktop demo fixture; it does not render real SceneSnapshot content.
-- The concrete V1 content palette is not numerically pinned in the current contract/source. STYLE-01 below is a required product-owner gate before renderer implementation.
+- The V1 content palette was not numerically pinned in the original r13 contract; the product decision is now closed by STYLE-01 and DESIGN-SCENE r14 §5.7/§21.2. This taskbook amendment records the approved values and retains G3 as the separate implementation-authorization gate.
 
 ## 4. Scope
 
@@ -347,4 +347,4 @@ The source re-audit and this taskbook do not authorize production implementation
 - product-owner decision on STYLE-01 (satisfied by the approved r14 palette);
 - explicit product-owner authorization to begin implementation.
 
-PR #73 is documentation-only and remains open/Draft. No PR merge is implied or authorized by this taskbook.
+PR #73 remains documentation-only and open/Draft; PR #74 carries this STYLE-01 amendment and remains open/Draft. No PR merge is implied or authorized by this taskbook.
