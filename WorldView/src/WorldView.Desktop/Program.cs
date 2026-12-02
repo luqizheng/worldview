@@ -111,8 +111,14 @@ internal static class Program
 
         // 启动面与工作区 ViewModel 工厂
         services.AddSingleton<StartViewModel>();
-        services.AddSingleton<Func<ProjectSession, ProjectWorkspaceViewModel>>(sp => session =>
-        {
+        services.AddSingleton<Func<ProjectSession, ProjectWorkspaceViewModel>>(sp =>
+            session => CreateProjectWorkspaceViewModel(sp, session));
+
+        return services.BuildServiceProvider();
+    }
+
+    private static ProjectWorkspaceViewModel CreateProjectWorkspaceViewModel(IServiceProvider sp, ProjectSession session)
+    {
             // 会话绑定的 Map 查询 / 创建 / Workspace 上下文解析：按本会话数据库构造（项目范围隔离）。
             IMapQueryService mapQuery = new CoreDomainMapQueryService(session.Database);
             IWorkspaceContextResolver contextResolver = new CoreDomainWorkspaceContextResolver(session.Database);
@@ -148,7 +154,7 @@ internal static class Program
                             PresentationResultSchemas.BlankScene,
                             backgroundPayload);
                         return new ContentScenePreparationOutput(background, content);
-                    });
+                }
             };
 
             // UI Dispatcher 边界（WP-RA-02-A R1-P1-01）：ContextSwitched 后台路径的
@@ -162,7 +168,4 @@ internal static class Program
                 uiDispatcher: AvaloniaUiDispatcher.Instance,
                 contentPreparationFactory: contentPreparationFactory);
         });
-
-        return services.BuildServiceProvider();
-    }
 }
