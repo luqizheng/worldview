@@ -458,12 +458,21 @@ internal class MapViewportBinding
     /// barrier. On success it re-reads the authoritative source and refreshes; on failure it
     /// re-reads the unchanged source and reissues the request before propagating the mutation error.
     /// </summary>
-    internal async Task<SourceMutationExecution<T>> ExecuteSourceMutationAsync<T>(
+    internal Task<SourceMutationExecution<T>> ExecuteSourceMutationAsync<T>(
         ValidatedWorkspaceContext context,
         Func<CancellationToken, Task<T>> mutation,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
+        return ExecuteSourceMutationAsync(() => context, mutation, cancellationToken);
+    }
+
+    internal async Task<SourceMutationExecution<T>> ExecuteSourceMutationAsync<T>(
+        Func<ValidatedWorkspaceContext> contextProvider,
+        Func<CancellationToken, Task<T>> mutation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(contextProvider);
         ArgumentNullException.ThrowIfNull(mutation);
         if (!InvalidateForSourceMutation())
             throw new InvalidOperationException("The viewport is closed or another source mutation is already active.");
@@ -483,7 +492,8 @@ internal class MapViewportBinding
                 try
                 {
                     // This request performs a fresh synchronous source read before any Asset I/O.
-                    await RequestSceneAsync(context, CancellationToken.None).ConfigureAwait(false);
+                    await RequestSceneAsync(
+                        contextProvider(), CancellationToken.None).ConfigureAwait(false);
                 }
                 catch (Exception refreshException)
                 {
@@ -498,7 +508,8 @@ internal class MapViewportBinding
 
             _runtime.Coordinator.CompleteSourceMutation();
             barrierActive = false;
-            var refresh = await RequestSceneAsync(context, CancellationToken.None).ConfigureAwait(false);
+            var refresh = await RequestSceneAsync(
+                contextProvider(), CancellationToken.None).ConfigureAwait(false);
             return new SourceMutationExecution<T>(result, refresh);
         }
         finally
@@ -516,7 +527,7 @@ internal class MapViewportBinding
     {
         ArgumentNullException.ThrowIfNull(mutation);
         cancellationToken.ThrowIfCancellationRequested();
-        return ExecuteSourceMutationAsync(context, _ => Task.FromResult(mutation()), cancellationToken);
+        return ExecuteSourceMutationAsync(() => context, _ => Task.FromResult(mutation()), cancellationToken);
     }
 
     /// <summary>
