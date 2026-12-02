@@ -2,7 +2,7 @@
 
 - Version: 0.2 (review 02 amendment)
 - Date: 2026-12-02
-- Status: **AMENDED — READY FOR INDEPENDENT REVIEW 02**
+- Status: **ACCEPTED — INDEPENDENT REVIEWS 01 AND 02**
 - Repository: https://github.com/luqizheng/worldview
 - Baseline: WP-40-B1 admission branch `docs/wp-40-b1-admission-audit`, HEAD `4e9edbd2ecddd5b59ac4735e4f956dfaf425566e`
 - Predecessor: PR #70 (WP-40-B1 source audit / contract conflict record; not yet merged)
@@ -246,4 +246,4 @@ This taskbook is accepted only when an independent technical review confirms:
 - current scene components are classified by authority requirement;
 - implementation, tests, database and CI remain out of scope.
 
-**Current disposition: AMENDED — READY FOR INDEPENDENT REVIEW 02. No DESIGN-SCENE amendment or production implementation is authorized by this taskbook alone.**
+**Current disposition: ACCEPTED — INDEPENDENT REVIEWS 01 AND 02. No DESIGN-SCENE amendment or production implementation is authorized by this taskbook alone.**
