@@ -169,6 +169,8 @@ public sealed class SceneAssembler : ISceneAssembler
             return SceneAssemblyResult.Rejected("historical_time_unsupported", "当前 M1 内容场景只支持 Epoch。");
         if (context.Projection is not ProjectionDefinition.NotConfigured)
             return SceneAssemblyResult.Rejected("projection_unsupported", "当前 M1 内容场景只支持 NotConfigured 投影状态。");
+        if (!string.Equals(context.StyleToken, PresentationTokens.BuiltinNeutralStyle, StringComparison.Ordinal))
+            return SceneAssemblyResult.Rejected("style_token_unsupported", "当前 M1 内容场景只支持已批准的 BuiltinNeutralStyle/v1。");
         if (expectedMapInitialState is null || expectedSpatialReference is null)
             return SceneAssemblyResult.Rejected("source_identity_missing", "内容装配必须提供两种权威来源身份。");
 
