@@ -392,3 +392,28 @@ I3 is implemented on PR #80: https://github.com/luqizheng/worldview/pull/80
 - The prior P2 invisible Point/Line style finding was fixed and regression-tested before the reviewed HEAD.
 
 **I3 implementation, Windows CI and independent technical review are COMPLETE. I3 is not yet integrated: PR #80 remains Open/Draft pending explicit product-owner merge authorization. I4 and later slices remain blocked until I3 is integrated into master.**
+
+
+## 10.27 I3 integration and I4 start (2026-12-02)
+
+The pre-integration status in §10.26 is superseded. After explicit product-owner authorization, PR #80 was merged into `master` using a regular merge commit.
+
+- PR #80: https://github.com/luqizheng/worldview/pull/80
+- Reviewed branch HEAD: `4b8c5c234927978188e792a5ec515ccf144a2fb1`
+- Merge commit / `master` HEAD at integration: `0d3b5d598e0f5857134e11df67ad8ea041d6eb78`
+- Windows Debug and Release passed Restore, Build and Test on the exact reviewed HEAD in run #979 (`46851159818`).
+- Independent review ACCEPTED with no P0/P1/P2 findings; see `WP-40-B1-I3-INDEPENDENT-REVIEW-01.md`.
+- macOS CI is temporarily disabled by product-owner decision; macOS remains a supported target platform and will be revisited separately.
+
+**I3 is COMPLETE and INTEGRATED. I4 is admitted and has started serially** on branch `feat/wp-40-b1-i4-content-projection-assembler-v3`, based on merge commit `0d3b5d598e0f5857134e11df67ad8ea041d6eb78`.
+
+I4 scope is strictly content projection + assembler v3:
+- consume the immutable I2 Application source snapshot and already validated geometry payloads;
+- use I3 Presentation item models, SceneContentIdentity/SCID2 and SceneSnapshot;
+- emit content result schema 2 under PresentationContext version 3;
+- admit only the closed M1 NotEvaluated POI Point / River Line / Landmass Polygon component set;
+- validate request/context identity, both typed source identities, provenance and per-item fingerprints before constructing a complete snapshot;
+- treat zero-item content as a real SCID/2 content projection, distinct from source-free blank-only SCID/1;
+- preserve deterministic layer/item ordering and fail closed for unsupported, unknown, mixed-authority or World-State-required input.
+
+I4 does not include I5 publisher/coordinator or Desktop source refresh, I6 renderer integration, database/schema/migration changes, new projects/assemblies, event buses, polling, worker pools or distributed concurrency infrastructure. I5 and later slices remain blocked until I4 is implemented, tested and independently reviewed. Current mandatory CI remains Windows Debug and Release; macOS is deferred.
