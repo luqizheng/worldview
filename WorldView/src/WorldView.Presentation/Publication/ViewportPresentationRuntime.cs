@@ -27,10 +27,13 @@ public sealed class ViewportPresentationRuntime : IAsyncDisposable
 
     /// <summary>创建一个独立视口运行时（每视口一个；不得共享）。</summary>
     /// <param name="preparationOverride">可注入准备函数（测试确定性交错用；null = M1 默认空白场景准备）。</param>
-    public static ViewportPresentationRuntime Create(ScenePreparation? preparationOverride = null)
+    public static ViewportPresentationRuntime Create(
+        ScenePreparation? preparationOverride = null,
+        ContentScenePreparationFactory? contentPreparationFactory = null)
     {
         var publisher = new SceneSnapshotPublisher();
-        var coordinator = new PresentationRequestCoordinator(publisher, new SceneAssembler(), preparationOverride);
+        var coordinator = new PresentationRequestCoordinator(
+            publisher, new SceneAssembler(), preparationOverride, contentPreparationFactory);
         return new ViewportPresentationRuntime(publisher, coordinator, new ViewportGenerationTracker());
     }
 
