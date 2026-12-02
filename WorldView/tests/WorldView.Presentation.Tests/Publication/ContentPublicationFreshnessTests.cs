@@ -22,8 +22,9 @@ public sealed class ContentPublicationFreshnessTests
     private const string SpatialReferenceId = "test.spatial-reference/v2";
     private const string DefinitionFingerprint = "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899";
 
-    private static PresentationContext Context(long generation = 1)
+    private static PresentationContext Context(long generation = 1, Guid? branchId = null)
         => TestContexts.Create(
+            branchId: branchId,
             historicalTime: HistoricalTime.Epoch,
             viewportGeneration: generation,
             sceneAssemblerVersion: PresentationAssemblerVersions.ContentProjection);
@@ -187,6 +188,86 @@ public sealed class ContentPublicationFreshnessTests
             Assert.NotEqual(firstIdentity, secondSnapshot.ContentIdentity);
             Assert.Equal(currentRevision, secondSnapshot.MapInitialStateIdentity!.RevisionId);
             Assert.NotSame(firstSnapshot, secondSnapshot);
+        }
+        finally
+        {
+            await runtime.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task SpatialReferenceIdentityChangeWithUnchangedContextFingerprint_ChangesScid2()
+    {
+        var definitionVersion = 2;
+        var definitionFingerprint = DefinitionFingerprint;
+        var mapIdentity = MapIdentity();
+        var runtime = ViewportPresentationRuntime.Create(
+            contentPreparationFactory: request =>
+            {
+                var spatialIdentity = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
+                    ProjectId, SpatialReferenceId, definitionVersion, definitionFingerprint);
+                return new ContentScenePreparationPlan(
+                    request.Context,
+                    mapIdentity,
+                    spatialIdentity,
+                    cancellationToken =>
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        return Task.FromResult(EmptyOutput(request, mapIdentity, spatialIdentity));
+                    });
+            });
+
+        try
+        {
+            var context = Context();
+            var first = await runtime.RequestSceneAsync(context);
+            Assert.Equal(PresentationRequestState.Published, first.State);
+            var firstSnapshot = runtime.Publisher.Current!;
+
+            Assert.True(runtime.Coordinator.InvalidateForSourceMutation());
+            definitionVersion = 3;
+            definitionFingerprint = "bbccddeeff00112233445566778899aabbccddeeff00112233445566778899aa";
+            runtime.Coordinator.CompleteSourceMutation();
+
+            var second = await runtime.RequestSceneAsync(context);
+            Assert.Equal(PresentationRequestState.Published, second.State);
+            var secondSnapshot = runtime.Publisher.Current!;
+
+            Assert.Equal(firstSnapshot.Fingerprint, secondSnapshot.Fingerprint);
+            Assert.NotEqual(firstSnapshot.ContentIdentity, secondSnapshot.ContentIdentity);
+            Assert.Equal(3, secondSnapshot.SpatialReferenceIdentity!.DefinitionVersion);
+        }
+        finally
+        {
+            await runtime.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task SemanticBranchSwitch_RequestsNewContentIdentity()
+    {
+        var mapIdentity = MapIdentity();
+        var spatialIdentity = SpatialIdentity();
+        var runtime = ViewportPresentationRuntime.Create(
+            contentPreparationFactory: request => new ContentScenePreparationPlan(
+                request.Context,
+                mapIdentity,
+                spatialIdentity,
+                cancellationToken => Task.FromResult(EmptyOutput(request, mapIdentity, spatialIdentity))));
+
+        try
+        {
+            var first = await runtime.RequestSceneAsync(Context(branchId: TestContexts.BranchA));
+            Assert.Equal(PresentationRequestState.Published, first.State);
+            var firstSnapshot = runtime.Publisher.Current!;
+
+            var second = await runtime.RequestSceneAsync(Context(branchId: TestContexts.BranchB));
+            Assert.Equal(PresentationRequestState.Published, second.State);
+            var secondSnapshot = runtime.Publisher.Current!;
+
+            Assert.NotEqual(firstSnapshot.Fingerprint, secondSnapshot.Fingerprint);
+            Assert.NotEqual(firstSnapshot.ContentIdentity, secondSnapshot.ContentIdentity);
+            Assert.Equal(TestContexts.BranchB, secondSnapshot.Context.BranchId);
         }
         finally
         {
