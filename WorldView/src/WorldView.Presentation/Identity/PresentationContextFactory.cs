@@ -24,10 +24,6 @@ public static class PresentationContextFactory
         ArgumentNullException.ThrowIfNull(source);
         if (source.WorldStateRevision is not WorldStateRevision.NotEvaluated)
             throw new ArgumentException("M1 content projection requires WorldStateRevision.NotEvaluated.", nameof(source));
-        if (source.Projection is not ProjectionDefinition.NotConfigured)
-            throw new ArgumentException("M1 content projection requires ProjectionDefinition.NotConfigured.", nameof(source));
-        if (source.HistoricalTime != WorldView.Domain.Time.HistoricalTime.Epoch)
-            throw new ArgumentException("M1 content projection supports Epoch only.", nameof(source));
 
         return new PresentationContext(
             source.MapId, source.BranchId, source.RootHistoryId, source.HistoricalTime,
