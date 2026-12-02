@@ -6,6 +6,7 @@ using System.Linq;
 using WorldView.Application.Abstractions;
 using WorldView.Domain.Geometry;
 using WorldView.Domain.Time;
+using WorldView.Presentation.Assembly;
 using WorldView.Presentation.Identity;
 using WorldView.Presentation.Results;
 using WorldView.Presentation.Scene;
