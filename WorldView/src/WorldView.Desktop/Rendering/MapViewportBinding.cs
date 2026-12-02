@@ -643,7 +643,7 @@ internal class MapViewportBinding
         _height = height;
         _renderScaling = renderScaling;
         _runtime.ViewportGeneration.Advance();
-        ApplyDefaultCamera();
+        ApplyDefaultCamera(_runtime.Publisher.Current);
     }
 
     /// <summary>当前工作区的视口相机（UI 线程读取）。</summary>
@@ -698,7 +698,7 @@ internal class MapViewportBinding
 
         _demoScene = null;
         _runtime.ViewportGeneration.Advance();
-        ApplyDefaultCamera();
+        ApplyDefaultCamera(_runtime.Publisher.Current);
     }
 
     /// <summary>
@@ -737,7 +737,7 @@ internal class MapViewportBinding
     /// Default framing is extent-first, then published content RenderBounds, then neutral camera.
     /// Once the user pans/zooms, source refreshes and viewport resizes never override that choice.
     /// </summary>
-    private void ApplyDefaultCamera()
+    private void ApplyDefaultCamera(WorldView.Presentation.Scene.SceneSnapshot? snapshot)
     {
         if (_cameraExplicitlyAdjusted || _demoScene is not null || _width <= 0 || _height <= 0)
             return;
@@ -754,7 +754,7 @@ internal class MapViewportBinding
                 return;
         }
 
-        var renderBounds = _runtime.Publisher.Current?.RenderBounds ?? WorldView.Presentation.Scene.SceneBounds.Empty;
+        var renderBounds = snapshot?.RenderBounds ?? WorldView.Presentation.Scene.SceneBounds.Empty;
         if (renderBounds.HasContent
             && FitDefaultCamera(
                 renderBounds.MinX,
@@ -798,9 +798,10 @@ internal class MapViewportBinding
     {
         // Render is invoked by Avalonia on the UI thread. Resolve default framing here so
         // async preparation continuations never mutate WorkspaceViewState off-thread.
-        ApplyDefaultCamera();
+        var snapshot = _runtime.Publisher.Current;
+        ApplyDefaultCamera(snapshot);
         return new ViewportFrameInput(
-            Snapshot: _runtime.Publisher.Current,
+            Snapshot: snapshot,
             Width: _width,
             Height: _height,
             RenderScaling: _renderScaling,
