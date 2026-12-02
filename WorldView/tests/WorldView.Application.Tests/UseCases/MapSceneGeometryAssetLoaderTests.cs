@@ -91,6 +91,103 @@ public sealed class MapSceneGeometryAssetLoaderTests
             () => LoadMapSceneGeometryAssetsUseCase.ExecuteAsync(source, new MemoryAssetStore(bytes)));
     }
 
+
+    [Fact]
+    public void MapInitialStateIdentityUsesRevisionNotCursorVersion()
+    {
+        var projectId = Guid.NewGuid();
+        var mapId = Guid.NewGuid();
+        var revisionId = Guid.NewGuid();
+
+        var firstRead = MapInitialStateContentIdentity.FromAuthoritativeRead(projectId, mapId, revisionId);
+        // CursorVersion is deliberately not an input to this semantic identity factory.
+        var laterReadWithSameActiveRevision = MapInitialStateContentIdentity.FromAuthoritativeRead(projectId, mapId, revisionId);
+        var differentActiveRevision = MapInitialStateContentIdentity.FromAuthoritativeRead(projectId, mapId, Guid.NewGuid());
+
+        Assert.Equal(firstRead, laterReadWithSameActiveRevision);
+        Assert.NotEqual(firstRead, differentActiveRevision);
+    }
+
+    [Fact]
+    public void SpatialReferenceIdentityIncludesDefinitionVersionAndFingerprint()
+    {
+        var projectId = Guid.NewGuid();
+        var fingerprint = new string('a', 64);
+        var identity = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(projectId, "sr-local", 1, fingerprint);
+
+        Assert.Equal(identity, SpatialReferenceDefinitionIdentity.FromValidatedDefinition(projectId, "sr-local", 1, fingerprint));
+        Assert.NotEqual(identity, SpatialReferenceDefinitionIdentity.FromValidatedDefinition(projectId, "sr-local", 2, fingerprint));
+        Assert.NotEqual(identity, SpatialReferenceDefinitionIdentity.FromValidatedDefinition(projectId, "sr-local", 1, new string('b', 64)));
+    }
+
+    [Fact]
+    public async Task RejectsSourceSnapshotWhoseSpatialReferenceIdentityBelongsToAnotherProject()
+    {
+        var projectId = Guid.NewGuid();
+        var mapId = Guid.NewGuid();
+        var objectId = Guid.NewGuid();
+        var assetId = Guid.NewGuid();
+        var otherProjectId = Guid.NewGuid();
+        var definition = CreateSpatialReference(otherProjectId);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(
+            CreatePointEnvelope(definition.SpatialReferenceId, definition.PrecisionProfile!.ProfileId));
+        var descriptor = CreateDescriptor(definition.SpatialReferenceId, assetId, AssetRules.Sha256Hex(bytes), bytes.LongLength);
+        var source = CreateSource(projectId, mapId, objectId, definition, descriptor);
+
+        await Assert.ThrowsAsync<CoreDomainConflictException>(
+            () => LoadMapSceneGeometryAssetsUseCase.ExecuteAsync(source, new MemoryAssetStore(bytes)));
+    }
+
+    [Fact]
+    public async Task RejectsMissingAssetStream()
+    {
+        var projectId = Guid.NewGuid();
+        var mapId = Guid.NewGuid();
+        var objectId = Guid.NewGuid();
+        var assetId = Guid.NewGuid();
+        var definition = CreateSpatialReference(projectId);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(
+            CreatePointEnvelope(definition.SpatialReferenceId, definition.PrecisionProfile!.ProfileId));
+        var descriptor = CreateDescriptor(definition.SpatialReferenceId, assetId, AssetRules.Sha256Hex(bytes), bytes.LongLength);
+        var source = CreateSource(projectId, mapId, objectId, definition, descriptor);
+
+        await Assert.ThrowsAsync<CoreDomainDataException>(
+            () => LoadMapSceneGeometryAssetsUseCase.ExecuteAsync(source, new MemoryAssetStore(bytes, missing: true)));
+    }
+
+    [Fact]
+    public async Task RejectsMalformedEnvelopeEvenWhenActualHashAndLengthMatch()
+    {
+        var projectId = Guid.NewGuid();
+        var mapId = Guid.NewGuid();
+        var objectId = Guid.NewGuid();
+        var assetId = Guid.NewGuid();
+        var definition = CreateSpatialReference(projectId);
+        var bytes = System.Text.Encoding.UTF8.GetBytes("{not-json");
+        var descriptor = CreateDescriptor(definition.SpatialReferenceId, assetId, AssetRules.Sha256Hex(bytes), bytes.LongLength);
+        var source = CreateSource(projectId, mapId, objectId, definition, descriptor);
+
+        await Assert.ThrowsAsync<CoreDomainDataException>(
+            () => LoadMapSceneGeometryAssetsUseCase.ExecuteAsync(source, new MemoryAssetStore(bytes)));
+    }
+
+    [Fact]
+    public async Task RejectsEnvelopeBoundToDifferentSpatialReference()
+    {
+        var projectId = Guid.NewGuid();
+        var mapId = Guid.NewGuid();
+        var objectId = Guid.NewGuid();
+        var assetId = Guid.NewGuid();
+        var definition = CreateSpatialReference(projectId);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(
+            CreatePointEnvelope("other-spatial-reference", definition.PrecisionProfile!.ProfileId));
+        var descriptor = CreateDescriptor(definition.SpatialReferenceId, assetId, AssetRules.Sha256Hex(bytes), bytes.LongLength);
+        var source = CreateSource(projectId, mapId, objectId, definition, descriptor);
+
+        await Assert.ThrowsAsync<CoreDomainDataException>(
+            () => LoadMapSceneGeometryAssetsUseCase.ExecuteAsync(source, new MemoryAssetStore(bytes)));
+    }
+
     private static SpatialReferenceDefinitionRecord CreateSpatialReference(Guid projectId) =>
         SpatialReferenceRules.Create(new SpatialReferenceDefinitionRecord
         {
@@ -181,7 +278,7 @@ public sealed class MapSceneGeometryAssetLoaderTests
             });
     }
 
-    private sealed class MemoryAssetStore(byte[] bytes) : IAssetStore
+    private sealed class MemoryAssetStore(byte[] bytes, bool missing = false) : IAssetStore
     {
         public string RootPath => "memory://assets";
 
@@ -191,7 +288,7 @@ public sealed class MapSceneGeometryAssetLoaderTests
         public Task<Stream?> OpenReadAsync(string contentHash, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult<Stream?>(new MemoryStream(bytes, writable: false));
+            return Task.FromResult<Stream?>(missing ? null : new MemoryStream(bytes, writable: false));
         }
 
         public bool Exists(string contentHash) => true;
