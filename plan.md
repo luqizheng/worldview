@@ -1,7 +1,7 @@
 # World View — Product Development Roadmap
 
-- Version: 2.4
-- Date: 2026-11-29
+- Version: 2.5
+- Date: 2026-12-02
 - Status: Project-level execution baseline; phase details are refined through versioned design contracts before implementation
 - Product: World View — local-first desktop software for creating, editing, reconstructing and presenting fictional or historical worlds and maps
 - Target platforms: Windows and macOS
