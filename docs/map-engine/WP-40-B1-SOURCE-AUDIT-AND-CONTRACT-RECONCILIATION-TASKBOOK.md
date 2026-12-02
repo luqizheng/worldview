@@ -71,11 +71,11 @@ Two normative documents currently prescribe incompatible meanings for the same i
 - §3.2 defines `WorldStateRevision` as an authoritative evaluated World State, not a generic Map revision.
 - It explicitly states that Map Initial State revision ID and active Initial State cursor/version must never be used, copied, concatenated, hashed or relabelled as `WorldStateRevision.Evaluated`.
 - It requires a future `Evaluated` identity to come from an authoritative Core Domain/Application World State reconstruction read path, with semantics tied to the evaluated Map, Branch and HistoricalTime.
-- It preserves `NotEvaluated` for M1 until that read path exists.
+- It permits M1 to publish scene content that does not claim to represent reconstructed World State; only scene components that require evaluated World State are barred while the state is `NotEvaluated`. The amendment does not limit `NotEvaluated` to blank scenes.
 
 ### 4.3 Consequence
 
-Implementing DESIGN-SCENE §6.2.1 literally would violate the newly integrated M1 Profile §3.2. Treating the Initial State revision ID as an evaluated World State identity is prohibited. This is not a code-level ambiguity that can be solved by naming, wrapping, hashing or moving the type into Application.
+Implementing DESIGN-SCENE §6.2.1 literally would violate the newly integrated M1 Profile §3.2. Treating the Initial State revision ID as an evaluated World State identity is prohibited. DESIGN-SCENE's additional rule that `NotEvaluated` is restricted to the blank-scene path is also narrower than the amended profile, which permits non-blank scene content provided it does not claim to represent reconstructed World State. These are contract-level conflicts, not code-level ambiguities that can be solved by naming, wrapping, hashing or moving the type into Application.
 
 **Disposition: WP-40-B1 production implementation is blocked until DESIGN-SCENE's identity model is reconciled with the accepted M1 Profile amendment.** Do not implement the proposed `MapInitialStateRevisionIdentity → WorldStateRevision.Evaluated` flow.
 
