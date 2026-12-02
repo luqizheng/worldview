@@ -43,6 +43,9 @@ public sealed class ViewportPresentationRuntime : IAsyncDisposable
     /// <summary>视口私有协调器。</summary>
     public PresentationRequestCoordinator Coordinator { get; }
 
+    /// <summary>Whether this runtime has an authoritative content source-capture pipeline configured.</summary>
+    public bool SupportsContentProjection => Coordinator.SupportsContentProjection;
+
     /// <summary>视口代计数器（视口相关输入变化时递增；请求创建时捕获）。</summary>
     public ViewportGenerationTracker ViewportGeneration { get; }
 
