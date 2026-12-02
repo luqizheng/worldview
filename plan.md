@@ -811,3 +811,17 @@ The next serial implementation slice is I3, as defined by the current WP-40-B1 i
 I3 is implemented on PR #80 (`feat/wp-40-b1-i3-presentation-scid2-scene-model`), exact reviewed HEAD `14485074deb869e6bc6b62ff606fb751380ccdda`, based on master `acfda8617623034a095da7a5943acf51f14893ae`. Independent technical review 01 ACCEPTED the bounded I3 scope with no P0/P1/P2 findings; report: `docs/map-engine/WP-40-B1-I3-INDEPENDENT-REVIEW-01.md`. Windows Debug and Release both passed Restore, Build and Test on exact HEAD in workflow run #979 (`46851159818`). The P2 no-visible-ink Point/Line style defect identified in the earlier review was fixed and regression-tested. The temporary CI policy is Windows Debug/Release only; macOS remains a supported target platform but its CI is deferred and is not a current blocking gate.
 
 **I3 implementation, Windows CI and technical review are COMPLETE; integration is PENDING explicit product-owner authorization. PR #80 remains Open/Draft and unmerged. I4 remains blocked until I3 is integrated into master.** Do not infer merge authorization from the request to continue implementation/review.
+
+
+## 10.27 WP-40-B1 I3 integration and I4 admission (2026-12-02)
+
+The prior §10.26 pre-integration status is superseded. After explicit product-owner authorization, PR #80 was merged into `master` using a regular merge commit.
+
+- PR #80: https://github.com/luqizheng/worldview/pull/80
+- Reviewed branch HEAD: `4b8c5c234927978188e792a5ec515ccf144a2fb1`
+- Merge commit / `master` HEAD at integration: `0d3b5d598e0f5857134e11df67ad8ea041d6eb78`
+- Exact reviewed HEAD Windows Debug and Release CI: run #979 (`46851159818`), both passed Restore, Build and Test.
+- Independent review: ACCEPTED; no P0/P1/P2 findings; report `docs/map-engine/WP-40-B1-I3-INDEPENDENT-REVIEW-01.md`.
+- macOS remains a supported target, but its CI is temporarily disabled by product-owner decision and is not a current gate.
+
+**I3 is COMPLETE and INTEGRATED. I4 is now the sole active implementation slice.** I4 must implement content projection and assembler v3 per R13 §§5.6, 8.2 and 9. It must consume the immutable I2 source snapshot/validated geometry payloads and I3 scene models/SCID2 identity. Keep the closed M1 NotEvaluated capability set (POI Point, River Line, Landmass Polygon), content result schema 2, context version 3, and correct empty-content semantics. Source-free blank-only SCID/1 remains a separate path. Do not start I5, publication coordination, Desktop refresh or renderer integration in this slice.
