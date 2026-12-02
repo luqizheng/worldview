@@ -370,14 +370,18 @@ public sealed partial class SqliteCoreDomainDatabase
                         "envelope 验证凭证与当前 Asset content_hash / byte_length 不匹配（metadata 已变化或凭证过期），拒绝写入证据。");
                 }
 
+                // PA-05：证据身份是 (project, asset, validator_version)。同一版本内幂等重放；
+                // 不同版本（如历史 v1 与当前 v2）作为不可变行共存，互不覆盖。
                 var existing = db.AssetEnvelopeValidations.SingleOrDefault(x =>
-                    x.project_id == projectId && x.asset_id == assetId);
+                    x.project_id == projectId
+                    && x.asset_id == assetId
+                    && x.validator_version == proof.ValidatorVersion);
                 if (existing is not null)
                 {
                     if (!EnvelopeEvidenceMatches(existing, proof))
                     {
                         throw new CoreDomainConflictException(
-                            $"Asset {assetId} 已存在不同的 envelope 验证证据；证据不可改写，内容变化必须发布新 Asset 并重新验证。");
+                            $"Asset {assetId} 已存在相同 validator version 的不同 envelope 验证证据；证据不可改写，内容变化必须发布新 Asset 并重新验证。");
                     }
 
                     transaction.Commit();
@@ -418,11 +422,17 @@ public sealed partial class SqliteCoreDomainDatabase
         });
     }
 
+    /// <summary>
+    /// PA-05：当前读取只选择当前受支持的 validator version（v2）。历史 v1 行保留为
+    /// 不可变非授权记录，永远不会由本读取返回，因此旧验证结果不能授权新规则发布。
+    /// </summary>
     public AssetEnvelopeValidationRecord? FindAssetEnvelopeValidation(Guid projectId, Guid assetId) =>
         _ef.Execute(db =>
         {
             var entity = db.AssetEnvelopeValidations.AsNoTracking().SingleOrDefault(x =>
-                x.project_id == projectId && x.asset_id == assetId);
+                x.project_id == projectId
+                && x.asset_id == assetId
+                && x.validator_version == AssetEnvelopeValidationRules.ValidatorVersion);
             return entity is null ? null : MapEnvelopeValidation(entity);
         });
 

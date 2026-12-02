@@ -15,6 +15,7 @@ using WorldView.Domain.Persistence;
 using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Assets;
 using WorldView.Infrastructure.Persistence;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using Xunit;
 
@@ -98,10 +99,8 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
 
         if (profileId is not null)
         {
-            _ = SpatialReferenceService.RegisterDefinition(
-                _core, TestSpatialReference(project.ProjectId, spatialReferenceId, profileId, coordinateUnit, axisOrder));
-            _ = MapSpatialReferenceService.BindInitial(
-                _core, project.ProjectId, mapPlan.Map.MapId, spatialReferenceId, Now + 2);
+            SpatialReferenceFixtureSeed.SeedDefinition(((ISqliteConnectionProvider)_database).GetAccess(),  TestSpatialReference(project.ProjectId, spatialReferenceId, profileId, coordinateUnit, axisOrder));
+            SpatialReferenceFixtureSeed.SeedBinding(((ISqliteConnectionProvider)_database).GetAccess(),  project.ProjectId, mapPlan.Map.MapId, spatialReferenceId, Now + 2);
         }
 
         return (project, mapPlan.Map.MapId);
@@ -130,11 +129,12 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
             Version = 1,
             CoordinateUnit = coordinateUnit,
             AxisOrder = axisOrder,
-            NumericRepresentation = "decimal",
-            MaximumAbsoluteQuantizationError = 0.000001m,
+            // r10 形状：decimal-fixed/2；坐标族 0..1000 全部通过 B3/B4′。
+            NumericRepresentation = "decimal-fixed/2",
+            MaximumAbsoluteQuantizationError = 0.05m,
             RoundingMode = MidpointRounding.ToEven,
-            MinimumAuthoringTolerance = 0.001m,
-            SmallestMeaningfulFeatureSize = 0.01m,
+            MinimumAuthoringTolerance = 0.5m,
+            SmallestMeaningfulFeatureSize = 1m,
         },
         DefinitionParametersJson = """{"origin_x":"0","origin_y":"0"}""",
         MeasurementCapabilitiesJson = """{"area":true,"distance":true}""",
@@ -194,7 +194,7 @@ public sealed class Foundation01CEnvelopeIntegrityTests : IDisposable
     {
         var asset = RegisterVerified(projectId, bytes);
         _core.RecordAssetEnvelopeValidation(
-            projectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
+            projectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes, TestPrecisionEnvelopeProfile.Create("test-01c-r2:coordinate-precision-v1")), Now + 4);
         return asset;
     }
 

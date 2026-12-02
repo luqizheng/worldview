@@ -12,6 +12,7 @@ using WorldView.Domain.Persistence;
 using WorldView.Domain.Projects;
 using WorldView.Domain.Registry;
 using WorldView.Infrastructure.Persistence;
+using WorldView.Infrastructure.Tests.Persistence.Fixtures;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using Xunit;
 
@@ -97,7 +98,7 @@ public sealed class Foundation01CLineageIntegrationTests : IDisposable
     {
         var project = ProjectRules.CreateProject("01C lineage", Now);
         _core.InsertProject(ProjectCreationPlan.Create(project));
-        _ = SpatialReferenceService.RegisterDefinition(_core, TestSpatialReference(project.ProjectId));
+        SpatialReferenceFixtureSeed.SeedDefinition(Access(), TestSpatialReference(project.ProjectId));
 
         var mapId = Guid.NewGuid();
         var initialStateId = Guid.NewGuid();
@@ -117,8 +118,7 @@ public sealed class Foundation01CLineageIntegrationTests : IDisposable
             VALUES ('{initialStateId:D}', '{project.ProjectId:D}', '{mapId:D}', {Now});
             """);
 
-        _ = MapSpatialReferenceService.BindInitial(
-            _core, project.ProjectId, mapId, SpatialReferenceId, Now + 1);
+        SpatialReferenceFixtureSeed.SeedBinding(((ISqliteConnectionProvider)_database).GetAccess(),  project.ProjectId, mapId, SpatialReferenceId, Now + 1);
 
         var member = new InitialObjectRecord
         {
@@ -164,11 +164,12 @@ public sealed class Foundation01CLineageIntegrationTests : IDisposable
             Version = 1,
             CoordinateUnit = "world-unit",
             AxisOrder = SpatialAxisOrder.XY,
-            NumericRepresentation = "decimal",
-            MaximumAbsoluteQuantizationError = 0.000001m,
+            // r10 形状：decimal-fixed/2；坐标族 0..1000 全部通过 B3/B4′。
+            NumericRepresentation = "decimal-fixed/2",
+            MaximumAbsoluteQuantizationError = 0.05m,
             RoundingMode = MidpointRounding.ToEven,
-            MinimumAuthoringTolerance = 0.001m,
-            SmallestMeaningfulFeatureSize = 0.01m,
+            MinimumAuthoringTolerance = 0.5m,
+            SmallestMeaningfulFeatureSize = 1m,
         },
         DefinitionParametersJson = """{"origin_x":"0","origin_y":"0"}""",
         MeasurementCapabilitiesJson = """{"area":true,"distance":true}""",
@@ -203,7 +204,7 @@ public sealed class Foundation01CLineageIntegrationTests : IDisposable
             AssetByteDigest.MeasureAsync(new MemoryStream(bytes)).GetAwaiter().GetResult(),
             Now + 3);
         _core.RecordAssetEnvelopeValidation(
-            projectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 3);
+            projectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes, TestPrecisionEnvelopeProfile.Create("test-01c:lineage-precision-v1")), Now + 3);
 
         var componentId = GeometryRules.NewComponentId();
         var membershipJson = CanonicalJson.Canonicalize(JsonSerializer.Serialize(new

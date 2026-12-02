@@ -48,7 +48,7 @@ public sealed class FieldPackageOwnerContextValidationTests : IDisposable
         var mapPlan = MapRules.CreateMap(project, "Map A", Now + 1);
         mapPlan = mapPlan with { Map = mapPlan.Map with { MapSpaceId = "fixture-map-space-001" } };
         core.CreateMapStructure(mapPlan);
-        _ = SpatialReferenceService.RegisterDefinition(core, new SpatialReferenceDefinitionRecord
+        SpatialReferenceFixtureSeed.SeedDefinition(_database.Access, new SpatialReferenceDefinitionRecord
         {
             ProjectId = project.ProjectId,
             SpatialReferenceId = "fixture:local-cartesian-v1",
@@ -66,11 +66,12 @@ public sealed class FieldPackageOwnerContextValidationTests : IDisposable
                 Version = 1,
                 CoordinateUnit = "m",
                 AxisOrder = SpatialAxisOrder.XY,
-                NumericRepresentation = "decimal",
-                MaximumAbsoluteQuantizationError = 0.000001m,
+                // r10 形状：decimal-fixed/2；坐标族 0..1000 全部通过 B3/B4′。
+                NumericRepresentation = "decimal-fixed/2",
+                MaximumAbsoluteQuantizationError = 0.05m,
                 RoundingMode = MidpointRounding.ToEven,
-                MinimumAuthoringTolerance = 0.001m,
-                SmallestMeaningfulFeatureSize = 0.01m,
+                MinimumAuthoringTolerance = 0.5m,
+                SmallestMeaningfulFeatureSize = 1m,
             },
             DefinitionParametersJson = """{"origin_x":"0","origin_y":"0"}""",
             MeasurementCapabilitiesJson = """{"area":true,"distance":true}""",
@@ -79,8 +80,7 @@ public sealed class FieldPackageOwnerContextValidationTests : IDisposable
             CreatedAtUtcMs = Now + 1,
         });
         if (bindSpatialReference)
-            _ = MapSpatialReferenceService.BindInitial(
-                core, project.ProjectId, mapPlan.Map.MapId, "fixture:local-cartesian-v1", Now + 2);
+            SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, mapPlan.Map.MapId, "fixture:local-cartesian-v1", Now + 2);
         return (project, mapPlan.Map.MapId);
     }
 

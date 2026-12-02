@@ -18,6 +18,15 @@ internal static class GeometryEnvelopeVocabularySql
     internal static string UnitCheck(string columnName) =>
         CreateCheckConstraint(columnName, GeometryAssetEnvelope.SupportedUnits);
 
+    /// <summary>
+    /// PA-05：证据表的 validator_version 闭集——历史 v1（非授权保留行）+ 当前 v2。
+    /// EF model CHECK 与可执行 DDL 使用同一投影，二者不得漂移。
+    /// </summary>
+    internal static string ValidatorVersionCheck(string columnName) =>
+        CreateCheckConstraint(
+            columnName,
+            new[] { AssetEnvelopeValidationRules.LegacyValidatorVersionV1, AssetEnvelopeValidationRules.ValidatorVersion });
+
     internal static string CreateCheckConstraint(string columnName, IEnumerable<string> values)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(columnName);

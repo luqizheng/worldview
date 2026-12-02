@@ -85,6 +85,15 @@ public sealed class GeometryEnvelopeVocabularySchemaConsistencyTests
         Assert.False(GeometryAssetEnvelope.IsSupportedUnit("meters"));
         Assert.False(GeometryAssetEnvelope.IsSupportedUnit("World-Unit"));
 
+        // PA-05: the validator version is a closed persisted vocabulary - the historical v1
+        // (non-authorizing) and the current v2 rows coexist; anything else is rejected.
+        Assert.True(InsertAssetAndEvidence(connection, ++index,
+            GeometryAssetEnvelope.SupportedAxisOrders.First(), GeometryAssetEnvelope.WorldUnit,
+            AssetEnvelopeValidationRules.LegacyValidatorVersionV1));
+        Assert.True(InsertAssetAndEvidence(connection, ++index,
+            GeometryAssetEnvelope.SupportedAxisOrders.First(), GeometryAssetEnvelope.WorldUnit,
+            AssetEnvelopeValidationRules.ValidatorVersion));
+
         // Exercise every unsupported value against the actual SQLite CHECK constraints,
         // not only against the Domain validator. Each attempt uses a distinct Asset identity so
         // the expected failure can only come from the envelope evidence row's CHECK constraint.
@@ -96,13 +105,18 @@ public sealed class GeometryEnvelopeVocabularySchemaConsistencyTests
             InsertAssetAndEvidence(connection, ++index, GeometryAssetEnvelope.SupportedAxisOrders.First(), "meters"));
         Assert.Throws<SqliteException>(() =>
             InsertAssetAndEvidence(connection, ++index, GeometryAssetEnvelope.SupportedAxisOrders.First(), "World-Unit"));
+        Assert.Throws<SqliteException>(() =>
+            InsertAssetAndEvidence(connection, ++index,
+                GeometryAssetEnvelope.SupportedAxisOrders.First(), GeometryAssetEnvelope.WorldUnit,
+                "validator-v3"));
     }
 
-    private static void InsertAssetAndEvidence(
+    private static bool InsertAssetAndEvidence(
         SqliteConnection connection,
         int index,
         string axisOrder,
-        string unit)
+        string unit,
+        string? validatorVersion = null)
     {
         var assetId = $"asset-{index}";
         using (var asset = connection.CreateCommand())
@@ -122,13 +136,15 @@ public sealed class GeometryEnvelopeVocabularySchemaConsistencyTests
             ) VALUES (
                 'project', $asset, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
                 1, 'worldview.geometry-json', 1, 'point', 2, $axis, $unit,
-                'profile', 'spatial-reference', 'validator-v1', 1
+                'profile', 'spatial-reference', $version, 1
             );
             """;
         evidence.Parameters.AddWithValue("$asset", assetId);
         evidence.Parameters.AddWithValue("$axis", axisOrder);
         evidence.Parameters.AddWithValue("$unit", unit);
+        evidence.Parameters.AddWithValue("$version", validatorVersion ?? AssetEnvelopeValidationRules.ValidatorVersion);
         evidence.ExecuteNonQuery();
+        return true;
     }
 
     private static void Execute(SqliteConnection connection, string sql)

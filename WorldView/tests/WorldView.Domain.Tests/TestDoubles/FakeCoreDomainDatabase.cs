@@ -114,6 +114,10 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
     {
         if (FindProject(definition.ProjectId) is null)
             throw new CoreDomainConflictException("Spatial Reference Project 不存在。");
+        // Ownership V1 §11.1/§24：普通注册永远不是 Adoption 路径，profile-bearing 一律拒绝。
+        if (definition.PrecisionProfile is not null)
+            throw new CoreDomainConflictException(
+                "InsertSpatialReferenceDefinition 不接受 Precision Profile；profile-bearing 定义只允许在 AdoptMapSpatialReference 原子事务内插入。");
         if (FindSpatialReferenceDefinition(definition.ProjectId, definition.SpatialReferenceId) is not null)
             throw new CoreDomainConflictException("Spatial Reference identity 已存在且不可覆盖。");
         SpatialReferenceDefinitions.Add(SpatialReferenceRules.Validate(definition));
@@ -122,24 +126,114 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
     public MapRecord BindMapSpatialReference(Guid projectId, Guid mapId, string spatialReferenceId, long nowUtcMs)
     {
         var map = FindMap(projectId, mapId) ?? throw new CoreDomainConflictException("Map 不存在或不属于当前 Project。");
-        if (FindSpatialReferenceDefinition(projectId, spatialReferenceId) is null)
-            throw new CoreDomainConflictException("Spatial Reference 不存在或不属于当前 Project。");
+        var definition = FindSpatialReferenceDefinition(projectId, spatialReferenceId)
+            ?? throw new CoreDomainConflictException("Spatial Reference 不存在或不属于当前 Project。");
+        // Ownership V1 §10.2/§11.1/§24：严格 NULL-binding-only 且仅接受 profile-free 目标；
+        // 已绑定 Map 即使相同 ID 也拒绝（既有绑定的唯一变更路径是 AdoptMapSpatialReference）。
+        if (definition.PrecisionProfile is not null)
+            throw new CoreDomainConflictException("BindMapSpatialReference 只接受 profile-free 目标定义。");
         if (map.SpatialReferenceId is not null)
-        {
-            if (map.SpatialReferenceId == spatialReferenceId) return map;
-            var current = FindSpatialReferenceDefinition(projectId, map.SpatialReferenceId)
-                ?? throw new CoreDomainDataException("Map 当前绑定的 Spatial Reference 定义缺失。");
-            _ = SpatialReferenceRules.ValidateDefaultLocalCartesian(current, mapId);
-            if (MapObjectRefs.Any(x => x.ProjectId == projectId && x.MapId == mapId)
-                || InitialStateRevisionMembers.Any(x => x.ProjectId == projectId && x.MapId == mapId)
-                || FieldDatasets.Any(x => x.ProjectId == projectId && x.MapId == mapId))
-                throw new CoreDomainConflictException("Map 已有内容；更换 Spatial Reference 必须经过坐标转换流程。");
-        }
+            throw new CoreDomainConflictException(
+                "Map 已绑定 Spatial Reference；再次绑定（包括相同 ID）一律拒绝。");
         var bound = map with { SpatialReferenceId = spatialReferenceId, UpdatedAtUtcMs = nowUtcMs };
         Maps.Remove(map);
         Maps.Add(bound);
         return bound;
     }
+
+    /// <summary>
+    /// Adoption 端口的测试替身实现：镜像生产端口契约——重读权威事实与 plan 预期逐项比对，
+    /// 用同一 <see cref="ProfileAdoptionValidator"/> 以重读事实重验证并与 plan 候选逐项比对，
+    /// 独立执行候选身份唯一性、确定性版本递增、坐标框架等价与 Empty-Map Predicate，
+    /// 再原子插入定义并切换绑定；任何不一致整体拒绝、零写入。
+    /// </summary>
+    public MapRecord AdoptMapSpatialReference(SpatialReferenceAdoptionPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var map = FindMap(plan.ProjectId, plan.MapId)
+            ?? throw new CoreDomainConflictException("Map 不存在或不属于当前 Project。");
+
+        // Stale binding：重读比对。
+        if (map.SpatialReferenceId is null
+            || !string.Equals(map.SpatialReferenceId, plan.ExpectedCurrentSpatialReferenceId, StringComparison.Ordinal))
+            throw new CoreDomainConflictException("当前绑定与计划预期不一致（stale binding 或未绑定），拒绝 Adoption。");
+        var current = FindSpatialReferenceDefinition(plan.ProjectId, plan.ExpectedCurrentSpatialReferenceId)
+            ?? throw new CoreDomainDataException("Map 当前绑定的 Spatial Reference 定义缺失。");
+
+        // Stale cursor/revision：重读比对。
+        var cursor = InitialStateCursors.FirstOrDefault(x => x.ProjectId == plan.ProjectId && x.MapId == plan.MapId)
+            ?? throw new CoreDomainDataException("Map 缺少 Initial State cursor（数据损坏）。");
+        if (cursor.ActiveRevisionId != plan.ExpectedActiveRevisionId)
+            throw new CoreDomainConflictException("活动 Initial State revision 与计划预期不一致（stale revision）。");
+        if (cursor.CursorVersion != plan.ExpectedCursorVersion)
+            throw new CoreDomainConflictException("cursor version 与计划预期不一致（stale cursor）。");
+
+        // 活动 Extent 四条精确边界：重读比对。
+        var revision = InitialStateRevisions.FirstOrDefault(x =>
+                x.ProjectId == plan.ProjectId && x.MapId == plan.MapId && x.RevisionId == cursor.ActiveRevisionId)
+            ?? throw new CoreDomainDataException("cursor 指向的活动 revision 不存在（数据损坏）。");
+        if (!MapExtentEquals(revision.Extent, plan.Extent))
+            throw new CoreDomainConflictException("活动 Extent 边界与计划预期不一致（stale extent）。");
+
+        // Empty-Map Predicate（测试替身未建模 revision asset links；该项由真实 SQLite 测试覆盖）。
+        if (MapObjectRefs.Any(x => x.ProjectId == plan.ProjectId && x.MapId == plan.MapId))
+            throw new CoreDomainConflictException("Map 已有 Object 注册，Empty-Map Predicate 拒绝 Adoption。");
+        if (FieldDatasets.Any(x => x.ProjectId == plan.ProjectId && x.MapId == plan.MapId))
+            throw new CoreDomainConflictException("Map 已有 Field Dataset，Empty-Map Predicate 拒绝 Adoption。");
+
+        // 同一 Domain validator 用重读事实重验证；plan 候选与重推导候选逐项比对。
+        var facts = new ProfileAdoptionFacts
+        {
+            MapId = plan.MapId,
+            CurrentDefinition = current,
+            ActiveRevisionId = cursor.ActiveRevisionId,
+            CursorVersion = cursor.CursorVersion,
+            Extent = revision.Extent,
+            S = plan.SmallestMeaningfulFeatureSize,
+        };
+        var result = ProfileAdoptionValidator.Validate(facts);
+        if (!result.Accepted)
+            throw ProfileAdoptionRejections.ToConflict(result);
+        var txCandidate = result.Candidate!;
+        if (!string.Equals(txCandidate.SpatialReferenceId, plan.Candidate.SpatialReferenceId, StringComparison.Ordinal)
+            || txCandidate.DefinitionVersion != plan.Candidate.DefinitionVersion
+            || !string.Equals(txCandidate.ProvenanceJson, plan.Candidate.ProvenanceJson, StringComparison.Ordinal)
+            || !CoordinatePrecisionProfileEquals(txCandidate.Profile, plan.Candidate.Profile))
+            throw new CoreDomainConflictException("计划候选与重读事实重推导候选不一致，拒绝 Adoption。");
+
+        // 候选身份唯一性 + 确定性版本递增。
+        if (FindSpatialReferenceDefinition(plan.ProjectId, txCandidate.SpatialReferenceId) is not null)
+            throw new CoreDomainConflictException("候选 Spatial Reference identity 已被占用。");
+        if (txCandidate.DefinitionVersion != current.DefinitionVersion + 1)
+            throw new CoreDomainConflictException("候选 definition version 不符合确定性递增规则。");
+
+        // 权威定义行：Create 计算指纹并规范化 JSON 字段（ProvenanceJson 以 canonical 形式落库）。
+        var definition = SpatialReferenceRules.Create(txCandidate.CreateDefinition(plan.NowUtcMs, "pending"));
+        SpatialReferenceDefinitions.Add(definition);
+        var bound = map with { SpatialReferenceId = definition.SpatialReferenceId, UpdatedAtUtcMs = plan.NowUtcMs };
+        Maps.Remove(map);
+        Maps.Add(bound);
+        return bound;
+    }
+
+    private static bool MapExtentEquals(MapExtent? left, MapExtent? right)
+    {
+        if (left is null || right is null) return left is null && right is null;
+        return left.MinX == right.MinX && left.MinY == right.MinY
+            && left.MaxX == right.MaxX && left.MaxY == right.MaxY;
+    }
+
+    private static bool CoordinatePrecisionProfileEquals(CoordinatePrecisionProfileRecord left, CoordinatePrecisionProfileRecord right) =>
+        string.Equals(left.ProfileId, right.ProfileId, StringComparison.Ordinal)
+        && left.Version == right.Version
+        && string.Equals(left.CoordinateUnit, right.CoordinateUnit, StringComparison.Ordinal)
+        && left.AxisOrder == right.AxisOrder
+        && string.Equals(left.NumericRepresentation, right.NumericRepresentation, StringComparison.Ordinal)
+        && left.MaximumAbsoluteQuantizationError == right.MaximumAbsoluteQuantizationError
+        && left.RoundingMode == right.RoundingMode
+        && left.MinimumAuthoringTolerance == right.MinimumAuthoringTolerance
+        && left.SmallestMeaningfulFeatureSize == right.SmallestMeaningfulFeatureSize;
+
 
     public IReadOnlyList<MapRecord> ListMaps(Guid projectId) =>
         Maps.Where(m => m.ProjectId == projectId)
@@ -712,21 +806,23 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
 
         var parentMembers = ListRevisionMembers(plan.ProjectId, plan.MapId, parent.RevisionId);
         var childMembers = CanonicalizeMembers(plan.ProjectId, plan.MapId, plan.Members);
-        var childFingerprint = InitialStateFingerprint.Compute(plan.BaselineSchemaVersion, childMembers);
+        var childFingerprint = InitialStateFingerprint.Compute(plan.BaselineSchemaVersion, childMembers, plan.Extent);
         if (!string.Equals(childFingerprint, plan.ContentFingerprint, StringComparison.Ordinal))
         {
             throw new CoreDomainDataException("fingerprint 与 Domain 计划不一致（fail-closed）。");
         }
 
         var operationPayload = InitialStateRevisionRules.BuildOperationPayload(
-            parent.ContentFingerprint, childFingerprint, parentMembers, childMembers);
+            parent.ContentFingerprint, childFingerprint, parentMembers, childMembers,
+            parent.Extent, plan.Extent);
         if (!string.Equals(operationPayload, plan.OperationPayloadJson, StringComparison.Ordinal))
         {
             throw new CoreDomainDataException("operation payload 与 Domain 计划不一致（fail-closed）。");
         }
 
         InsertRevisionInMemory(plan.ProjectId, plan.MapId, cursor.InitialStateId, parent.RevisionId,
-            plan.RevisionId, plan.BaselineSchemaVersion, childFingerprint, operationPayload, childMembers, plan.NowUtcMs);
+            plan.RevisionId, plan.BaselineSchemaVersion, childFingerprint, operationPayload, childMembers, plan.NowUtcMs,
+            plan.Extent);
         SetCursor(cursor, plan.RevisionId, null, plan.ExpectedCursorVersion + 1, plan.NowUtcMs);
     }
 
@@ -1112,21 +1208,23 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
                 PlacementSchemaVersion = newMember.PlacementSchemaVersion,
             })
             .ToArray();
-        var childFingerprint = InitialStateFingerprint.Compute(append.BaselineSchemaVersion, childMembers);
+        var childFingerprint = InitialStateFingerprint.Compute(append.BaselineSchemaVersion, childMembers, append.Extent);
         if (!string.Equals(childFingerprint, append.ContentFingerprint, StringComparison.Ordinal))
         {
             throw new CoreDomainDataException("fingerprint 与 Domain 计划不一致（fail-closed）。");
         }
 
         var operationPayload = InitialStateRevisionRules.BuildOperationPayload(
-            parent.ContentFingerprint, childFingerprint, parentMembers, childMembers);
+            parent.ContentFingerprint, childFingerprint, parentMembers, childMembers,
+            parent.Extent, append.Extent);
         if (!string.Equals(operationPayload, append.OperationPayloadJson, StringComparison.Ordinal))
         {
             throw new CoreDomainDataException("operation payload 与 Domain 计划不一致（fail-closed）。");
         }
 
         InsertRevisionInMemory(plan.ProjectId, mapId, cursor.InitialStateId, parent.RevisionId,
-            append.NewRevisionId, append.BaselineSchemaVersion, childFingerprint, operationPayload, childMembers, plan.NowUtcMs);
+            append.NewRevisionId, append.BaselineSchemaVersion, childFingerprint, operationPayload, childMembers, plan.NowUtcMs,
+            append.Extent);
         SetCursor(cursor, append.NewRevisionId, null, append.ExpectedCursorVersion + 1, plan.NowUtcMs);
     }
 
@@ -1177,7 +1275,8 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
         string contentFingerprint,
         string operationPayloadJson,
         IReadOnlyList<InitialObjectWrite> members,
-        long nowUtcMs)
+        long nowUtcMs,
+        MapExtent? extent)
     {
         if (InitialStateRevisions.Any(x =>
             x.ProjectId == projectId && x.MapId == mapId && x.InitialStateId == initialStateId && x.RevisionId == newRevisionId))
@@ -1199,6 +1298,7 @@ public sealed class FakeCoreDomainDatabase : ICoreDomainDatabase
             RevisionNumber = nextRevisionNumber,
             ParentRevisionId = parentRevisionId,
             BaselineSchemaVersion = baselineSchemaVersion,
+            Extent = extent,
             ContentFingerprint = contentFingerprint,
             OperationKind = InitialStateRevisionRules.SnapshotReplaceOperationKind,
             OperationPayloadJson = operationPayloadJson,

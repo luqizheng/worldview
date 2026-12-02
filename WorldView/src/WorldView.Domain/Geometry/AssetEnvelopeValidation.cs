@@ -158,13 +158,17 @@ public static class GeometryEnvelopeValidator
         new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     /// <summary>
-    /// Validate the complete bytes of one Asset as a <c>worldview.geometry-json</c> envelope.
-    /// Any decode failure, parse failure, unsupported schema version, or structural violation
+    /// Validate the complete bytes of one Asset as a <c>worldview.geometry-json</c> envelope,
+    /// checking every coordinate token exactly (B3/B4′) against the trusted immutable profile.
+    /// PA-05 v2: the structural-only v1 path is withdrawn from evidence generation — a missing
+    /// profile is a fail-closed rejection, never a silent downgrade. Any decode failure, parse
+    /// failure, unsupported schema version, structural violation or coordinate-bound violation
     /// throws <see cref="CoreDomainDataException"/> and therefore produces no evidence at all.
     /// </summary>
-    public static EnvelopeValidationProof Validate(byte[] bytes)
+    public static EnvelopeValidationProof Validate(byte[] bytes, CoordinatePrecisionProfileRecord precisionProfile)
     {
         ArgumentNullException.ThrowIfNull(bytes);
+        ArgumentNullException.ThrowIfNull(precisionProfile);
         if (bytes.Length == 0)
         {
             throw new CoreDomainDataException("geometry envelope 字节为空，无法通过 envelope 语义验证。");
@@ -181,7 +185,7 @@ public static class GeometryEnvelopeValidator
                 "geometry envelope 字节不是合法 UTF-8 文本，拒绝 envelope 语义验证。", ex);
         }
 
-        var facts = GeometryAssetEnvelope.ValidateAndDescribe(json);
+        var facts = GeometryAssetEnvelope.ValidateAndDescribe(json, precisionProfile);
         return EnvelopeValidationProof.Create(AssetRules.Sha256Hex(bytes), bytes.LongLength, facts);
     }
 }
@@ -198,11 +202,19 @@ public static class AssetEnvelopeValidationRules
     public const string EnvelopeSchemaId = GeometryAssetEnvelope.FormatId;
 
     /// <summary>
-    /// Current validator version. Evidence produced by any other version is not publication
-    /// authorization (§4.4: a validator/schema change invalidates prior evidence and requires
-    /// re-validation rather than silent acceptance).
+    /// Historical v1 validator version (structural-only semantics). v1 rows are retained as
+    /// immutable non-authorizing evidence and are part of the persisted closed vocabulary so
+    /// the version-keyed evidence table can hold both generations.
     /// </summary>
-    public const string ValidatorVersion = "worldview.geometry-envelope-validator/v1";
+    public const string LegacyValidatorVersionV1 = "worldview.geometry-envelope-validator/v1";
+
+    /// <summary>
+    /// Current validator version (PA-05 v2: exact-decimal B3/B4′ per-coordinate validation).
+    /// Evidence produced by any other version is not publication authorization (§4.4: a
+    /// validator/schema change invalidates prior evidence and requires re-validation rather
+    /// than silent acceptance). v1 evidence is retained as historical non-authorizing records.
+    /// </summary>
+    public const string ValidatorVersion = "worldview.geometry-envelope-validator/v2";
 
     /// <summary>
     /// Prove that one manifest component may be published: Verified Asset, matching immutable

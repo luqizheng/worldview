@@ -521,9 +521,9 @@ internal static class CoreDomainInitialSql
             unit                            TEXT    NOT NULL CHECK ({GeometryEnvelopeVocabularySql.UnitCheck("unit")}),
             coordinate_precision_profile_id TEXT    NOT NULL CHECK (length(coordinate_precision_profile_id) > 0),
             spatial_reference_id            TEXT    NOT NULL CHECK (length(spatial_reference_id) > 0),
-            validator_version               TEXT    NOT NULL CHECK (length(validator_version) > 0),
+            validator_version               TEXT    NOT NULL CHECK ({GeometryEnvelopeVocabularySql.ValidatorVersionCheck("validator_version")}),
             validated_at_utc_ms             INTEGER NOT NULL,
-            PRIMARY KEY (project_id, asset_id),
+            PRIMARY KEY (project_id, asset_id, validator_version),
             FOREIGN KEY (project_id, asset_id) REFERENCES core_asset (project_id, asset_id)
         );
         CREATE INDEX IX_core_asset_geometry_validation_project_id_content_hash

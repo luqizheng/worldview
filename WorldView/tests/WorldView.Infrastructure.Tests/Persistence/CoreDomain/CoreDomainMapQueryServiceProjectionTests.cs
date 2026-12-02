@@ -49,11 +49,9 @@ public sealed class CoreDomainMapQueryServiceProjectionTests : IDisposable
 
         var declaredMap = CreateMap(project, "map-query-declared");
         var plainMap = CreateMap(project, "map-query-plain");
-        _ = SpatialReferenceService.RegisterDefinition(_core, TestSpatialReference(project.ProjectId));
-        MapSpatialReferenceService.BindInitial(
-            _core, project.ProjectId, declaredMap, SpatialReferenceId, Now + 2);
-        MapSpatialReferenceService.BindInitial(
-            _core, project.ProjectId, plainMap, SpatialReferenceId, Now + 3);
+        SpatialReferenceFixtureSeed.SeedDefinition(Access(), TestSpatialReference(project.ProjectId));
+        SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, declaredMap, SpatialReferenceId, Now + 2);
+        SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, plainMap, SpatialReferenceId, Now + 3);
 
         return (project, declaredMap, plainMap);
     }
@@ -87,11 +85,12 @@ public sealed class CoreDomainMapQueryServiceProjectionTests : IDisposable
             Version = 1,
             CoordinateUnit = "world-unit",
             AxisOrder = SpatialAxisOrder.XY,
-            NumericRepresentation = "decimal",
-            MaximumAbsoluteQuantizationError = 0.000001m,
+            // r10 形状：decimal-fixed/2；坐标族 0..1000 全部通过 B3/B4′。
+            NumericRepresentation = "decimal-fixed/2",
+            MaximumAbsoluteQuantizationError = 0.05m,
             RoundingMode = MidpointRounding.ToEven,
-            MinimumAuthoringTolerance = 0.001m,
-            SmallestMeaningfulFeatureSize = 0.01m,
+            MinimumAuthoringTolerance = 0.5m,
+            SmallestMeaningfulFeatureSize = 1m,
         },
         DefinitionParametersJson = """{"origin_x":"0","origin_y":"0"}""",
         MeasurementCapabilitiesJson = """{"area":true,"distance":true}""",

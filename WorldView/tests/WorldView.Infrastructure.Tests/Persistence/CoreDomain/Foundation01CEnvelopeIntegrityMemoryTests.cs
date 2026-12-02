@@ -114,10 +114,8 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
 
         if (profileId is not null)
         {
-            _ = SpatialReferenceService.RegisterDefinition(
-                _core, TestSpatialReference(project.ProjectId, spatialReferenceId, profileId, coordinateUnit, axisOrder));
-            _ = MapSpatialReferenceService.BindInitial(
-                _core, project.ProjectId, mapPlan.Map.MapId, spatialReferenceId, Now + 2);
+            SpatialReferenceFixtureSeed.SeedDefinition(_database.Access,  TestSpatialReference(project.ProjectId, spatialReferenceId, profileId, coordinateUnit, axisOrder));
+            SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, mapPlan.Map.MapId, spatialReferenceId, Now + 2);
         }
 
         return (project, mapPlan.Map.MapId);
@@ -146,11 +144,12 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
             Version = 1,
             CoordinateUnit = coordinateUnit,
             AxisOrder = axisOrder,
-            NumericRepresentation = "decimal",
-            MaximumAbsoluteQuantizationError = 0.000001m,
+            // r10 形状：decimal-fixed/2；坐标族 0..1000 全部通过 B3/B4′。
+            NumericRepresentation = "decimal-fixed/2",
+            MaximumAbsoluteQuantizationError = 0.05m,
             RoundingMode = MidpointRounding.ToEven,
-            MinimumAuthoringTolerance = 0.001m,
-            SmallestMeaningfulFeatureSize = 0.01m,
+            MinimumAuthoringTolerance = 0.5m,
+            SmallestMeaningfulFeatureSize = 1m,
         },
         DefinitionParametersJson = """{"origin_x":"0","origin_y":"0"}""",
         MeasurementCapabilitiesJson = """{"area":true,"distance":true}""",
@@ -210,7 +209,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
     {
         var asset = RegisterVerified(projectId, bytes);
         _core.RecordAssetEnvelopeValidation(
-            projectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), Now + 4);
+            projectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes, TestPrecisionEnvelopeProfile.Create("test-01c-r2:coordinate-precision-v1")), Now + 4);
         return asset;
     }
 
@@ -418,7 +417,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
 
         // (a) The validator refuses a 3D envelope, so no evidence can exist for it.
         var threeDimensional = EnvelopeBytes("point", dimension: 3);
-        Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(threeDimensional));
+        Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(threeDimensional, TestPrecisionEnvelopeProfile.Create("test-01c-r2:coordinate-precision-v1")));
 
         // (b) The persisted evidence schema refuses a forged dimension even via raw SQL.
         var asset = RegisterVerified(project.ProjectId, EnvelopeBytes("point"));
@@ -518,7 +517,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
     {
         var (project, mapId) = SeedMap();
         var futureVersion = EnvelopeBytes("point", formatVersion: 2);
-        Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(futureVersion));
+        Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(futureVersion, TestPrecisionEnvelopeProfile.Create("test-01c-r2:coordinate-precision-v1")));
 
         var asset = RegisterVerified(project.ProjectId, futureVersion);
         var checkViolation = ExecuteRawExpectingFailure($"""
@@ -572,18 +571,15 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
             Map = mapPlan.Map with { MapSpaceId = Guid.NewGuid().ToString("N") },
         };
         _core.CreateMapStructure(mapPlan);
-        _ = SpatialReferenceService.RegisterDefinition(
-            _core, TestSpatialReference(project.ProjectId, SpatialReferenceId, ProfileId));
-        _ = SpatialReferenceService.RegisterDefinition(
-            _core, TestSpatialReference(project.ProjectId, OtherSpatialReferenceId, OtherProfileId));
+        SpatialReferenceFixtureSeed.SeedDefinition(_database.Access,  TestSpatialReference(project.ProjectId, SpatialReferenceId, ProfileId));
+        SpatialReferenceFixtureSeed.SeedDefinition(_database.Access,  TestSpatialReference(project.ProjectId, OtherSpatialReferenceId, OtherProfileId));
 
         // Evidence is produced against the first Spatial Reference...
         var asset = RegisterValidated(
             project.ProjectId, EnvelopeBytes("point", ProfileId, SpatialReferenceId));
 
         // ...but the Map is bound to the second one, so the evidence must not authorize anything.
-        _ = MapSpatialReferenceService.BindInitial(
-            _core, project.ProjectId, mapPlan.Map.MapId, OtherSpatialReferenceId, Now + 2);
+        SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  project.ProjectId, mapPlan.Map.MapId, OtherSpatialReferenceId, Now + 2);
 
         var (reservationId, identityId) = Bind(project.ProjectId, "point_of_interest");
         var before = ReadFormalState(project.ProjectId, mapPlan.Map.MapId);
@@ -673,7 +669,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
         // "meters" is not silently read as the abstract world unit.
         var metricBytes = EnvelopeBytes("point", unit: "meters");
         var validationError = Assert.Throws<CoreDomainDataException>(
-            () => GeometryEnvelopeValidator.Validate(metricBytes));
+            () => GeometryEnvelopeValidator.Validate(metricBytes, TestPrecisionEnvelopeProfile.Create("test-01c-r2:coordinate-precision-v1")));
         Assert.Contains("unit", validationError.Message);
 
         // (b) The evidence schema refuses it too, even via raw SQL.
@@ -790,7 +786,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
         // (a) The real Core Domain validator refuses the empty body at the geometry-body
         //     validation stage, so no envelope evidence can ever exist for these bytes.
         var validatorError = Assert.Throws<CoreDomainDataException>(
-            () => GeometryEnvelopeValidator.Validate(emptyBody));
+            () => GeometryEnvelopeValidator.Validate(emptyBody, TestPrecisionEnvelopeProfile.Create("test-01c-r2:coordinate-precision-v1")));
         Assert.Contains("空数组", validatorError.Message);
 
         // (b) An Asset holding exactly those bytes stays closed to publication: the Domain gate
@@ -861,7 +857,7 @@ public sealed class Foundation01CEnvelopeIntegrityMemoryTests : IDisposable
     {
         var (project, _) = SeedMap();
         var bytes = EnvelopeBytes("point");
-        var proof = GeometryEnvelopeValidator.Validate(bytes);
+        var proof = GeometryEnvelopeValidator.Validate(bytes, TestPrecisionEnvelopeProfile.Create("test-01c-r2:coordinate-precision-v1"));
 
         // Unverified Asset cannot receive envelope evidence.
         var unverified = AssetService.RegisterAsset(

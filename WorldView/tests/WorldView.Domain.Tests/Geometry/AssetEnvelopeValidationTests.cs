@@ -28,7 +28,7 @@ public sealed class AssetEnvelopeValidationTests
     {
         var bytes = EnvelopeBytes("polygon");
 
-        var proof = GeometryEnvelopeValidator.Validate(bytes);
+        var proof = GeometryEnvelopeValidator.Validate(bytes, ExactProfile());
 
         Assert.Equal(GeometryAssetEnvelope.FormatId, proof.EnvelopeSchemaId);
         Assert.Equal(1, proof.EnvelopeSchemaVersion);
@@ -48,7 +48,7 @@ public sealed class AssetEnvelopeValidationTests
     {
         var bytes = Encoding.UTF8.GetBytes("this is not a geometry envelope");
 
-        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes, ExactProfile()));
         Assert.Contains("不可解析", error.Message);
     }
 
@@ -57,14 +57,14 @@ public sealed class AssetEnvelopeValidationTests
     {
         var bytes = new byte[] { 0x7B, 0xFF, 0xFE, 0x7D };
 
-        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes, ExactProfile()));
         Assert.Contains("UTF-8", error.Message);
     }
 
     [Fact]
     public void Validator_RejectsEmptyBytes()
     {
-        Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(Array.Empty<byte>()));
+        Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(Array.Empty<byte>(), ExactProfile()));
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class AssetEnvelopeValidationTests
     {
         var bytes = EnvelopeBytes("point", formatVersion: 2);
 
-        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes, ExactProfile()));
         Assert.Contains("format_version", error.Message);
     }
 
@@ -81,7 +81,7 @@ public sealed class AssetEnvelopeValidationTests
     {
         var bytes = EnvelopeBytes("point", dimension: 3);
 
-        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes, ExactProfile()));
         Assert.Contains("dimension", error.Message);
     }
 
@@ -102,7 +102,7 @@ public sealed class AssetEnvelopeValidationTests
             body = new double[] { 1, 2 },
         }));
 
-        Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes, ExactProfile()));
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class AssetEnvelopeValidationTests
         var bytes = Encoding.UTF8.GetBytes(
             """{"format_id":"other.format","format_version":1,"spatial_reference_id":"s","axis_order":"XY","unit":"world-unit","coordinate_precision_profile_id":"p","geometry_family":"point","dimension":2,"body":[1,2]}""");
 
-        Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes, ExactProfile()));
     }
 
     // ---- Closure remediation: empty Multi geometry is not a geometry ----
@@ -130,7 +130,7 @@ public sealed class AssetEnvelopeValidationTests
             + "\"unit\":\"world-unit\",\"coordinate_precision_profile_id\":\"" + ProfileId + "\","
             + "\"geometry_family\":\"" + family + "\",\"dimension\":2,\"body\":[]}");
 
-        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes, ExactProfile()));
         Assert.Contains("空数组", error.Message);
     }
 
@@ -150,14 +150,14 @@ public sealed class AssetEnvelopeValidationTests
             + "\"geometry_family\":\"multi_polygon\",\"dimension\":2,"
             + "\"body\":[[[[0,0],[4,0],[4,4],[0,0]]]]}");
 
-        Assert.Equal("multi_line_string", GeometryEnvelopeValidator.Validate(multiLine).GeometryFamily);
-        Assert.Equal("multi_polygon", GeometryEnvelopeValidator.Validate(multiPolygon).GeometryFamily);
+        Assert.Equal("multi_line_string", GeometryEnvelopeValidator.Validate(multiLine, ExactProfile()).GeometryFamily);
+        Assert.Equal("multi_polygon", GeometryEnvelopeValidator.Validate(multiPolygon, ExactProfile()).GeometryFamily);
     }
 
     [Fact]
     public void Proof_IsBoundToExactBytes()    {
-        var first = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point"));
-        var second = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point", coordinates: [9, 9]));
+        var first = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point"), ExactProfile());
+        var second = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point", coordinates: [9, 9]), ExactProfile());
 
         Assert.NotEqual(first.ContentHash, second.ContentHash);
         Assert.Equal("point", first.GeometryFamily);
@@ -169,7 +169,7 @@ public sealed class AssetEnvelopeValidationTests
     [Fact]
     public void Validator_ReportsAxisOrderAndUnitDeclaredByTheBytes()
     {
-        var proof = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point", axisOrder: "YX", unit: "world-unit"));
+        var proof = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point", axisOrder: "YX", unit: "world-unit"), ExactProfile());
 
         Assert.Equal("YX", proof.AxisOrder);
         Assert.Equal("world-unit", proof.Unit);
@@ -185,7 +185,7 @@ public sealed class AssetEnvelopeValidationTests
     {
         var bytes = EnvelopeBytes("point", axisOrder: axisOrder);
 
-        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes, ExactProfile()));
         Assert.Contains("axis_order", error.Message);
     }
 
@@ -194,7 +194,7 @@ public sealed class AssetEnvelopeValidationTests
     {
         var bytes = EnvelopeWithout("axis_order");
 
-        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes, ExactProfile()));
         Assert.Contains("axis_order", error.Message);
     }
 
@@ -211,7 +211,7 @@ public sealed class AssetEnvelopeValidationTests
     {
         var bytes = EnvelopeBytes("point", unit: unit);
 
-        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes, ExactProfile()));
         Assert.Contains("unit", error.Message);
     }
 
@@ -220,7 +220,7 @@ public sealed class AssetEnvelopeValidationTests
     {
         var bytes = EnvelopeWithout("unit");
 
-        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes));
+        var error = Assert.Throws<CoreDomainDataException>(() => GeometryEnvelopeValidator.Validate(bytes, ExactProfile()));
         Assert.Contains("unit", error.Message);
     }
 
@@ -230,8 +230,8 @@ public sealed class AssetEnvelopeValidationTests
     {
         // A YX envelope keeps YX: it is not normalized to XY, and its content hash therefore
         // differs from the XY envelope built from the same numbers.
-        var xy = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point", axisOrder: "XY"));
-        var yx = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point", axisOrder: "YX"));
+        var xy = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point", axisOrder: "XY"), ExactProfile());
+        var yx = GeometryEnvelopeValidator.Validate(EnvelopeBytes("point", axisOrder: "YX"), ExactProfile());
 
         Assert.Equal("XY", xy.AxisOrder);
         Assert.Equal("YX", yx.AxisOrder);
@@ -480,7 +480,7 @@ public sealed class AssetEnvelopeValidationTests
         Matching(byte[]? envelopeBytes = null)
     {
         var bytes = envelopeBytes ?? EnvelopeBytes("point");
-        var proof = GeometryEnvelopeValidator.Validate(bytes);
+        var proof = GeometryEnvelopeValidator.Validate(bytes, ExactProfile());
         var assetId = Guid.NewGuid();
         var projectId = Guid.NewGuid();
 
@@ -532,6 +532,20 @@ public sealed class AssetEnvelopeValidationTests
         return (asset, evidence, manifest);
     }
 
+    /// <summary>PA-05：validator v2 需要可信的 r10 形状 profile（decimal-fixed/2）。</summary>
+    internal static CoordinatePrecisionProfileRecord ExactProfile() => new()
+    {
+        ProfileId = ProfileId,
+        Version = 1,
+        CoordinateUnit = "world-unit",
+        AxisOrder = SpatialAxisOrder.XY,
+        NumericRepresentation = "decimal-fixed/2",
+        MaximumAbsoluteQuantizationError = 0.05m,
+        RoundingMode = MidpointRounding.ToEven,
+        MinimumAuthoringTolerance = 0.5m,
+        SmallestMeaningfulFeatureSize = 1m,
+    };
+
     private static SpatialReferenceDefinitionRecord SpatialReference() => new()
     {
         ProjectId = Guid.NewGuid(),
@@ -544,18 +558,7 @@ public sealed class AssetEnvelopeValidationTests
         ValidDomainJson = """{"max_x":"1000000","max_y":"1000000","min_x":"-1000000","min_y":"-1000000"}""",
         WrapBehavior = SpatialWrapBehavior.None,
         VerticalReferenceId = null,
-        PrecisionProfile = new CoordinatePrecisionProfileRecord
-        {
-            ProfileId = ProfileId,
-            Version = 1,
-            CoordinateUnit = "world-unit",
-            AxisOrder = SpatialAxisOrder.XY,
-            NumericRepresentation = "decimal",
-            MaximumAbsoluteQuantizationError = 0.000001m,
-            RoundingMode = MidpointRounding.ToEven,
-            MinimumAuthoringTolerance = 0.001m,
-            SmallestMeaningfulFeatureSize = 0.01m,
-        },
+        PrecisionProfile = ExactProfile(),
         DefinitionParametersJson = """{"origin_x":"0","origin_y":"0"}""",
         MeasurementCapabilitiesJson = """{"area":true,"distance":true}""",
         ProvenanceJson = """{"source":"test-fixture"}""",

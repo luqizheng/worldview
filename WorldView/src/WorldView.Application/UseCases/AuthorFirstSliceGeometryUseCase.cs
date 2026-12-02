@@ -117,7 +117,8 @@ public sealed class AuthorFirstSliceGeometryUseCase(
 
             // Fail before publishing anything: invalid envelope bytes must never reach the
             // Asset Store. The proof is recomputed from the read-back bytes below.
-            var declaredProof = GeometryEnvelopeValidator.Validate(component.EnvelopeBytes);
+            // PA-05：可信 Profile 来自 Map 绑定的 Spatial Reference（RequireProfile 已保证非空）。
+            var declaredProof = GeometryEnvelopeValidator.Validate(component.EnvelopeBytes, spatialReference.PrecisionProfile!);
             RequireProofMatchesIntent(declaredProof, component, spatialReference, spatialReferenceId);
 
             var contentHash = AssetRules.Sha256Hex(component.EnvelopeBytes);
@@ -156,7 +157,7 @@ public sealed class AuthorFirstSliceGeometryUseCase(
             // integrity. The recorded proof is produced from the actual published bytes (the
             // read-back digest already proved they equal the input hash), then persisted through
             // the Core Asset evidence API; it is never accepted from a caller.
-            var proof = GeometryEnvelopeValidator.Validate(publishedBytes);
+            var proof = GeometryEnvelopeValidator.Validate(publishedBytes, spatialReference.PrecisionProfile!);
             if (!string.Equals(proof.ContentHash, declaredProof.ContentHash, StringComparison.Ordinal))
             {
                 throw new CoreDomainDataException(

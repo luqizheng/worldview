@@ -69,7 +69,7 @@ public sealed class Foundation01CReconciliationTests : IDisposable
     {
         var project = ProjectRules.CreateProject("01C reconciliation", Now);
         _core.InsertProject(ProjectCreationPlan.Create(project));
-        _ = SpatialReferenceService.RegisterDefinition(_core, TestSpatialReference(project.ProjectId));
+        SpatialReferenceFixtureSeed.SeedDefinition(Access(), TestSpatialReference(project.ProjectId));
         return project;
     }
 
@@ -79,8 +79,7 @@ public sealed class Foundation01CReconciliationTests : IDisposable
         var plan = MapRules.CreateMap(project, name, Now + 1);
         plan = plan with { Map = plan.Map with { MapSpaceId = Guid.NewGuid().ToString("N") } };
         _core.CreateMapStructure(plan);
-        _ = MapSpatialReferenceService.BindInitial(
-            _core, projectId, plan.Map.MapId, SpatialReferenceId, Now + 2);
+        SpatialReferenceFixtureSeed.SeedBinding(_database.Access,  projectId, plan.Map.MapId, SpatialReferenceId, Now + 2);
         return plan.Map.MapId;
     }
 
@@ -102,11 +101,12 @@ public sealed class Foundation01CReconciliationTests : IDisposable
             Version = 1,
             CoordinateUnit = "world-unit",
             AxisOrder = SpatialAxisOrder.XY,
-            NumericRepresentation = "decimal",
-            MaximumAbsoluteQuantizationError = 0.000001m,
+            // r10 形状：decimal-fixed/2；坐标族 0..1000 全部通过 B3/B4′。
+            NumericRepresentation = "decimal-fixed/2",
+            MaximumAbsoluteQuantizationError = 0.05m,
             RoundingMode = MidpointRounding.ToEven,
-            MinimumAuthoringTolerance = 0.001m,
-            SmallestMeaningfulFeatureSize = 0.01m,
+            MinimumAuthoringTolerance = 0.5m,
+            SmallestMeaningfulFeatureSize = 1m,
         },
         DefinitionParametersJson = """{"origin_x":"0","origin_y":"0"}""",
         MeasurementCapabilitiesJson = """{"area":true,"distance":true}""",
@@ -133,7 +133,7 @@ public sealed class Foundation01CReconciliationTests : IDisposable
     {
         var asset = RegisterVerifiedBinaryAsset(projectId, bytes, nowUtcMs);
         _core.RecordAssetEnvelopeValidation(
-            projectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes), nowUtcMs + 1);
+            projectId, asset.AssetId, GeometryEnvelopeValidator.Validate(bytes, TestPrecisionEnvelopeProfile.Create("test-01c:reconciliation-precision-v1")), nowUtcMs + 1);
         return asset;
     }
 
