@@ -95,8 +95,8 @@ internal static class SceneContentIdentityCanonicalizer
         if (context.Projection is not ProjectionDefinition.NotConfigured)
             throw new ArgumentException("The current M1 blank-scene path requires ProjectionDefinition.NotConfigured.", nameof(context));
 
-        ValidateString(context.StyleToken, nameof(context));
-        ValidateString(context.FontToken, nameof(context));
+        var styleTokenBytes = EncodeString(context.StyleToken, nameof(context));
+        var fontTokenBytes = EncodeString(context.FontToken, nameof(context));
 
         var buffer = new List<byte>(capacity: 160);
         buffer.AddRange(Encoding.ASCII.GetBytes("SCID"));
@@ -116,8 +116,8 @@ internal static class SceneContentIdentityCanonicalizer
         WriteInt32(buffer, context.HistoricalTime.OffsetSeconds);
         buffer.Add(0x01); // WorldStateRevision.NotEvaluated
         buffer.Add(0x01); // ProjectionDefinition.NotConfigured
-        WriteString(buffer, context.StyleToken);
-        WriteString(buffer, context.FontToken);
+        WriteEncodedString(buffer, styleTokenBytes);
+        WriteEncodedString(buffer, fontTokenBytes);
         WriteInt32(buffer, context.SceneAssemblerVersion);
         return buffer.ToArray();
     }
@@ -132,6 +132,18 @@ internal static class SceneContentIdentityCanonicalizer
         ArgumentNullException.ThrowIfNull(spatialReference);
 
         Validate(context, mapInitialState, spatialReference);
+
+        // Encode each string once. These exact validated byte arrays are the bytes emitted.
+        var spatialReferenceIdBytes = EncodeString(spatialReference.SpatialReferenceId, nameof(spatialReference));
+        var styleTokenBytes = EncodeString(context.StyleToken, nameof(context));
+        var fontTokenBytes = EncodeString(context.FontToken, nameof(context));
+        byte[]? projectionDefinitionIdBytes = null;
+        byte[]? projectionDefinitionVersionBytes = null;
+        if (context.Projection is ProjectionDefinition.Configured projection)
+        {
+            projectionDefinitionIdBytes = EncodeString(projection.DefinitionId, nameof(context));
+            projectionDefinitionVersionBytes = EncodeString(projection.DefinitionVersion, nameof(context));
+        }
 
         var buffer = new List<byte>(capacity: 256);
         buffer.AddRange(Encoding.ASCII.GetBytes("SCID"));
@@ -174,18 +186,18 @@ internal static class SceneContentIdentityCanonicalizer
                 break;
             case ProjectionDefinition.Configured configured:
                 buffer.Add(0x02);
-                WriteString(buffer, configured.DefinitionId);
-                WriteString(buffer, configured.DefinitionVersion);
+                WriteEncodedString(buffer, projectionDefinitionIdBytes!);
+                WriteEncodedString(buffer, projectionDefinitionVersionBytes!);
                 break;
             default:
                 throw new ArgumentException("Unknown ProjectionDefinition subtype.", nameof(context));
         }
 
-        WriteString(buffer, spatialReference.SpatialReferenceId);
+        WriteEncodedString(buffer, spatialReferenceIdBytes);
         WriteInt32(buffer, spatialReference.DefinitionVersion);
         WriteLowerSha256(buffer, spatialReference.DefinitionFingerprint);
-        WriteString(buffer, context.StyleToken);
-        WriteString(buffer, context.FontToken);
+        WriteEncodedString(buffer, styleTokenBytes);
+        WriteEncodedString(buffer, fontTokenBytes);
         WriteInt32(buffer, context.SceneAssemblerVersion);
         return buffer.ToArray();
     }
@@ -210,17 +222,6 @@ internal static class SceneContentIdentityCanonicalizer
             throw new ArgumentException("SCID/2 content identity requires SceneAssemblerVersion 3.", nameof(context));
         if (context.WorldStateRevision is not WorldStateRevision.NotEvaluated)
             throw new ArgumentException("The current M1 content path requires WorldStateRevision.NotEvaluated.", nameof(context));
-        // Validate every string before any output bytes are emitted.
-        ValidateString(spatialReference.SpatialReferenceId, nameof(spatialReference));
-        ValidateString(context.StyleToken, nameof(context));
-        ValidateString(context.FontToken, nameof(context));
-        if (context.Projection is ProjectionDefinition.Configured configured)
-        {
-            ValidateString(configured.DefinitionId, nameof(context));
-            ValidateString(configured.DefinitionVersion, nameof(context));
-        }
-        if (context.WorldStateRevision is WorldStateRevision.Evaluated evaluated)
-            ValidateString(evaluated.RevisionIdentity, nameof(context));
     }
 
     private static void WriteGuid(List<byte> buffer, Guid value) => buffer.AddRange(value.ToByteArray());
@@ -241,11 +242,18 @@ internal static class SceneContentIdentityCanonicalizer
             buffer.Add((byte)(n >> shift));
     }
 
-    private static void WriteString(List<byte> buffer, string value)
+    private static byte[] EncodeString(string value, string paramName)
     {
+        if (string.IsNullOrWhiteSpace(value))
+            throw new ArgumentException("SCID strings cannot be blank.", paramName);
         var bytes = StrictUtf8.GetBytes(value);
         if (bytes.Length is < 1 or > 65535)
-            throw new ArgumentException("SCID strings must encode to 1..65535 UTF-8 bytes.");
+            throw new ArgumentException("SCID strings must encode to 1..65535 UTF-8 bytes.", paramName);
+        return bytes;
+    }
+
+    private static void WriteEncodedString(List<byte> buffer, byte[] bytes)
+    {
         WriteInt32(buffer, bytes.Length);
         buffer.AddRange(bytes);
     }
