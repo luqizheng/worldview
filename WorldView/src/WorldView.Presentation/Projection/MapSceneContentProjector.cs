@@ -184,6 +184,8 @@ public static class MapSceneContentProjector
             throw new InvalidOperationException("M1 content projection requires WorldStateRevision.NotEvaluated.");
         if (context.Projection is not ProjectionDefinition.NotConfigured)
             throw new InvalidOperationException("M1 content projection requires ProjectionDefinition.NotConfigured.");
+        if (!string.Equals(context.StyleToken, PresentationTokens.BuiltinNeutralStyle, StringComparison.Ordinal))
+            throw new InvalidOperationException("M1 content projection requires the approved BuiltinNeutralStyle/v1 palette token.");
         if (!HistoricalTime.Epoch.Equals(context.HistoricalTime))
             throw new InvalidOperationException("HistoricalTime other than Epoch is Unsupported by M1 content projection.");
 
