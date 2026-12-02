@@ -106,6 +106,7 @@ public sealed class SceneContentModelTests
 
         Assert.Throws<ArgumentException>(() => new ScenePolyline(new[] { new ScenePoint(1, 1) }));
         Assert.Throws<ArgumentException>(() => new SceneRing(new[] { new ScenePoint(0, 0), new ScenePoint(0, 0), new ScenePoint(0, 0) }));
+        Assert.Throws<ArgumentException>(() => new SceneRing(new[] { new ScenePoint(0, 0), new ScenePoint(1, 0), new ScenePoint(0, 1), new ScenePoint(0, 0) }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ScenePolyline(new[] { new ScenePoint(double.NaN, 0), new ScenePoint(1, 1) }));
     }
 
