@@ -4,6 +4,7 @@ using WorldView.Application.Abstractions;
 using WorldView.Application.Sessions;
 using WorldView.Desktop.Rendering;
 using WorldView.Domain.Time;
+using WorldView.Presentation.Assembly;
 using WorldView.Presentation.Identity;
 using WorldView.Presentation.Publication;
 using WorldView.Presentation.Projection;
@@ -97,7 +98,7 @@ public sealed class MapViewportBindingDefaultCameraFallbackTests
                 BranchId = null,
                 RootHistoryId = Guid.NewGuid(),
                 HistoricalTime = HistoricalTime.Epoch
-            });
+            }, TestContext.Current.CancellationToken);
 
             Assert.Equal(PresentationRequestState.Published, outcome.Outcome.State);
             var frame = binding.CaptureFrame();
