@@ -445,10 +445,10 @@ ddeeff00112233445566778899160000004275696c74696e4e65757472616c5374796c652f763116
 For the SCID2-V1 fixture:
 
 - ViewportGeneration 7 and 8 produce the same SCID/2 byte stream and digest:
-  `59d47babe87b3cc91fe79dfb6f5a1da4347bef37a904318234010231d93d8580`.
+  `913be55b7f42a68aeaeeaab72f7de70c383569131074f4d2d0f8c22ce1e6c1ea`.
 - ContextFingerprint schema 1 remains different because it includes ViewportGeneration:
-  - generation 7: 115-byte context stream; SHA-256 `16de2ece76477c6bfa3b9e7f158c4a7977ab5537ed2403c48310cbe4b15c4720`;
-  - generation 8: 115-byte context stream; SHA-256 `851b42584b399321207040c9ec17b05cdcabbc71035a1b8b715ac9bc465d867a`.
+  - generation 7: 115-byte context stream; SHA-256 `d6125f3019d4520d7a232de6c2591abc7d0690250bc87e41e7973becb33e02b7`;
+  - generation 8: 115-byte context stream; SHA-256 `342cc12fc3c9fee8d6b1d49407a57c2bc58158d0a5729044365a724d0bbf0749`.
 - CursorVersion 1 and 2 produce the same SCID/2 bytes and digest when active revision and active Spatial Reference identity are unchanged; cursor version is not a field.
 - Changing Map Initial State RevisionId changes the digest (SCID2-V2).
 - Changing SpatialReferenceId, DefinitionVersion or DefinitionFingerprint changes the digest (SCID2-V3/V4/V5). Changing ProjectId and MapId changes the digest (SCID2-V6/V7). V3–V6 are raw serializer-field isolation fixtures; they are deliberately not admissible source-definition tuples. Production identity minting still requires a fingerprint validated against the complete immutable Domain definition.
