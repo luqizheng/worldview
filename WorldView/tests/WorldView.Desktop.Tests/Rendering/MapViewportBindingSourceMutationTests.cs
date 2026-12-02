@@ -47,7 +47,7 @@ public sealed class MapViewportBindingSourceMutationTests
 
             var blockedRequest = await binding.RequestSceneAsync(context);
             Assert.Equal(
-                WorldView.Presentation.Publication.PresentationRequestState.RejectedStale,
+                WorldView.Presentation.Publication.PresentationRequestState.Superseded,
                 blockedRequest.Outcome.State);
             Assert.Same(lastKnownGood, binding.Runtime.Publisher.Current);
 
