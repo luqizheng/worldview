@@ -90,10 +90,11 @@ internal class MapViewportBinding
     public MapViewportBinding(
         WorkspaceViewState viewState,
         ViewportPresentationRuntime? runtime = null,
-        MapSceneRenderer? renderer = null)
+        MapSceneRenderer? renderer = null,
+        ContentScenePreparationFactory? contentPreparationFactory = null)
     {
         _viewState = viewState ?? throw new ArgumentNullException(nameof(viewState));
-        _runtime = runtime ?? ViewportPresentationRuntime.Create();
+        _runtime = runtime ?? ViewportPresentationRuntime.Create(contentPreparationFactory: contentPreparationFactory);
         _renderer = renderer ?? new MapSceneRenderer();
     }
 
