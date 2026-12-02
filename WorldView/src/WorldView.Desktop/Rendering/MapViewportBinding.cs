@@ -703,8 +703,8 @@ internal class MapViewportBinding
 
     /// <summary>
     /// 尝试把已驻留的诊断地图适配到当前视口（WP-30C-UI-LAYOUT-02 工具栏「适应窗口」）。
-    /// 无诊断地图或视口尺寸无效时返回 false——正式地图尚无权威 extent
-    /// （DESIGN-EXTENT 门槛），不虚构适配范围。适配经 <see cref="SetCamera"/>
+    /// 无诊断地图或视口尺寸无效时返回 false。此入口只适配独立的诊断地图，
+    /// 不改变正式地图基于权威 Map Extent / RenderBounds 的默认取景。适配经 <see cref="SetCamera"/>
     /// 走标准相机变更路径（校验 + 视口代推进），相机语义与滚轮/拖动完全一致。
     /// </summary>
     internal bool TryFitDemoScene()
