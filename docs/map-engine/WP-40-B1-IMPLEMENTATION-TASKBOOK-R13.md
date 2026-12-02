@@ -2,7 +2,7 @@
 
 - Version: 1.0
 - Date: 2026-12-02
-- Status: **READY FOR INDEPENDENT IMPLEMENTATION-TASKBOOK REVIEW — IMPLEMENTATION BLOCKED**
+- Status: **ACCEPTED BY INDEPENDENT IMPLEMENTATION-TASKBOOK REVIEW 01 — IMPLEMENTATION BLOCKED**
 - Repository: https://github.com/luqizheng/worldview
 - Source baseline: master `5a6f26e80068a46a983b495955763719fa695700`
 - Design baseline: DESIGN-SCENE r13 identity amendment, accepted by independent contract review 01 on PR #72 branch
@@ -336,7 +336,7 @@ This implementation package is complete only when:
 
 ## 10. Authorization boundary
 
-Current status: **READY FOR INDEPENDENT IMPLEMENTATION-TASKBOOK REVIEW — IMPLEMENTATION BLOCKED**.
+Current status: **ACCEPTED BY INDEPENDENT IMPLEMENTATION-TASKBOOK REVIEW 01 — IMPLEMENTATION BLOCKED**.
 
 The source re-audit and this taskbook do not authorize production implementation. Implementation requires all of:
 
