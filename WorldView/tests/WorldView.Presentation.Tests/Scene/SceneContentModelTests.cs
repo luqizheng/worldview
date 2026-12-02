@@ -150,6 +150,22 @@ public sealed class SceneContentModelTests
     }
 
     [Fact]
+    public void PolygonItem_UsesAllRingCoordinatesAndSupportsFillOnlyBounds()
+    {
+        var ring = new SceneRing(new[] { new ScenePoint(0, 0), new ScenePoint(2, 0), new ScenePoint(1, 1) });
+        var polygon = new ScenePolygonRings(new[] { ring });
+        var style = new SceneStyle(new SceneColor(213, 222, 208, 255), null, 0, 0);
+        var item = new ScenePolygonItem(Source(), new[] { polygon }, style);
+
+        Assert.Equal("scene.item.polygon.v1/00010203-0405-0607-0809-0a0b0c0d0e0f/11121314-1516-1718-191a-1b1c1d1e1f20/21222324-2526-2728-292a-2b2c2d2e2f30", item.ItemId);
+        Assert.Equal(SceneBounds.FromCorners(0, 0, 2, 1), item.GeometryBounds);
+        Assert.Equal(item.GeometryBounds, item.RenderBounds);
+        Assert.True(item.ContentFingerprint.IsValid);
+        Assert.Throws<ArgumentException>(() =>
+            new ScenePolygonItem(Source(), new[] { polygon }, new SceneStyle(null, null, 0, 0)));
+    }
+
+    [Fact]
     public void SnapshotAggregatesContentBoundsAndDiagnostics()
     {
         var pointStyle = new SceneStyle(new SceneColor(1, 2, 3, 255), new SceneColor(4, 5, 6, 255), 0.4, 1.25);
