@@ -172,14 +172,20 @@ public static class ReadMapSceneProjectionSourceUseCase
     {
         var revision = state.Snapshot.Revision;
         var cursor = state.Cursor;
-        if (revision.ProjectId != projectId || revision.MapId != mapId
-            || cursor.ProjectId != projectId || cursor.MapId != mapId
-            || revision.InitialStateId != cursor.InitialStateId
-            || revision.RevisionId == Guid.Empty
-            || cursor.ActiveRevisionId != revision.RevisionId
-            || cursor.CursorVersion < 0)
+        var failures = new List<string>();
+        if (revision.ProjectId != projectId) failures.Add($"revision.project={revision.ProjectId:D}");
+        if (revision.MapId != mapId) failures.Add($"revision.map={revision.MapId:D}");
+        if (cursor.ProjectId != projectId) failures.Add($"cursor.project={cursor.ProjectId:D}");
+        if (cursor.MapId != mapId) failures.Add($"cursor.map={cursor.MapId:D}");
+        if (revision.InitialStateId != cursor.InitialStateId)
+            failures.Add($"baseline revision={revision.InitialStateId:D}, cursor={cursor.InitialStateId:D}");
+        if (revision.RevisionId == Guid.Empty) failures.Add("revision_id is empty");
+        if (cursor.ActiveRevisionId != revision.RevisionId)
+            failures.Add($"active revision cursor={cursor.ActiveRevisionId:D}, snapshot={revision.RevisionId:D}");
+        if (cursor.CursorVersion < 0) failures.Add($"cursor_version={cursor.CursorVersion}");
+        if (failures.Count != 0)
             throw new CoreDomainDataException(
-                "Map Initial State active revision/cursor pair is inconsistent or belongs to another owner.");
+                "Map Initial State active revision/cursor pair is inconsistent: " + string.Join("; ", failures));
     }
 
     private static void ValidateMemberOwner(
