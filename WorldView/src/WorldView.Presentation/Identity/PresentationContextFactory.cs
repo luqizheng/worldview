@@ -27,7 +27,7 @@ public static class PresentationContextFactory
 
         return new PresentationContext(
             source.MapId, source.BranchId, source.RootHistoryId, source.HistoricalTime,
-            WorldStateRevision.NotEvaluated.Instance, ProjectionDefinition.NotConfigured.Instance,
+            WorldStateRevision.NotEvaluated.Instance, source.Projection,
             source.StyleToken, source.FontToken, source.ViewportGeneration,
             PresentationAssemblerVersions.ContentProjection);
     }
