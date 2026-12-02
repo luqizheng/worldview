@@ -69,6 +69,10 @@ internal class MapViewportBinding
     private readonly WorkspaceViewState _viewState;
     private readonly bool _contentProjectionEnabled;
     private ViewportDemoScene? _demoScene;
+    private MapSceneExtentSnapshot? _declaredMapExtent;
+    private string? _declaredMapExtentSpatialReferenceId;
+    private string? _activeSpatialReferenceId;
+    private bool _cameraExplicitlyAdjusted;
     private readonly object _closeGate = new();
     private readonly List<string> _closeStageLog = new();
 
@@ -419,6 +423,8 @@ internal class MapViewportBinding
         try
         {
             outcome = await _runtime.RequestSceneAsync(presentationContext, cancellationToken).ConfigureAwait(false);
+            if (outcome.State == PresentationRequestState.Published)
+                ApplyDefaultCamera();
         }
         catch (Exception ex)
         {
@@ -640,6 +646,7 @@ internal class MapViewportBinding
         _height = height;
         _renderScaling = renderScaling;
         _runtime.ViewportGeneration.Advance();
+        ApplyDefaultCamera();
     }
 
     /// <summary>当前工作区的视口相机（UI 线程读取）。</summary>
@@ -660,6 +667,7 @@ internal class MapViewportBinding
         _viewState.CameraX = camera.CenterX;
         _viewState.CameraY = camera.CenterY;
         _viewState.Zoom = camera.Zoom;
+        _cameraExplicitlyAdjusted = true;
         _runtime.ViewportGeneration.Advance();
     }
 
@@ -671,6 +679,7 @@ internal class MapViewportBinding
     {
         ArgumentNullException.ThrowIfNull(scene);
         _demoScene = scene;
+        _cameraExplicitlyAdjusted = false;
         if (_width > 0 && _height > 0)
         {
             var camera = scene.FitCamera(_width, _height);
@@ -692,6 +701,7 @@ internal class MapViewportBinding
 
         _demoScene = null;
         _runtime.ViewportGeneration.Advance();
+        ApplyDefaultCamera();
     }
 
     /// <summary>
@@ -709,6 +719,82 @@ internal class MapViewportBinding
 
         SetCamera(_demoScene.FitCamera(_width, _height));
         return true;
+    }
+
+    /// <summary>
+    /// Supplies the declared extent from the same authoritative source capture that
+    /// activates SCID/2. It is Desktop viewport state, never written into SceneSnapshot.
+    /// </summary>
+    internal void SetDeclaredMapExtent(MapSceneExtentSnapshot? extent, string spatialReferenceId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(spatialReferenceId);
+        if (extent is not null && (extent.MinX >= extent.MaxX || extent.MinY >= extent.MaxY))
+            throw new ArgumentException("Declared Map Extent must have positive width and height.", nameof(extent));
+
+        _declaredMapExtent = extent;
+        _declaredMapExtentSpatialReferenceId = extent is null ? null : spatialReferenceId;
+        _activeSpatialReferenceId = spatialReferenceId;
+        ApplyDefaultCamera();
+    }
+
+    /// <summary>
+    /// Default framing is extent-first, then published content RenderBounds, then neutral camera.
+    /// Once the user pans/zooms, source refreshes and viewport resizes never override that choice.
+    /// </summary>
+    private void ApplyDefaultCamera()
+    {
+        if (_cameraExplicitlyAdjusted || _width <= 0 || _height <= 0)
+            return;
+
+        if (_declaredMapExtent is { } extent
+            && !string.IsNullOrWhiteSpace(_activeSpatialReferenceId)
+            && string.Equals(
+                _declaredMapExtentSpatialReferenceId,
+                _activeSpatialReferenceId,
+                StringComparison.Ordinal))
+        {
+            FitDefaultCamera(
+                (double)extent.MinX,
+                (double)extent.MinY,
+                (double)extent.MaxX,
+                (double)extent.MaxY);
+            return;
+        }
+
+        var renderBounds = _runtime.Publisher.Current?.RenderBounds ?? WorldView.Presentation.Scene.SceneBounds.Empty;
+        if (renderBounds.HasContent)
+        {
+            FitDefaultCamera(
+                renderBounds.MinX,
+                renderBounds.MinY,
+                renderBounds.MaxX,
+                renderBounds.MaxY);
+            return;
+        }
+
+        _viewState.CameraX = ViewportCamera.Default.CenterX;
+        _viewState.CameraY = ViewportCamera.Default.CenterY;
+        _viewState.Zoom = ViewportCamera.Default.Zoom;
+    }
+
+    private void FitDefaultCamera(double minX, double minY, double maxX, double maxY)
+    {
+        var extentWidth = maxX - minX;
+        var extentHeight = maxY - minY;
+        if (!double.IsFinite(extentWidth) || !double.IsFinite(extentHeight)
+            || extentWidth <= 0 || extentHeight <= 0)
+            return;
+
+        const double margin = 36;
+        var usableWidth = Math.Max(1, _width - margin * 2);
+        var usableHeight = Math.Max(1, _height - margin * 2);
+        var zoom = Math.Min(usableWidth / extentWidth, usableHeight / extentHeight);
+        if (!double.IsFinite(zoom) || zoom <= 0)
+            return;
+
+        _viewState.CameraX = minX / 2 + maxX / 2;
+        _viewState.CameraY = minY / 2 + maxY / 2;
+        _viewState.Zoom = zoom;
     }
 
     /// <summary>
