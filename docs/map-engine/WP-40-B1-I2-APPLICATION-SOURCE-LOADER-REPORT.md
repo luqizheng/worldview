@@ -4,9 +4,9 @@
 - Repository: `luqizheng/worldview`
 - PR: #79 — https://github.com/luqizheng/worldview/pull/79
 - Branch: `feat/wp-40-b1-i2-application-source-loader`
-- Reviewed implementation/CI HEAD: `90812543f181d1e44f31782f1ae913e3eceddc4f`
+- Reviewed implementation/CI HEAD: `5fc18a06c7a0338be35fa04894b9330336cdd933`
 - Base: I1 merge commit `076d85014e6c955a0a3a84e886d1244216123a41`
-- Status: **IMPLEMENTATION COMPLETE — READY FOR INDEPENDENT REVIEW**
+- Status: **IMPLEMENTATION COMPLETE — SECOND-PASS TECHNICAL REVIEW ACCEPTED — INTEGRATION PENDING**
 - Merge status: **NOT MERGED**
 
 ---
@@ -64,9 +64,9 @@ The loader does not call `VerifyAssetIntegrityUseCase` or `ValidateGeometryAsset
 ## 2. Tests added
 
 - Application loader: valid Point payload preserves exact Decimal coordinates after actual-byte hash/length verification.
-- Application loader: rejects actual-byte SHA-256 mismatch.
-- Application loader: rejects truncated Asset stream.
-- Application loader: rejects invalid UTF-8 even when the supplied hash and length match.
+- Application loader: rejects actual-byte SHA-256 mismatch, truncated Asset stream, missing Asset stream, malformed envelope, invalid UTF-8 and an envelope bound to a different Spatial Reference.
+- Identity tests: Map Initial State identity changes with active RevisionId but has no CursorVersion input; Spatial Reference identity includes DefinitionVersion and DefinitionFingerprint.
+- Source snapshot boundary: rejects a Spatial Reference identity owned by another Project.
 - SQLite-backed source read: empty Map accepts profile-free Spatial Reference and returns distinct Map Initial State and Spatial Reference identities.
 - SQLite-backed source read: unknown Map and empty ProjectId fail closed.
 
@@ -87,24 +87,22 @@ Each matrix job passed all test assemblies:
 
 | Test assembly | Release | Debug |
 |---|---:|---:|
-| Application | 194 | 194 |
+| Application | 200 | 200 |
 | Domain | 649 | 649 |
 | Infrastructure | 422 | 422 |
 | Presentation | 111 | 111 |
 | Desktop | 178 | 182 |
-| **Total per matrix job** | **1,554** | **1,558** |
+| **Total per matrix job** | **1,560** | **1,564** |
 
 Remediation history is retained for traceability:
 1. Initial run exposed a missing `WorldView.Domain.Persistence` test namespace import; fixed.
 2. Follow-up run exposed the mistaken assumption that the initial Map cursor version must be >=1. The authoritative Map creation contract initializes it to 0; validation now accepts non-negative versions and keeps CursorVersion out of semantic identity.
-3. Final run #913 is green on the exact current HEAD.
+3. Final run #917 is green on the exact implementation HEAD.
 
 ---
 
 ## 4. Review boundary
 
-**I2 implementation is complete and CI-verified. Independent review is pending.**
+**I2 implementation is complete and CI-verified. A second-pass technical review accepted the bounded I2 scope with no P0/P1/P2 findings.** Review record: `docs/map-engine/WP-40-B1-I2-INDEPENDENT-REVIEW-01.md`.
 
-PR #79 remains open/Draft and unmerged. This report does not authorize merging PR #79 or starting I3. I3 remains blocked until I2 is independently reviewed and integrated.
-
-No P0/P1/P2 disposition is claimed in this implementation report; that belongs to the independent review record.
+PR #79 remains open/Draft and unmerged. This report does not authorize merging PR #79 or starting I3. I3 remains blocked until I2 is integrated.
