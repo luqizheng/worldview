@@ -19,6 +19,10 @@ public sealed record SceneSnapshotDiagnostics
 
     /// <summary>场景项总数。</summary>
     public int ItemCount { get; init; }
+
+    public int PointItemCount { get; init; }
+    public int LineItemCount { get; init; }
+    public int PolygonItemCount { get; init; }
 }
 
 /// <summary>
@@ -51,13 +55,23 @@ public sealed class SceneSnapshot
     /// <summary>显式稳定排序的图层（私有副本；外部无法修改）。</summary>
     public IReadOnlyList<SceneLayer> Layers => _layers;
 
+    /// <summary>SCID/2 content identity; null only for source-free SCID/1 blank scenes.</summary>
+    public SceneContentIdentity? ContentIdentity { get; }
+
+    /// <summary>Union of formal content geometry bounds; presentation-only items contribute Empty.</summary>
+    public SceneBounds GeometryBounds { get; }
+
+    /// <summary>Union of formal content render bounds; presentation-only items contribute Empty.</summary>
+    public SceneBounds RenderBounds { get; }
+
     /// <summary>装配诊断。</summary>
     public SceneSnapshotDiagnostics Diagnostics { get; }
 
     internal SceneSnapshot(
         PresentationContext context,
         long snapshotVersion,
-        IEnumerable<SceneLayer> layers)
+        IEnumerable<SceneLayer> layers,
+        SceneContentIdentity? contentIdentity = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         if (snapshotVersion < 1)
@@ -77,11 +91,35 @@ public sealed class SceneSnapshot
         SnapshotVersion = snapshotVersion;
         SceneAssemblerVersion = context.SceneAssemblerVersion;
         _layers = owned;
+        ContentIdentity = contentIdentity;
+        var geometryBounds = SceneBounds.Empty;
+        var renderBounds = SceneBounds.Empty;
+        var pointCount = 0;
+        var lineCount = 0;
+        var polygonCount = 0;
+        foreach (var item in owned.SelectMany(static layer => layer.Items))
+        {
+            if (item is not SceneContentItem contentItem)
+                continue;
+            geometryBounds = SceneBounds.Union(geometryBounds, contentItem.GeometryBounds);
+            renderBounds = SceneBounds.Union(renderBounds, contentItem.RenderBounds);
+            switch (contentItem)
+            {
+                case ScenePointItem: pointCount++; break;
+                case SceneLineItem: lineCount++; break;
+                case ScenePolygonItem: polygonCount++; break;
+            }
+        }
+        GeometryBounds = geometryBounds;
+        RenderBounds = renderBounds;
         Diagnostics = new SceneSnapshotDiagnostics
         {
             UtcAssembledAt = DateTimeOffset.UtcNow,
             LayerCount = owned.Length,
             ItemCount = owned.Sum(static layer => layer.Items.Count),
+            PointItemCount = pointCount,
+            LineItemCount = lineCount,
+            PolygonItemCount = polygonCount,
         };
     }
 
