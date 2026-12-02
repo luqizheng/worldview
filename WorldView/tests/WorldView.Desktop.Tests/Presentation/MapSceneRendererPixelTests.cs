@@ -367,4 +367,4 @@ public class MapSceneRendererPixelTests
         }
     }
 
-}}
+}
