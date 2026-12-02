@@ -488,12 +488,12 @@ The existing publisher lock remains the final publication gate. No event bus, po
 
 I5 is implemented and technically accepted on PR #82: https://github.com/luqizheng/worldview/pull/82
 
-- Branch: \`feat/wp-40-b1-i5-publication-source-refresh\`
-- Base: I4 merge commit \`be0383c37a55e0a9d2af1fb8b05de5a248b3fd37\`
-- Reviewed implementation HEAD: \`108417fd28328022795b3760f75b51746658a221\`
-- Review report: \`docs/map-engine/WP-40-B1-I5-INDEPENDENT-REVIEW-01.md\`
+- Branch: `feat/wp-40-b1-i5-publication-source-refresh`
+- Base: I4 merge commit `be0383c37a55e0a9d2af1fb8b05de5a248b3fd37`
+- Reviewed implementation HEAD: `108417fd28328022795b3760f75b51746658a221`
+- Review report: `docs/map-engine/WP-40-B1-I5-INDEPENDENT-REVIEW-01.md`
 - Independent technical review: **ACCEPTED**, no P0/P1/P2 findings.
-- Exact reviewed-head Windows CI run #1043 (\`46882502069\`): Debug PASS (1,617/1,617); Release PASS (1,613/1,613).
+- Exact reviewed-head Windows CI run #1043 (`46882502069`): Debug PASS (1,617/1,617); Release PASS (1,613/1,613).
 - macOS CI remains temporarily disabled by product-owner decision; macOS remains a supported target platform and is not claimed validated by I5.
 
 I5 delivers:
@@ -506,7 +506,7 @@ I5 delivers:
 
 Regression coverage includes empty SCID/2 publication, identity activation before preparation, same-ContextFingerprint Map Initial State revision and Spatial Reference changes, semantic Branch switching, synchronous-source-capture invalidation races, stale-source publisher rejection, last-known-good retention, Desktop source-mutation success/failure refresh and viewport-resize no-refresh behavior.
 
-**Desktop scope note:** the current Desktop UI has no invocation sites for \`AuthorFirstSliceGeometryUseCase\` or \`DeclareMapExtentUseCase\`; these Application use cases are not currently exposed as Desktop commands. The new ViewModel host entry point is the required route for any future command call sites. No existing Desktop source-changing command was left bypassing the barrier.
+**Desktop scope note:** the current Desktop UI has no invocation sites for `AuthorFirstSliceGeometryUseCase` or `DeclareMapExtentUseCase`; these Application use cases are not currently exposed as Desktop commands. The new ViewModel host entry point is the required route for any future command call sites. No existing Desktop source-changing command was left bypassing the barrier.
 
 No I6 renderer work, database/schema/migration changes, new project/assembly, event bus, polling, worker pool, distributed lock or generalized concurrency service was introduced.
 

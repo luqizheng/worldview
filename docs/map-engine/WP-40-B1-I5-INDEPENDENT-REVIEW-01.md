@@ -5,10 +5,10 @@
 | Field | Value |
 |---|---|
 | PR | [#82](https://github.com/luqizheng/worldview/pull/82) |
-| Branch | \`feat/wp-40-b1-i5-publication-source-refresh\` |
-| Base | \`be0383c37a55e0a9d2af1fb8b05de5a248b3fd37\` |
-| Reviewed implementation HEAD | \`108417fd28328022795b3760f75b51746658a221\` |
-| Exact-head CI | Windows run #1043 (\`46882502069\`) |
+| Branch | `feat/wp-40-b1-i5-publication-source-refresh` |
+| Base | `be0383c37a55e0a9d2af1fb8b05de5a248b3fd37` |
+| Reviewed implementation HEAD | `108417fd28328022795b3760f75b51746658a221` |
+| Exact-head CI | Windows run #1043 (`46882502069`) |
 | Findings | No P0 / P1 / P2 |
 
 ## Review basis
@@ -23,8 +23,8 @@
 ## Verified
 
 1. **Synchronous source capture and activation**
-   - The Desktop composition root uses \`ReadMapSceneProjectionSourceUseCase.Execute\` to capture the authoritative Map Initial State and Spatial Reference snapshot synchronously.
-   - \`ContentScenePreparationPlan\` computes SCID/2 from the exact request context and both typed source identities.
+   - The Desktop composition root uses `ReadMapSceneProjectionSourceUseCase.Execute` to capture the authoritative Map Initial State and Spatial Reference snapshot synchronously.
+   - `ContentScenePreparationPlan` computes SCID/2 from the exact request context and both typed source identities.
    - The coordinator activates that identity only if the request is still current, then checks it again before starting asynchronous preparation.
    - The real Asset preparation delegate yields only after activation and checks cancellation before its first Asset read. A mutation that invalidates during synchronous capture cannot proceed into Asset preparation.
 
@@ -35,7 +35,7 @@
 
 3. **Atomic final publication**
    - Freshness validation, content assembly and the final publisher call run under the existing per-viewport coordinator gate, with no asynchronous yield between them.
-   - \`SceneSnapshotPublisher.TryPublish\` independently checks request sequence, ContextFingerprint, SCID/2 and both typed source identities before atomically replacing the published snapshot.
+   - `SceneSnapshotPublisher.TryPublish` independently checks request sequence, ContextFingerprint, SCID/2 and both typed source identities before atomically replacing the published snapshot.
    - Snapshot version monotonicity and the existing semantic-context clear/replace behavior remain intact.
 
 4. **Source mutation barrier and last-known-good**
@@ -54,7 +54,7 @@
 6. **Architecture and scope**
    - The content source read remains in Application; the Desktop composition root supplies the source/Asset adapters; Presentation consumes immutable DTOs and does not gain database access.
    - The mutation barrier extends the existing per-viewport coordinator/publisher. No event bus, polling, worker pool, distributed lock, generalized concurrency service, database/schema/migration change, new project/assembly or I6 renderer work was introduced.
-   - The current Desktop UI contains no call sites for \`AuthorFirstSliceGeometryUseCase\` or \`DeclareMapExtentUseCase\`; those Application use cases are not presently exposed as Desktop commands. The new ViewModel host entry point is the required route for future call sites, and no existing Desktop command bypasses it.
+   - The current Desktop UI contains no call sites for `AuthorFirstSliceGeometryUseCase` or `DeclareMapExtentUseCase`; those Application use cases are not presently exposed as Desktop commands. The new ViewModel host entry point is the required route for future call sites, and no existing Desktop command bypasses it.
 
 ## Regression coverage
 
@@ -71,7 +71,7 @@ The added tests cover:
 
 ## Exact-head CI
 
-Workflow run #1043 (\`46882502069\`) on reviewed implementation HEAD \`108417fd28328022795b3760f75b51746658a221\`:
+Workflow run #1043 (`46882502069`) on reviewed implementation HEAD `108417fd28328022795b3760f75b51746658a221`:
 
 | Configuration | Restore | Build | Test |
 |---|---|---|---|
