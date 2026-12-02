@@ -145,7 +145,7 @@ public sealed class MapViewportBindingDefaultCameraFallbackTests
                 BranchId = null,
                 RootHistoryId = Guid.NewGuid(),
                 HistoricalTime = HistoricalTime.Epoch
-            });
+            }, TestContext.Current.CancellationToken);
 
             Assert.Equal(PresentationRequestState.Published, outcome.Outcome.State);
             var frame = binding.CaptureFrame();
