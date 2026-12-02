@@ -530,7 +530,7 @@ Append, without renumbering or rewriting SCN-001…056:
 | SCN-062 | NotEvaluated content admission | background, POI point, River line, Landmass polygon | all closed Map Initial State components admitted under NotEvaluated |
 | SCN-063 | World-State-required component | inject post-zero or reconstructed-state component under NotEvaluated | rejected before snapshot publication |
 | SCN-064 | Dual-identity stale result | result has old Map identity or old SR identity while ContextFingerprint matches | whole candidate rejected; last-known-good snapshot retained |
-| SCN-065 | SCID/2 pinned vectors | V1–V7 streams and digests | exact bytes/lengths/digests match §7.2 on Windows/macOS, Debug/Release |
+| SCN-065 | SCID/2 pinned vectors | V1–V8 streams and digests | exact bytes/lengths/digests match §7.2 on Windows/macOS, Debug/Release |
 | SCN-066 | SCID/1 preservation | verify legacy SCID-V1…V4 against test-only reference fixtures and encode active SCID1-BLANK-V1 | all historical bytes/digests remain unchanged; the blank-scene vector matches §7.2; SCID/1 production encoding is used only for the blank-scene path; historical Evaluated vectors are test-only references |
 | SCN-067 | SCID/2 invalid inputs | Project/Map mismatch, invalid fingerprint, empty identity, unknown version | typed rejection before any byte is emitted |
 | SCN-068 | Spatial Reference manifest binding | manifest SR ID/axis/unit/profile differs from active immutable definition | projection rejected; no partial content |
