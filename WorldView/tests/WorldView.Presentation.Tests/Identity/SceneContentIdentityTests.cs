@@ -314,7 +314,7 @@ public sealed class SceneContentIdentityTests
     }
 
     [Fact]
-    public void Scid2RejectsWrongAssemblerWorldStateAndHistoricalTime()
+    public void Scid2RejectsWrongAssemblerAndWorldStateButIncludesHistoricalTimeAndProjection()
     {
         Assert.Throws<ArgumentException>(() =>
             SceneContentIdentity.Compute(Context(assemblerVersion: PresentationAssemblerVersions.BlankScene), MapIdentity(), SpatialIdentity()));
@@ -328,8 +328,19 @@ public sealed class SceneContentIdentityTests
         Assert.Throws<ArgumentException>(() =>
             SceneContentIdentity.Compute(evaluated, MapIdentity(), SpatialIdentity()));
 
-        Assert.Throws<ArgumentException>(() =>
-            SceneContentIdentity.Compute(Context(historicalTime: new HistoricalTime(1, 0)), MapIdentity(), SpatialIdentity()));
+        var baseline = SceneContentIdentity.Compute(Context(), MapIdentity(), SpatialIdentity());
+        var historical = SceneContentIdentity.Compute(
+            Context(historicalTime: new HistoricalTime(1, 0)), MapIdentity(), SpatialIdentity());
+        Assert.NotEqual(baseline, historical);
+
+        var configuredProjection = new PresentationContext(
+            MapId, null, RootHistoryId, HistoricalTime.Epoch,
+            WorldStateRevision.NotEvaluated.Instance,
+            new ProjectionDefinition.Configured("map.projection.identity/v1", "1"),
+            PresentationTokens.BuiltinNeutralStyle, PresentationTokens.BuiltinFontBaseline,
+            7, PresentationAssemblerVersions.ContentProjection);
+        Assert.NotEqual(baseline,
+            SceneContentIdentity.Compute(configuredProjection, MapIdentity(), SpatialIdentity()));
     }
 
     [Fact]
