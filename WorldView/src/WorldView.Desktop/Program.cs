@@ -16,6 +16,10 @@ using WorldView.Infrastructure.Persistence;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using WorldView.Infrastructure.RecentProjects;
 using WorldView.Infrastructure.Settings;
+using WorldView.Presentation.Publication;
+using WorldView.Presentation.Projection;
+using WorldView.Presentation.Results;
+using WorldView.Presentation.Scene;
 
 namespace WorldView.Desktop;
 
@@ -114,6 +118,39 @@ internal static class Program
             IWorkspaceContextResolver contextResolver = new CoreDomainWorkspaceContextResolver(session.Database);
             IMapCreationService mapCreation = new CoreDomainMapCreationService(session.Database);
             var createMapUseCase = new CreateMapUseCase(session, mapCreation, log: sp.GetRequiredService<IAppLog>());
+
+            // I5: source capture is synchronous and occurs inside the coordinator before the
+            // first asynchronous Asset read. The immutable source snapshot and SCID/2 are
+            // therefore activated before any candidate can be prepared.
+            var coreDatabase = new SqliteCoreDomainDatabase(session.Database);
+            ContentScenePreparationFactory contentPreparationFactory = request =>
+            {
+                var projectId = session.ProjectId
+                    ?? throw new InvalidOperationException("Project identity is unavailable for map content projection.");
+                var source = ReadMapSceneProjectionSourceUseCase.Execute(
+                    coreDatabase, projectId, request.Context.MapId);
+
+                return new ContentScenePreparationPlan(
+                    request.Context,
+                    source.MapInitialStateIdentity,
+                    source.SpatialReferenceIdentity,
+                    async cancellationToken =>
+                    {
+                        var loadedAssets = await LoadMapSceneGeometryAssetsUseCase.ExecuteAsync(
+                            source, session.AssetStore, cancellationToken).ConfigureAwait(false);
+                        var content = MapSceneContentProjector.Project(request.Context, source, loadedAssets);
+                        var backgroundPayload = new BlankSceneContent(new BlankBackgroundItem(
+                            SceneItemIds.BlankBackground,
+                            NeutralBackgroundTokens.BuiltinNeutralV1));
+                        var background = PresentationResult<BlankSceneContent>.Completed(
+                            request.Fingerprint,
+                            PresentationSubsystems.BlankScene,
+                            PresentationResultSchemas.BlankScene,
+                            backgroundPayload);
+                        return new ContentScenePreparationOutput(background, content);
+                    });
+            };
+
             // UI Dispatcher 边界（WP-RA-02-A R1-P1-01）：ContextSwitched 后台路径的
             // ViewModel 属性更新经 Avalonia UI 线程投递（见 ProjectWorkspaceViewModel）。
             return new ProjectWorkspaceViewModel(
@@ -122,7 +159,8 @@ internal static class Program
                 contextResolver,
                 createMapUseCase,
                 log: sp.GetRequiredService<IAppLog>(),
-                uiDispatcher: AvaloniaUiDispatcher.Instance);
+                uiDispatcher: AvaloniaUiDispatcher.Instance,
+                contentPreparationFactory: contentPreparationFactory);
         });
 
         return services.BuildServiceProvider();
