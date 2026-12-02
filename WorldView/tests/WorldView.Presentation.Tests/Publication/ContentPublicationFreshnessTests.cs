@@ -65,21 +65,30 @@ public sealed class ContentPublicationFreshnessTests
         var mapIdentity = MapIdentity();
         var spatialIdentity = SpatialIdentity();
         var preparationStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var runtime = ViewportPresentationRuntime.Create(
-            contentPreparationFactory: request => new ContentScenePreparationPlan(
-                request.Context,
-                mapIdentity,
-                spatialIdentity,
-                cancellationToken =>
-                {
-                    preparationStarted.TrySetResult(true);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    return Task.FromResult(EmptyOutput(request, mapIdentity, spatialIdentity));
-                }));
+        var identityActivatedBeforePreparation = false;
+        ViewportPresentationRuntime? runtime = null;
+        runtime = ViewportPresentationRuntime.Create(
+            contentPreparationFactory: request =>
+            {
+                var desiredIdentity = SceneContentIdentity.Compute(request.Context, mapIdentity, spatialIdentity);
+                return new ContentScenePreparationPlan(
+                    request.Context,
+                    mapIdentity,
+                    spatialIdentity,
+                    cancellationToken =>
+                    {
+                        identityActivatedBeforePreparation = runtime!.Publisher.IsDesiredContentRequest(
+                            request.Sequence, request.Fingerprint, desiredIdentity, mapIdentity, spatialIdentity);
+                        preparationStarted.TrySetResult(true);
+                        cancellationToken.ThrowIfCancellationRequested();
+                        return Task.FromResult(EmptyOutput(request, mapIdentity, spatialIdentity));
+                    });
+            });
 
         try
         {
             var outcome = await runtime.RequestSceneAsync(Context());
+            Assert.True(identityActivatedBeforePreparation);
             Assert.Equal(PresentationRequestState.Published, outcome.State);
             Assert.NotNull(runtime.Publisher.Current);
             Assert.Equal(2, runtime.Publisher.Current!.ContentIdentity.IdentitySchemaVersion);
