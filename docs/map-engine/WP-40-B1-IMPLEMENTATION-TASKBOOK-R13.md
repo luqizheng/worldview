@@ -538,3 +538,31 @@ I6 scope is exactly §5.8:
 Explicit exclusions remain: hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, distributed coordination and generalized concurrency infrastructure. Preserve the single-machine Windows/macOS desktop product boundary. Current blocking CI is Windows Debug and Release; macOS is still a supported target but its CI matrix is temporarily disabled and must not be represented as validated.
 
 Before implementation, re-audit current `master`, renderer composition, camera/viewport code and existing tests. Implement only I6, add regression tests for real content rendering, deterministic order, style semantics, binary64 transform behavior and the three-level default-framing fallback. Then run exact-head Windows Debug/Release CI and obtain independent technical review. I7 cross-platform acceptance remains a later serial gate; do not start it in parallel.
+
+## 10.33 I6 Desktop Renderer implementation, corrected independent review and exact-head CI — 2026-12-02
+
+I6 Desktop Renderer is implemented on PR #83: https://github.com/luqizheng/worldview/pull/83
+
+- Branch: `feat/wp-40-b1-i6-desktop-renderer`
+- Corrected reviewed implementation/test HEAD: `e26c9ab6f5497636c66236d44c2011864a0036a9`
+- Review report: `docs/map-engine/WP-40-B1-I6-INDEPENDENT-REVIEW-01.md`
+- Exact-head Windows CI run #1070 (`46914780485`): Debug PASS (Desktop.Tests 195/195); Release PASS (Desktop.Tests 191/191).
+- macOS remains a supported target; its CI matrix is temporarily disabled by explicit product-owner decision and is not claimed validated.
+
+**Review-history correction:** the earlier ACCEPTED statement recorded against `eca2e8cf59354673ac542216ddae50bbbc808aac` is superseded and invalid as acceptance evidence. That revision's review report claimed focused identity-mismatch and neutral-camera fallback coverage which was not present in the test file at that HEAD. Do not use that earlier disposition as the I6 acceptance record. The replacement review evaluates the corrected code/test HEAD above.
+
+I6 implementation evidence:
+1. Only the authoritative `SceneLayerIds.MapGeometry` layer is rendered.
+2. Geometry draw order is deterministic: Landmass polygons → River lines → POI points.
+3. The renderer uses approved STYLE-01 fill/stroke colors, map-space stroke widths and marker radii.
+4. Map coordinates remain binary64 through `ViewportTransform.WorldToScreen`; DPI scaling is applied before conversion to Skia float device coordinates.
+5. Default camera priority is declared Map Extent → published `SceneSnapshot.RenderBounds` → neutral default camera. A declared extent is accepted with a published snapshot only when both Map Initial State and Spatial Reference identities match. A mismatch uses the published snapshot bounds; empty or non-fit-able bounds fall back to `ViewportCamera.Default`.
+6. Focused tests independently mismatch Map Initial State and Spatial Reference identities. Both assert that the stale declared extent is ignored and the camera fits the current snapshot's RenderBounds. A separate test publishes a real SCID/2 snapshot with empty RenderBounds and asserts exact neutral-default camera values.
+7. Declared extent metadata remains outside SceneSnapshot and is carried from the same authoritative source capture. Camera changes are applied on the UI thread, and frame capture reads the published snapshot once.
+8. Explicit user camera changes are preserved across source refresh/viewport resize; `ViewportDemoScene` remains a separate Desktop-only fixture.
+
+The focused invalid-numeric-bounds guard is present in `FitDefaultCamera` (finite positive dimensions and zoom required); the dedicated regression test exercises empty bounds rather than a separately constructed invalid-bounds fixture.
+
+No hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, distributed coordination or generalized concurrency infrastructure were introduced.
+
+**I6 implementation, focused fallback regression tests, corrected independent review and exact-head Windows Debug/Release CI are COMPLETE/ACCEPTED at `e26c9ab6f5497636c66236d44c2011864a0036a9`. PR #83 remains open and unmerged pending explicit product-owner integration authorization. I7 remains blocked until I6 is integrated into master.**

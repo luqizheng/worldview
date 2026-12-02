@@ -69,6 +69,12 @@ internal class MapViewportBinding
     private readonly WorkspaceViewState _viewState;
     private readonly bool _contentProjectionEnabled;
     private ViewportDemoScene? _demoScene;
+    private sealed record DeclaredMapExtentState(
+        MapSceneExtentSnapshot? Extent,
+        MapInitialStateContentIdentity MapInitialStateIdentity,
+        SpatialReferenceDefinitionIdentity SpatialReferenceIdentity);
+    private DeclaredMapExtentState? _declaredExtentState;
+    private bool _cameraExplicitlyAdjusted;
     private readonly object _closeGate = new();
     private readonly List<string> _closeStageLog = new();
 
@@ -640,6 +646,7 @@ internal class MapViewportBinding
         _height = height;
         _renderScaling = renderScaling;
         _runtime.ViewportGeneration.Advance();
+        ApplyDefaultCamera(_runtime.Publisher.Current);
     }
 
     /// <summary>当前工作区的视口相机（UI 线程读取）。</summary>
@@ -660,6 +667,7 @@ internal class MapViewportBinding
         _viewState.CameraX = camera.CenterX;
         _viewState.CameraY = camera.CenterY;
         _viewState.Zoom = camera.Zoom;
+        _cameraExplicitlyAdjusted = true;
         _runtime.ViewportGeneration.Advance();
     }
 
@@ -671,6 +679,7 @@ internal class MapViewportBinding
     {
         ArgumentNullException.ThrowIfNull(scene);
         _demoScene = scene;
+        _cameraExplicitlyAdjusted = false;
         if (_width > 0 && _height > 0)
         {
             var camera = scene.FitCamera(_width, _height);
@@ -692,12 +701,13 @@ internal class MapViewportBinding
 
         _demoScene = null;
         _runtime.ViewportGeneration.Advance();
+        ApplyDefaultCamera(_runtime.Publisher.Current);
     }
 
     /// <summary>
     /// 尝试把已驻留的诊断地图适配到当前视口（WP-30C-UI-LAYOUT-02 工具栏「适应窗口」）。
-    /// 无诊断地图或视口尺寸无效时返回 false——正式地图尚无权威 extent
-    /// （DESIGN-EXTENT 门槛），不虚构适配范围。适配经 <see cref="SetCamera"/>
+    /// 无诊断地图或视口尺寸无效时返回 false。此入口只适配独立的诊断地图，
+    /// 不改变正式地图基于权威 Map Extent / RenderBounds 的默认取景。适配经 <see cref="SetCamera"/>
     /// 走标准相机变更路径（校验 + 视口代推进），相机语义与滚轮/拖动完全一致。
     /// </summary>
     internal bool TryFitDemoScene()
@@ -712,14 +722,100 @@ internal class MapViewportBinding
     }
 
     /// <summary>
+    /// Supplies the declared extent from the same authoritative source capture that
+    /// activates SCID/2. It is Desktop viewport state, never written into SceneSnapshot.
+    /// </summary>
+    internal void SetDeclaredMapExtent(
+        MapSceneExtentSnapshot? extent,
+        MapInitialStateContentIdentity mapInitialStateIdentity,
+        SpatialReferenceDefinitionIdentity spatialReferenceIdentity)
+    {
+        ArgumentNullException.ThrowIfNull(mapInitialStateIdentity);
+        ArgumentNullException.ThrowIfNull(spatialReferenceIdentity);
+        if (mapInitialStateIdentity.ProjectId != spatialReferenceIdentity.ProjectId)
+            throw new ArgumentException("Declared Map Extent source identities must belong to the same Project.");
+        if (extent is not null && (extent.MinX >= extent.MaxX || extent.MinY >= extent.MaxY))
+            throw new ArgumentException("Declared Map Extent must have positive width and height.", nameof(extent));
+
+        // One immutable reference prevents a frame from observing extent/source identities
+        // from different captures. Camera application itself remains on the UI thread.
+        _declaredExtentState = new DeclaredMapExtentState(
+            extent, mapInitialStateIdentity, spatialReferenceIdentity);
+    }
+
+    /// <summary>
+    /// Default framing is extent-first, then published content RenderBounds, then neutral camera.
+    /// Once the user pans/zooms, source refreshes and viewport resizes never override that choice.
+    /// </summary>
+    private void ApplyDefaultCamera(WorldView.Presentation.Scene.SceneSnapshot? snapshot)
+    {
+        if (_cameraExplicitlyAdjusted || _demoScene is not null || _width <= 0 || _height <= 0)
+            return;
+
+        var declaredExtent = _declaredExtentState;
+        var declaredSourceMatchesPublishedSnapshot = snapshot is null
+            || (snapshot.MapInitialStateIdentity is { } publishedMapInitialState
+                && publishedMapInitialState.Equals(declaredExtent?.MapInitialStateIdentity)
+                && snapshot.SpatialReferenceIdentity is { } publishedSpatialReference
+                && publishedSpatialReference.Equals(declaredExtent?.SpatialReferenceIdentity));
+        if (declaredExtent?.Extent is { } extent && declaredSourceMatchesPublishedSnapshot)
+        {
+            if (FitDefaultCamera(
+                    (double)extent.MinX,
+                    (double)extent.MinY,
+                    (double)extent.MaxX,
+                    (double)extent.MaxY))
+                return;
+        }
+
+        var renderBounds = snapshot?.RenderBounds ?? WorldView.Presentation.Scene.SceneBounds.Empty;
+        if (renderBounds.HasContent
+            && FitDefaultCamera(
+                renderBounds.MinX,
+                renderBounds.MinY,
+                renderBounds.MaxX,
+                renderBounds.MaxY))
+            return;
+
+        _viewState.CameraX = ViewportCamera.Default.CenterX;
+        _viewState.CameraY = ViewportCamera.Default.CenterY;
+        _viewState.Zoom = ViewportCamera.Default.Zoom;
+    }
+
+    private bool FitDefaultCamera(double minX, double minY, double maxX, double maxY)
+    {
+        var extentWidth = maxX - minX;
+        var extentHeight = maxY - minY;
+        if (!double.IsFinite(extentWidth) || !double.IsFinite(extentHeight)
+            || extentWidth <= 0 || extentHeight <= 0)
+            return false;
+
+        const double margin = 36;
+        var usableWidth = Math.Max(1, _width - margin * 2);
+        var usableHeight = Math.Max(1, _height - margin * 2);
+        var zoom = Math.Min(usableWidth / extentWidth, usableHeight / extentHeight);
+        if (!double.IsFinite(zoom) || zoom <= 0)
+            return false;
+
+        _viewState.CameraX = minX / 2 + maxX / 2;
+        _viewState.CameraY = minY / 2 + maxY / 2;
+        _viewState.Zoom = zoom;
+        return true;
+    }
+
+    /// <summary>
     /// 唯一捕获点（ADR-11）：UI 线程一次同步值拷贝——快照引用（一次原子读取）
     /// + 缓存的视口标量 + ViewState 相机标量 + 当前视口代。不保存"当前帧"状态，
     /// 不复制场景内容。返回后控件只把帧输入交给 draw operation。
     /// </summary>
     internal ViewportFrameInput CaptureFrame()
     {
+        // Render is invoked by Avalonia on the UI thread. Resolve default framing here so
+        // async preparation continuations never mutate WorkspaceViewState off-thread.
+        var snapshot = _runtime.Publisher.Current;
+        ApplyDefaultCamera(snapshot);
         return new ViewportFrameInput(
-            Snapshot: _runtime.Publisher.Current,
+            Snapshot: snapshot,
             Width: _width,
             Height: _height,
             RenderScaling: _renderScaling,

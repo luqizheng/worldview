@@ -158,7 +158,8 @@ internal static class Program
                         PresentationResultSchemas.BlankScene,
                         backgroundPayload);
                     return new ContentScenePreparationOutput(background, content);
-                });
+                },
+                declaredExtent: source.DeclaredExtent);
         };
 
         // UI Dispatcher 边界（WP-RA-02-A R1-P1-01）：ContextSwitched 后台路径的

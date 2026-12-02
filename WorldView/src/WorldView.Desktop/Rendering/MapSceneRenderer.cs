@@ -7,9 +7,9 @@ using WorldView.Presentation.Scene;
 namespace WorldView.Desktop.Rendering;
 
 /// <summary>
-/// Stateless renderer. Formal scene snapshots continue to use the neutral M1 background;
-/// an explicitly requested transient demo fixture is rendered through the same camera
-/// transform so viewport interaction can be visually accepted before formal geometry lands.
+/// Stateless desktop renderer. Formal immutable SceneSnapshot content is drawn using the
+/// approved STYLE-01 palette and the captured binary64 camera transform. An explicitly
+/// requested transient demo fixture remains a separate Desktop-only acceptance path.
 /// </summary>
 internal class MapSceneRenderer : IDisposable
 {
@@ -23,7 +23,159 @@ internal class MapSceneRenderer : IDisposable
         }
 
         canvas.Clear(ResolveBackground(frame.Snapshot));
+        if (frame.Snapshot is { } snapshot)
+            DrawSnapshotContent(canvas, frame, snapshot);
     }
+
+    /// <summary>
+    /// Draws formal immutable SceneSnapshot content. Coordinates remain binary64 through
+    /// the map-to-logical-viewport transform; narrowing happens only after DPI conversion
+    /// at the Skia device-pixel boundary.
+    /// </summary>
+    private static void DrawSnapshotContent(SKCanvas canvas, ViewportFrameInput frame, SceneSnapshot snapshot)
+    {
+        if (!double.IsFinite(frame.Width) || !double.IsFinite(frame.Height)
+            || frame.Width <= 0 || frame.Height <= 0
+            || !double.IsFinite(frame.Zoom) || frame.Zoom <= 0)
+            return;
+
+        var scaling = double.IsFinite(frame.RenderScaling) && frame.RenderScaling > 0
+            ? frame.RenderScaling
+            : 1.0;
+        var transform = new ViewportTransform(
+            new ViewportCamera(frame.CameraX, frame.CameraY, frame.Zoom),
+            frame.Width,
+            frame.Height);
+
+        var orderedItems = snapshot.Layers
+            .Where(static layer => string.Equals(layer.LayerId, SceneLayerIds.MapGeometry, StringComparison.Ordinal))
+            .OrderBy(static layer => layer.Order)
+            .SelectMany(static layer => layer.Items);
+
+        foreach (var item in orderedItems.OfType<ScenePolygonItem>())
+            DrawPolygonItem(canvas, transform, scaling, frame.Zoom, item);
+
+        foreach (var item in orderedItems.OfType<SceneLineItem>())
+            DrawLineItem(canvas, transform, scaling, frame.Zoom, item);
+
+        foreach (var item in orderedItems.OfType<ScenePointItem>())
+            DrawPointItem(canvas, transform, scaling, frame.Zoom, item);
+    }
+
+    private static void DrawPolygonItem(
+        SKCanvas canvas,
+        ViewportTransform transform,
+        double scaling,
+        double zoom,
+        ScenePolygonItem item)
+    {
+        var style = item.Style;
+        foreach (var polygon in item.Polygons)
+        {
+            using var path = new SKPath { FillType = SKPathFillType.EvenOdd };
+            foreach (var ring in polygon.Rings)
+            {
+                if (ring.Vertices.Count < 3)
+                    continue;
+                var first = TransformToDevice(transform, ring.Vertices[0], scaling);
+                path.MoveTo(first);
+                for (var index = 1; index < ring.Vertices.Count; index++)
+                    path.LineTo(TransformToDevice(transform, ring.Vertices[index], scaling));
+                path.Close();
+            }
+
+            if (style.FillColor is { } fillColor)
+            {
+                using var fill = new SKPaint
+                {
+                    Color = ToSkColor(fillColor),
+                    Style = SKPaintStyle.Fill,
+                    IsAntialias = true
+                };
+                canvas.DrawPath(path, fill);
+            }
+
+            if (style.StrokeColor is { } strokeColor)
+            {
+                using var stroke = CreateStrokePaint(strokeColor, style.StrokeWidth, zoom, scaling);
+                canvas.DrawPath(path, stroke);
+            }
+        }
+    }
+
+    private static void DrawLineItem(
+        SKCanvas canvas,
+        ViewportTransform transform,
+        double scaling,
+        double zoom,
+        SceneLineItem item)
+    {
+        var style = item.Style;
+        if (style.StrokeColor is not { } strokeColor)
+            return;
+
+        using var stroke = CreateStrokePaint(strokeColor, style.StrokeWidth, zoom, scaling);
+        foreach (var part in item.Parts)
+        {
+            if (part.Vertices.Count < 2)
+                continue;
+            using var path = new SKPath();
+            path.MoveTo(TransformToDevice(transform, part.Vertices[0], scaling));
+            for (var index = 1; index < part.Vertices.Count; index++)
+                path.LineTo(TransformToDevice(transform, part.Vertices[index], scaling));
+            canvas.DrawPath(path, stroke);
+        }
+    }
+
+    private static void DrawPointItem(
+        SKCanvas canvas,
+        ViewportTransform transform,
+        double scaling,
+        double zoom,
+        ScenePointItem item)
+    {
+        var center = TransformToDevice(transform, item.Position, scaling);
+        var radius = ToDeviceLength(item.Style.MarkerRadius, zoom, scaling);
+        if (item.Style.FillColor is { } fillColor)
+        {
+            using var fill = new SKPaint
+            {
+                Color = ToSkColor(fillColor),
+                Style = SKPaintStyle.Fill,
+                IsAntialias = true
+            };
+            canvas.DrawCircle(center, radius, fill);
+        }
+
+        if (item.Style.StrokeColor is { } strokeColor)
+        {
+            using var stroke = CreateStrokePaint(strokeColor, item.Style.StrokeWidth, zoom, scaling);
+            canvas.DrawCircle(center, radius, stroke);
+        }
+    }
+
+    private static SKPaint CreateStrokePaint(SceneColor color, double mapWidth, double zoom, double scaling)
+        => new()
+        {
+            Color = ToSkColor(color),
+            Style = SKPaintStyle.Stroke,
+            StrokeWidth = ToDeviceLength(mapWidth, zoom, scaling),
+            StrokeCap = SKStrokeCap.Round,
+            StrokeJoin = SKStrokeJoin.Round,
+            IsAntialias = true
+        };
+
+    private static SKPoint TransformToDevice(ViewportTransform transform, ScenePoint point, double scaling)
+    {
+        var logical = transform.WorldToScreen(new Point(point.X, point.Y));
+        return new SKPoint((float)(logical.X * scaling), (float)(logical.Y * scaling));
+    }
+
+    private static float ToDeviceLength(double mapLength, double zoom, double scaling)
+        => (float)(mapLength * zoom * scaling);
+
+    private static SKColor ToSkColor(SceneColor color)
+        => new(color.R, color.G, color.B, color.A);
 
     private static void DrawDemoScene(SKCanvas canvas, ViewportFrameInput frame, ViewportDemoScene scene)
     {

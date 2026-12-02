@@ -1,11 +1,15 @@
 using System;
 using System.Threading.Tasks;
+using Avalonia;
 using SkiaSharp;
 using WorldView.Application.Abstractions;
+using WorldView.Application.Sessions;
 using WorldView.Desktop.Rendering;
 using WorldView.Domain.Time;
+using WorldView.Presentation.Assembly;
 using WorldView.Presentation.Identity;
 using WorldView.Presentation.Publication;
+using WorldView.Presentation.Projection;
 using WorldView.Presentation.Results;
 using WorldView.Presentation.Scene;
 using Xunit;
@@ -19,12 +23,9 @@ namespace WorldView.Desktop.Tests.Presentation;
 /// 验证快照引用传递——从不执行基类绘制路径，也不验证 ResolveBackground 的
 /// 颜色解析行为。本组测试以真实 <see cref="MapSceneRenderer"/>（不覆写）在
 /// Skia CPU Surface（纯软件光栅，无 GPU / 无平台图形设备依赖、无需 GUI）上
-/// 实际执行绘制命令，对实际像素输出断言：
-/// 1. null Snapshot → 空态契约背景（#202226）；
-/// 2. 已发布、含 BuiltinNeutralV1 背景 token 的 Snapshot → 中性背景（#E8E9EB）；
-/// 3. 两种状态的实际像素输出可区分。
+/// 实际执行绘制命令，对空态/中性背景、STYLE-01 Point/Line/Polygon 像素、
+/// Landmass→River→POI 覆盖顺序、binary64 大坐标变换以及默认相机取景进行断言。
 /// 资源（Surface / Bitmap / Pixmap / Runtime）全部 using / finally 释放。
-/// 本组测试不是正式地图几何绘制测试（几何属 WP-30C / B 阶段）。
 /// </summary>
 public class MapSceneRendererPixelTests
 {
@@ -123,4 +124,251 @@ public class MapSceneRendererPixelTests
             await runtime.DisposeAsync();
         }
     }
+
+    private static SKColor RenderAt(SceneSnapshot snapshot, int x, int y,
+        double cameraX = 0, double cameraY = 0, double zoom = 1)
+    {
+        const int size = 64;
+        using var surface = SKSurface.Create(new SKImageInfo(size, size, SKColorType.Bgra8888, SKAlphaType.Premul));
+        Assert.NotNull(surface);
+        var frame = new ViewportFrameInput(
+            Snapshot: snapshot,
+            Width: size,
+            Height: size,
+            RenderScaling: 1.0,
+            CameraX: cameraX,
+            CameraY: cameraY,
+            Zoom: zoom,
+            ViewportGeneration: 1);
+        new MapSceneRenderer().Draw(surface.Canvas, frame);
+        using var pixmap = surface.PeekPixels()!;
+        return pixmap.GetPixelColor(x, y);
+    }
+
+    private static SceneSnapshot ContentSnapshot(params SceneItem[] items)
+    {
+        var projectId = Guid.NewGuid();
+        var mapId = Guid.NewGuid();
+        var initialState = MapInitialStateContentIdentity.FromAuthoritativeRead(
+            projectId, mapId, Guid.NewGuid());
+        var spatialReference = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
+            projectId, "local-cartesian", 1, new string('a', 64));
+        var workspace = new ValidatedWorkspaceContext
+        {
+            MapId = mapId,
+            BranchId = null,
+            RootHistoryId = Guid.NewGuid(),
+            HistoricalTime = HistoricalTime.Epoch
+        };
+        var context = PresentationContextFactory.ForContentProjection(
+            PresentationContextFactory.FromValidatedWorkspace(workspace, viewportGeneration: 1));
+        var identity = SceneContentIdentity.Compute(context, initialState, spatialReference);
+        return new SceneSnapshot(
+            context,
+            snapshotVersion: 1,
+            new[] { new SceneLayer(SceneLayerIds.MapGeometry, 1, items) },
+            identity,
+            initialState,
+            spatialReference);
+    }
+
+    private static SceneItemSource Source(string objectTypeKey)
+        => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), objectTypeKey);
+
+    [Fact]
+    public void Draw_ContentSnapshot_RendersPoiWithApprovedStyle01()
+    {
+        var snapshot = ContentSnapshot(new ScenePointItem(
+            Source("point_of_interest"), new ScenePoint(0, 0), BuiltinNeutralSceneStyles.PoiPoint));
+
+        var center = RenderAt(snapshot, 32, 32, zoom: 4);
+
+        Assert.Equal(new SKColor(231, 184, 91, 255), center);
+    }
+
+    [Fact]
+    public void Draw_ContentSnapshot_RendersRiverLineWithApprovedStyle01()
+    {
+        var item = new SceneLineItem(
+            Source("river"),
+            new[] { new ScenePolyline(new[] { new ScenePoint(-12, 0), new ScenePoint(12, 0) }) },
+            BuiltinNeutralSceneStyles.RiverLine);
+        var snapshot = ContentSnapshot(item);
+
+        var center = RenderAt(snapshot, 32, 32, zoom: 4);
+
+        Assert.Equal(new SKColor(86, 140, 175, 255), center);
+    }
+
+    [Fact]
+    public void Draw_ContentSnapshot_RendersLandmassPolygonWithApprovedStyle01()
+    {
+        var polygon = new ScenePolygonRings(new[]
+        {
+            new SceneRing(new[]
+            {
+                new ScenePoint(-12, -12),
+                new ScenePoint(12, -12),
+                new ScenePoint(12, 12),
+                new ScenePoint(-12, 12)
+            })
+        });
+        var snapshot = ContentSnapshot(new ScenePolygonItem(
+            Source("landmass"), new[] { polygon }, BuiltinNeutralSceneStyles.LandmassPolygon));
+
+        var center = RenderAt(snapshot, 32, 32);
+
+        Assert.Equal(new SKColor(213, 222, 208, 255), center);
+    }
+
+    [Fact]
+    public void Draw_OverlappingContent_UsesLandmassThenRiverThenPoiOrder()
+    {
+        var polygon = new ScenePolygonRings(new[]
+        {
+            new SceneRing(new[]
+            {
+                new ScenePoint(-12, -12), new ScenePoint(12, -12),
+                new ScenePoint(12, 12), new ScenePoint(-12, 12)
+            })
+        });
+        var items = new SceneItem[]
+        {
+            new ScenePointItem(Source("point_of_interest"), new ScenePoint(0, 0), BuiltinNeutralSceneStyles.PoiPoint),
+            new SceneLineItem(Source("river"),
+                new[] { new ScenePolyline(new[] { new ScenePoint(-12, 0), new ScenePoint(12, 0) }) },
+                BuiltinNeutralSceneStyles.RiverLine),
+            new ScenePolygonItem(Source("landmass"), new[] { polygon }, BuiltinNeutralSceneStyles.LandmassPolygon)
+        };
+        var snapshot = ContentSnapshot(items);
+
+        var center = RenderAt(snapshot, 32, 32, zoom: 4);
+
+        Assert.Equal(new SKColor(231, 184, 91, 255), center);
+    }
+
+    [Fact]
+    public void Draw_LargeMapCoordinates_AppliesBinary64CameraTransformBeforeNarrowing()
+    {
+        const double cameraX = 16_777_216;
+        var snapshot = ContentSnapshot(new ScenePointItem(
+            Source("point_of_interest"),
+            new ScenePoint(cameraX + 2, 0),
+            BuiltinNeutralSceneStyles.PoiPoint));
+
+        var oldCameraCenter = RenderAt(snapshot, 32, 32, cameraX: cameraX, zoom: 10);
+        var transformedPoint = RenderAt(snapshot, 52, 32, cameraX: cameraX, zoom: 10);
+
+        Assert.Equal(PublishedNeutralBackground, oldCameraCenter);
+        Assert.Equal(new SKColor(231, 184, 91, 255), transformedPoint);
+    }
+
+    [Fact]
+    public async Task Binding_DefaultCameraFitsDeclaredExtentAndPreservesUserCamera()
+    {
+        var viewState = new WorkspaceViewState();
+        var binding = new MapViewportBinding(viewState);
+        var projectId = Guid.NewGuid();
+        var mapInitialState = MapInitialStateContentIdentity.FromAuthoritativeRead(
+            projectId, Guid.NewGuid(), Guid.NewGuid());
+        var spatialReference = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
+            projectId, "local-cartesian", 1, new string('c', 64));
+        try
+        {
+            binding.OnViewportChanged(800, 600, 1);
+            binding.SetDeclaredMapExtent(
+                new MapSceneExtentSnapshot(-100m, -50m, 100m, 50m),
+                mapInitialState,
+                spatialReference);
+            _ = binding.CaptureFrame();
+
+            Assert.Equal(0, viewState.CameraX);
+            Assert.Equal(0, viewState.CameraY);
+            Assert.Equal(3.64, viewState.Zoom, 10);
+
+            binding.SetCamera(new ViewportCamera(20, 30, 2));
+            binding.SetDeclaredMapExtent(
+                new MapSceneExtentSnapshot(-500m, -250m, 500m, 250m),
+                mapInitialState,
+                spatialReference);
+            _ = binding.CaptureFrame();
+
+            Assert.Equal(20, viewState.CameraX);
+            Assert.Equal(30, viewState.CameraY);
+            Assert.Equal(2, viewState.Zoom);
+        }
+        finally
+        {
+            await binding.RequestClose();
+        }
+    }
+
+    private static ViewportPresentationRuntime ContentRuntime()
+        => ViewportPresentationRuntime.Create(contentPreparationFactory: request =>
+        {
+            var projectId = Guid.NewGuid();
+            var mapInitialState = MapInitialStateContentIdentity.FromAuthoritativeRead(
+                projectId, request.Context.MapId, Guid.NewGuid());
+            var spatialReference = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
+                projectId, "local-cartesian", 1, new string('b', 64));
+            var identity = SceneContentIdentity.Compute(request.Context, mapInitialState, spatialReference);
+            var item = new ScenePointItem(
+                new SceneItemSource(
+                    request.Context.MapId,
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    mapInitialState.RevisionId,
+                    "point_of_interest"),
+                new ScenePoint(100, 200),
+                BuiltinNeutralSceneStyles.PoiPoint);
+            var content = new ContentSceneProjection(identity, mapInitialState, spatialReference, new[] { item });
+            var background = PresentationResult<BlankSceneContent>.Completed(
+                request.Fingerprint,
+                PresentationSubsystems.BlankScene,
+                PresentationResultSchemas.BlankScene,
+                new BlankSceneContent(new BlankBackgroundItem(
+                    SceneItemIds.BlankBackground,
+                    NeutralBackgroundTokens.BuiltinNeutralV1)));
+            var contentResult = PresentationResult<ContentSceneProjection>.Completed(
+                request.Fingerprint,
+                PresentationSubsystems.ContentScene,
+                PresentationResultSchemas.ContentScene,
+                content);
+            return new ContentScenePreparationPlan(
+                request.Context,
+                mapInitialState,
+                spatialReference,
+                _ => Task.FromResult(new ContentScenePreparationOutput(background, contentResult)));
+        });
+
+    [Fact]
+    public async Task Binding_WithoutDeclaredExtent_FitsPublishedRenderBounds()
+    {
+        var viewState = new WorkspaceViewState();
+        var runtime = ContentRuntime();
+        var binding = new MapViewportBinding(viewState, runtime: runtime);
+        try
+        {
+            binding.OnViewportChanged(800, 600, 1);
+            var outcome = await binding.RequestSceneAsync(new ValidatedWorkspaceContext
+            {
+                MapId = Guid.NewGuid(),
+                BranchId = null,
+                RootHistoryId = Guid.NewGuid(),
+                HistoricalTime = HistoricalTime.Epoch
+            });
+
+            Assert.Equal(PresentationRequestState.Published, outcome.Outcome.State);
+            _ = binding.CaptureFrame();
+
+            Assert.Equal(100, viewState.CameraX, 8);
+            Assert.Equal(200, viewState.CameraY, 8);
+            Assert.True(viewState.Zoom > 0);
+        }
+        finally
+        {
+            await binding.RequestClose();
+        }
+    }
+
 }

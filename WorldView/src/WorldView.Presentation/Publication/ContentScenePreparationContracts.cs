@@ -29,19 +29,23 @@ public sealed class ContentScenePreparationPlan
         PresentationContext context,
         MapInitialStateContentIdentity mapInitialStateIdentity,
         SpatialReferenceDefinitionIdentity spatialReferenceIdentity,
-        Func<CancellationToken, Task<ContentScenePreparationOutput>> prepareAsync)
+        Func<CancellationToken, Task<ContentScenePreparationOutput>> prepareAsync,
+        MapSceneExtentSnapshot? declaredExtent = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         MapInitialStateIdentity = mapInitialStateIdentity
             ?? throw new ArgumentNullException(nameof(mapInitialStateIdentity));
         SpatialReferenceIdentity = spatialReferenceIdentity
             ?? throw new ArgumentNullException(nameof(spatialReferenceIdentity));
+        DeclaredExtent = declaredExtent;
         PrepareAsync = prepareAsync ?? throw new ArgumentNullException(nameof(prepareAsync));
         ContentIdentity = SceneContentIdentity.Compute(context, MapInitialStateIdentity, SpatialReferenceIdentity);
     }
 
     public MapInitialStateContentIdentity MapInitialStateIdentity { get; }
     public SpatialReferenceDefinitionIdentity SpatialReferenceIdentity { get; }
+    /// <summary>Exact declared Map Extent copied from the same authoritative Initial State read.</summary>
+    public MapSceneExtentSnapshot? DeclaredExtent { get; }
     public SceneContentIdentity ContentIdentity { get; }
     public Func<CancellationToken, Task<ContentScenePreparationOutput>> PrepareAsync { get; }
 }
