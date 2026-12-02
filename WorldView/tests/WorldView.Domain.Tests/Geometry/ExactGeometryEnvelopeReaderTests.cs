@@ -29,7 +29,8 @@ public sealed class ExactGeometryEnvelopeReaderTests
     };
 
     private static SpatialReferenceDefinitionRecord SpatialReference(
-        CoordinatePrecisionProfileRecord? profile = null) =>
+        CoordinatePrecisionProfileRecord? profile = null,
+        bool includeProfile = true) =>
         SpatialReferenceRules.Create(new SpatialReferenceDefinitionRecord
         {
             ProjectId = ProjectId,
@@ -42,7 +43,7 @@ public sealed class ExactGeometryEnvelopeReaderTests
             ValidDomainJson = "{}",
             WrapBehavior = SpatialWrapBehavior.None,
             VerticalReferenceId = null,
-            PrecisionProfile = profile ?? Profile(),
+            PrecisionProfile = includeProfile ? profile ?? Profile() : null,
             DefinitionParametersJson = "{\"origin\":\"map-local\"}",
             MeasurementCapabilitiesJson = "{}",
             ProvenanceJson = "{\"kind\":\"test\"}",
@@ -168,7 +169,7 @@ public sealed class ExactGeometryEnvelopeReaderTests
     [Fact]
     public void ReadFirstSlice_RejectsMissingPrecisionProfile()
     {
-        var spatialReference = SpatialReference(profile: null);
+        var spatialReference = SpatialReference(includeProfile: false);
         var manifest = Manifest("location", "point");
         var json = ExactGeometryEnvelopeWriter.WritePoint(
             spatialReference.SpatialReferenceId, "XY", "world-unit",
