@@ -171,10 +171,8 @@ internal static class SceneContentIdentityCanonicalizer
             case WorldStateRevision.NotEvaluated:
                 buffer.Add(0x01);
                 break;
-            case WorldStateRevision.Evaluated evaluated:
-                buffer.Add(0x02);
-                WriteString(buffer, evaluated.RevisionIdentity);
-                break;
+            case WorldStateRevision.Evaluated:
+                throw new ArgumentException("The current M1 content path rejects WorldStateRevision.Evaluated.", nameof(context));
             default:
                 throw new ArgumentException("Unknown WorldStateRevision subtype.", nameof(context));
         }
@@ -264,15 +262,6 @@ internal static class SceneContentIdentityCanonicalizer
             throw new ArgumentException("DefinitionFingerprint must be 64 lowercase SHA-256 hex characters.", nameof(value));
         for (var i = 0; i < value.Length; i += 2)
             buffer.Add(Convert.ToByte(value.Substring(i, 2), 16));
-    }
-
-    private static void ValidateString(string value, string paramName)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            throw new ArgumentException("SCID strings cannot be blank.", paramName);
-        var bytes = StrictUtf8.GetBytes(value);
-        if (bytes.Length is < 1 or > 65535)
-            throw new ArgumentException("SCID strings must encode to 1..65535 UTF-8 bytes.", paramName);
     }
 
     private static bool IsLowerSha256(string? value)
