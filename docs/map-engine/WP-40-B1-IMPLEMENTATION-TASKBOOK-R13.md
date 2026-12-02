@@ -565,4 +565,19 @@ The focused invalid-numeric-bounds guard is present in `FitDefaultCamera` (finit
 
 No hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, distributed coordination or generalized concurrency infrastructure were introduced.
 
-**I6 implementation, focused fallback regression tests, corrected independent review and exact-head Windows Debug/Release CI are COMPLETE/ACCEPTED at `e26c9ab6f5497636c66236d44c2011864a0036a9`. PR #83 remains open and unmerged pending explicit product-owner integration authorization. I7 remains blocked until I6 is integrated into master.**
+**I6 implementation, focused fallback regression tests, corrected independent review and exact-head Windows Debug/Release CI are COMPLETE/ACCEPTED at `e26c9ab6f5497636c66236d44c2011864a0036a9`. PR #83 was merged into `master` after explicit product-owner authorization. See §10.34 for the integration record. I6 is COMPLETE and INTEGRATED; I7 may now proceed as the next serial slice after rechecking the integrated master baseline.**
+
+
+## 10.34 I6 integration — 2026-12-02
+
+The product owner explicitly authorized integration. PR #83 was successfully merged into `master`.
+
+- PR: https://github.com/luqizheng/worldview/pull/83
+- Final PR HEAD: `691bd10a3ebcc680034c1508dc11d89800c54db8`
+- Merge commit: `8ff698abc9aa58647d3c903612e05ce9a8968767`
+- GitHub state: CLOSED / MERGED.
+- Exact implementation/test-head CI run #1070 (`46914780485`): Windows Debug PASS (Desktop.Tests 195/195); Release PASS (Desktop.Tests 191/191).
+- Exact documentation-head CI run #1073 (`46915886260`): Windows Debug and Release PASS.
+- macOS remains supported but was not validated in this work package because its CI matrix is disabled.
+
+**I6 is COMPLETE and INTEGRATED. I7 is now eligible as the next serial work package; do not run it in parallel with other implementation slices.**
