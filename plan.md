@@ -76,7 +76,7 @@ Use a design-first, vertical-slice delivery strategy:
 2. Confirm the owning architecture and contracts for each capability.
 3. Implement the smallest end-to-end slice through UI → Application → Domain → persistence/read model → presentation where applicable.
 4. Add automated tests and failure-path evidence with the implementation, not afterward.
-5. Run mandatory CI on Windows Debug and Windows Release. macOS remains a target platform, but its CI matrix is temporarily disabled by product-owner decision and will be revisited separately.
+5. For V1.0, run mandatory CI on Windows Debug and Windows Release. macOS implementation, CI and acceptance are deferred until after V1.0; see §10.36.
 6. Expand capability only after the vertical slice is stable.
 
 Avoid two extremes:
@@ -97,7 +97,7 @@ The following is the planning baseline inferred from the repository documentatio
 | ME-07 / PRA | Rendering architecture and implementation sequencing exist; PRA-01 is the snapshot foundation; PRA-02 onward require evidence and dependency gates | Execute in the order defined below |
 | Spatial Chunk & LOD | Contract V0.1 merged by PR #41 at `73da06f0ef143c9a2df9a690aaed0acf1268e6e6`; it is a presentation design contract, not an implementation | Use as PRA-05 design authority; implementation remains gated by PRA-02/03 correctness and representative fixtures |
 | WP-RA-02-A | Desktop presentation integration merged by PR #40 at `6ec34ea`; BASELINE-01 source audit verified the integrated pipeline and test evidence | Reuse the existing implementation; do not reimplement PRA-01/viewport plumbing |
-| macOS | Remains a supported target platform; current macOS CI is temporarily disabled by product-owner decision | Windows Debug/Release are the only blocking CI jobs for current development; revisit macOS validation separately |
+| macOS | Deferred until after V1.0 by product-owner decision | No macOS implementation, CI, testing, packaging or acceptance before V1.0; reassess separately post-V1.0 |
 
 At the start of each phase, verify the actual default-branch code, open PRs, CI and relevant implementation reports. Never infer implementation completion from a document's existence.
 
@@ -106,14 +106,14 @@ At the start of each phase, verify the actual default-branch code, open PRs, CI 
 | Milestone | Product outcome | Exit condition |
 |---|---|---|
 | M0 — Executable roadmap | One approved project sequence, ownership and task rules | This plan reviewed and merged; in-flight work reconciled |
-| M1 — Reliable project foundation | Create/open/save/close a local project and map without bypassing Core Domain | End-to-end project lifecycle passes on Windows and macOS |
+| M1 — Reliable project foundation | Create/open/save/close a local project and map without bypassing Core Domain | V1.0 lifecycle acceptance passes on Windows; macOS is deferred until after V1.0 |
 | M2 — Usable map workspace | Open a map, navigate, inspect layers/objects and perform basic manual edits | A user can create, edit, save, close and reopen a basic map |
 | M3 — Production map viewport | Correct, responsive multi-scale 2D renderer with vector and raster presentation | Renderer correctness, lifecycle and benchmark gates pass |
 | M4 — Geography authoring | Create and edit land/water, elevation, terrain, rivers and other natural geography | Terrain/field authoring vertical slices pass and persist correctly |
 | M5 — Settlement and built environment | Create settlements, roads, buildings, interiors and caves | Exterior/interior authoring flows pass through Domain Services |
 | M6 — World creation workflow | Guided initialization, map generation and optional AI assistance | Generated proposals can be reviewed, validated and applied safely |
 | M7 — Authoring and export workflow | Layout, annotation, print/export and project interchange | Reproducible exports and project recovery pass |
-| M8 — V1 release candidate | Stable Windows/macOS application with documented limitations | Release acceptance matrix passes; no blocking P0/P1 issues |
+| M8 — V1 release candidate | Stable Windows application with documented limitations | Windows V1.0 release acceptance matrix passes; macOS is a separate post-V1.0 evaluation |
 
 Milestones are capability outcomes, not calendar promises. A milestone may contain several design and implementation packages.
 
