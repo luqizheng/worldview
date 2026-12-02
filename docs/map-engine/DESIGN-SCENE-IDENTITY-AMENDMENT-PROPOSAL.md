@@ -126,7 +126,7 @@ Both identity result types live in the existing `WorldView.Application.Abstracti
 
 `WorldView.Domain ← WorldView.Application ← WorldView.Presentation`
 
-Application owns the authority/read composition. Domain owns the underlying records and validation. Presentation only receives and validates the immutable result types. No new assembly or project-reference cycle is introduced.
+Application owns the authority/read composition. Domain owns the underlying records and validation. Presentation only receives and validates the immutable result types. The Map record, active Initial State snapshot/cursor and Spatial Reference definition are gathered sequentially within one Application scene-input read. The existing scene refresh path is invoked directly after successful Application commands that change the active Map Initial State revision/cursor or active Map Spatial Reference binding; no generic event bus, polling service, distributed coordination or multi-user concurrency infrastructure is introduced. No new assembly or project-reference cycle is introduced.
 
 The current Map Space contract establishes one immutable MapSpaceId per Map, with MapSpaceId not independently mutable or shareable between Maps. Therefore MapId is the scene identity anchor; SCID/2 does not duplicate MapSpaceId. The amendment does not redefine Map Space ownership.
 
@@ -208,7 +208,7 @@ For the content-projection subsystem, the scene-specific desired freshness key i
 - A ViewportGeneration-only change changes ContextFingerprint but not SCID/2 and does not issue a content projection request; the already-published snapshot remains usable by later frames under the existing viewport/frame contract.
 - A cursor-version-only change that retains the active revision and active Spatial Reference definition changes neither identity and does not issue a content projection request.
 
-The content coordinator must compare a completed candidate's SceneContentIdentity to the latest desired SceneContentIdentity immediately before assembly/publication. A result with an old SceneContentIdentity is rejected even if its ContextFingerprint equals the current request's fingerprint. The result must also retain the exact ContextFingerprint of the request that produced it; it is never re-stamped. This is the scene-specific stale-result gate; it does not alter PRA-01's generic result envelope, canonicalizer or ContextFingerprint schema.
+The content coordinator must compare a completed candidate's SceneContentIdentity to the latest desired SceneContentIdentity immediately before assembly and again immediately before publication. A result with an old SceneContentIdentity is rejected even if its ContextFingerprint equals the current request's fingerprint. The result must also retain the exact ContextFingerprint of the request that produced it; it is never re-stamped. The final identity check and the PRA-01 publisher call occur synchronously in the same serialized coordinator turn, with no asynchronous yield between them. This is the scene-specific stale-result gate; it does not alter PRA-01's generic result envelope, canonicalizer or ContextFingerprint schema.
 
 A content result carries:
 - the exact ContextFingerprint of the request that produced it;
@@ -236,7 +236,7 @@ The canonical byte stream is:
 
 | Order | Field | Encoding |
 |---:|---|---|
-| 1 | Domain header | ASCII `SCID` (4 bytes) + `i32 LE` identity schema version = 2 |
+| 1 | Domain header | ASCII `SCID` (4 bytes) + `u32 LE` identity schema version = 2 |
 | 2 | ProjectId | 16 bytes using .NET `Guid.ToByteArray()` fixed mixed-endian form |
 | 3 | MapId | 16 bytes using the same Guid form; must equal MapInitialStateContentIdentity.MapId |
 | 4 | MapInitialStateRevisionId | 16 bytes using the same Guid form |
@@ -490,6 +490,8 @@ A content projection is required when any of these changes:
 - active Spatial Reference definition identity (ID, version or fingerprint);
 - WorldStateRevision category/value when a future authoritative reconstruction path exists;
 - Projection, StyleToken, FontToken or SceneAssemblerVersion.
+
+Trigger wiring is direct: after a successful Application command that appends/undoes/redoes/selects a redo branch or changes the Map's active Spatial Reference binding, invoke the existing scene refresh path so it recomputes the desired source identities. A CursorVersion-only change may refresh the desired identity but must not start a new content projection when SCID/2 is unchanged. No global event bus or polling is introduced.
 
 The following do not independently trigger content projection:
 
