@@ -44,7 +44,8 @@ public sealed class SceneSnapshotTests
         Assert.True(snapshot.GeometryBounds.IsEmpty);
         Assert.True(snapshot.RenderBounds.IsEmpty);
         Assert.True(background.ContentFingerprint.IsValid);
-        Assert.Null(snapshot.ContentIdentity);
+        Assert.True(snapshot.ContentIdentity.IsValid);
+        Assert.Equal(1, snapshot.ContentIdentity.IdentitySchemaVersion);
     }
 
     [Fact]
