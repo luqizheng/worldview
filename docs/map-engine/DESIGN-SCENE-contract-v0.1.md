@@ -656,32 +656,11 @@ Any mismatch rejects the entire projection/assembly. No item is silently skipped
 
 A scene rebuild is a content projection plus immutable snapshot assembly.
 
-### 8.1 Rebuild triggers
-
-A content projection is required when any of these changes:
-
-- MapId / ProjectId semantic owner;
-- BranchId, RootHistoryId or HistoricalTime;
-- active Map Initial State RevisionId;
-- active Spatial Reference definition identity (ID, version or fingerprint);
-- WorldStateRevision category/value when a future authoritative reconstruction path exists;
-- Projection, StyleToken, FontToken or SceneAssemblerVersion.
-
-Trigger wiring is direct: after a successful Application command that appends/undoes/redoes/selects a redo branch or changes the Map's active Spatial Reference definition identity/binding, the Desktop host/orchestrator invokes the existing scene refresh path. It obtains the post-command identities from the Application read use case and updates Presentation's latest desired SceneContentIdentity before returning to the UI event loop or scheduling background projection. A CursorVersion-only change may refresh the desired identity but must not start a new content projection when SCID/2 is unchanged. No global event bus or polling is introduced.
-
-The following do not independently trigger content projection:
-
-- ViewportGeneration, pan, zoom, resize, DPI, clipping or visible-region changes;
-- Map Initial State CursorVersion when the active RevisionId is unchanged;
-- redo-child selection when the active revision remains unchanged;
-- publication SnapshotVersion;
-- request timestamps or runtime process state.
-
-1. **Rebuild triggers.** Rebuild when ProjectId/MapId, BranchId/RootHistoryId/HistoricalTime, active Map Initial State RevisionId, active Spatial Reference definition identity, semantic context, Projection, StyleToken, FontToken or SceneAssemblerVersion changes.
-2. **Trigger wiring.** After successful source-changing Application commands, the Desktop host/orchestrator synchronously obtains and passes the new source identities to Presentation before yielding; no global event bus or polling service is introduced.
-3. **Never triggers.** ViewportGeneration, pan, zoom, resize, DPI, clipping, visible-region changes, CursorVersion when active RevisionId is unchanged, redo-child selection when the active revision is unchanged, SnapshotVersion, timestamps and process state do not independently trigger content projection.
-4. **Freshness.** SceneContentIdentity alone is the content freshness key; ContextFingerprint remains the exact request stamp. A source change with unchanged ContextFingerprint still triggers projection and invalidates old candidates.
-5. **Versioning.** Any change to item, style, bounds, fingerprint or identity semantics bumps the result schema and assembler version together. SCID/2 is version 2; unknown versions fail closed.
+1. **Rebuild triggers.** Rebuild when ProjectId/MapId, BranchId/RootHistoryId/HistoricalTime, active Map Initial State RevisionId, active Spatial Reference definition identity (ID/version/fingerprint), semantic PresentationContext fields, Projection, StyleToken, FontToken or SceneAssemblerVersion changes. A future World State reconstruction identity may participate only after a separate accepted amendment.
+2. **Trigger wiring.** After a successful source-changing Application command, the Desktop host/orchestrator immediately invokes the Application scene-input read use case, passes the validated identities to Presentation, and updates the latest desired SceneContentIdentity before returning to the UI event loop or scheduling background projection. No asynchronous gap, global event bus or polling service is introduced.
+3. **Never triggers.** ViewportGeneration, pan, zoom, resize, DPI, clipping, visible-region changes, CursorVersion when active RevisionId is unchanged, redo-child selection when active revision is unchanged, publication SnapshotVersion, timestamps and runtime process state do not independently trigger content projection.
+4. **Freshness.** SceneContentIdentity alone is the content freshness key. ContextFingerprint remains the exact immutable request stamp. A Map Initial State or Spatial Reference source change triggers projection and invalidates old candidates even if ContextFingerprint is unchanged.
+5. **Versioning.** Any change to item, style, bounds, fingerprint or identity semantics bumps the result schema and assembler version together. SCID/2 is schema version 2; unknown versions fail closed.
 6. **No cache contract in V1.** No cross-fingerprint result reuse, chunk cache, LOD cache or batching cache is introduced by this amendment.
 
 ## 9. Error handling
@@ -719,7 +698,7 @@ Additional existing fail-closed rules remain:
 | SCN-001 | Projection of a first-slice set | POI / River / Landmass members of an active revision | one item per (object, component); IDs deterministic across two assemblies of identical inputs |
 | SCN-002 | Enumeration-order independence | same inputs, shuffled member iteration order | identical scene ordering and identical content fingerprints |
 | SCN-003 | Bounds of the three kinds | point, line, polygon with a hole | `GeometryBounds` exact; `RenderBounds` = GB expanded by the kind's ink margin; snapshot bounds = unions |
-| SCN-004 | Empty revision | blank map | background-only snapshot; both snapshot bounds `Empty`; renderer draws background |
+| SCN-004 | Source-free blank scene | request a background-only scene without reading Map Initial State or Spatial Reference sources | SCID/1 background-only snapshot; both snapshot bounds `Empty`; renderer draws background |
 | SCN-005 | Multi-component object | one object with several geometry components | N items, shared `ObjectIdentityId`, distinct `GeometryComponentId`, distinct ItemIds |
 | SCN-006 | Non-finite coordinate | NaN/∞ injected at projection input | whole-projection failure; diagnostic names object/component; no snapshot published |
 | SCN-007 | Short ring | polygon ring with < 3 distinct vertices | projection failure |
@@ -748,16 +727,16 @@ Additional existing fail-closed rules remain:
 | SCN-030 | DPI change does not rebuild | render-scaling change | as SCN-027 |
 | SCN-031 | Revision change rebuilds | append / undo / redo | projection invoked again; new `SceneContentIdentity`; atomic replacement, no mixed frame |
 | SCN-032 | Semantic context change rebuilds | Branch, HistoricalTime, style token, assembler version each changed | new `SceneContentIdentity` each time |
-| SCN-033 | Identity composition pinned | same context with a different `ViewportGeneration` | `ContextFingerprint` differs; `SceneContentIdentity` is identical |
-| **SCN-034** | Stale content result | a content result for revision A offered to an assembly expecting revision B (typed identities differ) | assembly rejected; previous snapshot stays published |
+| SCN-033 | Identity composition pinned | same semantic PresentationContext and same Map/SR source identities with a different `ViewportGeneration` | `ContextFingerprint` differs; `SceneContentIdentity` is identical |
+| **SCN-034** | Stale content result | a content result carries an old Map Initial State or Spatial Reference identity while the latest desired ContextFingerprint is unchanged | SCID/2 differs; assembly/publication rejected; previous snapshot stays published |
 | **SCN-035** | NotEvaluated admission and time-zero boundary | closed Map Initial State Point/Line/Polygon components under NotEvaluated; a World-State-required component; Evaluated or HistoricalTime ≠ Epoch | closed components admitted; World-State-required component rejected; current M1 Evaluated rejected; non-epoch projection Unsupported |
 | **SCN-036** | Type and equality contract | reflection/architecture test over the §5.2 matrix; caller's buffer mutated after construction; derived leaf compared via base Equals | no public fields and no `set`/`init` accessors; the item is unaffected; no exposed `ImmutableArray<T>`; equality follows the matrix (items: type+ItemId+fingerprint; containers: reference identity; value types: value equality) |
 | SCN-037 | Pixel-space backend conversion | vertices at magnitudes 10^3 / 10^6 / 10^9 and several zoom levels | drawn position within `4 · 2^-24 · P` logical pixels of the binary64 transform result (companion contract §8.4) |
 | **SCN-038** | `Expand` margin rules (r4) | `Expand(0)`; `Expand(m > 0)`; `Expand(m < 0)`; `Expand` on `Empty` | `Expand(0)` returns a value with every field identical (no rounding applied); `m > 0` outward-rounded; `m < 0` argument rejection; `Empty` stays `Empty` |
 | **SCN-039** | Fingerprint value-type contract (r4) | `default(SceneContentFingerprint)`; `TryCopyTo`; mutation attempt on a copied span; `GetHashCode`/`ToString` of valid and default values | default is `IsValid == false`; an item constructor rejects it; no `byte[]`/memory reference escapes; copied spans are defensive; hash = FNV-1a over bytes (default → 0); `ToString` = `contentfp:` + 64 lowercase hex (default → `contentfp:invalid`) |
 | **SCN-040** | Pinned vectors (r4) | encode SCN-V1/V2/V3 exactly as §5.6 tabulates and digest | byte stream and SHA-256 match the pinned hex values on Windows/macOS, Debug/Release |
-| **SCN-041** | Mid-flight pan (r4) | issue a content request; advance the viewport generation (pan) **without** issuing a new request; let the request complete | the request is still latest ⇒ its fingerprint equals the desired one ⇒ it publishes atomically; no supersession, no blank period (rule §6.2.2, case 2) |
-| **SCN-042** | Superseded candidate (r4) | issue request A; issue request B (content changed) while A is in flight; complete A then B | A's candidate rejected at publication (stale/superseded); the previous published snapshot is retained until B passes; B replaces atomically (rule §6.2.2, case 3) |
+| **SCN-041** | Mid-flight pan | issue content request A; advance ViewportGeneration without issuing a new content request; complete A | SceneContentIdentity remains desired; A retains its original ContextFingerprint and publishes atomically; no supersession or blank period (§6.2.4.4) |
+| **SCN-042** | Superseded candidate | issue request A; change Map Initial State or Spatial Reference identity and issue request B while A is in flight; complete A then B | A is rejected by SCID/2 mismatch even if ContextFingerprint is equal; previous snapshot is retained until B passes; B replaces atomically (§6.2.4.4) |
 | **SCN-043** | Map Initial State provenance consistency | content result carries MapInitialStateContentIdentity X; an item whose SceneItemSource.RevisionId ≠ X.RevisionId or whose MapId differs | assembly rejected; previous snapshot remains published |
 | **SCN-044** | Map Initial State identity admission | valid ProjectId/MapId/RevisionId; Guid.Empty in any field; null | valid identity accepted only from the internal Application factory; empty/null rejected; no default identity instance exists |
 | **SCN-045** | No Map identity may become Evaluated | attempt to pass MapInitialStateContentIdentity into WorldStateRevision.Evaluated or encode an arbitrary string/GUID as authority | current M1 content remains NotEvaluated; Map identity cannot be wrapped into Evaluated; typed rejection and no SCID bytes |
@@ -772,7 +751,20 @@ Additional existing fail-closed rules remain:
 | **SCN-054** | Dependency direction and assembly ownership | architecture test over csproj ProjectReferences and compiled assembly references | `Domain → Application → Presentation` holds; no `Application → Presentation` reference exists; both identity types are in `WorldView.Application.Abstractions` inside `WorldView.Application` |
 | **SCN-055** | No empty/forged identity reaches SCID/2 | Guid.Empty in ProjectId/MapId/RevisionId/RootHistoryId/BranchId; invalid SR id/version/fingerprint; arbitrary caller strings | typed rejection before bytes; current M1 remains NotEvaluated; no arbitrary caller value becomes an authoritative identity |
 | **SCN-056** | Legacy encoding preservation | verify historical SCID-V1…V4 references; re-check ContextFingerprint schema 1; encode SCID1-BLANK-V1 and SCID2-V1…V8 | historical SCID/1 bytes/digests unchanged; ContextFingerprint schema 1 unchanged; active blank-scene and content identity vectors match §22.1 |
-
+| SCN-057 | Map Initial State identity authority | ReadActiveState result with matching and mismatched ProjectId/MapId/RevisionId/Cursor.ActiveRevisionId | Only the exact authoritative snapshot/cursor pair yields the typed identity |
+| SCN-058 | Spatial Reference identity authority | active Map binding, immutable definition, altered fingerprint, cross-Project definition | Only the validated active immutable definition yields the typed identity |
+| SCN-059 | Map revision freshness | same ContextFingerprint and Spatial Reference identity; change only active RevisionId | SCID/2 changes; old result is rejected |
+| SCN-060 | Spatial Reference freshness | same ContextFingerprint and Map Initial State RevisionId; change SR ID/version/fingerprint | SCID/2 changes; old result is rejected |
+| SCN-061 | Cursor and viewport invariance | change CursorVersion only; change ViewportGeneration only | SCID/2 unchanged; ContextFingerprint changes only for viewport generation |
+| SCN-062 | NotEvaluated content admission | background, POI point, River line, Landmass polygon | all closed Map Initial State components admitted under NotEvaluated |
+| SCN-063 | World-State-required component | inject post-zero or reconstructed-state component under NotEvaluated | rejected before snapshot publication |
+| SCN-064 | Dual-identity stale result | result has old Map identity or old SR identity while ContextFingerprint matches | whole candidate rejected; last-known-good snapshot retained |
+| SCN-065 | SCID/2 pinned vectors | V1–V8 streams and digests | exact bytes/lengths/digests match §22.1.2 on Windows/macOS, Debug/Release |
+| SCN-066 | SCID/1 preservation | verify legacy SCID-V1…V4 against test-only reference fixtures and encode active SCID1-BLANK-V1 | all historical bytes/digests remain unchanged; blank-scene vector matches §22.1.1; SCID/1 production encoding is used only for source-free blank scene; historical Evaluated vectors are test-only |
+| SCN-067 | SCID/2 invalid inputs | Project/Map mismatch, invalid fingerprint, empty identity, unknown version | typed rejection before any byte is emitted |
+| SCN-068 | Spatial Reference manifest binding | manifest SR ID/axis/unit/profile differs from active immutable definition | projection rejected; no partial content |
+| SCN-069 | Mutable definition exclusion / type pin | change ObjectDefinitionRecord payload or ObjectTypeRecord.DisplayName without changing the Map Initial State revision; attempt to change the ObjectRecord's pinned ObjectTypeSemanticsId/schema | first-slice geometry output and SCID/2 remain unchanged for mutable display/definition data that is not a projection input; pinned type-semantics mutation is rejected; if a mutable definition is intentionally consumed, its immutable hash must be added to SCID/2 before acceptance |
+| SCN-070 | Empty content projection identity | valid empty Map Initial State revision with active profile-free Spatial Reference and zero geometry manifests | content projection returns a complete empty snapshot under SCID/2; SCID/1 is reserved for the source-free background-only path |
 
 ## 11. Non-goals
 
