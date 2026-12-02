@@ -239,6 +239,15 @@ public sealed class SceneAssembler : ISceneAssembler
             };
             if (kind < 0 || !string.Equals(source.ObjectTypeKey, expectedType, StringComparison.Ordinal))
                 return SceneAssemblyResult.Rejected("content_item_type_mismatch", $"SceneItem {contentItem.ItemId} 的类型与 provenance 不一致。");
+            var expectedStyle = contentItem switch
+            {
+                ScenePolygonItem => BuiltinNeutralSceneStyles.LandmassPolygon,
+                SceneLineItem => BuiltinNeutralSceneStyles.RiverLine,
+                ScenePointItem => BuiltinNeutralSceneStyles.PoiPoint,
+                _ => null,
+            };
+            if (expectedStyle is null || !contentItem.Style.Equals(expectedStyle))
+                return SceneAssemblyResult.Rejected("content_item_style_invalid", $"SceneItem {contentItem.ItemId} 未使用 STYLE-01 的精确样式值。");
 
             var expectedItemId = contentItem switch
             {
