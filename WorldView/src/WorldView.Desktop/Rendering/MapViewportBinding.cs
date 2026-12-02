@@ -100,7 +100,7 @@ internal class MapViewportBinding
         ContentScenePreparationFactory? contentPreparationFactory = null)
     {
         _viewState = viewState ?? throw new ArgumentNullException(nameof(viewState));
-        _contentProjectionEnabled = contentPreparationFactory is not null;
+        _contentProjectionEnabled = contentPreparationFactory is not null || runtime?.SupportsContentProjection == true;
         _runtime = runtime ?? ViewportPresentationRuntime.Create(contentPreparationFactory: contentPreparationFactory);
         _renderer = renderer ?? new MapSceneRenderer();
     }
