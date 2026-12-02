@@ -70,6 +70,32 @@ public sealed class MapViewportBindingSourceMutationTests
     }
 
     [Fact]
+    public async Task ViewportResize_AdvancesFrameGenerationWithoutContentRefresh()
+    {
+        var binding = new MapViewportBinding(new WorkspaceViewState());
+        try
+        {
+            var initial = await binding.RequestSceneAsync(Context());
+            Assert.Equal(
+                WorldView.Presentation.Publication.PresentationRequestState.Published,
+                initial.Outcome.State);
+            var snapshot = binding.Runtime.Publisher.Current;
+            var publishedCount = binding.Runtime.Publisher.PublishedCount;
+            var generation = binding.Runtime.ViewportGeneration.Current;
+
+            binding.OnViewportChanged(1280, 720, 1.5);
+
+            Assert.Equal(generation + 1, binding.Runtime.ViewportGeneration.Current);
+            Assert.Equal(publishedCount, binding.Runtime.Publisher.PublishedCount);
+            Assert.Same(snapshot, binding.Runtime.Publisher.Current);
+        }
+        finally
+        {
+            await binding.RequestClose();
+        }
+    }
+
+    [Fact]
     public async Task FailedSourceMutation_ReissuesUnchangedSourceBeforePropagatingFailure()
     {
         var context = Context();
