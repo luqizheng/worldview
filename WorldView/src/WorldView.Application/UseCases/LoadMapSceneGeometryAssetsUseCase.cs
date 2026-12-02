@@ -83,7 +83,10 @@ public static class LoadMapSceneGeometryAssetsUseCase
 
     private static void ValidateSourceIdentities(MapSceneProjectionSourceSnapshot source)
     {
-        if (source.ProjectId == Guid.Empty || source.MapId == Guid.Empty || string.IsNullOrWhiteSpace(source.MapSpaceId))
+        if (source.ProjectId == Guid.Empty || source.MapId == Guid.Empty
+            || !Guid.TryParseExact(source.MapSpaceId, "D", out var mapSpaceId)
+            || mapSpaceId == Guid.Empty
+            || !string.Equals(mapSpaceId.ToString("D"), source.MapSpaceId, StringComparison.Ordinal))
             throw new CoreDomainDataException("Map scene source snapshot has an invalid Project/Map/MapSpace identity.");
 
         if (source.MapInitialStateIdentity.ProjectId != source.ProjectId
@@ -92,6 +95,7 @@ public static class LoadMapSceneGeometryAssetsUseCase
             throw new CoreDomainConflictException("Map Initial State identity does not match the source snapshot owner.");
 
         if (source.SpatialReferenceIdentity.ProjectId != source.ProjectId
+            || source.SpatialReference.ProjectId != source.ProjectId
             || !string.Equals(source.SpatialReferenceIdentity.SpatialReferenceId,
                 source.SpatialReference.SpatialReferenceId, StringComparison.Ordinal)
             || source.SpatialReferenceIdentity.DefinitionVersion != source.SpatialReference.DefinitionVersion
