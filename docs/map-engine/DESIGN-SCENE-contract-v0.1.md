@@ -1,8 +1,8 @@
 # DESIGN-SCENE — Immutable SceneItem and Style Contract V0.1
 
-- Version: 0.1 (revision **r13**, 2026-12-02 — integrates the dual-source SceneContentIdentity amendment: Map Initial State + active Spatial Reference identities, M1 NotEvaluated content admission, SCID/2, content assembler v3/result schema 2; SceneItem schema and §5.6 item-content fingerprint remain unchanged)
+- Version: 0.1 (revision **r14**, 2026-12-02 — r13 dual-source SceneContentIdentity semantics retained; STYLE-01 now pins the BuiltinNeutralStyle/v1 POI/River/Landmass palette and map-space dimensions; SceneItem schema and §5.6 item-content fingerprint remain unchanged)
 - Date: 2026-12-02 (r1 2026-11-29; r2–r8 2026-11-30; r9–r12 2026-12-01; r13 2026-12-02)
-- Status: IDENTITY AMENDMENT ACCEPTED BY INDEPENDENT CONTRACT REVIEW 01 — combined Extent/Scene/Ownership acceptance remains pending; WP-40-B1 production implementation remains blocked pending a new source-backed implementation taskbook and explicit product-owner authorization
+- Status: R13 IDENTITY AMENDMENT ACCEPTED BY INDEPENDENT CONTRACT REVIEW 01; STYLE-01 PALETTE APPROVED BY PRODUCT OWNER AND PINNED IN r14 — combined Extent/Scene/Ownership acceptance remains pending; WP-40-B1 production implementation remains blocked pending explicit product-owner implementation authorization
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10)
 - Baseline: source facts remain anchored to master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b`; r13 is a design-only amendment integrated from proposal branch `docs/design-scene-identity-contract-amendment` after proposal reviews 01–04 and integrated-contract review 01. The r13 source-identity types and content assembler v3 are contract proposals, not implemented production code. Earlier source re-verification records remain historical.
 - Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1; Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r10)
@@ -315,11 +315,22 @@ Every collection is length-prefixed by its count, so the byte stream is unambigu
 
 `BlankBackgroundItem` carries a `ContentFingerprint` computed over its token (vector SCN-V2), so every `SceneItem` exposes one uniformly.
 
-### 5.7 Style
+### 5.7 Style (STYLE-01 approved; r14)
 
 - **Association:** each content item carries its own immutable `SceneStyle` **value** (§5.2). No style registry, style IDs or shared-mutable style graph in V1. A future style-sheet contract can replace values with references via a schema bump.
-- **Units:** dimensions are map-space units, so symbols scale with zoom. Constant-screen-size sizing is deferred (PRA-04/08).
-- **Defaults:** the projection subsystem assigns the built-in neutral style baseline (extending `PresentationTokens.BuiltinNeutralStyle/v1` semantics with a documented v1 content palette). There is no Domain style authority; colors are presentation decisions, not world facts.
+- **Token:** the V1 content palette is `BuiltinNeutralStyle/v1`, extending the existing `PresentationTokens.BuiltinNeutralStyle/v1` baseline. The palette is a presentation decision, not Domain/world-state authority.
+- **Color encoding:** all colors are sRGB byte tuples `SceneColor(R,G,B,A)`; every specified color has opaque alpha **A = 255**. Hex notation below is `#RRGGBB` and is exactly equivalent to the stated RGBA tuple.
+- **Normative V1 palette:**
+
+| Content item | Fill | Stroke | Stroke width | Marker radius |
+|---|---|---|---:|---:|
+| POI Point | `#E7B85B` = RGBA(231, 184, 91, 255) | `#46525E` = RGBA(70, 82, 94, 255) | 0.30 map units | 1.25 map units |
+| River Line | none (`FillColor = null`) | `#568CAF` = RGBA(86, 140, 175, 255) | 0.55 map units | 0 (not applicable) |
+| Landmass Polygon | `#D5DED0` = RGBA(213, 222, 208, 255) | `#7A8774` = RGBA(122, 135, 116, 255) | 0.35 map units | 0 (not applicable) |
+
+- **Field mapping:** POI uses fill + stroke + positive marker radius; River uses no fill, stroke and positive stroke width; Landmass uses fill + stroke and positive stroke width. Non-point items have marker radius 0. The renderer must not infer additional style values.
+- **Units:** all dimensions are Map-space units, so strokes and point markers scale with zoom. Constant-screen-size sizing is deferred (PRA-04/08). No labels, text, textures, patterns, shadows, selection/hover variants or zoom-dependent style changes are part of V1.
+- **Defaults:** the content projection assigns the exact row above by stable content type/role. Demo fixture colors are non-normative and must not be copied as an alternative.
 - `SceneColor` is a byte tuple rather than a string token: deterministic and unambiguous for per-item values; the backend maps it to `SKColor` at the boundary.
 
 ### 5.8 Layers and draw order
@@ -1205,20 +1216,22 @@ This section resolves RV-05. It is a normative completion of §5.7. It does not 
 
 ### 21.2 Built-in neutral palette
 
-| Scene item kind | FillColor (RGBA) | StrokeColor (RGBA) | StrokeWidth (map units) | MarkerRadius (map units) |
-|---|---:|---:|---:|---:|
-| Point | (226, 232, 240, 255) | (51, 65, 85, 255) | 0.25 | 1.0 |
-| Line | null | (71, 85, 105, 255) | 0.25 | 0 |
-| Polygon | (226, 232, 240, 255) | (100, 116, 139, 255) | 0.25 | 0 |
+This table is a compact normative restatement of the STYLE-01 palette defined in §5.7. If a future editorial copy differs, §5.7's exact per-content-type mapping and field semantics govern.
 
-The tuples are literal channel values, not CSS colors or platform-native color objects.
+| Scene item kind | FillColor (RGBA) | StrokeColor (RGBA) | StrokeWidth (map units) | MarkerRadius (map units) |
+|---|---|---|---:|---:|
+| Point (POI) | (231, 184, 91, 255) | (70, 82, 94, 255) | 0.30 | 1.25 |
+| Line (River) | null | (86, 140, 175, 255) | 0.55 | 0 |
+| Polygon (Landmass) | (213, 222, 208, 255) | (122, 135, 116, 255) | 0.35 | 0 |
+
+The tuples are literal sRGB channel values, not CSS colors or platform-native color objects. Every specified color is opaque (A=255).
 
 ### 21.3 Construction rules
 
-1. Every Point item receives the Point row exactly: fill and stroke are present, width is 0.25 and marker radius is 1.0.
-2. Every Line item receives the Line row exactly: no fill, stroke is present, width is 0.25 and marker radius is 0.
-3. Every Polygon item receives the Polygon row exactly: fill and stroke are present, width is 0.25 and marker radius is 0.
-4. These are the complete V1 content style defaults. A projection implementation may not substitute its own palette or use an unspecified platform default.
+1. Every POI Point item receives the Point row exactly: fill and stroke are present, stroke width is 0.30 Map-space units and marker radius is 1.25 Map-space units.
+2. Every River Line item receives the Line row exactly: no fill, stroke is present, stroke width is 0.55 Map-space units and marker radius is 0.
+3. Every Landmass Polygon item receives the Polygon row exactly: fill and stroke are present, stroke width is 0.35 Map-space units and marker radius is 0.
+4. These are the complete V1 content style defaults. A projection implementation may not substitute its own palette or use an unspecified platform default. Labels, textures, patterns, shadows, interaction variants and zoom-dependent style changes are outside V1.
 5. The values are supplied to the existing `SceneStyle` fields and all four fields continue to be encoded in the style block under §5.6. Consequently, the neutral baseline is fingerprint-deterministic.
 6. `BlankBackgroundItem` remains governed by its existing background token and SCN-V2 fingerprint vector. This section does not assign it a `SceneStyle`.
 
@@ -1234,4 +1247,4 @@ The governing M1 Profile §3.2 amendment integrated by PR #69 remains authoritat
 
 SCID/1 remains active only for source-free background-only blank scenes (context version 1). In a content assembly, the background subsystem result uses the content request context version 3 and background-result schema v1 without a separate SCID/1 identity. Every content projection, including zero-item content, uses SCID/2, content assembler v3 and result schema 2. PRA-01 ContextFingerprint schema 1, the SceneItem ContentFingerprint schema and all legacy SCID/1 vectors remain byte-identical. SceneContentIdentity alone controls content freshness; source identity changes trigger refresh even when ContextFingerprint is unchanged, and stale candidates are rejected before assembly and publication.
 
-This revision is design-only. No production source, tests, project files, database, migrations, scripts or CI were changed or run. The r13 identity amendment is **ACCEPTED BY INDEPENDENT CONTRACT REVIEW 01**; combined Extent/Scene/Ownership acceptance remains pending. WP-40-B1 production implementation remains BLOCKED until r13 is independently accepted, a new source-backed implementation taskbook is accepted, and the product owner authorizes implementation.
+This revision is design-only. No production source, tests, project files, database, migrations, scripts or CI were changed or run. The r13 identity amendment is **ACCEPTED BY INDEPENDENT CONTRACT REVIEW 01**; combined Extent/Scene/Ownership acceptance remains pending. WP-40-B1 source re-audit and implementation taskbook are accepted, and STYLE-01 is approved and pinned in r14; production implementation remains BLOCKED pending explicit G3 product-owner authorization.
