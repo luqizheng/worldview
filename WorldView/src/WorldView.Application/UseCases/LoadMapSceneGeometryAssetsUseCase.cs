@@ -113,7 +113,7 @@ public static class LoadMapSceneGeometryAssetsUseCase
         if (assetStream is null)
             throw new CoreDomainDataException($"Geometry Asset {descriptor.AssetId:D} bytes are missing from Asset Store.");
 
-        using var buffer = new MemoryStream(capacity: checked((int)descriptor.ByteLength));
+        using var buffer = new MemoryStream(capacity: Math.Min(checked((int)descriptor.ByteLength), 1024 * 1024));
         var chunk = new byte[81920];
         long total = 0;
         while (true)
