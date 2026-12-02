@@ -142,9 +142,9 @@ public static class MapSceneContentProjector
 
             var member = pair.Value.Member;
             var descriptor = pair.Value.Descriptor;
-            ValidateLoadedAsset(member, descriptor, asset, source);
             try
             {
+                ValidateLoadedAsset(member, descriptor, asset, source);
                 var item = CreateItem(context, source, member, descriptor, asset);
                 var (kindOrder, objectId, componentId) = item switch
                 {
