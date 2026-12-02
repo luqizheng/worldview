@@ -120,13 +120,6 @@ public static class MapSceneContentProjector
             }
         }
 
-        if (expected.Count > 0 && source.SpatialReference.PrecisionProfile is null)
-        {
-            var firstKey = expected.Keys.First();
-            throw new InvalidOperationException(
-                $"Geometry component {firstKey.ComponentId:D} for Object {firstKey.ObjectId:D} requires an active precision profile.");
-        }
-
         var loaded = new Dictionary<(Guid ObjectId, Guid ComponentId), MapSceneLoadedGeometryAsset>();
         foreach (var asset in loadedAssets)
         {
@@ -149,6 +142,12 @@ public static class MapSceneContentProjector
             if (!expected.ContainsKey(pair.Key))
                 throw new InvalidOperationException(
                     $"Unexpected loaded geometry component {pair.Key.ComponentId:D} for Object {pair.Key.ObjectId:D} has no source manifest.");
+        }
+        if (expected.Count > 0 && source.SpatialReference.PrecisionProfile is null)
+        {
+            var firstKey = expected.Keys.First();
+            throw new InvalidOperationException(
+                $"Geometry component {firstKey.ComponentId:D} for Object {firstKey.ObjectId:D} requires an active precision profile.");
         }
 
         var ordered = new List<OrderedItem>(expected.Count);
