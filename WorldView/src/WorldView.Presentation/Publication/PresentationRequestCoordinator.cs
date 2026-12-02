@@ -469,10 +469,53 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
                 plan.SpatialReferenceIdentity);
         }
 
+        Task<ContentScenePreparationOutput> preparationTask;
+        lock (_gate)
+        {
+            if (_closed || _publisher.IsDisposed)
+                return RejectedClosedOutcome(request.Sequence, request.Context, "视口在内容 Asset 准备开始前已关闭。");
+            if (request.IsSuperseded || !ReferenceEquals(_activeRequest, request))
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Superseded,
+                    Diagnostic = "内容 Asset 准备开始前请求已被来源变更或更新请求取代。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+            if (!_publisher.IsDesiredContentRequest(
+                    request.Sequence,
+                    request.Fingerprint,
+                    plan.ContentIdentity,
+                    plan.MapInitialStateIdentity,
+                    plan.SpatialReferenceIdentity))
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.RejectedStale,
+                    Diagnostic = "内容 Asset 准备开始前 SCID/2 已不再是当前期望身份。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+
+            try
+            {
+                // Invoke the async preparation while holding the coordinator gate only until its
+                // synchronous prefix returns. A source mutation cannot win the barrier and then
+                // allow a not-yet-started Asset read to begin behind it.
+                preparationTask = plan.PrepareAsync(request.CancellationToken);
+            }
+            catch (Exception ex)
+            {
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Failed,
+                    Diagnostic = $"内容准备函数同步启动失败：{ex.Message}",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+            }
+        }
+
         ContentScenePreparationOutput? output;
         try
         {
-            output = await plan.PrepareAsync(request.CancellationToken).ConfigureAwait(false);
+            output = await preparationTask.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (request.IsSuperseded)
         {
