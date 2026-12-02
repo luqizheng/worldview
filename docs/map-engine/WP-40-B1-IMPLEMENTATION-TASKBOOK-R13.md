@@ -511,3 +511,30 @@ Regression coverage includes empty SCID/2 publication, identity activation befor
 No I6 renderer work, database/schema/migration changes, new project/assembly, event bus, polling, worker pool, distributed lock or generalized concurrency service was introduced.
 
 **I5 implementation, regression tests, independent review and active Windows CI gates are COMPLETE/ACCEPTED. PR #82 is ready for integration but remains unmerged pending explicit product-owner authorization. I6 remains blocked until I5 is integrated into master.**
+
+## 10.32 I5 integration and I6 admission — 2026-12-02
+
+The pre-integration status in §10.31 is superseded. PR #82 was merged into `master` after explicit product-owner authorization.
+
+- PR: https://github.com/luqizheng/worldview/pull/82
+- Merged PR HEAD: `a49b0ffc2d0100f5a7929c2bacbb1f884834f84d`
+- Merge commit: `9ef9e166a97e17e86675512a205d0bff75660481`
+- GitHub confirms PR #82 is CLOSED / MERGED.
+- Exact current PR-head Windows CI run #1045 (`46883549910`): Debug and Release passed; reviewed implementation-head run #1043 also passed.
+- Independent technical review: ACCEPTED, no P0/P1/P2 findings.
+- macOS remains a supported target platform; its CI is temporarily disabled by product-owner decision and I5 has not been validated on macOS.
+
+**I5 is COMPLETE and INTEGRATED. I6 Desktop Renderer is now admitted as the sole active serial slice.**
+
+I6 scope is exactly §5.8:
+1. Extend `MapSceneRenderer` to draw real `SceneSnapshot` content items from the content layer.
+2. Preserve deterministic draw order: Landmass polygons → River lines → POI points.
+3. Use the existing camera/viewport pipeline: map space → logical viewport → device pixels.
+4. Retain map coordinates as binary64 through the camera transform; narrow only after transformation.
+5. Resolve default framing from the active Map Initial State revision's declared Map Extent when present and Spatial Reference identity matches; otherwise use `SceneSnapshot.RenderBounds`; otherwise use the neutral default camera.
+6. Keep `ViewportDemoScene` as a separate Desktop-only acceptance fixture; never convert demo fixtures into Presentation SceneItems.
+7. Apply the already-approved STYLE-01 palette and semantics from DESIGN-SCENE r14 §5.7.
+
+Explicit exclusions remain: hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, distributed coordination and generalized concurrency infrastructure. Preserve the single-machine Windows/macOS desktop product boundary. Current blocking CI is Windows Debug and Release; macOS is still a supported target but its CI matrix is temporarily disabled and must not be represented as validated.
+
+Before implementation, re-audit current `master`, renderer composition, camera/viewport code and existing tests. Implement only I6, add regression tests for real content rendering, deterministic order, style semantics, binary64 transform behavior and the three-level default-framing fallback. Then run exact-head Windows Debug/Release CI and obtain independent technical review. I7 cross-platform acceptance remains a later serial gate; do not start it in parallel.
