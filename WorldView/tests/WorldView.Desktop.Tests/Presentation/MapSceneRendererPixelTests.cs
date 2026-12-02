@@ -268,12 +268,18 @@ public class MapSceneRendererPixelTests
     {
         var viewState = new WorkspaceViewState();
         var binding = new MapViewportBinding(viewState);
+        var projectId = Guid.NewGuid();
+        var mapInitialState = MapInitialStateContentIdentity.FromAuthoritativeRead(
+            projectId, Guid.NewGuid(), Guid.NewGuid());
+        var spatialReference = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
+            projectId, "local-cartesian", 1, new string('c', 64));
         try
         {
             binding.OnViewportChanged(800, 600, 1);
             binding.SetDeclaredMapExtent(
                 new MapSceneExtentSnapshot(-100m, -50m, 100m, 50m),
-                "local-cartesian");
+                mapInitialState,
+                spatialReference);
             _ = binding.CaptureFrame();
 
             Assert.Equal(0, viewState.CameraX);
@@ -283,7 +289,8 @@ public class MapSceneRendererPixelTests
             binding.SetCamera(new ViewportCamera(20, 30, 2));
             binding.SetDeclaredMapExtent(
                 new MapSceneExtentSnapshot(-500m, -250m, 500m, 250m),
-                "local-cartesian");
+                mapInitialState,
+                spatialReference);
             _ = binding.CaptureFrame();
 
             Assert.Equal(20, viewState.CameraX);
