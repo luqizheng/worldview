@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using WorldView.Application.Abstractions;
 using WorldView.Domain.Geometry;
+using WorldView.Domain.Maps;
 using WorldView.Domain.Time;
 using WorldView.Presentation.Assembly;
 using WorldView.Presentation.Identity;
@@ -349,8 +350,8 @@ public static class MapSceneContentProjector
     {
         // Decimal→text→binary64 parsing follows the contract's correctly-rounded canonical
         // decimal parse; no snapping, quantization, axis swap or binary32 intermediate occurs.
-        var x = double.Parse(point.X.ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
-        var y = double.Parse(point.Y.ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
+        var x = double.Parse(ExactDecimalText.Format(point.X), NumberStyles.Float, CultureInfo.InvariantCulture);
+        var y = double.Parse(ExactDecimalText.Format(point.Y), NumberStyles.Float, CultureInfo.InvariantCulture);
         if (!double.IsFinite(x) || !double.IsFinite(y))
             throw new InvalidOperationException("Exact Decimal coordinate is outside finite binary64 range.");
         return new ScenePoint(x, y);
