@@ -62,6 +62,7 @@ internal class MapViewportBinding
     private readonly ViewportPresentationRuntime _runtime;
     private readonly MapSceneRenderer _renderer;
     private readonly WorkspaceViewState _viewState;
+    private readonly bool _contentProjectionEnabled;
     private ViewportDemoScene? _demoScene;
     private readonly object _closeGate = new();
     private readonly List<string> _closeStageLog = new();
@@ -94,6 +95,7 @@ internal class MapViewportBinding
         ContentScenePreparationFactory? contentPreparationFactory = null)
     {
         _viewState = viewState ?? throw new ArgumentNullException(nameof(viewState));
+        _contentProjectionEnabled = contentPreparationFactory is not null;
         _runtime = runtime ?? ViewportPresentationRuntime.Create(contentPreparationFactory: contentPreparationFactory);
         _renderer = renderer ?? new MapSceneRenderer();
     }
@@ -379,9 +381,11 @@ internal class MapViewportBinding
         PresentationContext presentationContext;
         try
         {
-            presentationContext = PresentationContextFactory.ForContentProjection(
-                PresentationContextFactory.FromValidatedWorkspace(
-                    context, _runtime.ViewportGeneration.Current));
+            var validatedContext = PresentationContextFactory.FromValidatedWorkspace(
+                context, _runtime.ViewportGeneration.Current);
+            presentationContext = _contentProjectionEnabled
+                ? PresentationContextFactory.ForContentProjection(validatedContext)
+                : validatedContext;
         }
         catch (Exception ex)
         {
