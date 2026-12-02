@@ -11,7 +11,7 @@
 
 The source audit is accurate and the WP-40-B1 admission record is accepted for its stated scope. The predecessor packages are integrated, so WP-40-B1 may proceed through source audit and contract reconciliation.
 
-Production implementation is **not accepted to start**. The accepted DESIGN-SCENE r10 identity/admission rules conflict with the newly integrated M1 Profile §3.2 amendment. This is a P1 contract conflict and must be resolved before code is written.
+Production implementation is **not accepted to start**. The DESIGN-SCENE r10-era identity/admission clauses, retained in the current r12 draft, conflict with the newly integrated M1 Profile §3.2 amendment. The DESIGN-SCENE header marks r12 READY FOR THIRD INDEPENDENT DESIGN REVIEW and says combined Extent/Scene/Ownership acceptance remains pending; these clauses must be reconciled before the combined contract can be accepted or code can be written. This is a P1 contract conflict.
 
 ## 2. Verified source facts
 
@@ -64,3 +64,8 @@ This direction still requires a revised DESIGN-SCENE contract and its independen
 **WP-40-B1 production implementation: BLOCKED** pending closure of P1-01 and P1-02 through a reviewed DESIGN-SCENE amendment and a subsequent source-backed implementation taskbook.
 
 The PR may be merged as an audit/plan update only after the product owner authorizes that integration; it must not be interpreted as approval to begin production implementation.
+
+
+## 7. Status-label correction (2026-12-02)
+
+A follow-up check against the current DESIGN-SCENE contract header found that the r12 document is **not an accepted r10 contract**: it is marked READY FOR THIRD INDEPENDENT DESIGN REVIEW, with combined Extent/Scene/Ownership acceptance pending. The conflicting identity/admission clauses originated in the r10-era text and remain unchanged through r12. The roadmap and source-audit taskbook now describe the current status accurately. This correction does not alter the two P1 technical findings or their implementation-blocking disposition.
