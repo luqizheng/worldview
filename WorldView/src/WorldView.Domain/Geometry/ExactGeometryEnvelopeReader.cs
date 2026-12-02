@@ -52,7 +52,7 @@ public static class ExactGeometryEnvelopeReader
         SpatialReferenceDefinitionRecord spatialReference)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(envelopeJson);
-        ArgumentException.ThrowIfNullOrWhiteSpace(typeKey);
+        var canonicalTypeKey = RequireCanonicalTypeKey(typeKey);
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentNullException.ThrowIfNull(spatialReference);
 
@@ -73,7 +73,7 @@ public static class ExactGeometryEnvelopeReader
         ObjectTypeDescriptor descriptor;
         try
         {
-            descriptor = ObjectTypeRegistry.Require(typeKey);
+            descriptor = ObjectTypeRegistry.Require(canonicalTypeKey);
         }
         catch (RegistryException ex)
         {
@@ -116,6 +116,27 @@ public static class ExactGeometryEnvelopeReader
             Envelope = facts,
             Geometry = ReadTypedBody(envelopeJson, facts.GeometryFamily),
         };
+    }
+
+    private static string RequireCanonicalTypeKey(string typeKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(typeKey);
+        string normalized;
+        try
+        {
+            normalized = ObjectRules.NormalizeTypeKey(typeKey);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new CoreDomainDataException("权威 Object Type type_key 非法，拒绝解释 geometry。", ex);
+        }
+
+        if (!string.Equals(normalized, typeKey, StringComparison.Ordinal))
+        {
+            throw new CoreDomainDataException("权威 Object Type type_key 不是规范形式，拒绝解释 geometry。");
+        }
+
+        return normalized;
     }
 
     private static void RequireEqual(string actual, string expected, string field)
@@ -265,7 +286,7 @@ public static class InitialStateGeometryMemberValidator
         string membershipPayloadJson)
     {
         ArgumentNullException.ThrowIfNull(identity);
-        ArgumentException.ThrowIfNullOrWhiteSpace(stableTypeKey);
+        var canonicalTypeKey = RequireCanonicalTypeKey(stableTypeKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(membershipPayloadJson);
 
         if (identity.ProjectId == Guid.Empty || identity.ObjectIdentityId == Guid.Empty)
@@ -275,14 +296,14 @@ public static class InitialStateGeometryMemberValidator
 
         ObjectRules.ValidateUsableForMapPresence(identity);
         ObjectRules.ValidateKnownPin(
-            stableTypeKey,
+            canonicalTypeKey,
             identity.ObjectTypeSchemaVersion,
             identity.ObjectTypeSemanticsId);
 
         ObjectTypeDescriptor descriptor;
         try
         {
-            descriptor = ObjectTypeRegistry.Require(stableTypeKey);
+            descriptor = ObjectTypeRegistry.Require(canonicalTypeKey);
         }
         catch (RegistryException ex)
         {
@@ -291,7 +312,7 @@ public static class InitialStateGeometryMemberValidator
         }
 
         var manifests = GeometryComponentManifestReader.Read(membershipPayloadJson);
-        if (FirstSliceGeometryRoles.IsFirstSliceType(stableTypeKey))
+        if (FirstSliceGeometryRoles.IsFirstSliceType(canonicalTypeKey))
         {
             FirstSliceGeometryRoles.ValidateFirstSliceManifests(descriptor, manifests);
         }
