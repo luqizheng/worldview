@@ -541,7 +541,7 @@ Append, without renumbering or rewriting SCN-001…056:
 ## 11. Versioning and downstream dependencies
 
 - Background-only M1 blank-scene path that consumes no Map Initial State or Spatial Reference source remains assembler v1 and uses SCID/1.
-- Every content-projection path, including an empty content result, uses SceneAssemblerVersion 2, content-result schema version 2 and SCID/2.
+- Every content-projection path, including an empty content result, uses SceneAssemblerVersion 3, content-result schema version 2 and SCID/2. The assembler-version increment and result-schema increment are paired as required by the existing §8 rule 4.
 - No change to PRA-01 ContextFingerprint schema 1 or canonicalizer.
 - No change to §5.6 SceneItem ContentFingerprint encoding or its pinned vectors.
 - No database migration is required: both source identities are derived from existing immutable Domain records.
