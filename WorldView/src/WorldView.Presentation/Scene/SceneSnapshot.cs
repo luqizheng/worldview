@@ -95,7 +95,7 @@ public sealed class SceneSnapshot
             throw new ArgumentException("Scene snapshot requires a valid SceneContentIdentity.", nameof(contentIdentity));
         var expectedIdentitySchema = context.SceneAssemblerVersion switch
         {
-            PresentationAssemblerVersions.BlankScene => 1,
+            PresentationAssemblerVersions.BlankScene => SceneContentIdentity.BlankSceneSchemaVersion,
             PresentationAssemblerVersions.ContentProjection => SceneContentIdentity.CurrentSchemaVersion,
             _ => throw new ArgumentException("Unsupported scene assembler version for snapshot identity.", nameof(context)),
         };
