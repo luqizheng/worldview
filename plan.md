@@ -961,4 +961,21 @@ The defect in review evidence was corrected on PR #83:
 
 The corrected review found no remaining P0/P1/P2 findings in the I6 scope. I6 implementation, focused fallback tests, corrected independent review and active Windows Debug/Release CI are **ACCEPTED at the corrected HEAD**.
 
-PR #83 remains open and unmerged pending explicit product-owner authorization. Do not merge autonomously. I7 remains blocked until I6 is integrated into master. Continue to honor the single-machine Windows/macOS desktop boundary; do not introduce distributed or generalized concurrency infrastructure.
+PR #83 was merged into `master` after explicit product-owner authorization; see §10.35. I6 is integrated. I7 may now be admitted as the next serial work package after reviewing the integrated master baseline. Continue to honor the single-machine Windows/macOS desktop boundary; do not introduce distributed or generalized concurrency infrastructure.
+
+
+## 10.35 WP-40-B1 I6 integration — 2026-12-02
+
+The product owner explicitly authorized integration of I6. PR #83 was successfully merged into `master`.
+
+- PR: https://github.com/luqizheng/worldview/pull/83
+- Branch: `feat/wp-40-b1-i6-desktop-renderer`
+- Final PR HEAD: `691bd10a3ebcc680034c1508dc11d89800c54db8`
+- Merge commit: `8ff698abc9aa58647d3c903612e05ce9a8968767`
+- GitHub confirms PR #83 is CLOSED / MERGED.
+- Exact implementation/test HEAD CI run #1070 (`46914780485`): Windows Debug PASS (Desktop.Tests 195/195); Windows Release PASS (Desktop.Tests 191/191).
+- Exact documentation HEAD CI run #1073 (`46915886260`): Windows Debug and Release PASS.
+- macOS remains a supported platform; CI was disabled and no macOS validation is claimed.
+- Corrected review report: `docs/map-engine/WP-40-B1-I6-INDEPENDENT-REVIEW-01.md`; the earlier inaccurate ACCEPTED disposition at `eca2e8c` is superseded.
+
+**I6 is COMPLETE and INTEGRATED into master. I7 is eligible to begin as the next serial slice, subject to reading the current plan/taskbook and checking the integrated master baseline.**
