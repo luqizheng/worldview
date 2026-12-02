@@ -679,7 +679,27 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
 
     /// <summary>视口 Binding 工厂（创建者唯一：工作区打开时创建，每工作区一个，M1 1:1）。</summary>
     internal virtual MapViewportBinding CreateViewportBinding(MapWorkspaceSession workspace)
-        => new(workspace.ViewState, contentPreparationFactory: _contentPreparationFactory);
+    {
+        ArgumentNullException.ThrowIfNull(workspace);
+        MapViewportBinding? binding = null;
+        ContentScenePreparationFactory? factory = null;
+        if (_contentPreparationFactory is not null)
+        {
+            factory = request =>
+            {
+                var plan = _contentPreparationFactory(request);
+                // The extent and active Spatial Reference identity come from the same
+                // synchronous authoritative source read used to activate SCID/2.
+                binding?.SetDeclaredMapExtent(
+                    plan.DeclaredExtent,
+                    plan.SpatialReferenceIdentity.SpatialReferenceId);
+                return plan;
+            };
+        }
+
+        binding = new MapViewportBinding(workspace.ViewState, contentPreparationFactory: factory);
+        return binding;
+    }
 
     /// <summary>
     /// 订阅工作区的语义上下文切换事件（WP-RA-02-A §3.4）：SwitchContextAsync 成功替换
