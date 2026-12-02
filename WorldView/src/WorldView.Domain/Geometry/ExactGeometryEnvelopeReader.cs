@@ -111,11 +111,9 @@ public static class ExactGeometryEnvelopeReader
             throw new CoreDomainDataException("Geometry manifest、envelope 与活动 Spatial Reference 的维度不一致或不受支持。");
         }
 
-        if (manifest.GeometrySchemaVersion != facts.FormatVersion)
-        {
-            throw new CoreDomainDataException(
-                $"Geometry manifest schema version {manifest.GeometrySchemaVersion} 与 envelope format_version {facts.FormatVersion} 不一致。");
-        }
+        // GeometrySchemaVersion is the manifest's component-schema version. The envelope
+        // format_version is a separate wire-format version and is validated independently by
+        // GeometryAssetEnvelope; do not alias the two version domains here.
 
         return new ValidatedGeometryAsset(
             facts,
