@@ -662,7 +662,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
                 throw new InvalidOperationException("The Map workspace has no active viewport binding.");
         }
 
-        return entry.Binding.ExecuteSourceMutationAsync(workspace.Context, mutation, cancellationToken);
+        return entry.Binding.ExecuteSourceMutationAsync(() => workspace.Context, mutation, cancellationToken);
     }
 
     /// <summary>Adapter for synchronous source-changing Application commands.</summary>
