@@ -357,3 +357,17 @@ I2 implementation is complete on `feat/wp-40-b1-i2-application-source-loader`, b
 CI run #917 (`46836180680`) passed Windows Debug/Release and macOS Debug/Release on exact implementation HEAD `5fc18a06c7a0338be35fa04894b9330336cdd933`. All five test assemblies passed in each matrix job: Release total 1,560 (Desktop 178); Debug total 1,564 (Desktop 182); Application 200, Domain 649, Infrastructure 422 and Presentation 111 in both configurations. The subsequent documentation-only branch HEAD `4950dcef9af8a90a5baf49642f6aadca39062181` passed all four matrix jobs in CI run #918 (`46836869389`).
 
 The second-pass technical review accepted I2 with no P0/P1/P2 findings; see `WP-40-B1-I2-INDEPENDENT-REVIEW-01.md`. **I2 implementation, cross-platform CI and technical review are COMPLETE; PR #79 integration remains PENDING.** PR #79 is open/Draft and unmerged. I3 remains blocked until I2 is integrated through explicit merge authorization.
+
+
+## Integration addendum — I2 (2026-12-02)
+
+The pre-integration status above is superseded. PR #79 was marked ready for review and merged into `master` after explicit product-owner authorization.
+
+- PR #79: https://github.com/luqizheng/worldview/pull/79
+- Exact reviewed branch HEAD: `432da92c14b7e5987fec24ee96760b4bc0f69eb2`
+- Merge commit / `master` HEAD at integration: `672f1d0efc132366f1a779b6bd45c26515dbbc44`
+- Final exact-head CI run #920 (`46839164914`): Windows Debug/Release and macOS Debug/Release all passed.
+- Independent second-pass review: ACCEPTED, no P0/P1/P2 findings.
+- I2 implementation, verification and review are COMPLETE; I2 is INTEGRATED.
+
+**I3 is now dependency-unblocked, but has not been started by this addendum.** It remains the next serial slice and must follow the I3 scope, vectors and acceptance gates already defined in this taskbook. Do not start I4 or any later slice in parallel. No implementation authorization beyond the already completed I2 merge is inferred here.
