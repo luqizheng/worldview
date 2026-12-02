@@ -101,12 +101,27 @@ public sealed class PresentationContextFactoryTests
     }
 
     [Fact]
-    public void ContentProjectionContext_RejectsNonEpochOrNonM1SemanticContext()
+    public void ContentProjectionContext_PreservesHistoricalTimeAndConfiguredProjection()
     {
-        var nonEpoch = PresentationContextFactory.FromValidatedWorkspace(
-            Validated(historicalTime: new HistoricalTime(1, 0)), viewportGeneration: 1);
-        Assert.Throws<ArgumentException>(() => PresentationContextFactory.ForContentProjection(nonEpoch));
+        var time = new HistoricalTime(1, 0);
+        var projection = new ProjectionDefinition.Configured("crs", "v1");
+        var source = new PresentationContext(
+            TestContexts.MapA, null, TestContexts.RootA, time,
+            WorldStateRevision.NotEvaluated.Instance,
+            projection,
+            PresentationTokens.BuiltinNeutralStyle, PresentationTokens.BuiltinFontBaseline,
+            1, PresentationAssemblerVersions.BlankScene);
 
+        var content = PresentationContextFactory.ForContentProjection(source);
+
+        Assert.Equal(time, content.HistoricalTime);
+        Assert.Same(projection, content.Projection);
+        Assert.Equal(PresentationAssemblerVersions.ContentProjection, content.SceneAssemblerVersion);
+    }
+
+    [Fact]
+    public void ContentProjectionContext_RejectsEvaluatedWorldState()
+    {
         var evaluated = new PresentationContext(
             TestContexts.MapA, null, TestContexts.RootA, HistoricalTime.Epoch,
             new WorldStateRevision.Evaluated("future"),
@@ -114,14 +129,6 @@ public sealed class PresentationContextFactoryTests
             PresentationTokens.BuiltinNeutralStyle, PresentationTokens.BuiltinFontBaseline,
             1, PresentationAssemblerVersions.BlankScene);
         Assert.Throws<ArgumentException>(() => PresentationContextFactory.ForContentProjection(evaluated));
-
-        var configured = new PresentationContext(
-            TestContexts.MapA, null, TestContexts.RootA, HistoricalTime.Epoch,
-            WorldStateRevision.NotEvaluated.Instance,
-            new ProjectionDefinition.Configured("crs", "v1"),
-            PresentationTokens.BuiltinNeutralStyle, PresentationTokens.BuiltinFontBaseline,
-            1, PresentationAssemblerVersions.BlankScene);
-        Assert.Throws<ArgumentException>(() => PresentationContextFactory.ForContentProjection(configured));
     }
 
     [Fact]
