@@ -6,7 +6,7 @@
 - Repository: https://github.com/luqizheng/worldview
 - Baseline: WP-40-B1 admission branch `docs/wp-40-b1-admission-audit`, HEAD `4e9edbd2ecddd5b59ac4735e4f956dfaf425566e`
 - Predecessor: PR #70 (WP-40-B1 source audit / contract conflict record; not yet merged)
-- Target contract: `docs/map-engine/DESIGN-SCENE-contract-v0.1.md` (accepted r10)
+- Target contract: `docs/map-engine/DESIGN-SCENE-contract-v0.1.md` (current r12 draft; r11–r12 explicitly leave scene identity and lifecycle semantics unchanged; combined Extent/Scene/Ownership acceptance remains pending)
 - Governing amendment: `docs/map-engine/PRA-01_M1_IMPLEMENTATION_PROFILE_v1.md` §3.2, integrated by PR #69
 - Execution: serial, single-machine; Windows Debug/Release mandatory for later implementation; macOS informational/non-blocking
 
@@ -14,7 +14,7 @@
 
 ## 1. Objective
 
-Resolve the two P1 contract conflicts recorded by WP-40-B1 source audit without weakening the accepted M1 Profile §3.2 semantics.
+Resolve the two P1 contract conflicts recorded by WP-40-B1 source audit without weakening the accepted M1 Profile §3.2 semantics. The source-audit record calls the conflicting DESIGN-SCENE clauses “accepted r10”; that acceptance label is not supported by the current contract header and is corrected here: the relevant clauses persist in the current r12 draft, while combined Extent/Scene/Ownership acceptance remains pending.
 
 The amendment must distinguish:
 
@@ -34,15 +34,15 @@ Normative authority, in descending order for this subject:
 3. PRA-01 owns `PresentationContext`, ContextFingerprint schema 1 and immutable snapshot/publication invariants.
 4. DESIGN-SCENE owns scene-content projection identity, scene assembly admission, content freshness and scene-specific encoding.
 
-The amendment must preserve the M1 Profile §3.2 amendment as accepted in PR #69. DESIGN-SCENE may specialize scene-content identity but may not redefine World State identity or alter PRA-01's generic request-envelope semantics.
+The amendment must preserve the M1 Profile §3.2 amendment as accepted in PR #69. It must also be reviewed against the current DESIGN-SCENE r12 draft, not an assumed accepted r10 contract; the amendment may be used to resolve the identity clauses before the combined Extent/Scene/Ownership contract is accepted. DESIGN-SCENE may specialize scene-content identity but may not redefine World State identity or alter PRA-01's generic request-envelope semantics.
 
 PR #70 is the source-audit predecessor and is currently an open Draft PR. This taskbook branch is intentionally based on its branch, not on `master`, so the dependency is explicit and the PR can be reviewed as a stacked change. Do not merge either PR without the product owner's explicit authorization.
 
 ## 3. Source and contract baseline — verified
 
-### 3.1 Conflicting accepted DESIGN-SCENE r10 rules
+### 3.1 Conflicting DESIGN-SCENE draft rules (r10-era identity clauses, retained in r12)
 
-The following current rules are the amendment target:
+The following current r12 draft rules are the amendment target. They originated in the r10-era identity contract and remain present because r11–r12 did not change identity semantics. They are not described as an independently accepted DESIGN-SCENE contract: the contract header records that combined Extent/Scene/Ownership acceptance is still pending.
 
 - §6.2 defines `SceneContentIdentity` as a digest of PresentationContext fields other than `ViewportGeneration`; it includes `WorldStateRevision`.
 - §6.2.3 defines SCID/1 by reusing the PresentationContext canonical field encodings, with the `SCID` domain header and `ViewportGeneration` omitted.
@@ -63,7 +63,7 @@ The integrated amendment establishes:
 
 ### 3.3 Current source facts from WP-40-B1 audit
 
-At the PR #69 merge baseline:
+At the PR #69 merge baseline (source-audit baseline `5a6f26e80068a46a983b495955763719fa695700`):
 
 - `WorldStateRevision` is a Presentation type with `NotEvaluated` and `Evaluated(string)`; the latter currently accepts any non-whitespace string.
 - The current M1 PresentationContext factory supplies `NotEvaluated`.
