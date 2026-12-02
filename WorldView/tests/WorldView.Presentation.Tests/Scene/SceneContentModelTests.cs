@@ -26,7 +26,8 @@ public sealed class SceneContentModelTests
             strokeWidth: 0.25,
             markerRadius: 1.5);
 
-        var fingerprint = SceneContentFingerprint.ComputePoint(new ScenePoint(1.5, -2.0), style);
+        var input = SceneFingerprintInput.ForPoint(new ScenePoint(1.5, -2.0), style);
+        var fingerprint = SceneContentFingerprint.Compute(in input);
         Assert.Equal(
             "contentfp:f966da7501344f8a0bc93e74d14cf42383a0dc0a9793ecff6853fdb904af4070",
             fingerprint.ToString());
@@ -37,9 +38,10 @@ public sealed class SceneContentModelTests
     [Fact]
     public void SceneContentFingerprint_PinnedBackgroundVectorMatches()
     {
+        var input = SceneFingerprintInput.ForBackground("builtin-neutral-background/v1");
         Assert.Equal(
             "contentfp:e68464f8b7c1e92d92ef9971b9ab7fc899619d60a2228416acfabf0ec16a5d51",
-            SceneContentFingerprint.ComputeBackground("builtin-neutral-background/v1").ToString());
+            SceneContentFingerprint.Compute(in input).ToString());
     }
 
     [Fact]
