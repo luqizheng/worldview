@@ -61,6 +61,22 @@ public sealed class SceneContentModelTests
     }
 
     [Fact]
+    public void PointAndLineRejectStylesThatProduceNoVisibleInk()
+    {
+        var invisiblePointStyle = new SceneStyle(null, null, 0, 1);
+        Assert.Throws<ArgumentException>(() =>
+            SceneContentFingerprint.ComputePoint(new ScenePoint(1, 2), invisiblePointStyle));
+        Assert.Throws<ArgumentException>(() =>
+            new ScenePointItem(Source(), new ScenePoint(1, 2), invisiblePointStyle));
+
+        var invisibleLineStyle = new SceneStyle(null, null, 0, 0);
+        var parts = new[] { new ScenePolyline(new[] { new ScenePoint(0, 0), new ScenePoint(1, 1) }) };
+        Assert.Throws<ArgumentException>(() => SceneContentFingerprint.ComputeLine(parts, invisibleLineStyle));
+        Assert.Throws<ArgumentException>(() =>
+            new SceneLineItem(Source(objectTypeKey: "river"), parts, invisibleLineStyle));
+    }
+
+    [Fact]
     public void SceneItemHierarchy_PreservesBackgroundRecordValueSemantics()
     {
         Assert.True(typeof(SceneItem).IsInterface);
