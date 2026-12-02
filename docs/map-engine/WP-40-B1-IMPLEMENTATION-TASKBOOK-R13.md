@@ -538,3 +538,27 @@ I6 scope is exactly §5.8:
 Explicit exclusions remain: hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, distributed coordination and generalized concurrency infrastructure. Preserve the single-machine Windows/macOS desktop product boundary. Current blocking CI is Windows Debug and Release; macOS is still a supported target but its CI matrix is temporarily disabled and must not be represented as validated.
 
 Before implementation, re-audit current `master`, renderer composition, camera/viewport code and existing tests. Implement only I6, add regression tests for real content rendering, deterministic order, style semantics, binary64 transform behavior and the three-level default-framing fallback. Then run exact-head Windows Debug/Release CI and obtain independent technical review. I7 cross-platform acceptance remains a later serial gate; do not start it in parallel.
+
+## 10.33 I6 Desktop Renderer implementation and second-pass review — 2026-12-02
+
+I6 is implemented on PR #83: https://github.com/luqizheng/worldview/pull/83
+
+- Branch: `feat/wp-40-b1-i6-desktop-renderer`
+- Reviewed implementation HEAD: `eca2e8cf59354673ac542216ddae50bbbc808aac`
+- Review report: `docs/map-engine/WP-40-B1-I6-INDEPENDENT-REVIEW-01.md`
+- Second-pass technical review: **ACCEPTED**, no P0/P1/P2 findings.
+- Exact reviewed implementation-head Windows CI run #1063 (`46890116571`): Debug PASS (Desktop.Tests 192/192); Release PASS (Desktop.Tests 188/188); complete solution tests passed in both configurations.
+- macOS remains a supported target; its CI matrix is temporarily disabled by explicit product-owner decision and is not claimed validated.
+
+I6 acceptance evidence:
+1. Only the authoritative `SceneLayerIds.MapGeometry` layer is rendered.
+2. Geometry draw order is deterministic: Landmass polygons → River lines → POI points.
+3. The renderer uses the approved STYLE-01 fill/stroke colors, map-space stroke widths and marker radii.
+4. Map coordinates remain binary64 through `ViewportTransform.WorldToScreen`; DPI scaling is applied before conversion to Skia float device coordinates.
+5. Default camera priority is declared Map Extent → published SceneSnapshot.RenderBounds → neutral default camera. The declared extent is accepted only while both Map Initial State and Spatial Reference identities match the published snapshot; while a replacement is pending, the last-known-good snapshot remains the framing fallback.
+6. Declared extent metadata is carried outside SceneSnapshot from the same authoritative source capture. Camera changes are applied on the UI thread, and CaptureFrame reads the published snapshot exactly once.
+7. User-adjusted camera state is not overwritten by source refresh or viewport resize. `ViewportDemoScene` remains a separate Desktop-only fixture.
+
+No hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, distributed coordination or generalized concurrency infrastructure was introduced.
+
+**I6 implementation, regression tests and second-pass technical review are COMPLETE/ACCEPTED. PR #83 is ready for integration but remains unmerged pending explicit product-owner authorization. I7 is the next serial slice and must not start until I6 is integrated into master.**
