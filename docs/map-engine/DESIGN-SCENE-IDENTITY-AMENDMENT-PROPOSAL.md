@@ -152,6 +152,7 @@ The Asset content hashes are already embedded in the immutable Initial State mem
 For the current M1 time-zero content path:
 
 - `PresentationContext.WorldStateRevision` remains `NotEvaluated`.
+- The r8 DESIGN-SCENE proposal to change `WorldStateRevision.Evaluated` from `string` to `MapInitialStateRevisionIdentity` is withdrawn. This amendment does not change the `WorldStateRevision` API/type. A future Application-owned `WorldStateEvaluationIdentity` may be designed only with a separate accepted contract amendment.
 - No Map Initial State revision or Spatial Reference identity is wrapped into `Evaluated`.
 - No World State reconstruction is claimed.
 - `HistoricalTime` must equal `HistoricalTime.Epoch`; a non-zero time remains `Unsupported` for this first-slice projection.
@@ -243,7 +244,7 @@ The canonical byte stream is:
 | 5 | BranchId | `u8 0x00` absent, or `u8 0x01` + 16-byte Guid |
 | 6 | RootHistoryId | 16-byte Guid |
 | 7 | HistoricalTime | `i64 LE DayNumber` + `i32 LE OffsetSeconds` |
-| 8 | WorldStateRevision | `u8 0x01` = NotEvaluated; or `u8 0x02` + strict SCID string for a valid future Evaluated identity |
+| 8 | WorldStateRevision | `u8 0x01` = NotEvaluated; or reserved `u8 0x02` + strict SCID string (not admitted by current M1 content assembler v2) |
 | 9 | Projection | `u8 0x01` = NotConfigured; or `u8 0x02` + two strict SCID strings (DefinitionId, DefinitionVersion) |
 | 10 | SpatialReferenceId | strict SCID string |
 | 11 | Spatial Reference DefinitionVersion | positive `i32 LE` |
