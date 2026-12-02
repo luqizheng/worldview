@@ -460,6 +460,13 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
                     Diagnostic = "同步来源读取期间请求已被来源变更或更新请求取代；未启动 Asset I/O。",
                     CompletedAtUtc = DateTimeOffset.UtcNow,
                 };
+            if (request.CancellationToken.IsCancellationRequested)
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Cancelled,
+                    Diagnostic = "权威内容来源读取期间请求已取消；未启动 Asset I/O。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
 
             _publisher.ActivateContentRequest(
                 request.Sequence,
@@ -479,6 +486,13 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
                 {
                     State = PresentationRequestState.Superseded,
                     Diagnostic = "内容 Asset 准备开始前请求已被来源变更或更新请求取代。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+            if (request.CancellationToken.IsCancellationRequested)
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Cancelled,
+                    Diagnostic = "内容 Asset 准备开始前请求已取消。",
                     CompletedAtUtc = DateTimeOffset.UtcNow,
                 };
             if (!_publisher.IsDesiredContentRequest(
