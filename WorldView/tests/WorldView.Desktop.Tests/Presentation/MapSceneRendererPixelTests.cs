@@ -23,12 +23,9 @@ namespace WorldView.Desktop.Tests.Presentation;
 /// 验证快照引用传递——从不执行基类绘制路径，也不验证 ResolveBackground 的
 /// 颜色解析行为。本组测试以真实 <see cref="MapSceneRenderer"/>（不覆写）在
 /// Skia CPU Surface（纯软件光栅，无 GPU / 无平台图形设备依赖、无需 GUI）上
-/// 实际执行绘制命令，对实际像素输出断言：
-/// 1. null Snapshot → 空态契约背景（#202226）；
-/// 2. 已发布、含 BuiltinNeutralV1 背景 token 的 Snapshot → 中性背景（#E8E9EB）；
-/// 3. 两种状态的实际像素输出可区分。
+/// 实际执行绘制命令，对空态/中性背景、STYLE-01 Point/Line/Polygon 像素、
+/// Landmass→River→POI 覆盖顺序、binary64 大坐标变换以及默认相机取景进行断言。
 /// 资源（Surface / Bitmap / Pixmap / Runtime）全部 using / finally 释放。
-/// 本组测试不是正式地图几何绘制测试（几何属 WP-30C / B 阶段）。
 /// </summary>
 public class MapSceneRendererPixelTests
 {
