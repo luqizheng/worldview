@@ -19,10 +19,10 @@ public sealed class ContentSceneAssemblerTests
     private const string SpatialReferenceId = "test.spatial-reference/v2";
     private const string DefinitionFingerprint = "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899";
 
-    private static PresentationContext Context(Guid? mapId = null, long generation = 1)
+    private static PresentationContext Context(Guid? mapId = null, long generation = 1, HistoricalTime? historicalTime = null)
         => TestContexts.Create(
             mapId: mapId,
-            historicalTime: HistoricalTime.Epoch,
+            historicalTime: historicalTime ?? HistoricalTime.Epoch,
             viewportGeneration: generation,
             sceneAssemblerVersion: PresentationAssemblerVersions.ContentProjection);
 
@@ -105,6 +105,8 @@ public sealed class ContentSceneAssemblerTests
         Assert.Equal(3, snapshot.Layers[1].Items.Count);
         Assert.Equal(2, snapshot.ContentIdentity.IdentitySchemaVersion);
         Assert.Equal(SceneContentIdentity.Compute(context, mapIdentity, spatialIdentity), snapshot.ContentIdentity);
+        Assert.Equal(mapIdentity, snapshot.MapInitialStateIdentity);
+        Assert.Equal(spatialIdentity, snapshot.SpatialReferenceIdentity);
         Assert.True(snapshot.GeometryBounds.HasContent);
         Assert.True(snapshot.RenderBounds.HasContent);
         Assert.Equal(1, snapshot.Diagnostics.PointItemCount);
@@ -227,4 +229,20 @@ public sealed class ContentSceneAssemblerTests
         Assert.False(result.Success);
         Assert.Equal("content_schema_unsupported", result.RejectionStage);
     }
+
+    [Fact]
+    public void NonEpochHistoricalTime_IsUnsupportedEvenWhenResultEnvelopeMatches()
+    {
+        var context = Context(historicalTime: new HistoricalTime(1200, 43200));
+        var mapIdentity = MapIdentity(context.MapId);
+        var spatial = SpatialIdentity();
+
+        var result = new SceneAssembler().AssembleContent(
+            context, Background(context), Content(context, mapIdentity, spatial, Array.Empty<SceneItem>()),
+            mapIdentity, spatial, 1);
+
+        Assert.False(result.Success);
+        Assert.Equal("historical_time_unsupported", result.RejectionStage);
+    }
+
 }
