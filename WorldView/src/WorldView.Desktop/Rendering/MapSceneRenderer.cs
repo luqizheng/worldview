@@ -48,6 +48,7 @@ internal class MapSceneRenderer : IDisposable
             frame.Height);
 
         var orderedItems = snapshot.Layers
+            .Where(static layer => string.Equals(layer.Id, SceneLayerIds.MapGeometry, StringComparison.Ordinal))
             .OrderBy(static layer => layer.Order)
             .SelectMany(static layer => layer.Items);
 
