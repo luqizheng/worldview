@@ -26,6 +26,12 @@ public readonly struct SceneContentIdentity : IEquatable<SceneContentIdentity>
     public int IdentitySchemaVersion { get; }
     public bool IsValid => IdentitySchemaVersion > 0 && _digest is { Length: 32 };
 
+    public static SceneContentIdentity ComputeBlankScene(PresentationContext context)
+    {
+        var bytes = SceneContentIdentityCanonicalizer.SerializeBlankScene(context);
+        return new SceneContentIdentity(1, SHA256.HashData(bytes));
+    }
+
     public static SceneContentIdentity Compute(
         PresentationContext context,
         MapInitialStateContentIdentity mapInitialState,
@@ -76,6 +82,45 @@ public readonly struct SceneContentIdentity : IEquatable<SceneContentIdentity>
 internal static class SceneContentIdentityCanonicalizer
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+
+    internal static byte[] SerializeBlankScene(PresentationContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (context.MapId == Guid.Empty || context.RootHistoryId == Guid.Empty || context.BranchId == Guid.Empty)
+            throw new ArgumentException("Presentation context contains an empty identity.", nameof(context));
+        if (context.SceneAssemblerVersion != PresentationAssemblerVersions.BlankScene)
+            throw new ArgumentException("SCID/1 is reserved for the source-free blank-scene assembler v1.", nameof(context));
+        if (context.WorldStateRevision is not WorldStateRevision.NotEvaluated)
+            throw new ArgumentException("The current M1 blank-scene path requires WorldStateRevision.NotEvaluated.", nameof(context));
+        if (context.Projection is not ProjectionDefinition.NotConfigured)
+            throw new ArgumentException("The current M1 blank-scene path requires ProjectionDefinition.NotConfigured.", nameof(context));
+
+        ValidateString(context.StyleToken, nameof(context));
+        ValidateString(context.FontToken, nameof(context));
+
+        var buffer = new List<byte>(capacity: 160);
+        buffer.AddRange(Encoding.ASCII.GetBytes("SCID"));
+        WriteInt32(buffer, 1);
+        WriteGuid(buffer, context.MapId);
+        if (context.BranchId is { } branch)
+        {
+            buffer.Add(0x01);
+            WriteGuid(buffer, branch);
+        }
+        else
+        {
+            buffer.Add(0x00);
+        }
+        WriteGuid(buffer, context.RootHistoryId);
+        WriteInt64(buffer, context.HistoricalTime.DayNumber);
+        WriteInt32(buffer, context.HistoricalTime.OffsetSeconds);
+        buffer.Add(0x01); // WorldStateRevision.NotEvaluated
+        buffer.Add(0x01); // ProjectionDefinition.NotConfigured
+        WriteString(buffer, context.StyleToken);
+        WriteString(buffer, context.FontToken);
+        WriteInt32(buffer, context.SceneAssemblerVersion);
+        return buffer.ToArray();
+    }
 
     internal static byte[] Serialize(
         PresentationContext context,
