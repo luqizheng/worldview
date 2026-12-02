@@ -159,7 +159,7 @@ public static class ReadMapSceneProjectionSourceUseCase
             mapInitialStateIdentity,
             spatialReferenceIdentity,
             ToSnapshot(spatialReference),
-            extent,
+            extent is null ? null : new MapSceneExtentSnapshot(extent.MinX, extent.MinY, extent.MaxX, extent.MaxY),
             members);
     }
 
