@@ -58,6 +58,23 @@ public sealed class SceneContentModelTests
     }
 
     [Fact]
+    public void SceneItemHierarchy_PreservesBackgroundRecordValueSemantics()
+    {
+        Assert.True(typeof(SceneItem).IsInterface);
+        Assert.True(typeof(SceneContentItem).IsAbstract);
+        Assert.True(typeof(ScenePointItem).IsSealed);
+        Assert.True(typeof(SceneLineItem).IsSealed);
+        Assert.True(typeof(ScenePolygonItem).IsSealed);
+
+        var first = new BlankBackgroundItem("background", "neutral/v1");
+        var equal = new BlankBackgroundItem("background", "neutral/v1");
+        var changed = new BlankBackgroundItem("background", "neutral/v2");
+        Assert.Equal(first, equal);
+        Assert.NotEqual(first, changed);
+        Assert.True(first.ContentFingerprint.IsValid);
+    }
+
+    [Fact]
     public void Style01Palette_IsPinnedToApprovedOpaqueRgbaValues()
     {
         Assert.Equal(new SceneColor(231, 184, 91, 255), BuiltinNeutralSceneStyles.PoiPoint.FillColor);
