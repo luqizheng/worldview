@@ -31,7 +31,8 @@ public sealed record SceneSnapshotDiagnostics
 /// 所有权与不可变性：图层集合在构造时复制为私有数组；图层内的场景项集合
 /// 同样私有复制；上下文与项均为不可变值——不存在经保留的可变引用改写
 /// 快照内容的路径。快照不包含 Avalonia/Skia 后端资源、数据库句柄、
-/// ViewModel、会话或任何地图 bounds/extent（当前 MapRecord 无边界数据）。
+/// ViewModel、会话或权威 Map Extent。GeometryBounds/RenderBounds 仅是从正式内容派生的
+/// map-space presentation bounds，不写回 Domain，也不替代 Map Extent。
 ///
 /// 生命周期：快照逻辑数据在被引用期间保持有效；发布器 Dispose 不使其失效；
 /// 后端资源的所有权与释放归渲染管线（WP-30B），不进入本类型。
