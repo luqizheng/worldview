@@ -276,6 +276,11 @@ public sealed class SceneAssembler : ISceneAssembler
             new(SceneLayerIds.Background, order: 0, new SceneItem[] { requiredBackground.Payload.Background }),
             new(SceneLayerIds.MapGeometry, order: 1, payload.Items),
         };
+        var layerIds = new HashSet<string>(StringComparer.Ordinal)
+        {
+            SceneLayerIds.Background,
+            SceneLayerIds.MapGeometry,
+        };
         if (explicitlyOptionalLayers is not null)
         {
             for (var i = 0; i < explicitlyOptionalLayers.Count; i++)
@@ -292,6 +297,9 @@ public sealed class SceneAssembler : ISceneAssembler
                 if (optional.SchemaVersion != PresentationResultSchemas.SceneLayerDescriptor)
                     return SceneAssemblyResult.Rejected("optional_input_schema_unsupported",
                         $"显式可选图层 {optional.SubsystemName} schema 不受支持。");
+                if (!layerIds.Add(optional.Payload.LayerId))
+                    return SceneAssemblyResult.Rejected("duplicate_layer_id",
+                        $"显式可选图层 {optional.Payload.LayerId} 与已装配图层 ID 重复。");
                 layers.Add(new SceneLayer(optional.Payload.LayerId, order: i + 2, optional.Payload.Items));
             }
         }
