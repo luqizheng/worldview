@@ -640,6 +640,42 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// 唯一 Desktop host entry point for commands that mutate a Map's active Initial State or
+    /// Spatial Reference. Callers must route every such command through this method so the
+    /// current candidate is invalidated before mutation and the authoritative source is
+    /// re-read/refreshed after success or failure.
+    /// </summary>
+    internal Task<SourceMutationExecution<T>> ExecuteMapSourceMutationAsync<T>(
+        MapWorkspaceSession workspace,
+        Func<CancellationToken, Task<T>> mutation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(workspace);
+        ArgumentNullException.ThrowIfNull(mutation);
+        WorkspaceViewportEntry? entry;
+        lock (_lifecycleGate)
+        {
+            if (!_viewportBindings.TryGetValue(workspace.WorkspaceId, out entry)
+                || !ReferenceEquals(entry.Workspace, workspace)
+                || entry.Binding.IsClosed)
+                throw new InvalidOperationException("The Map workspace has no active viewport binding.");
+        }
+
+        return entry.Binding.ExecuteSourceMutationAsync(workspace.Context, mutation, cancellationToken);
+    }
+
+    /// <summary>Adapter for synchronous source-changing Application commands.</summary>
+    internal Task<SourceMutationExecution<T>> ExecuteMapSourceMutationAsync<T>(
+        MapWorkspaceSession workspace,
+        Func<T> mutation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mutation);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ExecuteMapSourceMutationAsync(workspace, _ => Task.FromResult(mutation()), cancellationToken);
+    }
+
     /// <summary>视口 Binding 工厂（创建者唯一：工作区打开时创建，每工作区一个，M1 1:1）。</summary>
     internal virtual MapViewportBinding CreateViewportBinding(MapWorkspaceSession workspace)
         => new(workspace.ViewState, contentPreparationFactory: _contentPreparationFactory);
