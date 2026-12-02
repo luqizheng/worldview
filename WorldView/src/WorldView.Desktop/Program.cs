@@ -143,6 +143,9 @@ internal static class Program
                 source.SpatialReferenceIdentity,
                 async cancellationToken =>
                 {
+                    // Let the coordinator release its synchronous activation gate before Asset I/O.
+                    await Task.Yield();
+                    cancellationToken.ThrowIfCancellationRequested();
                     var loadedAssets = await LoadMapSceneGeometryAssetsUseCase.ExecuteAsync(
                         source, session.AssetStore, cancellationToken).ConfigureAwait(false);
                     var content = MapSceneContentProjector.Project(request.Context, source, loadedAssets);
