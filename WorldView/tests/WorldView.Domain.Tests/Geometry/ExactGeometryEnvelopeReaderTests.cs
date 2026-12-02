@@ -229,7 +229,21 @@ public sealed class ExactGeometryEnvelopeReaderTests
     }
 
     [Fact]
-    public void ReadFirstSlice_RejectsEnvelopeSchemaVersionMismatch()
+    public void ReadFirstSlice_RejectsUnsupportedEnvelopeFormatVersion()
+    {
+        var spatialReference = SpatialReference();
+        var manifest = Manifest("location", "point");
+        var json = ExactGeometryEnvelopeWriter.WritePoint(
+            spatialReference.SpatialReferenceId, "XY", "world-unit",
+            spatialReference.PrecisionProfile!.ProfileId, new ExactGeometryPoint(1m, 2m))
+            .Replace("\\"format_version\\":1", "\\"format_version\\":2", StringComparison.Ordinal);
+
+        Assert.Throws<CoreDomainDataException>(() =>
+            ExactGeometryEnvelopeReader.ReadFirstSlice(json, "point_of_interest", manifest, spatialReference));
+    }
+
+    [Fact]
+    public void ReadFirstSlice_DoesNotConflateManifestAndEnvelopeVersionDomains()
     {
         var spatialReference = SpatialReference();
         var manifest = Manifest("location", "point", schemaVersion: 2);
@@ -237,7 +251,10 @@ public sealed class ExactGeometryEnvelopeReaderTests
             spatialReference.SpatialReferenceId, "XY", "world-unit",
             spatialReference.PrecisionProfile!.ProfileId, new ExactGeometryPoint(1m, 2m));
 
-        Assert.Throws<CoreDomainDataException>(() =>
-            ExactGeometryEnvelopeReader.ReadFirstSlice(json, "point_of_interest", manifest, spatialReference));
+        var result = ExactGeometryEnvelopeReader.ReadFirstSlice(
+            json, "point_of_interest", manifest, spatialReference);
+
+        Assert.Equal(1, result.Envelope.FormatVersion);
+        Assert.IsType<ExactPointGeometryPayload>(result.Geometry);
     }
 }
