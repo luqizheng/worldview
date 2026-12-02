@@ -2,7 +2,7 @@
 
 - Version: 1.0
 - Date: 2026-12-02
-- Status: **TASKBOOK ACCEPTED; G0–G3 SATISFIED; I1 COMPLETE; I2 BLOCKED UNTIL I1 INTEGRATION**
+- Status: **TASKBOOK ACCEPTED; G0–G3 SATISFIED; I1 INTEGRATED; I2 IN PROGRESS**
 - Repository: https://github.com/luqizheng/worldview
 - Source baseline: master `5a6f26e80068a46a983b495955763719fa695700`
 - Design baseline: DESIGN-SCENE r13 identity amendment, accepted by independent contract review 01 on PR #72 branch
@@ -254,7 +254,7 @@ STYLE-01 is **CLOSED / G2 SATISFIED**. The product owner subsequently granted ex
 | G2 | STYLE-01 | **SATISFIED** — product owner approved neutral palette; DESIGN-SCENE r14 §5.7 pins exact values |
 | G3 | Implementation authorization | **SATISFIED** — explicit product-owner authorization received 2026-12-02 |
 | I1 | Domain geometry reader + pin/manifest validation | **COMPLETE** — independent technical review accepted; run #902 passed Windows Debug/Release and macOS Debug/Release on byte-identical source/test blobs (verification mirror PR #78, now closed) |
-| I2 | Application identity + source snapshot + asset loader | Read-only immutable source DTO and actual byte verification tests pass |
+| I2 | Application identity + source snapshot + asset loader | **IN PROGRESS** — implementing Application-owned identities, authoritative immutable source snapshot and side-effect-free actual Asset byte verification |
 | I3 | Presentation SCID/2 + context + scene model | SCID2-V1…V8, SCID1-BLANK-V1, item fingerprint and bounds vectors pass |
 | I4 | Content projection + assembler v3 | Content result schema 2, NotEvaluated capability matrix and empty-content cases pass |
 | I5 | Publisher/coordinator + Desktop source refresh | Same-ContextFingerprint stale-source interleavings reject old results and preserve last-known-good snapshot |
@@ -339,7 +339,7 @@ This implementation package is complete only when:
 
 ## 10. Authorization boundary
 
-Current status: **TASKBOOK ACCEPTED; STYLE-01 APPROVED; G3 AUTHORIZED — I1 COMPLETE; I2 NOT STARTED**.
+Current status: **TASKBOOK ACCEPTED; STYLE-01 APPROVED; G3 AUTHORIZED — I1 INTEGRATED; I2 IN PROGRESS**.
 
 The source re-audit and this taskbook defined the implementation boundary. The required gates were:
 
@@ -347,4 +347,4 @@ The source re-audit and this taskbook defined the implementation boundary. The r
 - product-owner decision on STYLE-01 (satisfied by the approved r14 palette);
 - explicit product-owner authorization to begin implementation — **received 2026-12-02**.
 
-PR #73 remains documentation-only and open/Draft; PR #74 carries this STYLE-01 amendment and remains open/Draft. No PR merge is implied or authorized by this taskbook. Production implementation is being developed on `feat/wp-40-b1-i1-domain-geometry-reader`, stacked on PR #74; I1 is complete at reviewed implementation HEAD `1c10f0595ca132bcd67b8aafe4cecb96688c4aae`; the technical review is recorded in `WP-40-B1-I1-INDEPENDENT-REVIEW-01.md`. I2 must not start until I1 is integrated through the authorized PR dependency chain.
+PRs #70–#75 were merged sequentially into `master` on 2026-12-02 after explicit product-owner authorization. I1 is integrated by PR #75 merge commit `076d85014e6c955a0a3a84e886d1244216123a41`; its technical review is recorded in `WP-40-B1-I1-INDEPENDENT-REVIEW-01.md`. I2 is now proceeding serially on branch `feat/wp-40-b1-i2-application-source-loader`, based on that master commit. No database/schema/migration changes, new project/assembly or distributed/concurrent architecture are authorized by this taskbook.
