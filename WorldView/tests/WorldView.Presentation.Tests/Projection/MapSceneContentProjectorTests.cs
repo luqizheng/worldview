@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
+using WorldView.Domain.Geometry;
+using WorldView.Domain.Maps;
 using WorldView.Application.Abstractions;
 using WorldView.Presentation.Identity;
 using WorldView.Presentation.Projection;
@@ -90,4 +94,171 @@ public sealed class MapSceneContentProjectorTests
         Assert.Contains("Loaded geometry count", result.Diagnostic, StringComparison.Ordinal);
         Assert.Null(result.Payload);
     }
+
+    [Fact]
+    public void ClosedM1GeometrySet_ProjectsExactPointLinePolygonAndSortsBySemanticDrawOrder()
+    {
+        var context = Context();
+        var projectId = ProjectId;
+        var spatialReference = SpatialReferenceRules.Create(new SpatialReferenceDefinitionRecord
+        {
+            ProjectId = projectId,
+            SpatialReferenceId = SpatialReferenceId,
+            DefinitionVersion = 1,
+            Kind = SpatialReferenceKind.LocalCartesian,
+            CoordinateUnit = "world-unit",
+            AxisOrder = SpatialAxisOrder.XY,
+            Dimension = 2,
+            ValidDomainJson = "{}",
+            WrapBehavior = SpatialWrapBehavior.None,
+            VerticalReferenceId = null,
+            PrecisionProfile = new CoordinatePrecisionProfileRecord
+            {
+                ProfileId = "world-unit-decimal-v1",
+                Version = 1,
+                CoordinateUnit = "world-unit",
+                AxisOrder = SpatialAxisOrder.XY,
+                NumericRepresentation = "decimal-fixed/2",
+                MaximumAbsoluteQuantizationError = 0.05m,
+                RoundingMode = MidpointRounding.ToEven,
+                MinimumAuthoringTolerance = 0.5m,
+                SmallestMeaningfulFeatureSize = 1m,
+            },
+            DefinitionParametersJson = "{}",
+            MeasurementCapabilitiesJson = "{}",
+            ProvenanceJson = "{}",
+            DefinitionFingerprint = string.Empty,
+            CreatedAtUtcMs = 0,
+        });
+
+        var poi = CreateLoaded("point_of_interest", "location", "point", "[1.25,2.50]");
+        var river = CreateLoaded("river", "centerline", "line_string", "[[0.00,0.00],[1.00,2.00]]");
+        var landmass = CreateLoaded("landmass", "extent", "polygon",
+            "[[[0.00,0.00],[0.00,3.00],[3.00,3.00],[3.00,0.00],[0.00,0.00]]]");
+
+        var members = new[]
+        {
+            poi.Member,
+            river.Member,
+            landmass.Member,
+        };
+        var source = CreateSource(spatialReference, members);
+        var loaded = new[] { poi.Asset, river.Asset, landmass.Asset };
+
+        var result = MapSceneContentProjector.Project(context, source, loaded);
+
+        Assert.Equal(WorldView.Presentation.Results.PresentationResultStatus.Completed, result.Status);
+        Assert.Equal(3, result.Payload!.Items.Count);
+        var polygonItem = Assert.IsType<ScenePolygonItem>(result.Payload.Items[0]);
+        var lineItem = Assert.IsType<SceneLineItem>(result.Payload.Items[1]);
+        var pointItem = Assert.IsType<ScenePointItem>(result.Payload.Items[2]);
+        Assert.Equal(new ScenePoint(1.25, 2.50), pointItem.Position);
+        Assert.Equal(2, lineItem.Parts.Count);
+        Assert.Single(polygonItem.Polygons);
+        Assert.Equal(3, polygonItem.Polygons[0].Rings[0].Vertices.Count); // repeated closure removed
+        Assert.Equal(BuiltinNeutralSceneStyles.PoiPoint, pointItem.Style);
+        Assert.Equal(BuiltinNeutralSceneStyles.RiverLine, lineItem.Style);
+        Assert.Equal(BuiltinNeutralSceneStyles.LandmassPolygon, polygonItem.Style);
+        Assert.All(result.Payload.Items, item => Assert.True(item.ContentFingerprint.IsValid));
+    }
+
+    private static (MapSceneProjectionMemberSnapshot Member, MapSceneLoadedGeometryAsset Asset) CreateLoaded(
+        string typeKey, string role, string family, string body)
+    {
+        var objectId = Guid.NewGuid();
+        var componentId = Guid.NewGuid();
+        var assetId = Guid.NewGuid();
+        var hashPlaceholder = new string('0', 64);
+        var envelope = $$"""
+        {
+          "format_id":"worldview.geometry-json",
+          "format_version":1,
+          "spatial_reference_id":"{{SpatialReferenceId}}",
+          "axis_order":"XY",
+          "unit":"world-unit",
+          "coordinate_precision_profile_id":"world-unit-decimal-v1",
+          "geometry_family":"{{family}}",
+          "dimension":2,
+          "body":{{body}}
+        }
+        """;
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(envelope))).ToLowerInvariant();
+        var manifest = new GeometryComponentManifest
+        {
+            GeometryComponentId = componentId,
+            GeometryRole = role,
+            GeometryFamily = family,
+            Dimension = 2,
+            SpatialReferenceId = SpatialReferenceId,
+            GeometrySchemaVersion = 1,
+            AssetId = assetId,
+            ContentHash = hash,
+        };
+        var descriptor = new MapSceneGeometryAssetDescriptor(
+            componentId, role, family, 2, SpatialReferenceId, 1, assetId, hash,
+            null, null, Encoding.UTF8.GetByteCount(envelope), "sha-256", "application/json",
+            "1", $"sha256/{hash[..2]}/{hash}");
+        var member = new MapSceneProjectionMemberSnapshot(
+            objectId, typeKey, $"test-{typeKey}-semantics/v1", 1, new[] { descriptor });
+        var validated = ExactGeometryEnvelopeReader.ReadFirstSlice(envelope, typeKey, manifest, BuildDomainSpatialReference());
+        return (member, new MapSceneLoadedGeometryAsset(objectId, typeKey, descriptor, validated));
+    }
+
+    private static SpatialReferenceDefinitionRecord BuildDomainSpatialReference()
+        => SpatialReferenceRules.Create(new SpatialReferenceDefinitionRecord
+        {
+            ProjectId = ProjectId,
+            SpatialReferenceId = SpatialReferenceId,
+            DefinitionVersion = 1,
+            Kind = SpatialReferenceKind.LocalCartesian,
+            CoordinateUnit = "world-unit",
+            AxisOrder = SpatialAxisOrder.XY,
+            Dimension = 2,
+            ValidDomainJson = "{}",
+            WrapBehavior = SpatialWrapBehavior.None,
+            VerticalReferenceId = null,
+            PrecisionProfile = new CoordinatePrecisionProfileRecord
+            {
+                ProfileId = "world-unit-decimal-v1",
+                Version = 1,
+                CoordinateUnit = "world-unit",
+                AxisOrder = SpatialAxisOrder.XY,
+                NumericRepresentation = "decimal-fixed/2",
+                MaximumAbsoluteQuantizationError = 0.05m,
+                RoundingMode = MidpointRounding.ToEven,
+                MinimumAuthoringTolerance = 0.5m,
+                SmallestMeaningfulFeatureSize = 1m,
+            },
+            DefinitionParametersJson = "{}",
+            MeasurementCapabilitiesJson = "{}",
+            ProvenanceJson = "{}",
+            DefinitionFingerprint = string.Empty,
+            CreatedAtUtcMs = 0,
+        });
+
+    private static MapSceneProjectionSourceSnapshot CreateSource(
+        SpatialReferenceDefinitionRecord definition,
+        IReadOnlyList<MapSceneProjectionMemberSnapshot> members)
+    {
+        var profile = definition.PrecisionProfile!;
+        var profileSnapshot = new MapScenePrecisionProfileSnapshot(
+            profile.ProfileId, profile.Version, profile.CoordinateUnit, profile.AxisOrder.ToString(),
+            profile.NumericRepresentation, profile.MaximumAbsoluteQuantizationError,
+            profile.RoundingMode.ToString(), profile.MinimumAuthoringTolerance,
+            profile.SmallestMeaningfulFeatureSize);
+        var snapshot = new MapSceneSpatialReferenceSnapshot(
+            definition.ProjectId, definition.SpatialReferenceId, definition.DefinitionVersion,
+            definition.Kind.ToString(), definition.CoordinateUnit, definition.AxisOrder.ToString(),
+            definition.Dimension, definition.ValidDomainJson, definition.WrapBehavior.ToString(),
+            definition.VerticalReferenceId, profileSnapshot, definition.DefinitionParametersJson,
+            definition.MeasurementCapabilitiesJson, definition.ProvenanceJson,
+            definition.DefinitionFingerprint, definition.CreatedAtUtcMs);
+        return new MapSceneProjectionSourceSnapshot(
+            ProjectId, MapId, MapSpaceId.ToString("D"), 0,
+            MapInitialStateContentIdentity.FromAuthoritativeRead(ProjectId, MapId, RevisionId),
+            SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
+                ProjectId, definition.SpatialReferenceId, definition.DefinitionVersion, definition.DefinitionFingerprint),
+            snapshot, null, members);
+    }
+
 }
