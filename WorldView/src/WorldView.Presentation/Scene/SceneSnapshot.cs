@@ -111,9 +111,15 @@ public sealed class SceneSnapshot
         };
         if (contentIdentity.IdentitySchemaVersion != expectedIdentitySchema)
             throw new ArgumentException("SceneContentIdentity schema does not match the scene assembler version.", nameof(contentIdentity));
-        if (expectedIdentitySchema == SceneContentIdentity.CurrentSchemaVersion
-            && (mapInitialStateIdentity is null || spatialReferenceIdentity is null))
-            throw new ArgumentException("SCID/2 snapshots must retain both authoritative source identities.");
+        if (expectedIdentitySchema == SceneContentIdentity.CurrentSchemaVersion)
+        {
+            if (mapInitialStateIdentity is null || spatialReferenceIdentity is null)
+                throw new ArgumentException("SCID/2 snapshots must retain both authoritative source identities.");
+            if (mapInitialStateIdentity.MapId != context.MapId
+                || mapInitialStateIdentity.ProjectId != spatialReferenceIdentity.ProjectId
+                || SceneContentIdentity.Compute(context, mapInitialStateIdentity, spatialReferenceIdentity) != contentIdentity)
+                throw new ArgumentException("SCID/2 snapshot identity does not match its context and retained source identities.");
+        }
         if (expectedIdentitySchema == SceneContentIdentity.BlankSceneSchemaVersion
             && (mapInitialStateIdentity is not null || spatialReferenceIdentity is not null))
             throw new ArgumentException("SCID/1 source-free blank snapshots cannot carry content source identities.");
