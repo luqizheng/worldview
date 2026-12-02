@@ -148,6 +148,100 @@ public sealed class ContentPublicationFreshnessTests
     }
 
     [Fact]
+    public async Task SourceRevisionChangeWithUnchangedContextFingerprint_ChangesScid2AndPublishesReplacement()
+    {
+        var currentRevision = RevisionId;
+        var spatialIdentity = SpatialIdentity();
+        var runtime = ViewportPresentationRuntime.Create(
+            contentPreparationFactory: request =>
+            {
+                var mapIdentity = MapIdentity(currentRevision);
+                return new ContentScenePreparationPlan(
+                    request.Context,
+                    mapIdentity,
+                    spatialIdentity,
+                    cancellationToken =>
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        return Task.FromResult(EmptyOutput(request, mapIdentity, spatialIdentity));
+                    });
+            });
+
+        try
+        {
+            var context = Context();
+            var first = await runtime.RequestSceneAsync(context);
+            Assert.Equal(PresentationRequestState.Published, first.State);
+            var firstSnapshot = runtime.Publisher.Current!;
+            var firstIdentity = firstSnapshot.ContentIdentity;
+
+            Assert.True(runtime.Coordinator.InvalidateForSourceMutation());
+            currentRevision = Guid.Parse("40414243-4445-4647-4849-4a4b4c4d4e4f");
+            runtime.Coordinator.CompleteSourceMutation();
+
+            var second = await runtime.RequestSceneAsync(context);
+            Assert.Equal(PresentationRequestState.Published, second.State);
+            var secondSnapshot = runtime.Publisher.Current!;
+
+            Assert.Equal(context.Fingerprint, secondSnapshot.Fingerprint);
+            Assert.NotEqual(firstIdentity, secondSnapshot.ContentIdentity);
+            Assert.Equal(currentRevision, secondSnapshot.MapInitialStateIdentity!.RevisionId);
+            Assert.NotSame(firstSnapshot, secondSnapshot);
+        }
+        finally
+        {
+            await runtime.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task MutationDuringSynchronousSourceCapture_PreventsAssetPreparationFromStarting()
+    {
+        var captureStarted = new ManualResetEventSlim();
+        var releaseCapture = new ManualResetEventSlim();
+        var assetPreparationStarted = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var mapIdentity = MapIdentity();
+        var spatialIdentity = SpatialIdentity();
+        var runtime = ViewportPresentationRuntime.Create(
+            contentPreparationFactory: request =>
+            {
+                captureStarted.Set();
+                releaseCapture.Wait();
+                return new ContentScenePreparationPlan(
+                    request.Context,
+                    mapIdentity,
+                    spatialIdentity,
+                    cancellationToken =>
+                    {
+                        assetPreparationStarted.TrySetResult(true);
+                        return Task.FromResult(EmptyOutput(request, mapIdentity, spatialIdentity));
+                    });
+            });
+
+        try
+        {
+            var pending = Task.Run(async () => await runtime.RequestSceneAsync(Context()));
+            Assert.True(captureStarted.Wait(TimeSpan.FromSeconds(10)));
+
+            Assert.True(runtime.Coordinator.InvalidateForSourceMutation());
+            runtime.Coordinator.CompleteSourceMutation();
+            releaseCapture.Set();
+
+            var outcome = await pending;
+            Assert.Equal(PresentationRequestState.Superseded, outcome.State);
+            Assert.False(assetPreparationStarted.Task.IsCompleted);
+        }
+        finally
+        {
+            releaseCapture.Set();
+            captureStarted.Dispose();
+            releaseCapture.Dispose();
+            await runtime.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public void Publisher_RejectsCandidateWhoseScid2SourcesAreNotTheDesiredSources()
     {
         var context = Context();
