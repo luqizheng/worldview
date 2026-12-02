@@ -175,8 +175,8 @@ The Point/Line/Polygon components are projections of the formal Map Initial Stat
 
 ### 5.1 Two active identity forms
 
-- **SCID/1** remains the exact context-only identity for the background-only M1 blank-scene assembler v1. Existing SCID-V1…V4 byte streams and digests remain unchanged.
-- **SCID/2** is mandatory for every non-blank WP-40-B1 content scene and any later content scene using this source-identity contract. SCID/1 must never be used to identify a content scene because it lacks the Map Initial State and active Spatial Reference identities.
+- **SCID/1** remains the exact context-only identity for the background-only M1 blank-scene assembler v1, when no Map Initial State or Spatial Reference source is consumed. Existing SCID-V1…V4 byte streams and digests remain unchanged as historical regression vectors; the active blank-scene vector is SCID1-BLANK-V1 (§7.2).
+- **SCID/2** is mandatory for every WP-40-B1 content-projection request/result, including a projection that yields zero content items, and any later content scene using this source-identity contract. SCID/1 must never identify a content-projection result because it lacks the Map Initial State and active Spatial Reference identities.
 
 SceneContentIdentity equality is the pair `(IdentitySchemaVersion, SHA-256 digest)`. Identities from different schema versions are never compared as equal.
 
@@ -535,6 +535,8 @@ Append, without renumbering or rewriting SCN-001…056:
 | SCN-067 | SCID/2 invalid inputs | Project/Map mismatch, invalid fingerprint, empty identity, unknown version | typed rejection before any byte is emitted |
 | SCN-068 | Spatial Reference manifest binding | manifest SR ID/axis/unit/profile differs from active immutable definition | projection rejected; no partial content |
 | SCN-069 | Mutable definition exclusion / type pin | change ObjectDefinitionRecord payload or ObjectTypeRecord.DisplayName without changing the Map Initial State revision; attempt to change the ObjectRecord's pinned ObjectTypeSemanticsId/schema | first-slice geometry output and SCID/2 remain unchanged for mutable display/definition data that is not a projection input; pinned type-semantics mutation is rejected; if a mutable definition is intentionally consumed, its immutable hash must be added to SCID/2 before acceptance |
+| SCN-070 | Empty content projection identity | valid empty Map Initial State revision with active profile-free Spatial Reference and zero geometry manifests | content projection returns a complete empty snapshot under SCID/2; SCID/1 is reserved for the source-free background-only path |
+| SCN-069 | Mutable definition exclusion / type pin | change ObjectDefinitionRecord payload or ObjectTypeRecord.DisplayName without changing the Map Initial State revision; attempt to change the ObjectRecord's pinned ObjectTypeSemanticsId/schema | first-slice geometry output and SCID/2 remain unchanged for mutable display/definition data that is not a projection input; pinned type-semantics mutation is rejected; if a mutable definition is intentionally consumed, its immutable hash must be added to SCID/2 before acceptance |
 
 ## 11. Versioning and downstream dependencies
 
@@ -544,7 +546,7 @@ Append, without renumbering or rewriting SCN-001…056:
 - No change to §5.6 SceneItem ContentFingerprint encoding or its pinned vectors.
 - No database migration is required: both source identities are derived from existing immutable Domain records.
 - No Map Initial State, Spatial Reference or Profile Adoption semantics are changed.
-- WP-40-B1 implementation must be re-audited against the accepted amendment; its taskbook must cover both source identities, Application read plumbing, result stamping, assembly checks, SCN-057…068 and mandatory Windows Debug/Release CI.
+- WP-40-B1 implementation must be re-audited against the accepted amendment; its taskbook must cover both source identities, Application read plumbing, result stamping, assembly checks, SCN-057…070 and mandatory Windows Debug/Release CI.
 - The amendment does not authorize WP-40-B1 implementation. SCID/2 is the M1 first-slice content identity; any future content family that introduces new authoritative input categories must re-evaluate the input closure and bump the identity schema/assembler version if the encoded input set changes.
 
 ## 12. Historical clauses and sign-off
