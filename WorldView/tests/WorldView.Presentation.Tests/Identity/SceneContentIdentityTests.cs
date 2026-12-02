@@ -49,6 +49,21 @@ public sealed class SceneContentIdentityTests
             assemblerVersion);
 
     [Fact]
+    public void Scid1BlankV1_MatchesPinnedByteLengthAndSha256_AndIsDistinctFromScid2()
+    {
+        var context = Context(assemblerVersion: PresentationAssemblerVersions.BlankScene);
+        var bytes = SceneContentIdentityCanonicalizer.SerializeBlankScene(context);
+        var identity = SceneContentIdentity.ComputeBlankScene(context);
+
+        Assert.Equal(111, bytes.Length);
+        Assert.Equal("4e7c99ebd2dc17b8201a868ffbe0151c57dc8249fd486260a3dcdcb34350d8e0",
+            Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
+        Assert.Equal("4e7c99ebd2dc17b8201a868ffbe0151c57dc8249fd486260a3dcdcb34350d8e0", identity.ToHex());
+        Assert.Equal(1, identity.IdentitySchemaVersion);
+        Assert.NotEqual(identity, SceneContentIdentity.Compute(Context(), MapIdentity(), SpatialIdentity()));
+    }
+
+    [Fact]
     public void Scid2V1_MatchesPinnedByteLengthAndSha256()
     {
         var bytes = SceneContentIdentityCanonicalizer.Serialize(Context(), MapIdentity(), SpatialIdentity());
