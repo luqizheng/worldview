@@ -2,7 +2,7 @@
 
 - Version: 0.1
 - Date: 2026-12-02
-- Status: PROPOSED — pending independent technical review
+- Status: ACCEPTED — taskbook independent technical review completed 2026-12-02
 - Repository: https://github.com/luqizheng/worldview
 - Baseline: master / `b3afbae793191f137480bd6dbce0b9412e652e15`
 - Target contract: `docs/map-engine/PRA-01_M1_IMPLEMENTATION_PROFILE_v1.md`, §3.2
