@@ -392,3 +392,69 @@ I3 is implemented on PR #80: https://github.com/luqizheng/worldview/pull/80
 - The prior P2 invisible Point/Line style finding was fixed and regression-tested before the reviewed HEAD.
 
 **I3 implementation, Windows CI and independent technical review are COMPLETE. I3 is not yet integrated: PR #80 remains Open/Draft pending explicit product-owner merge authorization. I4 and later slices remain blocked until I3 is integrated into master.**
+
+
+## 10.27 I3 integration and I4 start (2026-12-02)
+
+The pre-integration status in §10.26 is superseded. After explicit product-owner authorization, PR #80 was merged into `master` using a regular merge commit.
+
+- PR #80: https://github.com/luqizheng/worldview/pull/80
+- Reviewed branch HEAD: `4b8c5c234927978188e792a5ec515ccf144a2fb1`
+- Merge commit / `master` HEAD at integration: `0d3b5d598e0f5857134e11df67ad8ea041d6eb78`
+- Windows Debug and Release passed Restore, Build and Test on the exact reviewed HEAD in run #979 (`46851159818`).
+- Independent review ACCEPTED with no P0/P1/P2 findings; see `WP-40-B1-I3-INDEPENDENT-REVIEW-01.md`.
+- macOS CI is temporarily disabled by product-owner decision; macOS remains a supported target platform and will be revisited separately.
+
+**I3 is COMPLETE and INTEGRATED. I4 is admitted and has started serially** on branch `feat/wp-40-b1-i4-content-projection-assembler-v3`, based on merge commit `0d3b5d598e0f5857134e11df67ad8ea041d6eb78`.
+
+I4 scope is strictly content projection + assembler v3:
+- consume the immutable I2 Application source snapshot and already validated geometry payloads;
+- use I3 Presentation item models, SceneContentIdentity/SCID2 and SceneSnapshot;
+- emit content result schema 2 under PresentationContext version 3;
+- admit only the closed M1 NotEvaluated POI Point / River Line / Landmass Polygon component set;
+- validate request/context identity, both typed source identities, provenance and per-item fingerprints before constructing a complete snapshot;
+- treat zero-item content as a real SCID/2 content projection, distinct from source-free blank-only SCID/1;
+- preserve deterministic layer/item ordering and fail closed for unsupported, unknown, mixed-authority or World-State-required input.
+
+I4 does not include I5 publisher/coordinator or Desktop source refresh, I6 renderer integration, database/schema/migration changes, new projects/assemblies, event buses, polling, worker pools or distributed concurrency infrastructure. I5 and later slices remain blocked until I4 is implemented, tested and independently reviewed. Current mandatory CI remains Windows Debug and Release; macOS is deferred.
+
+
+## 10.28 I4 implementation, second-pass review and exact-head CI acceptance — 2026-12-02
+
+I4 is implemented on PR #81: https://github.com/luqizheng/worldview/pull/81
+
+- Branch: \`feat/wp-40-b1-i4-content-projection-assembler-v3\`
+- Base: I3 merge commit \`0d3b5d598e0f5857134e11df67ad8ea041d6eb78\`
+- Reviewed implementation HEAD: \`0a0aead2f314ba2a1834bd538d47e8bfad23e4e2\`
+- Review report: \`docs/map-engine/WP-40-B1-I4-INDEPENDENT-REVIEW-01.md\`
+- Review disposition: **ACCEPTED**, no P0/P1/P2 findings.
+- Exact reviewed HEAD CI run #1012 (\`46872970443\`): Windows Debug and Windows Release both PASS Restore, Build and Test. Debug: 1,607/1,607; Release: 1,603/1,603.
+- macOS CI remains temporarily disabled by explicit product-owner decision. macOS remains a supported target platform; this I4 review does not claim macOS validation.
+
+I4 implementation provides:
+- immutable projection from the I2 Application source snapshot and validated geometry payloads, with no database/persistence access in Presentation;
+- schema-v2 content result stamped with the exact request ContextFingerprint, SCID/2, MapInitialStateContentIdentity and SpatialReferenceDefinitionIdentity;
+- closed M1 NotEvaluated POI Point / River Line / Landmass Polygon projection, including multi-line and multi-polygon families;
+- exact canonical-decimal to binary64 conversion, with B3/B4′ validation remaining in Domain;
+- complete manifest/envelope/source identity checks, fail-closed unknown/missing/unexpected/mixed-authority input handling and component-specific diagnostics;
+- deterministic Polygon → Line → Point item ordering, stable item identities, per-item content fingerprints and exact STYLE-01 values;
+- assembler v3 validation of request fingerprint, both typed source identities, SCID/2, schema, provenance, item identity/fingerprint/order, background result and optional-layer order;
+- SceneSnapshot retention and independent verification of both typed source identities;
+- valid zero-item SCID/2 content projection, distinct from source-free blank-only SCID/1.
+
+The review also verified that no I5 publisher/coordinator/Desktop refresh, I6 renderer, database/schema/migration changes, new project/assembly, event bus, polling, worker pool, distributed coordination or generalized concurrency infrastructure entered I4.
+
+**I4 implementation, regression tests, second-pass technical review and active Windows CI gates are COMPLETE/ACCEPTED. PR #81 remains Open/Draft and unmerged pending explicit product-owner merge authorization. I5 remains blocked until I4 is integrated into master.** Do not infer merge authorization from the request to continue implementation/review.
+
+
+## 10.29 I4 PR review handoff (2026-12-02)
+
+PR #81 was marked **Ready for review** after the implementation review and exact-head verification.
+
+- PR: https://github.com/luqizheng/worldview/pull/81
+- Current branch HEAD: \`3f387e612c67a72572c9574a49c51944f79f0312\`
+- This HEAD contains only the implementation/review record and plan/taskbook documentation; the reviewed implementation HEAD remains \`0a0aead2f314ba2a1834bd538d47e8bfad23e4e2\`.
+- Exact current-HEAD Windows Debug/Release CI: run #1014 (\`46873801570\`), both PASS Restore, Build and Test.
+- PR is open, Ready for review, mergeable and unmerged.
+
+**I4 is review-accepted and ready for integration. It must not be merged without explicit product-owner authorization. I5 remains blocked until the merge commit is present on master.**

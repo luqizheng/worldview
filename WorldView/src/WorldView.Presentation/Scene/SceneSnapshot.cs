@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using WorldView.Application.Abstractions;
 using WorldView.Presentation.Identity;
 
 namespace WorldView.Presentation.Scene;
@@ -59,6 +60,12 @@ public sealed class SceneSnapshot
     /// <summary>Scene content identity: SCID/1 for source-free blank scenes, SCID/2 for content projections.</summary>
     public SceneContentIdentity ContentIdentity { get; }
 
+    /// <summary>Authoritative Map Initial State identity for SCID/2 content snapshots; null for SCID/1 blank snapshots.</summary>
+    public MapInitialStateContentIdentity? MapInitialStateIdentity { get; }
+
+    /// <summary>Authoritative active Spatial Reference identity for SCID/2 content snapshots; null for SCID/1 blank snapshots.</summary>
+    public SpatialReferenceDefinitionIdentity? SpatialReferenceIdentity { get; }
+
     /// <summary>Union of formal content geometry bounds; presentation-only items contribute Empty.</summary>
     public SceneBounds GeometryBounds { get; }
 
@@ -72,7 +79,9 @@ public sealed class SceneSnapshot
         PresentationContext context,
         long snapshotVersion,
         IEnumerable<SceneLayer> layers,
-        SceneContentIdentity contentIdentity)
+        SceneContentIdentity contentIdentity,
+        MapInitialStateContentIdentity? mapInitialStateIdentity = null,
+        SpatialReferenceDefinitionIdentity? spatialReferenceIdentity = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         if (snapshotVersion < 1)
@@ -102,7 +111,21 @@ public sealed class SceneSnapshot
         };
         if (contentIdentity.IdentitySchemaVersion != expectedIdentitySchema)
             throw new ArgumentException("SceneContentIdentity schema does not match the scene assembler version.", nameof(contentIdentity));
+        if (expectedIdentitySchema == SceneContentIdentity.CurrentSchemaVersion)
+        {
+            if (mapInitialStateIdentity is null || spatialReferenceIdentity is null)
+                throw new ArgumentException("SCID/2 snapshots must retain both authoritative source identities.");
+            if (mapInitialStateIdentity.MapId != context.MapId
+                || mapInitialStateIdentity.ProjectId != spatialReferenceIdentity.ProjectId
+                || SceneContentIdentity.Compute(context, mapInitialStateIdentity, spatialReferenceIdentity) != contentIdentity)
+                throw new ArgumentException("SCID/2 snapshot identity does not match its context and retained source identities.");
+        }
+        if (expectedIdentitySchema == SceneContentIdentity.BlankSceneSchemaVersion
+            && (mapInitialStateIdentity is not null || spatialReferenceIdentity is not null))
+            throw new ArgumentException("SCID/1 source-free blank snapshots cannot carry content source identities.");
         ContentIdentity = contentIdentity;
+        MapInitialStateIdentity = mapInitialStateIdentity;
+        SpatialReferenceIdentity = spatialReferenceIdentity;
         var geometryBounds = SceneBounds.Empty;
         var renderBounds = SceneBounds.Empty;
         var pointCount = 0;

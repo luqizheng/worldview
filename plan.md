@@ -811,3 +811,47 @@ The next serial implementation slice is I3, as defined by the current WP-40-B1 i
 I3 is implemented on PR #80 (`feat/wp-40-b1-i3-presentation-scid2-scene-model`), exact reviewed HEAD `14485074deb869e6bc6b62ff606fb751380ccdda`, based on master `acfda8617623034a095da7a5943acf51f14893ae`. Independent technical review 01 ACCEPTED the bounded I3 scope with no P0/P1/P2 findings; report: `docs/map-engine/WP-40-B1-I3-INDEPENDENT-REVIEW-01.md`. Windows Debug and Release both passed Restore, Build and Test on exact HEAD in workflow run #979 (`46851159818`). The P2 no-visible-ink Point/Line style defect identified in the earlier review was fixed and regression-tested. The temporary CI policy is Windows Debug/Release only; macOS remains a supported target platform but its CI is deferred and is not a current blocking gate.
 
 **I3 implementation, Windows CI and technical review are COMPLETE; integration is PENDING explicit product-owner authorization. PR #80 remains Open/Draft and unmerged. I4 remains blocked until I3 is integrated into master.** Do not infer merge authorization from the request to continue implementation/review.
+
+
+## 10.27 WP-40-B1 I3 integration and I4 admission (2026-12-02)
+
+The prior §10.26 pre-integration status is superseded. After explicit product-owner authorization, PR #80 was merged into `master` using a regular merge commit.
+
+- PR #80: https://github.com/luqizheng/worldview/pull/80
+- Reviewed branch HEAD: `4b8c5c234927978188e792a5ec515ccf144a2fb1`
+- Merge commit / `master` HEAD at integration: `0d3b5d598e0f5857134e11df67ad8ea041d6eb78`
+- Exact reviewed HEAD Windows Debug and Release CI: run #979 (`46851159818`), both passed Restore, Build and Test.
+- Independent review: ACCEPTED; no P0/P1/P2 findings; report `docs/map-engine/WP-40-B1-I3-INDEPENDENT-REVIEW-01.md`.
+- macOS remains a supported target, but its CI is temporarily disabled by product-owner decision and is not a current gate.
+
+**I3 is COMPLETE and INTEGRATED. I4 is now the sole active implementation slice.** I4 must implement content projection and assembler v3 per R13 §§5.6, 8.2 and 9. It must consume the immutable I2 source snapshot/validated geometry payloads and I3 scene models/SCID2 identity. Keep the closed M1 NotEvaluated capability set (POI Point, River Line, Landmass Polygon), content result schema 2, context version 3, and correct empty-content semantics. Source-free blank-only SCID/1 remains a separate path. Do not start I5, publication coordination, Desktop refresh or renderer integration in this slice.
+
+
+## 10.28 WP-40-B1 I4 implementation, review and CI acceptance (2026-12-02)
+
+I4 implementation is complete on PR #81: https://github.com/luqizheng/worldview/pull/81
+
+- Branch: \`feat/wp-40-b1-i4-content-projection-assembler-v3\`
+- Base: \`0d3b5d598e0f5857134e11df67ad8ea041d6eb78\`
+- Reviewed implementation HEAD: \`0a0aead2f314ba2a1834bd538d47e8bfad23e4e2\`
+- Review report: \`docs/map-engine/WP-40-B1-I4-INDEPENDENT-REVIEW-01.md\`
+- Second-pass technical review: **ACCEPTED**, no P0/P1/P2 findings.
+- Exact-head Windows CI run #1012 (\`46872970443\`): Debug PASS (1,607/1,607 tests); Release PASS (1,603/1,603 tests).
+- macOS CI remains temporarily disabled by product-owner decision; macOS remains a supported target platform and is not claimed validated by this I4 gate.
+
+I4 delivers the immutable M1 content projector, result schema 2, assembler v3, SCID/2 source identity retention, deterministic Polygon→Line→Point ordering, exact decimal-to-binary64 conversion, closed POI/River/Landmass geometry handling (including multi-part families), fail-closed validation, SCID/2 empty-content semantics, and optional-layer ordering after the content layer. Source-free blank-only SCID/1 remains separate.
+
+**I4 implementation, regression tests, review and active Windows CI are COMPLETE/ACCEPTED. PR #81 remains unmerged pending explicit product-owner merge authorization. I5 is blocked until I4 is integrated into master.** No I5 publisher/coordinator/Desktop refresh or I6 renderer work has been started.
+
+
+## 10.29 I4 PR review handoff (2026-12-02)
+
+PR #81 was marked **Ready for review** after the implementation review and exact-head verification.
+
+- PR: https://github.com/luqizheng/worldview/pull/81
+- Current branch HEAD: \`3f387e612c67a72572c9574a49c51944f79f0312\`
+- This HEAD contains only the implementation/review record and plan/taskbook documentation; the reviewed implementation HEAD remains \`0a0aead2f314ba2a1834bd538d47e8bfad23e4e2\`.
+- Exact current-HEAD Windows Debug/Release CI: run #1014 (\`46873801570\`), both PASS Restore, Build and Test.
+- PR is open, Ready for review, mergeable and unmerged.
+
+**I4 is review-accepted and ready for integration. It must not be merged without explicit product-owner authorization. I5 remains blocked until the merge commit is present on master.**
