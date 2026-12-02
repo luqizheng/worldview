@@ -97,7 +97,7 @@ public sealed class ContentPublicationFreshnessTests
     {
         var mapIdentity = MapIdentity();
         var spatialIdentity = SpatialIdentity();
-        var secondPreparationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondPreparationStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseSecondPreparation = new TaskCompletionSource<bool>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var preparationCount = 0;
