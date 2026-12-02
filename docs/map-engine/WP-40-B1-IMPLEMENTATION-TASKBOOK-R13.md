@@ -2,7 +2,7 @@
 
 - Version: 1.0
 - Date: 2026-12-02
-- Status: **ACCEPTED BY INDEPENDENT IMPLEMENTATION-TASKBOOK REVIEW 01 — IMPLEMENTATION BLOCKED**
+- Status: **TASKBOOK ACCEPTED; G0–G3 SATISFIED; I1 COMPLETE; I2 BLOCKED UNTIL I1 INTEGRATION**
 - Repository: https://github.com/luqizheng/worldview
 - Source baseline: master `5a6f26e80068a46a983b495955763719fa695700`
 - Design baseline: DESIGN-SCENE r13 identity amendment, accepted by independent contract review 01 on PR #72 branch
