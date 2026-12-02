@@ -607,7 +607,7 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
         }
     }
 
-    private static PresentationRequestOutcome RejectedClosedOutcome    private static PresentationRequestOutcome RejectedClosedOutcome(long sequence, PresentationContext context, string diagnostic)
+    private static PresentationRequestOutcome RejectedClosedOutcome(long sequence, PresentationContext context, string diagnostic)
         => new()
         {
             Sequence = sequence,
