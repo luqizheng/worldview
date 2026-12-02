@@ -572,6 +572,28 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
                 CompletedAtUtc = DateTimeOffset.UtcNow,
             };
 
+        if (output.Background.Status != PresentationResultStatus.Completed
+            || output.Background.Payload is null
+            || output.Background.SchemaVersion != PresentationResultSchemas.BlankScene
+            || !string.Equals(output.Background.SubsystemName, PresentationSubsystems.BlankScene, StringComparison.Ordinal))
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Failed,
+                Diagnostic = "Content assembly background result is incomplete or has an unsupported schema/subsystem.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+
+        if (output.Content.Status != PresentationResultStatus.Completed
+            || output.Content.Payload is null
+            || output.Content.SchemaVersion != PresentationResultSchemas.ContentScene
+            || !string.Equals(output.Content.SubsystemName, PresentationSubsystems.ContentScene, StringComparison.Ordinal))
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Failed,
+                Diagnostic = "Content projection result is incomplete or has an unsupported schema/subsystem.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+
         if (output.Content is { Status: PresentationResultStatus.Completed, Payload: not null } completedContent
             && (completedContent.Payload.ContentIdentity != plan.ContentIdentity
                 || !completedContent.Payload.MapInitialStateIdentity.Equals(plan.MapInitialStateIdentity)
