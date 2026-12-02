@@ -64,9 +64,9 @@ public sealed record MapInitialStateContentIdentity
 }
 ```
 
-Its semantic identity is exactly `ProjectId + MapId + RevisionId`.
+Its semantic identity is exactly `ProjectId + MapId + RevisionId`. The type has no public constructor, public factory or public init accessor; production creation is internal to the Application assembly.
 
-The sole creation path is Application code consuming the Domain authority:
+The sole production creation path is Application code consuming the Domain authority:
 
 1. Validate the requested Project and Map.
 2. Call `MapInitialStateService.ReadActiveState(database, projectId, mapId)`.
@@ -106,7 +106,7 @@ Its semantic identity is exactly:
 - DefinitionVersion;
 - DefinitionFingerprint.
 
-The sole creation path is Application code consuming authoritative Map and Spatial Reference facts:
+The type has no public constructor, public factory or public init accessor. The sole production creation path is Application code consuming authoritative Map and Spatial Reference facts:
 
 1. Read the Map record for the requested ProjectId/MapId.
 2. Require Map.ProjectId and Map.MapId to match the validated request.
@@ -310,7 +310,7 @@ All vectors below use these values unless a row states otherwise:
 | StyleToken / FontToken | `BuiltinNeutralStyle/v1` / `BuiltinFontBaseline/v1` |
 | SceneAssemblerVersion | 2 |
 
-All GUIDs and the SpatialReferenceId in this vector table are synthetic serializer-fixture inputs. The fingerprint is opaque, format-valid input for SCID/2 byte testing; it is not a claim that those bytes are the result of computing SpatialReferenceRules over the illustrative identifier. Source-definition fingerprint correctness is separately enforced by Domain validation before an Application identity can be minted. The field-isolation vectors deliberately bypass source-record validation and are never admissible production identities.
+All GUIDs and the SpatialReferenceId in this vector table are synthetic serializer-fixture inputs. The fingerprint is opaque, format-valid input for SCID/2 byte testing; it is not a claim that those bytes are the result of computing SpatialReferenceRules over the illustrative identifier. These vectors test only the Presentation canonical byte encoder. Their identity objects may be constructed through a test-only internal/friend-assembly fixture path; no public factory is permitted. Separate Application/Domain tests must prove that production identities can be minted only from actual source records validated by Domain rules. The field-isolation vectors deliberately bypass source-record validation and are never admissible production identities.
 
 ### 7.2 Pinned streams
 
