@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using WorldView.Application.Abstractions;
+using WorldView.Domain.Time;
 using WorldView.Presentation.Identity;
 using WorldView.Presentation.Results;
 using WorldView.Presentation.Scene;
@@ -164,6 +165,10 @@ public sealed class SceneAssembler : ISceneAssembler
             return SceneAssemblyResult.Rejected("scene_assembler_version_unsupported", "内容场景必须使用 assembler v3。");
         if (context.WorldStateRevision is not WorldStateRevision.NotEvaluated)
             return SceneAssemblyResult.Rejected("world_state_not_supported", "当前 M1 内容场景只允许 NotEvaluated。");
+        if (!HistoricalTime.Epoch.Equals(context.HistoricalTime))
+            return SceneAssemblyResult.Rejected("historical_time_unsupported", "当前 M1 内容场景只支持 Epoch。");
+        if (context.Projection is not ProjectionDefinition.NotConfigured)
+            return SceneAssemblyResult.Rejected("projection_unsupported", "当前 M1 内容场景只支持 NotConfigured 投影状态。");
         if (expectedMapInitialState is null || expectedSpatialReference is null)
             return SceneAssemblyResult.Rejected("source_identity_missing", "内容装配必须提供两种权威来源身份。");
 
@@ -260,7 +265,8 @@ public sealed class SceneAssembler : ISceneAssembler
             new(SceneLayerIds.MapGeometry, order: 1, payload.Items),
         };
         return SceneAssemblyResult.Ok(new SceneSnapshot(
-            context, candidateSnapshotVersion, layers, payload.ContentIdentity));
+            context, candidateSnapshotVersion, layers, payload.ContentIdentity,
+            expectedMapInitialState, expectedSpatialReference));
     }
 
 }
