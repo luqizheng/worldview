@@ -75,6 +75,15 @@ public sealed class SceneContentIdentityTests
     }
 
     [Fact]
+    public void ContextFingerprintSchema1_V7AndV8RemainPinnedAndViewportSensitive()
+    {
+        Assert.Equal("d6125f3019d4520d7a232de6c2591abc7d0690250bc87e41e7973becb33e02b7",
+            Context(viewportGeneration: 7).Fingerprint.ToHex());
+        Assert.Equal("342cc12fc3c9fee8d6b1d49407a57c2bc58158d0a5729044365a724d0bbf0749",
+            Context(viewportGeneration: 8).Fingerprint.ToHex());
+    }
+
+    [Fact]
     public void ActiveRevisionAndSpatialReferenceChangesChangeScid2()
     {
         var baseline = SceneContentIdentity.Compute(Context(), MapIdentity(), SpatialIdentity());
