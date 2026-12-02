@@ -47,6 +47,7 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
     private PresentationRequest? _activeRequest;
     private long _lastSequence;
     private bool _closed;
+    private bool _sourceMutationInProgress;
 
     private long _requested;
     private long _rejectedClosed;
@@ -162,6 +163,21 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
                     return Record(outcome: RejectedClosedOutcome(sequence: 0, context, "协调器已关闭或发布器已释放：拒绝新请求。"));
                 }
 
+                if (_sourceMutationInProgress)
+                {
+                    return Record(new PresentationRequestOutcome
+                    {
+                        Sequence = 0,
+                        FingerprintHex = context.Fingerprint.ToHex(),
+                        MapId = context.MapId,
+                        BranchId = context.BranchId,
+                        HistoricalTimeCanonical = context.HistoricalTime.Canonical(),
+                        State = PresentationRequestState.RejectedStale,
+                        Diagnostic = "Map source mutation is in progress; content refresh is deferred until the mutation completes.",
+                        CompletedAtUtc = DateTimeOffset.UtcNow,
+                    });
+                }
+
                 if (cancellationToken.IsCancellationRequested)
                 {
                     // 调用方在发起前已取消：不激活、不取代旧请求、不触碰快照状态。
@@ -223,14 +239,24 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
     {
         lock (_gate)
         {
-            if (_closed || _publisher.IsDisposed)
+            if (_closed || _publisher.IsDisposed || _sourceMutationInProgress)
                 return false;
 
+            _sourceMutationInProgress = true;
             _lastSequence += 1;
             _activeRequest?.MarkSuperseded();
             _activeRequest = null;
             _publisher.InvalidateForSourceMutation(_lastSequence);
             return true;
+        }
+    }
+
+    /// <summary>Releases the source-mutation barrier so the caller can issue the authoritative refresh.</summary>
+    public void CompleteSourceMutation()
+    {
+        lock (_gate)
+        {
+            _sourceMutationInProgress = false;
         }
     }
 
