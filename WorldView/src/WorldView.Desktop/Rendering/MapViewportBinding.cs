@@ -379,8 +379,9 @@ internal class MapViewportBinding
         PresentationContext presentationContext;
         try
         {
-            presentationContext = PresentationContextFactory.FromValidatedWorkspace(
-                context, _runtime.ViewportGeneration.Current);
+            presentationContext = PresentationContextFactory.ForContentProjection(
+                PresentationContextFactory.FromValidatedWorkspace(
+                    context, _runtime.ViewportGeneration.Current));
         }
         catch (Exception ex)
         {
