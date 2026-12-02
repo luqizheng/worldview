@@ -219,8 +219,8 @@ public sealed record SceneItemSource
     {
         if (mapId == Guid.Empty || objectIdentityId == Guid.Empty || geometryComponentId == Guid.Empty || revisionId == Guid.Empty)
             throw new ArgumentException("Scene item provenance GUIDs must be non-empty.");
-        if (string.IsNullOrWhiteSpace(objectTypeKey))
-            throw new ArgumentException("ObjectTypeKey must be non-blank.", nameof(objectTypeKey));
+        if (objectTypeKey is not ("point_of_interest" or "river" or "landmass"))
+            throw new ArgumentException("ObjectTypeKey must be one of the V1 content keys: point_of_interest, river or landmass.", nameof(objectTypeKey));
         MapId = mapId;
         ObjectIdentityId = objectIdentityId;
         GeometryComponentId = geometryComponentId;
