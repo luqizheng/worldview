@@ -207,6 +207,33 @@ public sealed class SceneSnapshotPublisher : IDisposable
     }
 
     /// <summary>
+    /// Checks whether the captured SCID/2 and its two authoritative source identities are still
+    /// the latest desired content request. The coordinator calls this before assembly; TryPublish
+    /// repeats the same checks at the final atomic publication gate.
+    /// </summary>
+    internal bool IsDesiredContentRequest(
+        long requestSequence,
+        ContextFingerprint fingerprint,
+        SceneContentIdentity contentIdentity,
+        MapInitialStateContentIdentity mapInitialStateIdentity,
+        SpatialReferenceDefinitionIdentity spatialReferenceIdentity)
+    {
+        lock (_gate)
+        {
+            return !_disposed
+                && !_coordinatorClosed
+                && _activeRequestSequence == requestSequence
+                && _desiredFingerprint == fingerprint
+                && _desiredContentIdentity is { } desiredContent
+                && desiredContent == contentIdentity
+                && _desiredMapInitialStateIdentity is not null
+                && _desiredMapInitialStateIdentity.Equals(mapInitialStateIdentity)
+                && _desiredSpatialReferenceIdentity is not null
+                && _desiredSpatialReferenceIdentity.Equals(spatialReferenceIdentity);
+        }
+    }
+
+    /// <summary>
     /// Synchronously invalidates any in-flight content candidate before a source mutation.
     /// The currently published complete snapshot is deliberately retained as last-known-good.
     /// </summary>
