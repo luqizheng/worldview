@@ -104,6 +104,8 @@ Do not infer BranchId, HistoricalTime or RootHistoryId from labels, UI text or a
 
 ### 3.2 WorldStateRevision: explicit NotEvaluated state
 
+`WorldStateRevision` identifies the revision of an **authoritatively evaluated World State** for a presentation request. It is not a generic revision slot for any durable or versioned fact associated with a Map.
+
 The current product has no authoritative World State reconstruction read model. M1 therefore must not fabricate a WorldStateRevision by concatenating RootHistoryId, HistoricalTime, a timestamp, a random value, a process counter or an arbitrary hash.
 
 Represent the World State identity as a discriminated/typed state with at least:
@@ -111,18 +113,31 @@ Represent the World State identity as a discriminated/typed state with at least:
 - `NotEvaluated`: no authoritative World State revision was evaluated for this presentation request.
 - `Evaluated(revision identity)`: reserved for a future authoritative read model that supplies a real stable revision identity.
 
-M1 uses `NotEvaluated`.
+M1 uses `NotEvaluated`. The introduction of durable Map Initial State revisions, Map Extent facts, Spatial Reference definitions, Coordinate Precision Profiles or Profile Adoption does not change this rule.
+
+The following identities are authoritative for their own Map/configuration purposes, but **must never be used, copied, concatenated, hashed or relabelled as `WorldStateRevision.Evaluated`:**
+
+- Map Initial State revision ID;
+- active Initial State cursor/version;
+- Map Extent revision or extent facts;
+- Spatial Reference definition ID/version;
+- Coordinate Precision Profile ID/version;
+- Profile Adoption provenance, candidate identity or fingerprint;
+- Presentation Context fingerprint;
+- Scene Snapshot version.
+
+These identities answer different questions. Initial State revisions/cursors identify durable Map baseline/configuration history; Extent describes Map-space coverage; Spatial Reference/Profile identities define coordinate interpretation and precision policy; adoption provenance records how that policy was validated. None represents the result of evaluating world history into a World State at a HistoricalTime.
 
 Requirements:
 
 1. `NotEvaluated` is an explicit semantic state, not null, empty string, integer zero or a fake revision.
-2. The canonical context serialization and ContextFingerprint must distinguish `NotEvaluated` from every `Evaluated` value.
+2. The canonical context serialization and ContextFingerprint must distinguish `NotEvaluated` from every `Evaluated` value. This amendment does not change the serialization schema, encoding, fingerprint vectors or equality rules.
 3. MapId, BranchId, RootHistoryId and typed HistoricalTime remain independently present in the context. `NotEvaluated` does not erase historical context.
 4. M1 may publish only scene content that does not claim to represent reconstructed World State. The M1 blank scene is eligible.
 5. Any future scene component that requires evaluated World State must declare that requirement and must not be emitted while the state is `NotEvaluated`.
-6. A future real revision must come from an authoritative Core Domain/Application read path. Presentation must not become its authority.
+6. A future `Evaluated` value may be supplied only by an authoritative Core Domain/Application World State reconstruction read path. That authority must provide a stable revision identity whose semantics are explicitly tied to the evaluated Map, Branch and HistoricalTime. Presentation must not mint, infer or become the authority for that identity.
 
-This profile intentionally specializes the generic PRA-01 required field. It does not redefine the meaning of a real World State revision.
+This profile intentionally specializes the generic PRA-01 required field. It does not redefine Map Initial State, History, Spatial Reference, Profile Adoption or the meaning of a real World State revision.
 
 ### 3.3 ProjectionDefinition: explicit NotConfigured state
 
