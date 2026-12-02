@@ -9,7 +9,7 @@
 - Source audit: `docs/map-engine/WP-40-B1-SOURCE-REAUDIT-R13.md`
 - Predecessor audit: WP-40-B1 source audit / contract conflict record in PR #70
 - Execution model: single-machine desktop application; serial source mutations; reuse existing per-viewport request lifecycle; no distributed or multi-user concurrency architecture
-- Platforms: Windows and macOS desktop; Windows Debug and Release are mandatory CI gates; macOS is informational/non-blocking
+- Platforms: Windows and macOS desktop; Windows Debug and Release are the only active mandatory CI gates. macOS CI is temporarily disabled by product-owner decision and deferred for later re-evaluation.
 
 ---
 
@@ -259,7 +259,7 @@ STYLE-01 is **CLOSED / G2 SATISFIED**. The product owner subsequently granted ex
 | I4 | Content projection + assembler v3 | Content result schema 2, NotEvaluated capability matrix and empty-content cases pass |
 | I5 | Publisher/coordinator + Desktop source refresh | Same-ContextFingerprint stale-source interleavings reject old results and preserve last-known-good snapshot |
 | I6 | Renderer | POI/River/Landmass render from real SceneSnapshot content using approved STYLE-01 palette |
-| I7 | Cross-platform acceptance | Windows Debug and Release mandatory CI green; macOS Debug/Release informational results recorded |
+| I7 | Cross-platform acceptance | Windows Debug and Release mandatory CI green; macOS CI is temporarily disabled and is not a current completion gate |
 
 No implementation work may start before G1, G2 and G3. Gates I1–I7 are serial and may not be silently parallelized.
 
@@ -334,7 +334,7 @@ This implementation package is complete only when:
 8. The last-known-good snapshot is retained across stale/failing requests.
 9. Real SceneItems are produced and rendered; the demo fixture remains outside Presentation.
 10. STYLE-01 is approved and pinned.
-11. All required tests pass; Windows Debug and Release CI are green; macOS results are recorded as informational.
+11. All required tests pass; Windows Debug and Release CI are green. macOS CI is temporarily disabled and is not a current completion gate.
 12. No database/migration/schema changes, no new project/assembly, no distributed concurrency architecture and no out-of-scope subsystem are introduced.
 
 ## 10. Authorization boundary
@@ -371,3 +371,8 @@ The pre-integration status above is superseded. PR #79 was marked ready for revi
 - I2 implementation, verification and review are COMPLETE; I2 is INTEGRATED.
 
 **I3 is now dependency-unblocked, but has not been started by this addendum.** It remains the next serial slice and must follow the I3 scope, vectors and acceptance gates already defined in this taskbook. Do not start I4 or any later slice in parallel. No implementation authorization beyond the already completed I2 merge is inferred here.
+
+
+## 10.25 Temporary CI matrix policy (2026-12-02)
+
+By product-owner decision, the GitHub Actions matrix temporarily runs only `windows-latest` with both `Debug` and `Release` configurations. The `macos-latest` matrix entry is commented out in the workflow configuration and is not a blocking CI gate during current development. macOS remains a supported target platform; its CI validation will be reconsidered separately. Historical four-platform CI evidence above remains historical evidence and is not rewritten.
