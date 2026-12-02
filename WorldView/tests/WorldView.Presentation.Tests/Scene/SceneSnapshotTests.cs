@@ -41,6 +41,10 @@ public sealed class SceneSnapshotTests
         var background = Assert.IsType<BlankBackgroundItem>(item);
         Assert.Equal(SceneItemIds.BlankBackground, background.ItemId);
         Assert.Equal(NeutralBackgroundTokens.BuiltinNeutralV1, background.NeutralBackgroundToken);
+        Assert.True(snapshot.GeometryBounds.IsEmpty);
+        Assert.True(snapshot.RenderBounds.IsEmpty);
+        Assert.True(background.ContentFingerprint.IsValid);
+        Assert.Null(snapshot.ContentIdentity);
     }
 
     [Fact]
