@@ -81,6 +81,50 @@ public sealed class PresentationContextFactoryTests
     }
 
     [Fact]
+    public void ContentProjectionContext_PreservesSemanticInputsAndUsesAssemblerV3()
+    {
+        var blank = PresentationContextFactory.FromValidatedWorkspace(
+            Validated(branchId: TestContexts.BranchA, historicalTime: HistoricalTime.Epoch), viewportGeneration: 7);
+        var content = PresentationContextFactory.ForContentProjection(blank);
+
+        Assert.Equal(blank.MapId, content.MapId);
+        Assert.Equal(blank.BranchId, content.BranchId);
+        Assert.Equal(blank.RootHistoryId, content.RootHistoryId);
+        Assert.Equal(blank.HistoricalTime, content.HistoricalTime);
+        Assert.Equal(blank.StyleToken, content.StyleToken);
+        Assert.Equal(blank.FontToken, content.FontToken);
+        Assert.Equal(blank.ViewportGeneration, content.ViewportGeneration);
+        Assert.Equal(PresentationAssemblerVersions.ContentProjection, content.SceneAssemblerVersion);
+        Assert.NotEqual(blank.Fingerprint, content.Fingerprint);
+        Assert.Same(WorldStateRevision.NotEvaluated.Instance, content.WorldStateRevision);
+        Assert.Same(ProjectionDefinition.NotConfigured.Instance, content.Projection);
+    }
+
+    [Fact]
+    public void ContentProjectionContext_RejectsNonEpochOrNonM1SemanticContext()
+    {
+        var nonEpoch = PresentationContextFactory.FromValidatedWorkspace(
+            Validated(historicalTime: new HistoricalTime(1, 0)), viewportGeneration: 1);
+        Assert.Throws<ArgumentException>(() => PresentationContextFactory.ForContentProjection(nonEpoch));
+
+        var evaluated = new PresentationContext(
+            TestContexts.MapA, null, TestContexts.RootA, HistoricalTime.Epoch,
+            new WorldStateRevision.Evaluated("future"),
+            ProjectionDefinition.NotConfigured.Instance,
+            PresentationTokens.BuiltinNeutralStyle, PresentationTokens.BuiltinFontBaseline,
+            1, PresentationAssemblerVersions.BlankScene);
+        Assert.Throws<ArgumentException>(() => PresentationContextFactory.ForContentProjection(evaluated));
+
+        var configured = new PresentationContext(
+            TestContexts.MapA, null, TestContexts.RootA, HistoricalTime.Epoch,
+            WorldStateRevision.NotEvaluated.Instance,
+            new ProjectionDefinition.Configured("crs", "v1"),
+            PresentationTokens.BuiltinNeutralStyle, PresentationTokens.BuiltinFontBaseline,
+            1, PresentationAssemblerVersions.BlankScene);
+        Assert.Throws<ArgumentException>(() => PresentationContextFactory.ForContentProjection(configured));
+    }
+
+    [Fact]
     public void Mapping_NullValidatedContext_Rejected()
     {
         Assert.Throws<ArgumentNullException>(() =>
