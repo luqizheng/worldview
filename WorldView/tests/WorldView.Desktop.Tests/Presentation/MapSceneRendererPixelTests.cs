@@ -181,7 +181,7 @@ public class MapSceneRendererPixelTests
         var snapshot = ContentSnapshot(new ScenePointItem(
             Source("point_of_interest"), new ScenePoint(0, 0), BuiltinNeutralSceneStyles.PoiPoint));
 
-        var center = RenderAt(snapshot, 32, 32);
+        var center = RenderAt(snapshot, 32, 32, zoom: 4);
 
         Assert.Equal(new SKColor(231, 184, 91, 255), center);
     }
@@ -242,7 +242,7 @@ public class MapSceneRendererPixelTests
         };
         var snapshot = ContentSnapshot(items);
 
-        var center = RenderAt(snapshot, 32, 32);
+        var center = RenderAt(snapshot, 32, 32, zoom: 4);
 
         Assert.Equal(new SKColor(231, 184, 91, 255), center);
     }
@@ -259,7 +259,7 @@ public class MapSceneRendererPixelTests
         var oldCameraCenter = RenderAt(snapshot, 32, 32, cameraX: cameraX, zoom: 10);
         var transformedPoint = RenderAt(snapshot, 52, 32, cameraX: cameraX, zoom: 10);
 
-        Assert.Equal(EmptyStateBackground, oldCameraCenter);
+        Assert.Equal(PublishedNeutralBackground, oldCameraCenter);
         Assert.Equal(new SKColor(231, 184, 91, 255), transformedPoint);
     }
 
