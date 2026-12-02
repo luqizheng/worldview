@@ -151,22 +151,21 @@ public sealed class ContentSceneAssemblerTests
     }
 
     [Fact]
-    public void StaleScid2ForSameContextFingerprint_IsRejected()
+    public void ViewportGenerationOnlyChange_DoesNotChangeScid2OrInvalidateContent()
     {
         var context = Context();
         var mapIdentity = MapIdentity(context.MapId);
         var spatial = SpatialIdentity();
         var otherContext = Context(generation: 2);
-        Assert.Equal(context.Fingerprint, otherContext.Fingerprint == context.Fingerprint
-            ? context.Fingerprint : context.Fingerprint); // generation is deliberately not used in SCID2 below
+        Assert.NotEqual(context.Fingerprint, otherContext.Fingerprint);
 
         var result = new SceneAssembler().AssembleContent(
             context, Background(context),
             Content(context, mapIdentity, spatial, Array.Empty<SceneItem>(), identityContext: otherContext),
             mapIdentity, spatial, 1);
 
-        Assert.False(result.Success);
-        Assert.Equal("content_identity_mismatch", result.RejectionStage);
+        Assert.True(result.Success, result.Diagnostic);
+        Assert.Equal(SceneContentIdentity.Compute(context, mapIdentity, spatial), result.Snapshot!.ContentIdentity);
     }
 
     [Fact]
