@@ -169,6 +169,7 @@ Implement the types and semantics defined by DESIGN-SCENE §5:
 - SceneContentFingerprint using the existing §5.6 byte-exact encoding; do not change its schema.
 - SceneBounds with the contract's Empty/Expand/Union semantics.
 - SceneSnapshot.GeometryBounds and SceneSnapshot.RenderBounds, computed from all content items; presentation-only background contributes Empty.
+- SceneSnapshotDiagnostics content-item counts (Point, Line, Polygon and total) as defined by §6.3; diagnostic counts do not enter any fingerprint.
 - Stable ItemId format and deterministic item ordering from §5.
 - Equality: same runtime content-item type, ItemId and ContentFingerprint; hash code from stable ItemId as specified.
 - Every item's SceneItemSource.MapId and RevisionId must equal the MapInitialStateContentIdentity used for the projection.
@@ -285,7 +286,7 @@ No implementation work may start before G1, G2 and G3. Gates I1–I7 are serial 
 - Invalid ProjectId/MapId/revision/SR identity pairs fail before encoding.
 - SceneContentIdentity equality includes schema version and digest; SCID/1 and SCID/2 never compare equal.
 - SceneItemId, equality, GetHashCode and per-item ContentFingerprint vectors match §5.
-- GeometryBounds/RenderBounds Empty/Expand/Union and snapshot aggregation vectors pass.
+- GeometryBounds/RenderBounds Empty/Expand/Union and snapshot aggregation vectors pass; SceneSnapshotDiagnostics item counts match the assembled layer contents and do not affect fingerprints.
 - Item provenance mismatch rejects the entire content assembly.
 
 ### 8.3 Coordinator/publication tests
@@ -313,6 +314,7 @@ No implementation work may start before G1, G2 and G3. Gates I1–I7 are serial 
 - MapSceneRenderer draws Point, Line and Polygon items from SceneSnapshot with correct deterministic order.
 - No demo fixture enters Presentation or SceneSnapshot.
 - Renderer uses binary64 camera transform and only narrows to device coordinates after transformation.
+- Default camera framing uses declared Map Extent first, then SceneSnapshot.RenderBounds, then neutral default; source refresh after an extent revision change updates the default framing without overwriting an explicitly user-adjusted camera.
 - STYLE-01 palette values are pinned in tests after product-owner approval.
 
 ## 9. Acceptance criteria
