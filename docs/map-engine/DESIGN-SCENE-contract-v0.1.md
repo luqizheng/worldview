@@ -689,10 +689,10 @@ ddeeff00112233445566778899160000004275696c74696e4e65757472616c5374796c652f763116
 For the SCID2-V1 fixture:
 
 - ViewportGeneration 7 and 8 produce the same SCID/2 byte stream and digest:
-  `59d47babe87b3cc91fe79dfb6f5a1da4347bef37a904318234010231d93d8580`.
+  `913be55b7f42a68aeaeeaab72f7de70c383569131074f4d2d0f8c22ce1e6c1ea`.
 - ContextFingerprint schema 1 remains different because it includes ViewportGeneration:
-  - generation 7: 115-byte context stream; SHA-256 `16de2ece76477c6bfa3b9e7f158c4a7977ab5537ed2403c48310cbe4b15c4720`;
-  - generation 8: 115-byte context stream; SHA-256 `851b42584b399321207040c9ec17b05cdcabbc71035a1b8b715ac9bc465d867a`.
+  - generation 7: 115-byte context stream; SHA-256 `d6125f3019d4520d7a232de6c2591abc7d0690250bc87e41e7973becb33e02b7`;
+  - generation 8: 115-byte context stream; SHA-256 `342cc12fc3c9fee8d6b1d49407a57c2bc58158d0a5729044365a724d0bbf0749`.
 - CursorVersion 1 and 2 produce the same SCID/2 bytes and digest when active revision and active Spatial Reference identity are unchanged; cursor version is not a field.
 - Changing Map Initial State RevisionId changes the digest (SCID2-V2).
 - Changing SpatialReferenceId, DefinitionVersion or DefinitionFingerprint changes the digest (SCID2-V3/V4/V5). Changing ProjectId and MapId changes the digest (SCID2-V6/V7). V3–V6 are raw serializer-field isolation fixtures; they are deliberately not admissible source-definition tuples. Production identity minting still requires a fingerprint validated against the complete immutable Domain definition.
@@ -845,8 +845,8 @@ Any mismatch rejects the entire projection/assembly. No item is silently skipped
 | **SCN-038** | `Expand` margin rules (r4) | `Expand(0)`; `Expand(m > 0)`; `Expand(m < 0)`; `Expand` on `Empty` | `Expand(0)` returns a value with every field identical (no rounding applied); `m > 0` outward-rounded; `m < 0` argument rejection; `Empty` stays `Empty` |
 | **SCN-039** | Fingerprint value-type contract (r4) | `default(SceneContentFingerprint)`; `TryCopyTo`; mutation attempt on a copied span; `GetHashCode`/`ToString` of valid and default values | default is `IsValid == false`; an item constructor rejects it; no `byte[]`/memory reference escapes; copied spans are defensive; hash = FNV-1a over bytes (default → 0); `ToString` = `contentfp:` + 64 lowercase hex (default → `contentfp:invalid`) |
 | **SCN-040** | Pinned vectors (r4) | encode SCN-V1/V2/V3 exactly as §5.6 tabulates and digest | byte stream and SHA-256 match the pinned hex values on Windows/macOS, Debug/Release |
-| **SCN-041** | Mid-flight pan (r4) | issue a content request; advance the viewport generation (pan) **without** issuing a new request; let the request complete | the request is still latest ⇒ its fingerprint equals the desired one ⇒ it publishes atomically; no supersession, no blank period (rule §6.2.2, case 2) |
-| **SCN-042** | Superseded candidate (r4) | issue request A; issue request B (content changed) while A is in flight; complete A then B | A's candidate rejected at publication (stale/superseded); the previous published snapshot is retained until B passes; B replaces atomically (rule §6.2.2, case 3) |
+| **SCN-041** | Mid-flight pan (r4) | issue a content request; advance the viewport generation (pan) **without** issuing a new request; let the request complete | the request is still latest ⇒ its fingerprint equals the desired one ⇒ it publishes atomically; no supersession, no blank period (§6.2.6 viewport-only behavior and §6.2.7 publication gate) |
+| **SCN-042** | Superseded candidate (r4) | issue request A; issue request B (content changed) while A is in flight; complete A then B | A's candidate rejected at publication (stale/superseded); the previous published snapshot is retained until B passes; B replaces atomically (§6.2.7 stale-result and last-known-good publication rules) |
 | **SCN-043** | Map Initial State provenance consistency (r4/r13) | content result carrying MapInitialStateContentIdentity X; inject item whose `SceneItemSource.MapId` or `RevisionId` differs from X | assembly rejected (per-item cross-check); previous snapshot stays published; no comparison to WorldStateRevision.Evaluated |
 | **SCN-044** | Dual source identity admission matrix (r13) | valid and invalid ProjectId/MapId/RevisionId; blank SpatialReferenceId; DefinitionVersion below 1; malformed DefinitionFingerprint; null values | only non-empty, correctly bound Map Initial State and canonical Spatial Reference identity values are constructible; invalid values fail with typed rejection |
 | **SCN-045** | Invalid source identity cannot reach SCID/2 or `Evaluated` (r13) | null/empty/forged Map Initial State or Spatial Reference identity; attempt to place either identity into `WorldStateRevision.Evaluated` | SCID/2 rejects invalid identities before emitting bytes; current M1 context remains NotEvaluated; no source identity is converted into Evaluated |
@@ -1010,7 +1010,9 @@ All digests were computed with an independent SHA-256 implementation over the pu
 
 `SceneContentFingerprint.GetHashCode` = FNV-1a 64-bit (offset basis `0xCBF29CE484222325`, prime `0x100000001B3`) over the 32 digest bytes, folded by `u32(h ^ (h >> 32))`, then read as int32. Pinned vector: over SCN-V1's digest `f966da7501344f8a0bc93e74d14cf42383a0dc0a9793ecff6853fdb904af4070` — FNV-64 = `0x8CD347210527CC3D`; folded u32 = `0x89F48B1C`; int32 = `-1980462308`.
 
-### 15.4 Dependency evidence (SCN-R5-02; re-verified for r6 — SCN-R6-03, §16.4)
+### 15.4 Historical r8 dependency evidence (SCN-R5-02; re-verified for r6 — SCN-R6-03, §16.4)
+
+**Historical scope.** This table records the r8 proposal's assembly/dependency placement for `MapInitialStateRevisionIdentity`. That proposed type and its `WorldStateRevision.Evaluated` use are withdrawn by r13 (§14.3); the current proposed Application-owned types are `MapInitialStateContentIdentity` and `SpatialReferenceDefinitionIdentity` (§6.2.1). The project-reference facts remain useful; the old type recommendation is not current normative guidance.
 
 Verified from the repository's project files and type definitions — not inferred from namespaces:
 
@@ -1026,7 +1028,9 @@ Verified from the repository's project files and type definitions — not inferr
 | Reverse dependency / cycle? | None: Application's csproj contains no reference to Presentation; Domain references no project. The graph is the strict chain `Domain ← Application ← Presentation` (with Presentation's consumers in Desktop, outside these three). Adding `MapInitialStateRevisionIdentity` to `WorldView.Application.Abstractions` keeps the graph acyclic. |
 | Verdict | r4's placement is **legal with zero new projects or abstraction layers**: `WorldStateRevision.Evaluated` (Presentation) can take the typed parameter; the identity authority stays in Application; Presentation only receives it. No change to r4 was needed; this section is the evidence. |
 
-### 15.5 r5 open items
+### 15.5 Historical r5 open items (superseded status snapshot)
+
+This table preserves the r5-era open-item state. In particular, the M1 Profile §3.2 amendment was subsequently integrated by PR #69; it is not still pending and is not a WP-40-B1 hard precondition. Current r13 disposition is recorded in §14.3–§14.5.
 
 | Issue | Why unresolved | Owner / next gate |
 |---|---|---|
@@ -1224,10 +1228,10 @@ The neutral palette is the fallback style source for V1, not a Theme schema. A f
 
 ## 22. r13 — dual-source SceneContentIdentity and M1 NotEvaluated admission (2026-12-02)
 
-r13 integrates the accepted proposal `DESIGN-SCENE-IDENTITY-AMENDMENT-PROPOSAL.md` after independent proposal reviews 01, 02, 03 and 04. Review 01 corrected freshness-key composition, dependency direction, blank-versus-empty projection semantics, active Spatial Reference identity, projection input closure and SCID/2 wire rules. Review 02 enforced §8 rule 4 by pairing content assembler v3 with content-result schema 2 and recomputing SCID2-V1…V8 plus ContextFingerprint schema-1 generation vectors. Review 03 reconciled the existing SCN matrix: SCN-004, SCN-035, SCN-043…046 and SCN-052…056 now reflect the dual-source identity and NotEvaluated model; all other prior identifiers remain stable and SCN-057…071 are added.
+r13 integrates the accepted proposal `DESIGN-SCENE-IDENTITY-AMENDMENT-PROPOSAL.md` after independent proposal reviews 01, 02, 03 and 04, followed by integrated-contract review 01. Review 01 corrected freshness-key composition, dependency direction, blank-versus-empty projection semantics, active Spatial Reference identity, projection input closure and SCID/2 wire rules. Review 02 enforced §8 rule 4 by pairing content assembler v3 with content-result schema 2 and recomputing SCID2-V1…V8 plus ContextFingerprint schema-1 generation vectors. Review 03 reconciled the existing SCN matrix: SCN-004, SCN-035, SCN-043…046 and SCN-052…056 now reflect the dual-source identity and NotEvaluated model; all other prior identifiers remain stable and SCN-057…071 are added.
 
 The governing M1 Profile §3.2 amendment integrated by PR #69 remains authoritative. The r8 proposal to wrap Map Initial State RevisionId as `WorldStateRevision.Evaluated` is withdrawn. Current M1 content remains `NotEvaluated`; only the closed Map Initial State POI Point / River Line / Landmass Polygon components are admitted. Two Application-owned identities participate in SCID/2: ProjectId + MapId + immutable Initial State RevisionId, and ProjectId + active SpatialReferenceId + DefinitionVersion + DefinitionFingerprint.
 
 SCID/1 remains active only for source-free background-only blank scenes (context version 1). In a content assembly, the background subsystem result uses the content request context version 3 and background-result schema v1 without a separate SCID/1 identity. Every content projection, including zero-item content, uses SCID/2, content assembler v3 and result schema 2. PRA-01 ContextFingerprint schema 1, the SceneItem ContentFingerprint schema and all legacy SCID/1 vectors remain byte-identical. SceneContentIdentity alone controls content freshness; source identity changes trigger refresh even when ContextFingerprint is unchanged, and stale candidates are rejected before assembly and publication.
 
-This revision is design-only. No production source, tests, project files, database, migrations, scripts or CI were changed or run. The r13 contract is **READY FOR INDEPENDENT DESIGN REVIEW**; combined Extent/Scene/Ownership acceptance remains pending. WP-40-B1 production implementation remains BLOCKED until r13 is independently accepted, a new source-backed implementation taskbook is accepted, and the product owner authorizes implementation.
+This revision is design-only. No production source, tests, project files, database, migrations, scripts or CI were changed or run. The r13 identity amendment is **ACCEPTED BY INDEPENDENT CONTRACT REVIEW 01**; combined Extent/Scene/Ownership acceptance remains pending. WP-40-B1 production implementation remains BLOCKED until r13 is independently accepted, a new source-backed implementation taskbook is accepted, and the product owner authorizes implementation.
