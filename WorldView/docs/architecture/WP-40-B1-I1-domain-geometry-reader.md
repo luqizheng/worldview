@@ -16,7 +16,7 @@ I1 implements the Domain-only geometry and Initial State member validation requi
    - Returns typed immutable read-only geometry payloads.
    - Retains `decimal` coordinates from original JSON number tokens; no double/float parsing is used.
    - Reuses `GeometryAssetEnvelope.ValidateAndDescribe` for envelope structure, exact B3/B4′ coordinate checks and polygon closure.
-   - Binds manifest family/schema/SpatialReferenceId to the validated envelope and active immutable Spatial Reference, axis/unit and precision profile.
+   - Binds manifest family/dimension/SpatialReferenceId to the validated envelope and active immutable Spatial Reference, axis/unit and precision profile. Manifest GeometrySchemaVersion remains a distinct version domain; the envelope format version is independently validated by GeometryAssetEnvelope.
    - Applies the existing first-slice required-role-only descriptor rules before returning geometry.
 
 2. `InitialStateGeometryMemberValidator`
@@ -31,8 +31,8 @@ I1 implements the Domain-only geometry and Initial State member validation requi
 - Exact Decimal values survive typed projection.
 - Point, LineString, MultiLineString, Polygon and MultiPolygon are represented by their matching typed payloads.
 - Missing precision profile, manifest/envelope Spatial Reference mismatch, precision profile mismatch and schema mismatch fail closed.
-- Non-required River role and unsupported first-slice family fail closed.
-- Object pin mismatch, unknown type key, non-active Object identity and malformed membership fail closed.
+- Non-required River role, noncanonical type key and unsupported first-slice family fail closed. Manifest GeometrySchemaVersion is not conflated with envelope format_version; unsupported envelope format versions fail closed.
+- Object pin mismatch, unknown/noncanonical type key, non-active Object identity and malformed membership fail closed.
 
 ## Scope exclusions
 
