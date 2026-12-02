@@ -692,7 +692,8 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
                 // synchronous authoritative source read used to activate SCID/2.
                 binding?.SetDeclaredMapExtent(
                     plan.DeclaredExtent,
-                    plan.SpatialReferenceIdentity.SpatialReferenceId);
+                    plan.MapInitialStateIdentity,
+                    plan.SpatialReferenceIdentity);
                 return plan;
             };
         }
