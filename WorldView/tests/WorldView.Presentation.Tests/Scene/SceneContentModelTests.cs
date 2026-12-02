@@ -26,9 +26,12 @@ public sealed class SceneContentModelTests
             strokeWidth: 0.25,
             markerRadius: 1.5);
 
+        var fingerprint = SceneContentFingerprint.ComputePoint(new ScenePoint(1.5, -2.0), style);
         Assert.Equal(
             "contentfp:f966da7501344f8a0bc93e74d14cf42383a0dc0a9793ecff6853fdb904af4070",
-            SceneContentFingerprint.ComputePoint(new ScenePoint(1.5, -2.0), style).ToString());
+            fingerprint.ToString());
+        Assert.Equal(-1980462308, fingerprint.GetHashCode());
+        Assert.False(default(SceneContentFingerprint).IsValid);
     }
 
     [Fact]
