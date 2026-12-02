@@ -155,7 +155,8 @@ public sealed class SceneAssembler : ISceneAssembler
         PresentationResult<ContentSceneProjection> requiredContent,
         MapInitialStateContentIdentity expectedMapInitialState,
         SpatialReferenceDefinitionIdentity expectedSpatialReference,
-        long candidateSnapshotVersion)
+        long candidateSnapshotVersion,
+        IReadOnlyList<PresentationResult<SceneLayerDescriptor>>? explicitlyOptionalLayers = null)
     {
         if (context is null)
             return SceneAssemblyResult.Rejected("context_missing", "缺少 PresentationContext，无法装配内容场景。");
@@ -275,6 +276,25 @@ public sealed class SceneAssembler : ISceneAssembler
             new(SceneLayerIds.Background, order: 0, new SceneItem[] { requiredBackground.Payload.Background }),
             new(SceneLayerIds.MapGeometry, order: 1, payload.Items),
         };
+        if (explicitlyOptionalLayers is not null)
+        {
+            for (var i = 0; i < explicitlyOptionalLayers.Count; i++)
+            {
+                var optional = explicitlyOptionalLayers[i];
+                if (optional is null)
+                    return SceneAssemblyResult.Rejected("optional_input_null_element", $"显式可选图层列表第 {i} 项为 null。");
+                if (optional.Status != PresentationResultStatus.Completed || optional.Payload is null)
+                    return SceneAssemblyResult.Rejected("optional_input_incomplete",
+                        $"显式可选图层 {optional.SubsystemName} 不完整：{optional.Diagnostic}。");
+                if (optional.Fingerprint != context.Fingerprint)
+                    return SceneAssemblyResult.Rejected("optional_input_context_mismatch",
+                        $"显式可选图层 {optional.SubsystemName} 的 ContextFingerprint 与内容请求不一致。");
+                if (optional.SchemaVersion != PresentationResultSchemas.SceneLayerDescriptor)
+                    return SceneAssemblyResult.Rejected("optional_input_schema_unsupported",
+                        $"显式可选图层 {optional.SubsystemName} schema 不受支持。");
+                layers.Add(new SceneLayer(optional.Payload.LayerId, order: i + 2, optional.Payload.Items));
+            }
+        }
         return SceneAssemblyResult.Ok(new SceneSnapshot(
             context, candidateSnapshotVersion, layers, payload.ContentIdentity,
             expectedMapInitialState, expectedSpatialReference));
