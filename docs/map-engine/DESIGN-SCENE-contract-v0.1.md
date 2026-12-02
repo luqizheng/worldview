@@ -1,11 +1,11 @@
 # DESIGN-SCENE — Immutable SceneItem and Style Contract V0.1
 
-- Version: 0.1 (revision **r12**, 2026-12-01 — DESIGN-EXTENT-SCENE-R10-FIX-02 uses an exactly binary64-representable Polygon stroke width in §21; SceneItem schema, identity, fingerprint encoding and lifecycle remain unchanged)
-- Date: 2026-12-01 (r1 2026-11-29; r2–r8 2026-11-30; r9–r12 2026-12-01)
-- Status: READY FOR THIRD INDEPENDENT DESIGN REVIEW — FIX-02 resolves the neutral-style numeric representation finding; combined Extent/Scene/Ownership acceptance remains pending; WP-40-B1 is still gated by Map Extent, Profile Adoption and the M1 Profile §3.2 amendment
+- Version: 0.1 (revision **r13**, 2026-12-02 — integrates the accepted dual-source scene identity amendment; SceneItem schema, §5.6 ContentFingerprint and ContextFingerprint schema 1 remain unchanged)
+- Date: 2026-12-02 (r1 2026-11-29; r2–r8 2026-11-30; r9–r12 2026-12-01; r13 2026-12-02)
+- Status: READY FOR INDEPENDENT REVIEW — r13 identity amendment integrated; combined Extent/Scene/Ownership acceptance remains pending; WP-40-B1 remains blocked pending integrated-contract review and a new source-backed implementation taskbook
 - Work package: DESIGN-EXTENT + DESIGN-SCENE (plan.md §10 execution queue, order #10)
-- Baseline: master `be78741f29e7c46ddca1fdc1a19d4ea7b47bb08b` (PR #58 merged at `20d6c81`, head `4d36eea`); R7 design HEAD `bafbcfbe90199d0de0a51f6c7207f8158bc02b50`; review history on `design/extent-scene-contracts` (r2 `c15fac2`, r3 `f1437f8`, r4 `4b5a886`, r5 `1fbc3ce`, r6 `96b83f6`, r7 `bafbcfb`; r8 is delivered on top of `bafbcfb`). All §2 code facts were re-verified at this SHA for r3, again for r6 (§16.4), again for r7 (§17.3) and again for r8 (§18.3); r4–r8 changes are design-only.
-- Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1; Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r10)
+- Baseline: source audit baseline master `5a6f26e80068a46a983b495955763719fa695700` (PR #69 merged); r12 design baseline carried through PR #70/#71; r13 identity amendment proposal and review are recorded in §22. Source facts in §2 were refreshed against the PR #69 source baseline; a new source re-audit remains mandatory before WP-40-B1 implementation.
+- Depends on: PRA-01 Presentation Context & Immutable Scene Snapshot Contract V0.1; PRA-01 M1 Implementation Profile V1 (amended §3.2 integrated by PR #69); Renderer Contract & Scene Model V0.1; PRODUCTION_RENDERER_ARCHITECTURE V0.2; Spatial Reference Ownership Contract V1; ME-05-04 V0.1; FOUNDATION-01 time-zero contract V1.0; DESIGN-EXTENT contract V0.1 (r10)
 - Companion contract: [DESIGN-EXTENT-contract-v0.1.md](DESIGN-EXTENT-contract-v0.1.md) — Map Space, Map Extent, the declared/undeclared extent state and the numeric model of precision are defined there and only referenced here
 
 ## 1. Problem statement
@@ -14,21 +14,21 @@ The Presentation scene model is the M1 blank scene: `SceneItem` has exactly one 
 
 This contract defines that schema for the first content slice only: **Point, Line, Polygon** — with stable identity, a fully specified content fingerprint (byte-exact encoding and pinned vectors), domain provenance, map-space coordinate constraints, two kinds of bounds, layer/order, style, invalid-item handling, the separation of scene content identity from viewport state, and rebuild/publication rules.
 
-## 2. Existing code facts (re-verified at master `be78741`)
+## 2. Existing code facts (source baseline master `5a6f26e`)
 
-1. `WorldView.Presentation/Scene/SceneItems.cs`: `abstract record SceneItem` with a get-only `ItemId` and a validating protected constructor; sole subclass `BlankBackgroundItem` (neutral background token `builtin-neutral-background/v1`) with a get-only property.
-2. `SceneLayers.cs`: `SceneLayer` — `sealed class`, get-only `LayerId`/`Order`, a **private** `ImmutableArray<SceneItem>` field exposed as `IReadOnlyList<SceneItem>`, constructed by copying the input with `ToImmutableArray()`. `SceneLayerDescriptor` (assembly input, no order) uses the same pattern. `SceneLayerIds.Background`.
-3. `SceneSnapshot.cs`: fingerprint + immutable `PresentationContext` + publisher-assigned monotonic `SnapshotVersion` + `SceneAssemblerVersion` + privately owned layer array + diagnostics. Explicitly documents: no Avalonia/Skia resources, no DB handles, no map bounds/extent.
-4. `SceneAssembler.cs`: fail-closed whole-rejection assembly; a required result must match the expected **ContextFingerprint exactly**, be `Completed`, carry a supported schema version and the expected subsystem name; the same for every explicitly optional layer. Version-gated by `PresentationAssemblerVersions.BlankScene` (= 1) and `PresentationResultSchemas`.
-5. `PresentationContext`: MapId / BranchId / RootHistoryId / HistoricalTime / WorldStateRevision / Projection / StyleToken / FontToken / ViewportGeneration / SceneAssemblerVersion. **The canonical serialization (`PresentationContextCanonicalizer`, schema 1) includes `ViewportGeneration`, so the ContextFingerprint changes on every viewport-generation advance.** `SemanticIdentity` (MapId + BranchId + RootHistoryId + HistoricalTime) already excludes viewport and style inputs. `WorldStateRevision.Evaluated(RevisionIdentity)` exists but is reserved ("M1 不得构造本状态"); M1 uses `NotEvaluated`.
-6. **Viewport changes do not request scenes today.** `MapViewportBinding.OnViewportChanged` (size/DPI) and `SetCamera` advance `ViewportGeneration` only; the published snapshot stays and each frame captures (snapshot reference, camera scalars, current generation) separately in `ViewportFrameInput`. The binding documents this as contract R1-P2-02 and requires that future viewport-dependent content add an explicit dependency-based refresh path rather than unconditional requests. Tests: `R1P2_02_RepeatedViewportNotifications_DoNotGenerateRequests`, `R1P2_02_InitialRequestBeforeBind_GenerationAdvanceIsNotSceneInvalidation`.
-7. `WorldView.Desktop/Rendering/MapSceneRenderer.cs`: stateless Skia renderer; formal snapshots draw the neutral background only; the demo fixture bypasses snapshots and is drawn through the same camera transform. **The demo path converts world coordinates to `float` before the canvas matrix** (binary32 quantization in map space).
-8. `ViewportDemoScene.cs`: Desktop-internal, deterministic, never persisted; uses `Avalonia.Point` and fixed extent constants with `FitCamera` — legitimate at the Desktop layer, forbidden in the Presentation contract.
-9. `ViewportTransform.cs` (Desktop, internal): `ViewportCamera(CenterX, CenterY, Zoom)` binary64 world/logical-pixel transform; DPI applied only at the Skia boundary; non-finite rejection.
-10. Domain sources for projection (WP-40-B1 inputs): `InitialObjectRecord` (ObjectIdentityId + membership/placement canonical JSON payloads), Geometry Component manifests (`GeometryComponentId`, family, asset hashes), verified Asset bytes with envelope facts (unit `world-unit`, axis `XY`/`YX`), required-roles-only projection (POI → `location`, River → `centerline`, Landmass → `extent`), and the active Initial State revision resolved through the cursor by `MapInitialStateService.ReadActiveState` — a fail-closed, fingerprint-verified read that returns a stable revision identity.
-11. Geometry envelope numbers are validated as finite values via `GetDouble()`; no quantization or decimal-place rule is applied yet (companion contract §8).
-12. Time zero is `HistoricalTime.Epoch`; a null time input resolves to it.
-13. `PresentationContextFactory` already takes its inputs from `WorldView.Application.Abstractions` (`ValidatedWorkspaceContext`) — the Application → Presentation direction needed for a typed revision identity exists.
+1. `WorldView.Presentation/Scene/SceneItems.cs`: `SceneItem` is immutable; the current production subclass is `BlankBackgroundItem` with neutral background token `builtin-neutral-background/v1`.
+2. `SceneLayers.cs`: layers own immutable item arrays; `SceneSnapshot` owns its context, publisher version, assembler version, layers and diagnostics. No DB handles, Avalonia/Skia resources or persisted scene state enter Presentation.
+3. `SceneAssembler.cs`: assembly is fail-closed; required results must match the request's exact ContextFingerprint, completion state, subsystem and supported result schema.
+4. `PresentationContext` includes MapId, BranchId, RootHistoryId, HistoricalTime, WorldStateRevision, Projection, StyleToken, FontToken, ViewportGeneration and SceneAssemblerVersion. `PresentationContextCanonicalizer` schema 1 includes ViewportGeneration. Its encoding and ContextFingerprint vectors are unchanged by r13.
+5. `WorldStateRevision` currently exposes `NotEvaluated` and `Evaluated(string)`; the latter accepts a non-whitespace string but does not prove its authority. The current M1 `PresentationContextFactory` supplies `NotEvaluated`. No authoritative World State reconstruction read path was identified by the WP-40-B1 source audit.
+6. `MapInitialStateService.ReadActiveState(projectId, mapId)` is the Domain authority for the active immutable Map Initial State snapshot/cursor. The returned `Snapshot.Revision.RevisionId` and `Cursor.ActiveRevisionId` are the source facts; the read is fail-closed and fingerprint-verified. Application use cases already consume this authority.
+7. The Map has an active Spatial Reference binding. The immutable Spatial Reference definition is project-scoped and carries its own SpatialReferenceId, DefinitionVersion and DefinitionFingerprint. The binding/definition identity is independent of the Map Initial State RevisionId and must be read and validated separately.
+8. Map Space ownership fixes one stable MapSpaceId per Map; MapSpaceId is not independently mutable or shared between Maps. MapId is therefore the stable scene identity anchor and MapSpaceId is not duplicated in SCID/2.
+9. First-slice geometry manifests carry SpatialReferenceId and coordinate interpretation facts (axis order, unit and precision-profile identity); geometry assets are content-addressed and their bytes must be verified against manifest hashes before projection.
+10. Object identity pins ObjectTypeSemanticsId and ObjectTypeSchemaVersion at Bound; ObjectTypeRecord.TypeKey is stable. ObjectTypeRecord.DisplayName and current ObjectDefinitionRecord payloads are mutable and are not first-slice geometry projection inputs.
+11. Project references remain acyclic: Domain has no project reference; Application references Domain; Presentation references Application. Desktop is the host/orchestrator and may pass Application-owned identity result types to Presentation. Application must never reference Presentation.
+12. Viewport changes advance ViewportGeneration and do not independently request viewport-independent scene content. The renderer remains Desktop-owned; no platform drawing types enter Presentation.
+13. Time zero is `HistoricalTime.Epoch`; the current content projection is defined only for time zero.
 
 ## 3. Dependency contracts
 
@@ -39,7 +39,7 @@ This contract defines that schema for the first content slice only: **Point, Lin
 | PRA-01 §4.2 | Scene content may be renderer-neutral draw descriptions with stable provenance; it must never contain Avalonia/Skia types, DB handles, ViewModels or backend resources. |
 | PRA-01 §4.3 | Explicit stable ordering; equal context inputs produce identical logical scene ordering and stable IDs; worker completion order must not influence order. |
 | PRA-01 §5, §6, §7.2 | Fail-closed assembly (fingerprint match, completeness, schema); a rejected assembly produces no partial snapshot; publication is atomic, latest-request-wins, with "desired" = the latest issued request. |
-| M1 Profile §3.2 | `WorldStateRevision.Evaluated` is reserved for an authoritative read model; content that requires evaluated state must not be emitted while `NotEvaluated`. |
+| M1 Profile §3.2 (amended, PR #69) | Map Initial State revision, Spatial Reference identity and other map/configuration identities are not `WorldStateRevision`; M1 remains `NotEvaluated` until an authoritative World State reconstruction read path exists. Non-World-State Map Initial State content may be published under `NotEvaluated`; only components requiring evaluated World State are rejected. |
 | M1 Profile §3.5, §6.4 | Viewport generation is process-local state; a semantic context switch clears or replaces the whole snapshot atomically. |
 | Renderer Contract §4.1 | Typed coordinate wrappers (`DomainPoint`/`MapPoint`/`ViewportPoint`/`DevicePoint`, `MapEnvelope`); no implicit interchange. |
 | Renderer Contract §4.2 | Every render item: stable ID, kind, optional ObjectId/GeometryComponentId refs, layer/order key, declared coordinate space, bounds in that space, **a content fingerprint sufficient for cache invalidation**; presentation-only items carry an explicit provenance category; a render item ID is not a domain Object ID. |
@@ -54,8 +54,8 @@ This contract defines that schema for the first content slice only: **Point, Lin
 2. **Renderer-neutral.** The Presentation assembly declares *what* to draw; the Desktop renderer decides *how* (Skia). No `Avalonia.Point`, `SKPath`, `SKPaint` or any platform type enters the scene contract. The demo fixture's use of `Avalonia.Point` stays Desktop-internal.
 3. **Immutable by ownership and by construction.** No public fields, no settable properties, no exposed mutable builder, no exposed `ImmutableArray<T>` default hazard (M1 Profile §5.3; the `SceneLayer` pattern); equality semantics are chosen **per type by design**, never by compiler accident (§5.2 matrix).
 4. **Fail-closed assembly.** Item-level corruption rejects the projection result; there is no silent skip-and-continue in V1 (§5.9).
-5. **Deterministic identity, ordering and content fingerprint.** Same revision inputs ⇒ identical IDs, order, bounds and content fingerprints — byte-exact, pinned by test vectors — independent of worker completion order.
-6. **Content identity is separate from viewport state.** What the scene contains is determined by the resolved revision and the semantic/presentation context — never by the camera, viewport size or DPI (§6.2).
+5. **Deterministic identity, ordering and content fingerprint.** Same Map Initial State revision, active Spatial Reference definition, semantic context and assembler version ⇒ identical scene-content identity, IDs, order, bounds and content fingerprints — byte-exact and pinned by vectors — independent of viewport generation.
+6. **Content identity is separate from World State identity and viewport state.** Current M1 scene content is derived from Map Initial State and active Spatial Reference facts while `WorldStateRevision` remains `NotEvaluated`; neither camera, viewport size nor DPI participates in content identity (§6.2).
 7. **Minimal schema, versioned evolution.** Three item kinds, one style record, two bounds, one content fingerprint; growth bumps assembler/schema versions rather than mutating v1 semantics.
 
 ## 5. Scene schema
@@ -158,30 +158,19 @@ public sealed class ScenePolygonItem : SceneContentItem { public IReadOnlyList<S
 
 ### 5.3 Provenance
 
-```csharp
-public sealed record SceneItemSource
-{
-    public Guid MapId { get; }
-    public Guid ObjectIdentityId { get; }
-    public Guid GeometryComponentId { get; }
-    public Guid RevisionId { get; }           // the active Initial State revision that was projected
-    public string ObjectTypeKey { get; }      // point_of_interest | river | landmass (V1)
-    public SceneItemSource(Guid mapId, Guid objectIdentityId, Guid geometryComponentId, Guid revisionId, string objectTypeKey) { /* validate non-empty */ }
-}
-```
+Every content item carries `SceneItemSource.MapId`, `ObjectIdentityId`, `GeometryComponentId`, `RevisionId` and `ObjectTypeKey`.
 
-- Carried by every content item. Presentation-only items carry no `SceneItemSource` and instead declare an explicit presentation-only provenance category when such items are introduced (Renderer Contract §4.2).
-- `RevisionId` is provenance for hit-test → Domain mapping and an assembly consistency check (§6.2, rule S3). It must equal the revision identity carried by the context (typed, §6.2); it is a **freshness/lineage token, not a content fingerprint** and not the scene identity.
+- `SceneItemSource.MapId` equals both `PresentationContext.MapId` and `MapInitialStateContentIdentity.MapId`.
+- `SceneItemSource.RevisionId` equals `MapInitialStateContentIdentity.RevisionId`.
+- It is never compared with `WorldStateRevision.Evaluated`; current M1 content is `NotEvaluated`.
+- The content result and final snapshot carry the exact Map Initial State identity, active Spatial Reference identity and SceneContentIdentity used for projection.
+- Every item provenance value is cross-checked during assembly; any mismatch rejects the entire candidate. No partial item set is assembled or published.
 
 ### 5.4 Coordinate constraints and numeric conversion
 
-- Coordinates are **map-space binary64** values (`ScenePoint`). Per ME-05-04 §3 the Domain → Map step is the **identity** in V1 (the Map's bound reference is LocalCartesian / XY / `world-unit`; `ProjectionDefinition.NotConfigured` remains the honest context state per M1 Profile §3.3). A future configured projection changes this step, not the scene schema.
-- Stored coordinates are canonical decimals; the scene obtains them by a **correctly rounded** parse of that text. The resulting conversion error `e_c` is **per coordinate** and its bound and budget are defined in the companion contract §8.2–§8.4 (B4′); the scene adds no rounding, snapping or normalization of its own (the −0 encoding rule of §5.6 is not a coordinate change).
-- All coordinate values must be finite; NaN / ±∞ reject the item (§5.9).
-- Declared space: **map space** under the Map's bound Spatial Reference. The snapshot does not restate unit/axis; the context and revision provenance pin the interpretation.
-- The renderer consumes map-space coordinates only through the camera transform and converts to the backend numeric format **in logical-pixel space, after the transform** (companion contract §8.2, quantity 4). The demo renderer's "cast world coordinates to `float` first" is diagnostic-only and is not a precedent.
-- Curves are out of scope for the first slice: a `curve`-family component is projected only if it was flattened by a declared, versioned derivation; otherwise the projection rejects (no silent linearization — ME-05-04 §6).
-- Polygon validity (self-intersection, ring orientation, hole containment) is **not** re-checked at scene level: scene geometry is a projection of already gate-validated formal content.
+All geometry coordinates remain Map-space binary64 values until the Desktop renderer's declared conversion boundary. The active immutable `SpatialReferenceDefinitionIdentity` (SpatialReferenceId, DefinitionVersion and DefinitionFingerprint) is a separate authoritative scene-content input; it is not a WorldStateRevision.
+
+For every geometry manifest, its SpatialReferenceId, axis order, coordinate unit and precision-profile identity must match the validated active Spatial Reference definition used by the projection. If geometry manifests exist, the active definition must carry a non-null precision profile and the profile must match each manifest. A profile-free Spatial Reference is permitted only for an empty content projection with zero geometry manifests. Missing, cross-Project, invalid or mismatched definitions fail closed; the source-free background-only blank-scene path does not require a Spatial Reference identity.
 
 ### 5.5 Bounds: GeometryBounds and RenderBounds (r3 — SCN-R3-02/05; `Expand(0)` r4 — SCN-R4-04)
 
@@ -341,214 +330,314 @@ Rationale: scene content is a projection of Domain-validated, gate-proven formal
 
 ### 6.1 Assembly inputs and versions
 
-- New required subsystem result kind: content projection (`PresentationSubsystems` gains `scene.content`; `PresentationResultSchemas.ContentScene = 1`).
-- `PresentationAssemblerVersions` gains a content-scene assembler version (v2); the blank-scene assembler/version (v1) remains for `NotEvaluated` contexts. Context factory versions follow the existing token discipline.
-- A content-scene assembly requires two results — the blank-scene result (background) and the content projection result. Each must match the expected ContextFingerprint exactly, be `Completed` and carry a supported schema version (existing PRA-01 §5.2 rule, unchanged), **and** satisfy the content-identity checks of §6.2. Layers compose as background (0) + content layer (1); explicit optional layers keep enumerating after.
+- The source-free background-only M1 blank-scene path remains assembler/result schema v1 and uses SCID/1.
+- Every content-projection request/result uses SceneAssemblerVersion 2, content-result schema version 2 and SCID/2 — including a content projection that yields zero content items.
+- A content-scene assembly may include the neutral background item, but the final snapshot identity is SCID/2 whenever Map Initial State or Spatial Reference source facts were consumed.
+- ContextFingerprint remains the exact PRA-01 request-envelope stamp; it is not replaced by SceneContentIdentity.
+- The result and final snapshot carry the original ContextFingerprint, SceneContentIdentity, MapInitialStateContentIdentity and SpatialReferenceDefinitionIdentity.
+- Assembly remains immutable and fail-closed; any required input mismatch rejects the entire candidate.
 
-### 6.2 Scene content identity, viewport isolation and publication (r3 — SCN-R3-04; convergence r4 — SCN-R4-02/03)
+### 6.2 Scene content identity, source authority, viewport isolation and publication (r13)
 
-**Fact.** `ViewportGeneration` participates in the **ContextFingerprint** today (§2 item 5) and continues to do so: the ContextFingerprint is the frame-level request identity of PRA-01. It does **not** participate in scene content identity.
+**Normative status.** This r13 section supersedes the r10-era MapInitialStateRevisionIdentity → WorldStateRevision.Evaluated design and the blanket NotEvaluated/blank-scene restriction. The governing M1 Profile §3.2 amendment is integrated by PR #69 and takes precedence. The current M1 content path remains NotEvaluated.
 
-**SceneContentIdentity** is a derived value of `PresentationContext`: a SHA-256 digest over a canonical binary serialization of every context field **except** `ViewportGeneration` — MapId, BranchId, RootHistoryId, HistoricalTime, WorldStateRevision, Projection, StyleToken, FontToken, SceneAssemblerVersion. Because `WorldStateRevision` participates, a revision change changes the content identity. The complete, versioned, byte-exact encoding — including the domain-separation header, every field's width/byte order, the null/present encodings, the Guid form, and the pinned test vectors — is specified in **§6.2.3** (r5 — SCN-R5-01).
+#### 6.2.1 Normative identity vocabulary
 
-#### 6.2.3 SceneContentIdentity — canonical encoding, schema `SCID/1` (r5 — SCN-R5-01)
+The following are separate identities and must never be conflated:
 
-**Derivation rule.** `SceneContentIdentity = SHA-256(EncodeIdentity(context))`, where `EncodeIdentity` writes **exactly the same fields, in the same order, with the same per-field encodings** as `PresentationContextCanonicalizer` schema 1, with exactly two differences: (a) the stream is prefixed by the domain-separation header `[ASCII "SCID" (4 bytes)][i32 LE identity schema version = 1]` (the canonicalizer instead begins with its `[i32 LE context schema = 1]`); (b) the `ViewportGeneration` field is **omitted**. Because every field encoding is fixed-width or self-delimiting (length-prefixed strings) and independent of stream position, removing one field shortens the stream without changing any other field's bytes — exclusion cannot corrupt the remaining encodings. No string concatenation, no `ToString`-of-objects, no JSON and no undefined serialization participates.
+| Identity | Meaning | Authority |
+|---|---|---|
+| `WorldStateRevision` | Whether an authoritative World State reconstruction has been evaluated | Core Domain/Application reconstruction read path; M1 remains `NotEvaluated` |
+| `MapInitialStateContentIdentity` | Exact immutable time-zero Map Initial State revision used by the projection | Application, from Domain `MapInitialStateService.ReadActiveState` |
+| `SpatialReferenceDefinitionIdentity` | Exact immutable Spatial Reference definition actively bound to the Map and used to interpret geometry | Application, from authoritative Map binding plus validated immutable Spatial Reference definition |
+| `ContextFingerprint` | PRA-01 request-envelope identity, including ViewportGeneration | PresentationContext canonicalizer schema 1 |
+| `SceneContentIdentity` | Identity of the inputs that determine one scene-content projection | DESIGN-SCENE SCID/2 |
+| `SceneItem.ContentFingerprint` | Item's own geometry/style/provenance content equality contract | DESIGN-SCENE §5.6 |
+| `SceneSnapshotVersion` | Publisher-assigned monotonic publication sequence | PRA-01 publisher |
 
-| Field (in stream order) | Encoding |
-|---|---|
-| header | ASCII `S`,`C`,`I`,`D` (4 bytes) + `i32 LE` identity schema version (= 1) |
-| MapId | 16 bytes — `Guid.ToByteArray()`: for the textual form `d1-d2-d3-d4-d5` (8-4-4-4-12 hex digits) the byte sequence is LE(`d1`) ‖ LE(`d2`) ‖ LE(`d3`) ‖ bytes(`d4`) ‖ bytes(`d5`) — the exact mixed-endian form the existing canonicalizer pins. The encoding is deterministic and must be identical on Windows/macOS; actual cross-platform verification remains an explicit gate under SCN-019/040/043 and is not claimed complete by this design-only revision. Implementations in other languages must reproduce exactly this order, not their platform's native GUID serialization; any other byte order changes the digest and is a contract violation |
-| BranchId | `u8` flag `0x00` = absent (root history) / `0x01` = present + 16 bytes as MapId |
-| RootHistoryId | 16 bytes as MapId |
-| HistoricalTime | `i64 LE` `DayNumber` + `i32 LE` `OffsetSeconds` (canonical domain precision; null never occurs — resolution guarantees a value) |
-| WorldStateRevision | `u8` category `0x01` = `NotEvaluated` (no payload) / `0x02` = `Evaluated` + string = UTF-8 of `RevisionIdentity.ToString()` (§6.2.1) — the identity's one text form `Guid.ToString("D")`: **exactly 36 ASCII characters** (32 lowercase hex digits + 4 fixed hyphens), UTF-8 → **exactly 36 bytes**, length prefix **36** (r6 correction of r5's "32 lowercase hyphenated hex chars"; the pinned vectors' streams already carry the 36-byte form and prefix `0x24` — streams and digests unchanged) |
-| Projection | `u8` category `0x01` = `NotConfigured` (no payload) / `0x02` = `Configured` + string DefinitionId + string DefinitionVersion |
-| StyleToken | string |
-| FontToken | string |
-| SceneAssemblerVersion | `i32 LE` |
+A Map Initial State revision or Spatial Reference identity is never copied, wrapped, concatenated, hashed, or relabelled into `WorldStateRevision.Evaluated`.
 
-**Identity admission at the SCID/1 entry (r8 — R8-02/R8-04).** The `WorldStateRevision` row above consumes **only** the `MapInitialStateRevisionIdentity` held by `Evaluated`; the encoder never accepts a raw `Guid`, a string, or a UI/cache value as the authority. A null identity is rejected with a typed failure before any byte is emitted (SCN-045, SCN-055). Because the identity's construction entry is non-public (§6.2.1), there is no path from Presentation to a fabricated authoritative identity reaching the encoder. The `0x02` category byte, the `i32 LE` length prefix `0x24` and the 36-byte lowercase D-form text are **unchanged**: r8 moves no encoding byte and introduces no new GUID text format (SCN-056).
+#### 6.2.2 Application-owned source identities
 
-**Integer and string conventions (r6 — SCN-R6-01).** All multi-byte integers in this schema are **signed two's-complement little-endian** (`i32` = 4 bytes, `i64` = 8 bytes); the flag/category fields are single raw bytes (`u8`, values `0x00`–`0x02`). The `string` rule is normative: `string` = `[i32 LE byte length][raw UTF-8 bytes]`, where
+##### 6.2.2.1 Map Initial State content identity
 
-- the length is the **UTF-8 byte count**, never a character (UTF-16 code unit or code point) count;
-- the length is **non-negative** and, in SCID/1, **bounded by the SCID/1 encoder's own input validation**: a string whose strict UTF-8 encoding is 0 bytes, or more than **65,535 bytes**, is rejected with a typed failure **before any byte is emitted** (rules below). r6 described the bound as a property of the fields; that was imprecise — the bound is **not** inherited from the canonicalizer (whose `WriteString` writes `[int32 LE][UTF-8 bytes]` with no limit, verified at master `be78741`) and is **not** proven by the token constructors; it is enforced by the SCID/1 encoding entry point itself (r7 — SCN-R6-F02). The V1 strings (the 36-byte identity form, `Configured`'s DefinitionId/DefinitionVersion, StyleToken, FontToken) are all far below the bound — the pinned vectors' longest string is 36 bytes — but that is an observed property of V1's actual values, never an assumption the encoder may rely on;
-- because every legal length is non-negative and below 2^31, **the signed (`i32`) and unsigned (`u32`) readings of the length field coincide on every legal stream** — a decoder in another language may read the field either way and accept identical bytes; encoders must emit 4 little-endian bytes of the non-negative count. This is exactly the existing canonicalizer's `int32 LE` prefix; r5's `u32 LE` described the same bytes with a differently typed reading — clarified in r6, **not changed**;
-- **no Unicode normalization** (no NFC/NFD/NFKC/NFKD) and **no case folding** is applied by any encoder or decoder; identity tokens are compared byte-exact, so two visually equal strings with different encodings are different identities by contract;
-- **null, empty and default:** a `null` and an "absent/default" state never reach the string rule — field presence is carried by the flag/category bytes, so a null and a value can never share an encoding. The strings that do reach it (`Evaluated`'s 36-byte identity form, `Configured`'s DefinitionId/DefinitionVersion, StyleToken, FontToken) are non-empty by their construction rules, and the SCID/1 encoder rejects an empty string independently (rules below); a zero-length string is therefore produced by no V1 encoder, and an implementation that encounters one in a stream must **fail closed** (treat it as a defect), not decode it silently;
-- the same byte-level convention (non-negative values below 2^31, 4-byte little-endian, signed and unsigned readings coincide) governs the `u32` count/length fields of the scene-content encoding (§5.6); the SCID/1-specific 65,535-byte bound is **not** carried over to those count fields (boundary statement below).
-
-**SCID/1 string input-validation rules (r7 — SCN-R6-F02).** The SCID/1 encoding entry point validates every string it is given, before encoding, and fails closed on invalid input. These rules belong to **SCID/1 alone**:
-
-1. **Strict UTF-8 encoding.** The string is encoded with **strict**, error-checking UTF-8. Unpaired high or low surrogates are invalid input: they are rejected with a typed failure before any byte is emitted. The runtime's lossy default must not be relied upon — .NET's default `Encoding.UTF8` silently substitutes the replacement character `U+FFFD` for an unpaired surrogate (verified on Windows .NET: `[char]0xD800` encodes as `EF BF BD`), which would silently change the identity; Python's lenient mode substitutes `?`. Substitution, truncation and re-encoding after the fact are forbidden; `U+FFFD` is never treated as a repair. Implementations in other languages must reject the same inputs — a lone surrogate is not valid text to encode, whatever the platform's fallback does.
-2. **Byte-count length.** The length prefix is the count of the strictly encoded UTF-8 bytes — never a UTF-16 code-unit count and never a code-point count.
-3. **Legal length range 1…65,535 bytes.** Zero bytes (empty string) and more than 65,535 bytes are both rejected with a typed failure — no truncation, no silent clamp, no substitution. Absence of an optional field is expressed only by the presence/category flag bytes, never by an empty-string encoding.
-4. **Validation precedes encoding.** The validating pass (strict encoding + length check) produces exactly the bytes that are emitted; no second, different encoding may follow a successful validation.
-5. **No normalization, no case folding** (the r6 rule, unchanged): strings differing only in Unicode normalization form or case are different bytes and different identities.
-6. **Cross-language determinism.** Every conforming implementation produces identical UTF-8 bytes for the same input and rejects the same invalid inputs (empty, oversized, surrogate-bearing).
-
-**Boundary with `PresentationContextCanonicalizer` / ContextFingerprint schema 1 (r7 — SCN-R6-F02).** The rules above are SCID/1's own input contract: they are **not** retro-injected into ContextFingerprint schema 1. The canonicalizer's schema stays 1; its `WriteString`, its byte streams, its ContextFingerprint vectors and the legality rules of its existing inputs remain exactly as shipped. If implementations share field-encoding code between SCID/1 and the canonicalizer, the shared logic must leave the canonicalizer's behavior untouched — the strict validation exists only as a precondition at SCID/1 call sites — and any future change to a shared field's encoding must bump the identity schema version and the content assembler version together (§8 rule 4). The 65,535-byte bound is likewise SCID/1-specific and does not apply to §5.6's count fields. Every existing legal input produces identical bytes under both contracts; the pinned vectors of §5.6 and §15.2 are unchanged by r7 (re-verified, §17.2).
-
-SHA-256 is computed over the entire stream including the header. This encoding is independent of the Domain's `CanonicalJson` (which is JSON-shaped); the identity is a binary digest contract of its own, defined only by this table. **Reuse boundary (r6):** the identity owns its own schema (`SCID`) but reuses the canonicalizer's per-field encodings field-for-field; it neither invokes nor modifies `PresentationContextCanonicalizer`, whose schema stays 1 and whose ContextFingerprint keeps including `ViewportGeneration`. Any future change to a shared field's encoding must bump the identity schema version and the content assembler version together (§8 rule 4), so two encodings of different schema versions can never meet in a comparison.
-
-**Version and unknown-schema handling.** The identity is never persisted; it exists only to be compared within one process by the coordinator and assembler. The identity schema version is bound to the content assembler version: any change to the field set or encodings bumps both together (§8 rule 4), so two encodings of different schema versions can never meet in a comparison. If an implementation ever holds an identity whose header version it did not emit, that is a defect: fail closed — treat it as a mismatch and reject the assembly; comparing byte streams across schema versions is forbidden.
-
-#### 6.2.1 Evaluated: authorization, type and consistency (SCN-R4-02)
-
-**Authorization source (r8 — R8-04).** The authoritative revision identity for the content projection is obtained **only** from the Application's authoritative, fail-closed read path: `MapInitialStateService.ReadActiveState(projectId, mapId)` → `Snapshot.Revision.RevisionId`; the Application boundary mints a `MapInitialStateRevisionIdentity` from that result through the non-public entry defined below (R8-02). Presentation receives that identity and wraps it into `WorldStateRevision.Evaluated` **as presentation state only** (R8-03); it never creates a GUID, generates a RevisionId, queries persistence, infers a revision, converts an arbitrary string into an authoritative identity, or constructs one from a UI selection or cache (the existing "Presentation must not become the authority" rule, unchanged in substance).
-
-**R8-01 — assembly ownership, verified from the project files.** `WorldView.Application.Abstractions` is **a namespace inside the `WorldView.Application` assembly**, not an independent assembly: `WorldView/src/WorldView.Application/Abstractions/*.cs` all declare `namespace WorldView.Application.Abstractions;` and there is no `WorldView.Application.Abstractions.csproj` in the solution (§18.3). The identity type is therefore held by the Application assembly that also owns the authoritative read path. `WorldView.Presentation.csproj` references `WorldView.Application.csproj`; `WorldView.Application.csproj` references only `WorldView.Domain.csproj`; `WorldView.Domain.csproj` references no project. No new dependency is introduced: the existing `Presentation → Application` direction is used as-is and no `Application → Presentation` reference is added; the identity stays in the Application-owned namespace, so the strict chain `Domain → Application → Presentation` is preserved (§18.3).
-
-**Typed identity — no strings, and no public construction (r6 — EXT-R6-01; r7 — SCN-R6-F01; r8 — R8-02).** A new Application-owned type replaces the raw string; its shape remains the r7 **sealed `record` reference type** (R7 conclusion 5), and r8 only moves its construction entry behind a non-public boundary. The type is a public result type for Presentation to **read and pass**, never to mint:
+Introduce the immutable Application-owned result type:
 
 ```csharp
 // Assembly: WorldView.Application
 // Namespace: WorldView.Application.Abstractions
-public sealed record MapInitialStateRevisionIdentity
+public sealed record MapInitialStateContentIdentity
 {
-    public Guid Value { get; }
+    public Guid ProjectId { get; }
+    public Guid MapId { get; }
+    public Guid RevisionId { get; }
 
-    // private: no outside caller, including any Presentation caller, can mint an identity.
-    private MapInitialStateRevisionIdentity(Guid value)
-    {
-        if (value == Guid.Empty)
-            throw new ArgumentException(
-                "Revision identity cannot be empty.",
-                nameof(value));
-
-        Value = value;
-    }
-
-    // internal, NOT public: the sole construction entry, callable only from the
-    // WorldView.Application assembly (and explicitly declared test friend assemblies).
-    internal static MapInitialStateRevisionIdentity FromAuthoritativeRevision(Guid revisionId)
-        => new(revisionId);
-
-    public override string ToString() => Value.ToString("D");
+    // Private constructor; internal factory only.
+    // Reject Guid.Empty for every field.
 }
 ```
 
-**Why this closes the R7 gap.** R7 fixed the *source* of the revision id in prose but exposed a `public` constructor, so any Presentation caller could call `new MapInitialStateRevisionIdentity(guid)` and the authority boundary existed only by convention. In r8 the constructor is `private` and the single factory is `internal`: CLR accessibility — not documentation — rejects Presentation callers. No public static factory is introduced (an `internal` factory is not a public API). There is no public constructor, no public static factory and no public `init` accessor on `Value`; a `with` expression can therefore never change the identity value, and cloning an already-received identity cannot introduce a different authoritative RevisionId. `internal` visibility is also granted to `WorldView.Application.Tests` and `WorldView.Desktop.Tests` by `WorldView.Application.csproj`; these are test-only friend grants, never a production Presentation path, and `WorldView.Presentation` is not a friend.
+Its semantic identity is exactly `ProjectId + MapId + RevisionId`. The type has no public constructor, public factory or public init accessor; production creation is internal to the Application assembly.
 
-**Type shape — why a sealed reference type (r7 — SCN-R6-F01; construction restricted in r8 — R8-02).** r6's `readonly record struct` rejected `Guid.Empty` in its constructor — but a C# struct's `default` value never runs a user-defined constructor: `default(MapInitialStateRevisionIdentity)` would be an instance carrying `Guid.Empty`, indistinguishable at the type level from a legal value, whose `ToString()` is the perfectly formed 36-character text `"00000000-0000-0000-0000-000000000000"` — encoding silently, without any error, into a plausible-looking digest (the exact corruption this contract must make unreachable; verified: the struct's validating constructor really is bypassed by `default`, and `Guid.Empty.ToString("D")` really is that 36-character text). Both candidate shapes were evaluated:
+The sole production creation path is Application code consuming the Domain authority:
 
-| | Option B — r6's `readonly record struct` + `IsValid` + site checks | Option A — sealed `record` class (**chosen**) |
-|---|---|---|
-| invalid states | a `default` instance exists **inside** the type's value set; validity is not a property of the type, so every consumption site (Evaluated minting, SCID encoding, per-item cross-checks, any future consumer) must remember to reject it | the only absent state is `null` — distinguishable by reference comparison and naturally rejected at each boundary; **every constructed instance is valid** (constructor is the single validation point) |
-| validation lifetime | constructor check + `IsValid` protocol repeated at every entry point, held up by discipline | one constructor check; no protocol to enforce; no legal/illegal ambiguity inside one value type |
-| complexity | more moving parts (`IsValid`, "must check" contracts at N sites) | simplest shape that makes the invalid state unrepresentable |
-| value semantics | built-in | preserved by `record` value equality; the identity is minted once per authoritative read (not per frame, not per item), so allocation cost is irrelevant |
-| dependency direction | unchanged (`WorldView.Application.Abstractions`; §15.4 evidence) | unchanged — same assembly home, same direction, no new project or abstraction |
+1. Validate the requested Project and Map.
+2. Call `MapInitialStateService.ReadActiveState(database, projectId, mapId)`.
+3. Require the returned revision and cursor ProjectId/MapId to match the request.
+4. Require `Snapshot.Revision.RevisionId == Cursor.ActiveRevisionId`.
+5. Rely on the Domain read's fail-closed content-fingerprint and geometry-manifest verification.
+6. Construct the typed identity from the returned immutable revision record.
 
-The sealed reference type is chosen: it is the simpler long-term shape and it removes, rather than manages, the coexistence of a legal value and an indistinguishable illegal one inside the same value type. (The struct + `IsValid` pattern remains correct elsewhere in the scene schema where a high-volume payload favors a struct — `SceneContentFingerprint`, §5.6 — and stays exactly as defined there.) **r8 does not change the adopted shape**: the sealed `record` reference type, its record value equality and its D-format `ToString()` are retained (R7 conclusion 5); only the construction entry is restricted.
+The active cursor version is read-consistency evidence only. It is not part of the semantic identity and is not serialized into SCID/2. A cursor-version-only change that retains the same active revision does not change SceneContentIdentity.
 
-**Admission rules — fail-closed at every entry (r7 — SCN-R6-F01).**
+Presentation receives the typed identity. It never queries persistence, creates GUIDs, derives identity from UI/cache state, or accepts arbitrary caller-supplied strings/GUIDs.
 
-- **Only the Application authority can mint (r8 — R8-02):** the constructor is `private` and the sole entry is `internal static FromAuthoritativeRevision`; Presentation has no accessible creation path. `Guid.Empty` is rejected at that entry (typed argument exception): an empty identity can never be held by the type.
-- `null` is not a valid instance: `WorldStateRevision.Evaluated`'s constructor takes a **non-null** identity and rejects `null` with a typed argument exception; the SCID encoding entry point likewise rejects a null identity and never encodes one — a null and a value never share an encoding.
-- No `default` instance can exist (the default of a reference type is `null`); the all-zero identity text `"00000000-0000-0000-0000-000000000000"` is unreachable from this type — there is no code path from the type to that encoding.
-- **Evaluated revisions never contain an invalid identity**: the `Evaluated` state holds only the constructor-validated, non-null type.
-- **The SCID canonicalizer never serializes an invalid identity**: the encoding consumes only the typed value — never a raw `Guid` or a string — so it cannot receive a value the type has not already validated; a null identity reaching the encoding entry is a typed failure, not an empty-string encoding.
+##### 6.2.2.2 Active Spatial Reference definition identity
 
-**R8-03 — `Evaluated` is a presentation-state wrapper, not an authority (r8).** `WorldStateRevision.Evaluated` stays in the Presentation assembly (`WorldView/src/WorldView.Presentation/Identity/WorldStateRevision.cs`) and remains part of the Presentation presentation-state model. Its complete responsibility set is:
-
-| `Evaluated` does | `Evaluated` does not |
-|---|---|
-| receive a valid `MapInitialStateRevisionIdentity` returned by the Application authority | create a GUID or generate a RevisionId |
-| reject `null` with a typed argument exception | query a database or any persistence API |
-| hold that identity for the lifetime of the presentation state | infer, guess or patch an authoritative revision |
-| provide the existing normalized identity text (`ToString()` → D form) to SCID/1 | convert an arbitrary string (UI selection, cache, user input) into an authoritative identity |
-
-**Creating the authoritative identity and wrapping presentation state are two different responsibilities.** The first happens once, in Application, from the authoritative read; the second happens in Presentation, from the already-validated object it received. The constructor signature change from `string RevisionIdentity` to `MapInitialStateRevisionIdentity RevisionIdentity` expresses exactly this split; it does not make Presentation an authority.
-
-**R8-04 — complete data flow (r8).** The contract fixes the following flow; every arrow is a constraint, not a suggestion:
-
-```text
-Application
-    |
-    v
-MapInitialStateService
-    |
-    v
-ReadActiveState(projectId, mapId)
-    |
-    v
-Snapshot.Revision.RevisionId
-    |
-    v
-MapInitialStateRevisionIdentity
-    |
-    | Application 创建（internal FromAuthoritativeRevision；非 public 入口）
-    v
-返回权威身份对象
-    |
-    v
-Presentation
-    |
-    v
-WorldStateRevision.Evaluated
-    |
-    v
-SCID/1 Canonicalizer
-    |
-    v
-Scene Assembly
-```
-
-- The sole authority for `RevisionId` is the Application's formal read result; Application mints the typed identity once from it (no `Guid.NewGuid()` anywhere in this flow).
-- Presentation must not create an identity from a UI selection, a cache, or any arbitrary string; it may only wrap the received object into `Evaluated`.
-- SCID/1 consumes only the validated identity carried by `Evaluated`; a null identity is a typed failure before any byte is emitted (SCN-045, SCN-055).
-- Record value equality of the identity is unchanged: two mintings of the same authoritative `RevisionId` compare equal (SCN-053).
-
-**Serialization form.** The type defines exactly one text form — the parameterless `ToString()`, which returns `Guid.ToString("D")`. Canonical serialization calls exactly that:
+Introduce the immutable Application-owned result type:
 
 ```csharp
-WriteString(buffer, evaluated.RevisionIdentity.ToString());
+// Assembly: WorldView.Application
+// Namespace: WorldView.Application.Abstractions
+public sealed record SpatialReferenceDefinitionIdentity
+{
+    public Guid ProjectId { get; }
+    public string SpatialReferenceId { get; }
+    public int DefinitionVersion { get; }
+    public string DefinitionFingerprint { get; }
+
+    // Private constructor; internal factory only.
+    // Reject empty ProjectId, blank SpatialReferenceId,
+    // DefinitionVersion < 1, and non-canonical SHA-256 fingerprints.
+}
 ```
 
-The D-format text has these normative properties (r6 correction: r5's prose said "32 lowercase hyphenated hex chars" — the D format is 32 hexadecimal digits **plus** 4 hyphens):
+Its semantic identity is exactly:
 
-- **exactly 36 ASCII characters**: 32 hexadecimal digits in the fixed 8-4-4-4-12 groups, separated by exactly 4 hyphens at fixed positions;
-- the hexadecimal digits are **lowercase**;
-- UTF-8 encoding of that text is **exactly 36 bytes** (ASCII), so the string's length prefix in any §6.2.3-family encoding is **36** for every revision identity;
-- implementations in other languages **must not** substitute a different GUID textual form (uppercase, `"N"`/`"B"`/`"P"` formats, or any locale variant) and **must not** change the 16-byte GUID byte order (§6.2.3) — either deviation changes the canonical bytes and therefore the fingerprints, and is a contract violation, not an alternative encoding.
+- ProjectId;
+- SpatialReferenceId;
+- DefinitionVersion;
+- DefinitionFingerprint.
 
-`WorldStateRevision.Evaluated`'s constructor changes from `string RevisionIdentity` to `MapInitialStateRevisionIdentity RevisionIdentity`, rejecting both `null` and an identity the type has already rejected (`null` is a typed argument exception at this entry too — r7 — SCN-R6-F01). The canonical encoding is **unchanged** — the canonicalizer writes the same UTF-8 `"D"`-format text (§2 item 5) — so `PresentationContextCanonicalizer` keeps schema version 1 and existing context-fingerprint vectors stay valid. The pinned SCID vectors already carry the 36-byte `"D"`-form with length prefix `0x24` (§15.2), which is exactly what this section pins; the r5 streams and digests are unaffected, r7's type-shape change moves no byte (§17.2), and r8's construction-boundary change likewise moves no byte (§18.3): the `Evaluated` constructor only wraps the Application-supplied identity, it does not mint one. The change is a constructor-signature change in unreleased code, permitted under plan.md §2.3.
+The type has no public constructor, public factory or public init accessor. The sole production creation path is Application code consuming authoritative Map and Spatial Reference facts:
 
-**Consistency verification.** The content projection result carries the identity it was computed for; the assembler validates (rule S3) that (a) the result's identity equals the expected context identity and (b) **every content item's `SceneItemSource.RevisionId` equals `identity.Value`** — a per-item cross-check, not just an envelope check. An invalid identity (null or empty) can reach none of these checkpoints: it is rejected at the Application boundary's minting entry, at `Evaluated`'s constructor and at the SCID encoding entry (§6.2.1 admission rules) — fail-closed, never silently encoded as the all-zero GUID.
+1. Read the Map record for the requested ProjectId/MapId.
+2. Require Map.ProjectId and Map.MapId to match the validated request.
+3. Require a non-empty active Map.SpatialReferenceId for a content-scene request.
+4. Read the immutable Spatial Reference definition identified by that active binding.
+5. Require definition.ProjectId to equal the Map.ProjectId and definition.SpatialReferenceId to equal Map.SpatialReferenceId.
+6. Validate the definition and its DefinitionFingerprint through the Domain Spatial Reference rules.
+7. Copy the validated immutable identity fields into the Application-owned result type.
 
-**Both states' assembly behavior.**
+A missing active binding, missing definition, cross-Project definition, or invalid definition fingerprint is a fail-closed content-projection failure. A profile-free Spatial Reference is valid for an empty content projection; when any first-slice geometry manifest is present, the active definition must carry a non-null precision profile and that profile must match every manifest. The background-only blank-scene path does not require this identity.
 
-| Context state | Assembler | Outcome |
-|---|---|---|
-| `NotEvaluated` | v1 (blank scene) | legal — the M1 blank-scene path, **unchanged** |
-| `NotEvaluated` | v2 (content scene) | **assembly rejected** — a required input may never be read as an empty success (PRA-01 §5.3; M1 Profile §3.2 rule 5) |
-| `Evaluated` | v2, `HistoricalTime = HistoricalTime.Epoch` | required state for the content projection |
-| `Evaluated` | v2, `HistoricalTime ≠ Epoch` | projection result **`Unsupported`** — the content projection is defined for time zero only; no content snapshot is published |
+Profile Adoption may install a new immutable definition and change the active Map binding. Such a change changes SceneContentIdentity even when the active Map Initial State revision remains unchanged.
 
-#### 6.2.2 Rules: requests, refresh and publication (SCN-R4-03)
+##### 6.2.2.3 Dependency direction and ownership
 
-| Rule | Statement |
+Both identity result types live in the existing `WorldView.Application.Abstractions` namespace inside the `WorldView.Application` assembly. The existing dependency direction remains:
+
+`WorldView.Domain ← WorldView.Application ← WorldView.Presentation`
+
+Application owns the authority/read composition. Domain owns the underlying records and validation. Presentation only receives and validates the immutable result types. The Map record, active Initial State snapshot/cursor and Spatial Reference definition are gathered sequentially within one Application scene-input read. After a successful source-changing Application command, the Desktop host/orchestrator immediately invokes that read use case, passes the validated identity results to Presentation, and updates the latest desired SceneContentIdentity before returning to the UI event loop or scheduling background projection work. Application never references or calls Presentation; the existing dependency direction remains one-way. There is no asynchronous gap between the successful mutation and the host's refresh/invalidation. No generic event bus, polling service, distributed coordination or multi-user concurrency infrastructure is introduced. No new assembly or project-reference cycle is introduced.
+
+The current Map Space contract establishes one immutable MapSpaceId per Map, with MapSpaceId not independently mutable or shareable between Maps. Therefore MapId is the scene identity anchor; SCID/2 does not duplicate MapSpaceId. The amendment does not redefine Map Space ownership.
+
+##### 6.2.2.4 Projection input closure
+
+For the WP-40-B1 first slice, the content projection input set is:
+
+- the immutable active Map Initial State revision and its member payloads;
+- the geometry-component manifests embedded in those immutable member payloads;
+- the referenced immutable content-addressed Asset bytes, verified against the manifest content hashes;
+- the active immutable Spatial Reference definition, including its coordinate interpretation and precision profile;
+- the pinned Object Type semantics/schema and the DESIGN-SCENE assembler version;
+- the semantic PresentationContext fields and style/font tokens.
+
+The Map Initial State member's ObjectIdentityId resolves to an ObjectRecord whose ObjectTypeSemanticsId and ObjectTypeSchemaVersion are pinned at Bound; the ObjectTypeRecord.TypeKey is stable. These pins are transitively anchored by the ObjectIdentityId in the immutable Map Initial State revision, and any code-level descriptor change must bump SceneAssemblerVersion. Mutable ObjectTypeRecord.DisplayName and mutable current ObjectDefinitionRecord payload/hash are not projection inputs. The WP-40-B1 adapter must not use them to derive geometry content. If source inspection finds that any mutable Object Definition or other mutable external fact affects projected output, its validated identity/hash must be added to SceneContentIdentity before implementation; otherwise that dependency must be excluded from the projection. No untracked mutable input is permitted.
+
+The Asset content hashes are already embedded in the immutable Initial State membership manifests; the Asset bytes are content-addressed and immutable. They therefore remain covered by the Map Initial State revision identity, with byte integrity re-verified before use.
+
+#### 6.2.3 WorldStateRevision and NotEvaluated admission
+
+##### 6.2.3.1 Current M1 state
+
+For the current M1 time-zero content path:
+
+- `PresentationContext.WorldStateRevision` remains `NotEvaluated`.
+- The r8 DESIGN-SCENE proposal to change `WorldStateRevision.Evaluated` from `string` to `MapInitialStateRevisionIdentity` is withdrawn. This amendment does not change the `WorldStateRevision` API/type. A future Application-owned `WorldStateEvaluationIdentity` may be designed only with a separate accepted contract amendment.
+- No Map Initial State revision or Spatial Reference identity is wrapped into `Evaluated`.
+- No World State reconstruction is claimed.
+- `HistoricalTime` must equal `HistoricalTime.Epoch`; a non-zero time remains `Unsupported` for this first-slice projection.
+
+A future `Evaluated` state is allowed only when the authoritative Core Domain/Application World State reconstruction read path exists and produces stable identity semantics tied to Map, Branch and HistoricalTime. This proposal does not define or authorize a future Evaluated identity type or any arbitrary string input; a separate accepted contract amendment must define that typed authority before such content is implemented.
+
+##### 6.2.3.2 Component authority matrix
+
+| Current component | Source | Requires reconstructed World State? | Admission while NotEvaluated |
+|---|---|---:|---|
+| `BlankBackgroundItem` | Presentation-only neutral background token | No | Allowed; unchanged blank-scene path |
+| `ScenePointItem` for POI `location` | Active Initial State member + its immutable geometry manifest/Asset | No | Allowed |
+| `SceneLineItem` for River `centerline` | Active Initial State member + its immutable geometry manifest/Asset | No | Allowed |
+| `ScenePolygonItem` for Landmass `extent` | Active Initial State member + its immutable geometry manifest/Asset | No | Allowed |
+| Any post-zero dynamic state, Event/Command-derived state, reconstructed world-state fact, or component whose meaning requires evaluated World State | Future World State reconstruction | Yes | Rejected |
+| Unknown Object Type, unknown geometry role/family, mixed-authority or unclassified component | Unknown | Unknown | Rejected |
+
+The Point/Line/Polygon components are projections of the formal Map Initial State, not reconstructions of the world's state at a later HistoricalTime. Their source revision is the Map Initial State revision. The component set is closed and versioned; unknown or mixed-authority inputs fail closed.
+
+#### 6.2.4 SceneContentIdentity and request freshness
+
+##### 6.2.4.1 Two active identity forms
+
+- **SCID/1** remains the exact context-only identity for the background-only M1 blank-scene assembler v1, when no Map Initial State or Spatial Reference source is consumed. Existing SCID-V1…V4 byte streams and digests remain unchanged as historical regression vectors; the active blank-scene vector is SCID1-BLANK-V1 (§22.1).
+- **SCID/2** is mandatory for every WP-40-B1 content-projection request/result, including a projection that yields zero content items, and any later content scene using this source-identity contract. SCID/1 must never identify a content-projection result because it lacks the Map Initial State and active Spatial Reference identities.
+
+SceneContentIdentity equality is the pair `(IdentitySchemaVersion, SHA-256 digest)`. Identities from different schema versions are never compared as equal.
+
+The first content assembler uses `SceneAssemblerVersion = 2` and content-result schema version 2. This is a new, unreleased capability; no compatibility adapter for a previously released content schema is required.
+
+##### 6.2.4.2 SceneContentIdentity inputs
+
+SCID/2 covers:
+
+1. ProjectId;
+2. all semantic PresentationContext fields used by SCID/1, with ViewportGeneration omitted;
+3. Map Initial State RevisionId (with MapId binding checked against PresentationContext.MapId);
+4. active SpatialReferenceId, DefinitionVersion and DefinitionFingerprint;
+5. the existing style/font tokens and SceneAssemblerVersion.
+
+ProjectId is encoded once. The Map Initial State identity and Spatial Reference identity must both carry that same ProjectId. MapId is encoded once from PresentationContext and must equal MapInitialStateContentIdentity.MapId. The active Spatial Reference definition must be the one bound to that same Map.
+
+No cursor version, wall-clock timestamp, SnapshotVersion, worker/task identity, thread/process ID, UI state, cache state, or viewport generation participates in SCID/2.
+
+##### 6.2.4.3 Request identity and PRA-01 boundary
+
+PRA-01 ContextFingerprint schema 1 is unchanged. It continues to stamp each subsystem result with the exact PresentationContext of the request that produced it; no result is relabelled.
+
+For the content-projection subsystem, the scene-specific desired freshness key is **SceneContentIdentity alone**. ContextFingerprint remains the exact stamp of the request that produced the result; it is not part of the content-rebuild key because it includes ViewportGeneration.
+
+- A Map Initial State revision change may leave ContextFingerprint unchanged but changes SCID/2 and issues a new content projection request.
+- An active Spatial Reference definition change may leave ContextFingerprint unchanged but changes SCID/2 and issues a new content projection request.
+- A semantic PresentationContext change changes SCID/2 and issues a new request.
+- A ViewportGeneration-only change changes ContextFingerprint but not SCID/2 and does not issue a content projection request; the already-published snapshot remains usable by later frames under the existing viewport/frame contract.
+- A cursor-version-only change that retains the active revision and active Spatial Reference definition changes neither identity and does not issue a content projection request.
+
+The content coordinator must compare a completed candidate's SceneContentIdentity to the latest desired SceneContentIdentity immediately before assembly and again immediately before publication. A result with an old SceneContentIdentity is rejected even if its ContextFingerprint equals the current request's fingerprint. The result must also retain the exact ContextFingerprint of the request that produced it; it is never re-stamped. The final identity check and the PRA-01 publisher call occur synchronously in the same serialized coordinator turn, with no asynchronous yield between them. Likewise, the Desktop host/orchestrator must obtain and pass the post-command source identities to Presentation before any prior background result can be published; Application remains unaware of Presentation. This is the scene-specific stale-result gate; it does not alter PRA-01's generic result envelope, canonicalizer or ContextFingerprint schema.
+
+A content result carries:
+- the exact ContextFingerprint of the request that produced it;
+- the SCID/2 SceneContentIdentity;
+- the MapInitialStateContentIdentity actually read/projected;
+- the SpatialReferenceDefinitionIdentity actually used;
+- the immutable projected items.
+
+The assembler requires all four identities to match the expected request and requires every SceneItemSource.MapId/RevisionId to match the Map Initial State identity. The assembled SceneSnapshot retains the SceneContentIdentity as immutable snapshot metadata.
+
+##### 6.2.4.4 Publication and stale-result behavior
+
+- A result is assembled only when ContextFingerprint, SceneContentIdentity, Map Initial State identity, Spatial Reference identity, schema and every item provenance field match.
+- Before publication, the content coordinator rechecks that the candidate SceneContentIdentity is still the latest desired identity.
+- A superseded candidate is rejected as a whole. The previously published complete snapshot remains available until a valid replacement is ready.
+- The existing PRA-01 atomic snapshot reference exchange and last-known-good behavior remain unchanged.
+- No result is re-stamped or relabelled with a different ContextFingerprint. A published immutable snapshot may remain in use across viewport-only changes as existing DESIGN-SCENE §6.2.2 S4 permits; its original ContextFingerprint remains attached. No cache/reuse mechanism is introduced by this amendment.
+- The design remains local single-user desktop software; this amendment adds no distributed, multi-user or generalized concurrency architecture.
+
+#### 6.2.5 SCID/1 and SCID/2 canonical binary encoding
+
+##### 6.2.5.1 SCID/1 source-free blank-scene encoding
+
+SCID/1 remains byte-for-byte unchanged from the r5–r8 schema. It is now restricted in production to the source-free M1 background-only blank-scene path: no Map Initial State revision or Spatial Reference definition is consumed, `WorldStateRevision` must be `NotEvaluated`, and `SceneAssemblerVersion` is 1. SCID/1 is never used for a content-projection request/result, including an empty content result.
+
+The exact stream is the existing `PresentationContextCanonicalizer` schema-1 field sequence with `ViewportGeneration` omitted, prefixed by the domain header. Its field order and encodings are:
+
+| Field | Encoding |
 |---|---|
-| **S1 — request** | A scene request is issued iff the desired `SceneContentIdentity` differs from that of the published snapshot or the latest in-flight request. Viewport-only changes — pan, zoom, resize, DPI, visible region — advance `ViewportGeneration` and **never** issue a scene request. This states as a contract what `MapViewportBinding` already implements (R1-P2-02). |
-| **S2 — stamp** | The content projection result carries (a) the ContextFingerprint of the request that produced it — the unchanged PRA-01 §3.2 envelope, never relabelled — and (b) the `SceneContentIdentity` and the typed revision identity it was computed for. Every item's `SceneItemSource.RevisionId` equals that identity. |
-| **S3 — assemble** | The assembler accepts the content result iff its ContextFingerprint equals the expected one (existing rule) **and** its `SceneContentIdentity` and revision identity equal the expected ones, and (per §6.2.1) every item's provenance revision matches. A mismatch of any of these rejects the whole assembly. |
-| **S4 — frame** | A frame is one captured snapshot reference plus the frame's own camera/viewport scalars and `ViewportGeneration`. The frame's generation may be newer than the snapshot's context generation; this is not a mixed frame, because viewport-independent content is by construction independent of the generation. This is how `ViewportFrameInput` already works. |
-| **S5 — future viewport-dependent content** | When a subsystem's output depends on viewport inputs (labels, LOD, screen-space tessellation — PRA-04/05), a generation change must issue a request for **that subsystem**, while the content projection result is reused as *input data*, never relabelled, keyed by `SceneContentIdentity`. Reusing a computed payload across different ContextFingerprints refines PRA-01 §5.2 and requires the amendment text of §14.4 in that future package. This contract fixes only the key and the prohibition. |
+| Header | ASCII `SCID` (4 bytes) + `i32 LE` identity schema version = 1 |
+| MapId | 16 bytes, .NET `Guid.ToByteArray()` mixed-endian form |
+| BranchId | `u8` flag `0x00` absent / `0x01` + 16-byte Guid present |
+| RootHistoryId | 16 bytes, same Guid form |
+| HistoricalTime | `i64 LE` DayNumber + `i32 LE` OffsetSeconds |
+| WorldStateRevision | `u8` `0x01` = NotEvaluated; `0x02` + strict string = Evaluated (historical serialization branch only; rejected by the current M1 blank-scene admission rule) |
+| Projection | `u8` `0x01` = NotConfigured; `0x02` + DefinitionId string + DefinitionVersion string = Configured |
+| StyleToken | strict string |
+| FontToken | strict string |
+| SceneAssemblerVersion | `i32 LE` |
 
-**Publication and refresh semantics — the cases the review named (PRA-01 §6 and §7.2 unchanged; "desired" = the latest issued request's context, as PRA-01 defines it):**
+`ViewportGeneration` is omitted. SHA-256 covers the entire stream, including the header. Guids use the exact `Guid.ToByteArray()` byte order; implementations in other languages must reproduce it exactly.
 
-| Case | Resolution |
-|---|---|
-| Viewport generation changes, no content change | No new request (S1). The published snapshot stays; frames capture it with the new camera and generation (S4). Not a rebuild, not an error. |
-| In-flight request from generation *G*, generation advances to *G′* before completion, **no new request issued** | The request is still the latest issued request, so its fingerprint still equals the desired one — **it completes and publishes normally** (PRA-01 §6.2 checks pass). A pan mid-flight does not invalidate in-flight work. (New: SCN-041.) |
-| A newer request is issued (content identity changed) while an older one is in flight | Latest-request-wins: the older request is superseded; its candidate is rejected at publication; the **previous published snapshot is retained** until a candidate for the new desired fingerprint passes all checks. Nothing partial ever appears. (New: SCN-042.) |
-| Can a result for an old ContextFingerprint still publish? | Yes — exactly while it remains the latest desired fingerprint (the previous case). Once a newer request exists, no (PRA-01 §7.2, unchanged). |
-| Can results with the same content but different ContextFingerprints share computed payloads? | **Not in V1.** A new fingerprint means a new request, and every request re-runs the projection; envelope relabelling is forbidden (PRA-01 §3.2). `ContentFingerprint` exists for *future backend resource caches* (PRA-05), not for result reuse. The future reuse mechanism is rule S5 + the §14.4 amendment. |
-| Atomic replacement conditions | Exactly PRA-01 §6.2: candidate assembled under fingerprint F; request still latest; F equals desired; candidate version newer than published ⇒ one atomic reference exchange. This contract adds assembly-time validity checks (S3) but no publication gate. |
+SCID/1 string fields use `[i32 LE UTF-8 byte length][strict UTF-8 bytes]`, with a legal length of 1…65,535 bytes. Reject empty strings, oversized strings and unpaired UTF-16 surrogates before emitting any byte. Do not normalize Unicode or fold case. Absence is represented only by the field/category flags, never by an empty string. These are SCID/1 rules and do not modify ContextFingerprint schema 1 or §5.6 content-count encodings.
 
-**No PRA-01 invariant is lowered**: one frame still consumes exactly one complete snapshot whose parts were produced for one ContextFingerprint; §5.2 of PRA-01 is **not modified in V1** (the future refinement text is in §14.4, to be applied only by the first viewport-dependent subsystem package).
+The old SCID-V1…V4 streams remain historical test-only references (§15.2); the active blank-scene vector is SCID1-BLANK-V1 (§22.1).
+
+##### 6.2.5.2 SCID/2 domain header and field order
+
+The canonical byte stream is:
+
+| Order | Field | Encoding |
+|---:|---|---|
+| 1 | Domain header | ASCII `SCID` (4 bytes) + `i32 LE` identity schema version = 2 |
+| 2 | ProjectId | 16 bytes using .NET `Guid.ToByteArray()` fixed mixed-endian form |
+| 3 | MapId | 16 bytes using the same Guid form; must equal MapInitialStateContentIdentity.MapId |
+| 4 | MapInitialStateRevisionId | 16 bytes using the same Guid form |
+| 5 | BranchId | `u8 0x00` absent, or `u8 0x01` + 16-byte Guid |
+| 6 | RootHistoryId | 16-byte Guid |
+| 7 | HistoricalTime | `i64 LE DayNumber` + `i32 LE OffsetSeconds` |
+| 8 | WorldStateRevision | `u8 0x01` = NotEvaluated; or reserved `u8 0x02` + strict SCID string (not admitted by current M1 content assembler v2) |
+| 9 | Projection | `u8 0x01` = NotConfigured; or `u8 0x02` + two strict SCID strings (DefinitionId, DefinitionVersion) |
+| 10 | SpatialReferenceId | strict SCID string |
+| 11 | Spatial Reference DefinitionVersion | positive `i32 LE` |
+| 12 | Spatial Reference DefinitionFingerprint | exactly 32 raw bytes decoded from the validated 64-character lowercase hexadecimal SHA-256 |
+| 13 | StyleToken | strict SCID string |
+| 14 | FontToken | strict SCID string |
+| 15 | SceneAssemblerVersion | `i32 LE` (= 2 for the first content assembler) |
+
+All Guid fields use the exact mixed-endian 16-byte representation already pinned by ContextFingerprint schema 1 and SCID/1. Every multi-byte integer is signed two's-complement little-endian. The stream excludes ViewportGeneration.
+
+##### 6.2.5.3 String rules
+
+SCID/2 reuses the strict string rules already established for SCID/1:
+
+- `string = [i32 LE UTF-8 byte length][strict UTF-8 bytes]`;
+- legal byte length is 1…65,535;
+- empty strings, oversized strings, invalid Unicode/unpaired surrogates are rejected before any byte is emitted;
+- no Unicode normalization and no case folding;
+- absent optional fields are represented only by their explicit presence/category byte, never by an empty string.
+
+The SpatialReferenceId, StyleToken, FontToken and any Configured projection strings use this rule.
+
+##### 6.2.5.4 Fingerprint rules
+
+Spatial Reference DefinitionFingerprint is validated as exactly 64 lowercase hexadecimal characters before encoding, then decoded to exactly 32 bytes. Uppercase, malformed, truncated or non-hex forms fail closed. The raw 32 bytes are written without a length prefix.
+
+The SHA-256 digest is computed over the entire SCID/2 stream, including the domain header. No JSON serialization, concatenation of textual objects, timestamps, cursor tokens or runtime identity values participate.
+
+##### 6.2.5.5 Admission and version rules
+
+Before emitting any byte, the encoder requires:
+
+- ProjectId, MapId, Map Initial State RevisionId and RootHistoryId are non-empty; if BranchId is present, it is non-empty;
+- MapInitialStateContentIdentity.ProjectId equals SpatialReferenceDefinitionIdentity.ProjectId;
+- MapInitialStateContentIdentity.MapId equals PresentationContext.MapId;
+- the Spatial Reference identity belongs to the same Project and matches the active Map binding;
+- DefinitionVersion is positive;
+- DefinitionFingerprint is canonical lowercase SHA-256;
+- WorldStateRevision and Projection are recognized closed types; for the current M1 content assembler v2, WorldStateRevision must specifically be NotEvaluated (the reserved Evaluated wire branch is rejected);
+- SceneAssemblerVersion is supported by the SCID/2 content assembler.
+
+Any failure is a typed rejection before a partial stream or digest is returned. Unknown schema versions are rejected; cross-schema digest comparison is forbidden.
+
+#### 6.2.6 Scene provenance and assembly consistency
+
+Replace the current §5.3 comparison rule:
+
+- Every content item continues to carry `SceneItemSource.MapId`, `ObjectIdentityId`, `GeometryComponentId`, `RevisionId` and `ObjectTypeKey`.
+- `SceneItemSource.MapId` must equal both PresentationContext.MapId and MapInitialStateContentIdentity.MapId.
+- `SceneItemSource.RevisionId` must equal MapInitialStateContentIdentity.RevisionId.
+- It must not be compared with `WorldStateRevision.Evaluated`; the current M1 content path is `NotEvaluated`.
+- Every manifest's SpatialReferenceId, axis order, unit and precision-profile identity must match the validated active Spatial Reference definition used by the projection.
+- The content result and assembled snapshot carry both typed source identities and SCID/2.
+
+Any mismatch rejects the entire projection/assembly. No item is silently skipped or partially published.
 
 ### 6.3 Snapshot-level bounds and diagnostics
 
@@ -558,35 +647,66 @@ The D-format text has these normative properties (r6 correction: r5's prose said
 
 ## 7. Empty vs non-empty scenes
 
-- Empty (no content items): schema-identical snapshot — background layer only, both bounds `Empty`, zero content counts. It is a *complete* snapshot subject to all publication guarantees (M1 Profile §5.3), not a special case.
-- Non-empty: background + content layer; the renderer draws background then content; no assumption about any minimum content.
-- The demo fixture (`ViewportDemoScene`) is **never** converted into scene items and never enters Presentation; it remains a Desktop-internal acceptance fixture scheduled for retirement once WP-40-B1 real-content acceptance exists.
+- **Source-free blank scene:** background-only snapshot produced without consuming Map Initial State or Spatial Reference source facts; uses assembler v1 and SCID/1.
+- **Empty content projection:** a content-projection request that reads an active Map Initial State revision and active Spatial Reference definition but yields zero content items; it is a complete snapshot under assembler/result schema v2 and SCID/2. A profile-free active Spatial Reference is valid for this case because no geometry manifest requires a precision profile.
+- **Non-empty content projection:** background plus the admitted Point/Line/Polygon content layer; uses SCID/2 and all provenance/Spatial Reference admission checks.
+- Empty snapshots remain complete snapshots subject to all publication guarantees. They are not a special partial-success case.
 
 ## 8. Scene rebuild and version-change rules
 
-**Definition.** A *scene rebuild* is running the content projection (Domain state → items) and assembling a new snapshot.
+A scene rebuild is a content projection plus immutable snapshot assembly.
 
-1. **Rebuild triggers — content identity only.** Active-revision change (append, undo, redo, redo-branch selection); Map / Branch / HistoricalTime semantic change; style-token, font-token, projection-state or assembler-version change. Each changes `SceneContentIdentity`.
-2. **Never triggers.** Pan, zoom, resize, DPI change, visible-region change, pointer movement. These change the frame's camera/viewport scalars only (rule S1).
-3. **Freshness.** A rebuild supersedes the previous snapshot through the existing atomic publication (one frame = one complete snapshot); publication semantics for the interleaving cases are tabulated in §6.2.2.
-4. **Schema evolution.** Any change to item, style, bounds, fingerprint or identity semantics bumps the result schema and the assembler version together; older assemblers reject newer results and vice versa (PRA-01 §5.2). No in-place semantic mutation of v1.
-5. **No caching contract in V1.** PRA-05 will layer chunk/LOD caches on top of stable item IDs, content fingerprints and bounds; nothing here pre-implements chunks, LOD or batching, and no cross-fingerprint result reuse exists (§6.2.2).
+### 8.1 Rebuild triggers
+
+A content projection is required when any of these changes:
+
+- MapId / ProjectId semantic owner;
+- BranchId, RootHistoryId or HistoricalTime;
+- active Map Initial State RevisionId;
+- active Spatial Reference definition identity (ID, version or fingerprint);
+- WorldStateRevision category/value when a future authoritative reconstruction path exists;
+- Projection, StyleToken, FontToken or SceneAssemblerVersion.
+
+Trigger wiring is direct: after a successful Application command that appends/undoes/redoes/selects a redo branch or changes the Map's active Spatial Reference definition identity/binding, invoke the existing scene refresh path so it recomputes the desired source identities. A CursorVersion-only change may refresh the desired identity but must not start a new content projection when SCID/2 is unchanged. No global event bus or polling is introduced.
+
+The following do not independently trigger content projection:
+
+- ViewportGeneration, pan, zoom, resize, DPI, clipping or visible-region changes;
+- Map Initial State CursorVersion when the active RevisionId is unchanged;
+- redo-child selection when the active revision remains unchanged;
+- publication SnapshotVersion;
+- request timestamps or runtime process state.
+
+4. **Versioning.** Any change to item, style, bounds, fingerprint or identity semantics bumps the result schema and assembler version together. SCID/2 is version 2; unknown versions fail closed.
+5. **No cache contract in V1.** No cross-fingerprint result reuse, chunk cache, LOD cache or batching cache is introduced by this amendment.
 
 ## 9. Error handling
 
+### 9.1 Identity and source failure behavior
+
 | Condition | Outcome |
 |---|---|
-| Projection input revision unreadable / fingerprint mismatch | the Domain read fails closed before projection; no request is issued for that state |
-| Invalid item (§5.9, including an invalid fingerprint value) | whole-projection failure with an object/component diagnostic; no partial scene |
-| `curve`-family component without a declared flattening derivation | projection failure (no silent linearization) |
-| `HistoricalTime` ≠ time zero | projection result `Unsupported`; no content snapshot published |
-| `NotEvaluated` with the content assembler version | assembly rejected (required input cannot be empty) |
-| Content result whose `SceneContentIdentity`, typed revision identity, or any item's provenance differs from the expected | assembly rejected; the previous snapshot stays published |
-| Viewport-only change | no request, no rebuild, no error; the next frame carries the new generation and camera |
-| Undeclared extent during default framing | framing falls back to scene `RenderBounds` → neutral default camera; not an error (companion contract §5.2) |
-| Bounds factory rejects input | projection failure (as an invalid item) |
-| Renderer receives an empty scene | draws background only — normal path |
-| Assembler version / schema mismatch | typed rejection (existing behavior) |
+| WorldStateRevision is NotEvaluated and item is one of the closed Map Initial State Point/Line/Polygon components | Allowed |
+| WorldStateRevision is NotEvaluated and component requires reconstructed World State | Rejected |
+| HistoricalTime is not Epoch | Unsupported; no content snapshot |
+| No active Map Initial State revision or snapshot/cursor mismatch | Domain read failure; no projection |
+| No active Spatial Reference binding for content scene | Rejected |
+| Missing/cross-Project/invalid Spatial Reference definition | Rejected |
+| Manifest SpatialReferenceId/axis/unit/profile differs from active validated definition | Rejected |
+| Result ContextFingerprint mismatch | Rejected |
+| Result SCID/2 or either source identity differs from latest desired identity | Rejected as stale |
+| Any item provenance MapId/RevisionId mismatch | Whole projection/assembly rejected |
+| Unknown SCID schema, malformed fingerprint, invalid string or GUID | Typed rejection before encoding |
+| Viewport-only change | No content rebuild; next frame uses current camera/generation |
+
+Additional existing fail-closed rules remain:
+
+| Condition | Outcome |
+|---|---|
+| Invalid item (§5.9, including invalid fingerprint) | Whole-projection failure with object/component diagnostic; no partial scene |
+| `curve`-family component without declared flattening derivation | Projection failure; no silent linearization |
+| Non-finite geometry or invalid bounds | Whole-projection failure |
+| Renderer conversion overflow/non-finite value | Frame/render failure; no corrupted coordinate substitution |
 
 ## 10. Test scenarios (acceptance matrix)
 
@@ -649,6 +769,8 @@ The D-format text has these normative properties (r6 correction: r5's prose said
 | **SCN-055** | No empty/forged identity can reach a legal SCID (r8 — R8-02/R8-03; test contract B) | `Guid.Empty` through the internal factory; `Evaluated(null)`; a null identity to the SCID entry; an arbitrary string/GUID from a UI selection offered to `Evaluated` | typed rejection at every attempt; the text `"00000000-0000-0000-0000-000000000000"` reaches no stream; no public API converts an arbitrary string into an authoritative identity; complements SCN-044/045 |
 | **SCN-056** | Encoding compatibility after the boundary change (r8 — R8-02; test contract C) | re-encode SCID-V1…V4 and recompute digests; re-check the ContextFingerprint schema 1 vectors and SCN-V1…V3; reflect `ToString()` | SCID-V1…V4 byte streams and SHA-256 digests byte-identical to §15.2 (151/151/111/186 bytes); ContextFingerprint schema 1 streams/digests unchanged; SCN-V1…V3 unchanged; `ToString()` remains the lowercase 36-character D form; no new GUID text format is introduced |
 
+|
+
 ## 11. Non-goals
 
 - No text/labels, symbols/decorations, raster/Field tiles, selection/highlight/interaction-feedback items (PRA-03/04/07/08).
@@ -662,12 +784,15 @@ The D-format text has these normative properties (r6 correction: r5's prose said
 
 ## 12. Downstream implementation dependencies
 
-1. **WP-40-B1** implements this schema: Presentation value types (§5), the content projection subsystem fed by the active-revision read path, the **Application boundary extension that mints `MapInitialStateRevisionIdentity` from `ReadActiveState` through the non-public Application-assembly entry fixed in §6.2.1 (r8)** and passes it into the context (§6.2.1), the assembler extension with the content-identity checks (§6.1–§6.2), and the renderer content path in `MapSceneRenderer` (binary64 camera transform → pixel-space backend conversion → Skia), plus SCN-001…056 evidence and Windows/macOS runs — including the pinned-vector fixtures SCN-019/040 and SCID-V1…4 (§15.2). **Hard precondition (r5 — SCN-R5-02): WP-40-B1 must not start until the M1 Profile §3.2 minimal amendment (§14.3 Note 1) has been applied to the M1 Profile and passed independent review.** That amendment is PROPOSED — NOT APPLIED as of this revision.
-2. **PRA-03** consumes both bounds per item (culling/pick → `RenderBounds`; snap/geometry/measurement → `GeometryBounds`) and stable IDs; hit-test results map back through `SceneItemSource` to Domain identities.
-3. **PRA-04** consumes item layer/order for label-pass integration and is the first likely viewport-dependent subsystem (rule S5 + §14.4 amendment).
-4. **PRA-05** consumes (layer, kind, style) grouping keys, bounds and `ContentFingerprint` for batching/chunks/resource caches; logical order remains authoritative.
-5. **DESIGN-EXTENT** supplies declared/undeclared extent for default framing; the two contracts share the definitions in DESIGN-EXTENT §4 and §8 and this contract's §5.4–§5.6.
-6. **Sequencing dependency:** real formal content can only exist once a precision profile is adopted (the `FirstSliceGeometryInsertionGate` fails closed until then). The Map Extent schema/operations and active-state read projection defined by DESIGN-EXTENT §§6.1–6.3 must be implemented first, because the current code baseline has no authoritative Extent revision fact for Gate M. Next, the production Profile Adoption implementation must complete the exact `s→t→Q→p*` rules, Gates Q1/Q2/M, immutable provenance and decimal-string fingerprint encoding. N2/N3 numeric policy and N4 per-Map ownership decisions are signed off in DESIGN-EXTENT r10; these implementation packages are still prerequisites, not open product decisions. WP-40-B1's real-content path depends on both packages and the M1 Profile §3.2 amendment being applied and independently reviewed.
+1. **WP-40-B1 remains blocked** until this r13 contract passes independent review and a new source-backed implementation taskbook is independently accepted.
+2. Application must expose the two immutable source identities through Application-owned result types: `MapInitialStateContentIdentity` from `MapInitialStateService.ReadActiveState`, and `SpatialReferenceDefinitionIdentity` from the authoritative Map binding plus validated immutable Spatial Reference definition.
+3. The Desktop host/orchestrator obtains those identities after a successful source-changing Application command and passes them to Presentation. Application must not reference Presentation; no new project or assembly is introduced.
+4. Presentation computes SCID/2 from the unchanged PresentationContext plus both source identities; it does not query persistence or mint identities.
+5. The content result carries the original ContextFingerprint, SCID/2 and both typed source identities. Assembly validates all identities and every item's MapId/RevisionId provenance and manifest-to-Spatial-Reference binding.
+6. The content coordinator uses SceneContentIdentity alone as the scene-content freshness key. It updates the latest desired identity synchronously after source changes and checks it immediately before assembly and again immediately before publication.
+7. Required evidence includes SCN-057…070, all SCID1/SCID2 vectors in §22.1, Windows Debug/Release mandatory CI, and macOS Debug/Release informational parity evidence.
+8. No database migration is required; identities are derived from existing immutable Domain records. No Map Initial State, Spatial Reference or Profile Adoption semantics are changed.
+9. This amendment does not authorize implementation. The Theme System remains deferred; no cross-fingerprint cache/reuse, distributed coordination or generalized concurrency infrastructure is introduced.
 
 ## 13. Task design decision records (D4, D5)
 
@@ -716,37 +841,35 @@ The work-package task statement requires decision records D1–D6. D1, D2, D3 an
 | `Expand(0)` | unspecified | identity; negative rejected; `Empty` preserved (§5.5) |
 | Tests | SCN-001…037 | SCN-001…043 (new: 038–043; updated: 019, 034–036) |
 
-### 14.3 Parent-contract amendment notes (PROPOSED — NOT APPLIED)
+### 14.3 Parent-contract amendment notes (r13)
 
-> **Hard precondition (r5 — SCN-R5-02):** Note 1 below is a **blocking upstream dependency of WP-40-B1**. WP-40-B1 must not start until the M1 Profile carries this amendment and it has passed independent review. Its presence in this contract does not make it applied; the M1 Profile itself remains the evidence of application. The amendment text must establish, at minimum: `NotEvaluated` remains restricted to the blank-scene path; the authoritative identity is minted only by Application from the authoritative `MapInitialStateService.ReadActiveState` result and is wrapped into `Evaluated` as Presentation presentation state (r8 — R8-03); the typed revision identity's assembly home and non-public construction entry (evidence in §15.4 and §6.2.1: `WorldView.Application.Abstractions` inside `WorldView.Application`); Presentation never creates or mints the authoritative identity; and the content-scene assembler's admission rules (§6.2.1's table).
-
-**Note 1 — M1 Profile §3.2 (WorldStateRevision).** Proposed addition at the end of §3.2, as a new numbered rule after rule 6:
-
-> 7. The content-projection work package (DESIGN-SCENE §6.2) is authorized to construct `Evaluated` for time-zero content scenes. The authorization source is the Application boundary only: it mints a `MapInitialStateRevisionIdentity` from the authoritative `MapInitialStateService.ReadActiveState` result through the identity's non-public Application-assembly entry (DESIGN-SCENE §6.2.1, r8) and passes it into the Presentation context. Presentation may only **wrap** that Application-supplied identity into the `Evaluated` presentation-state model; it never creates a GUID, generates a RevisionId, queries persistence, infers a revision, or converts an arbitrary string into an authoritative identity. M1's blank-scene path continues to use `NotEvaluated` and is unchanged; rule 2's serialization distinctions continue to apply (`Evaluated` remains distinguishable from `NotEvaluated` in the canonical encoding, whose schema stays 1).
-
-**Note 2 — PRA-01 V0.1.** No text change is required in V1: the context field semantics (§2.1), the never-relabel rule (§3.2), fail-closed assembly (§5.2) and atomic publication (§6.2) all remain exactly as written; this contract only adds assembly-time validity checks and defines when requests are issued. The following minimal amendment is **drafted for the future package that first introduces viewport-dependent subsystem outputs** (PRA-04 or PRA-05), to be applied there, not now — proposed addition to PRA-01 §5.2:
-
-> A coordinator may satisfy part of one assembly from a previously computed subsystem result, provided the result is re-stamped at request time: the new envelope is created for, and stamped with, the fingerprint of the request that assembles it, and the coordinator records the original computation identity in the result's diagnostics. Silent relabelling (PRA-01 §3.2) remains forbidden; a re-stamp without the recorded provenance is a contract violation. The key for deciding whether recomputation can be skipped is documented by the owning subsystem contract (for the map content scene: DESIGN-SCENE `SceneContentIdentity`).
+- M1 Profile §3.2 was amended and integrated by PR #69. It explicitly forbids using Map Initial State revision/cursor identity as `WorldStateRevision.Evaluated`.
+- The old r8 Note 1 proposing a Map Initial State → Evaluated exception is withdrawn and superseded by r13. It is not a WP-40-B1 precondition.
+- The current M1 scene path remains `WorldStateRevision.NotEvaluated`; the closed Map Initial State Point/Line/Polygon component set may be published because it does not claim reconstructed World State.
+- PRA-01 ContextFingerprint schema 1, its canonicalizer and request-envelope semantics remain unchanged.
+- The old r8 Note 2 about future result reuse across viewport generations remains deferred to the first viewport-dependent subsystem package.
 
 ### 14.4 Unresolved issues
 
 | Issue | Why unresolved | Owner / next gate |
 |---|---|---|
-| Result reuse across generations (rule S5 mechanism + Note 2) | No viewport-dependent subsystem exists yet; building the mechanism now would be speculative | The first such package (PRA-04 or PRA-05), applying the §14.3 amendment |
-| Per-item degradation policy for invalid items | Needs evidence from real content after WP-40-B1 | After WP-40-B1 |
-| Application boundary shape around `MapInitialStateRevisionIdentity` | **Narrowed in r8 (R8-01/R8-02):** the assembly home, the non-public creation entry and the authoritative read path are now fixed here (§6.2.1, §18); only the surrounding use-case plumbing (which use case calls the authority, how the result travels in the context) is left open | WP-40-B1 (plumbing only) |
-| Applying the parent-contract notes | **Note 1 is a WP-40-B1 hard precondition (r5)**: it must be applied to the M1 Profile and independently reviewed before WP-40-B1 starts; Note 2 only by the first viewport-dependent package | Product owner's go-ahead, then the M1 Profile amendment + review |
-| FNV-1a hash constant/offset basis pinning | **Resolved in r5 (§15.3)**: FNV-1a 64 (offset `0xCBF29CE484222325`, prime `0x100000001B3`) over the 32-byte digest; fold = `u32(h ^ (h >> 32))`; pinned vector for SCN-V1's digest: FNV-64 = `0x8CD347210527CC3D`, folded u32 = `0x89F48B1C` (int32 `-1980462308`) | Closed; fixture corpus adopts the pinned values |
+| Result reuse across generations (PRA-01 §5.2 refinement) | No viewport-dependent subsystem exists yet; building reuse now would be speculative | First viewport-dependent package (PRA-04/PRA-05), with a separate PRA-01 amendment |
+| Per-item degradation policy for invalid items | Requires evidence from real content after the first projection | After WP-40-B1 acceptance evidence |
+| Application scene-input read plumbing | The identity authorities and dependency direction are fixed; exact use-case composition and Desktop orchestration remain implementation details | New source-backed WP-40-B1 taskbook after r13 acceptance |
+| Cross-platform identity verification | SCID1/SCID2 vectors are pinned; Windows Debug/Release are mandatory and macOS is informational | WP-40-B1 implementation test gate |
+| Full combined Extent/Scene/Ownership acceptance | r13 resolves identity/admission conflicts only; other combined review items remain | Independent review of r13, then overall contract acceptance |
 
 ### 14.5 Sign-off readiness
 
-| Ready to sign now (design-level; no implementation) | Still requires product decision / follow-up |
+| Ready for independent review in r13 | Still requires a later gate |
 |---|---|
-| Scene schema types + equality matrix (§5.2); bounds GB/RB with `Expand` rules (§5.5) | Per-item degradation policy (post-WP-40-B1 evidence) |
-| Content fingerprint: type contract, byte-exact encoding, pinned vectors SCN-V1/V2/V3 (§5.6) | Applying Note 1 to the M1 Profile (at WP-40-B1 start, with product go-ahead) |
-| Content identity vs viewport generation; request/publication case table; reuse prohibition (§6.2.2) | Rule S5 mechanism + PRA-01 §5.2 amendment (first viewport-dependent package) |
-| Typed revision identity, authorization and consistency checks (§6.2.1) | WP-40-B1 application plumbing for the identity type |
-| Empty/blank-scene semantics unchanged (M1 legality preserved) | Applying the M1 Profile amendment — now a WP-40-B1 hard precondition (§15.5) |
+| Separate Map Initial State and Spatial Reference identities with Application authority | Full combined Extent/Scene/Ownership contract acceptance |
+| NotEvaluated component admission matrix and fail-closed behavior | New source-backed WP-40-B1 implementation taskbook |
+| SCID/1 source-free blank-scene restriction and SCID/2 content identity | Windows Debug/Release implementation CI and macOS informational parity evidence |
+| SceneContentIdentity-only freshness, direct refresh and stale-result publication checks | Per-item degradation policy after real content evidence |
+| Byte-exact SCID1-BLANK-V1 and SCID2-V1…V8 vectors (§22.1) | Future viewport-dependent result reuse requires a separate PRA-01 amendment |
+
+The r13 identity amendment is integrated, but the full contract is **READY FOR INDEPENDENT REVIEW**, not yet accepted. WP-40-B1 production implementation remains blocked.
 
 ## 15. r5 revision history and review response
 
@@ -757,7 +880,9 @@ The work-package task statement requires decision records D1–D6. D1, D2, D3 an
 | **SCN-R5-01** | `SceneContentIdentity` was only a prose sketch ("SHA-256 over a canonical serialization of every context field except ViewportGeneration") — not independently implementable or verifiable. | §6.2.3 defines the complete byte-exact encoding `SCID/1`: the `SCID` domain-separation header with `u32 LE` schema version; field order identical to `PresentationContextCanonicalizer` schema 1 with `ViewportGeneration` omitted; every field's width, byte order and null/present encoding tabulated (including the Guid form and the typed `Evaluated` string form); SHA-256 scope; and fail-closed unknown-schema handling. **Four pinned vectors SCID-V1…4 with full canonical byte streams and SHA-256 digests** are fixed in §15.2, independently computed and re-verified (digest recomputed from the published hex strings), including SCID-V1's gen7/gen8 same-identity / different-ContextFingerprint relation. |
 | **SCN-R5-02** | The typed identity's assembly home (`WorldView.Application.Abstractions`) was asserted without ProjectReference evidence; the M1 Profile amendment remained a soft draft. | §15.4 records the verified dependency graph from the actual project files: `WorldStateRevision` lives in WorldView.Presentation; Presentation → Application ProjectReference exists; Application references only Domain — **no cycle, no reverse dependency**; r4's placement is legal without new projects or abstractions. **The M1 Profile §3.2 amendment is now registered as a WP-40-B1 hard precondition** (§12 item 1, §14.3), marked PROPOSED — NOT APPLIED: WP-40-B1 must not start until the M1 Profile carries the amendment and it has passed independent review. |
 
-### 15.2 Pinned SceneContentIdentity vectors (SCID-V1…4)
+### 15.2 Historical SCID/1 vectors (SCID-V1…4)
+
+> Historical r5 SCID/1 serialization fixtures only. These vectors are preserved byte-for-byte for regression; they are not active content-scene identities. Any Evaluated value in these vectors is test-only and does not authorize M1 to construct Evaluated from a Map Initial State revision.
 
 Base context (all vectors unless a row varies it):
 
@@ -901,6 +1026,8 @@ Carried unchanged from §16.4: the M1 Profile §3.2 amendment (PROPOSED — NOT 
 
 ## 18. r8 revision history and review response
 
+> Historical r8 proposal. Its MapInitialStateRevisionIdentity → WorldStateRevision.Evaluated construction/wrapping design is explicitly withdrawn by r13 §14.3 and must not be treated as current normative behavior.
+
 ### 18.1 Response to the R7 independent design review (R8-01…R8-04)
 
 | Review item | Finding | Disposition |
@@ -997,3 +1124,196 @@ The tuples are literal channel values, not CSS colors or platform-native color o
 ### 21.4 Theme boundary
 
 The neutral palette is the fallback style source for V1, not a Theme schema. A future accepted Theme contract may supply different per-kind SceneStyle values through the existing projection boundary. It must not alter SceneItem schema, SceneContentFingerprint encoding, bounds semantics or style-field meaning. If a Theme is absent, unavailable or invalid, the exact neutral values in §21.2 are used. Theme V0.3 remains unaccepted and does not override this baseline.
+
+## 22. r13 — dual-source scene identity and NotEvaluated content admission (2026-12-02)
+
+This revision integrates the proposal accepted by `DESIGN-SCENE-IDENTITY-AMENDMENT-PROPOSAL-INDEPENDENT-REVIEW-01.md` (technical review only; not a GitHub formal reviewer approval). The accepted proposal resolves WP-40-B1 P1-01/P1-02 and follow-up P1-03. The integrated r13 contract is now ready for a separate independent review; combined Extent/Scene/Ownership acceptance remains pending.
+
+### 22.0 Normative change summary
+
+- Withdraws the r8 MapInitialStateRevisionIdentity → WorldStateRevision.Evaluated proposal.
+- Keeps current M1 WorldStateRevision.NotEvaluated.
+- Adds Application-owned MapInitialStateContentIdentity and SpatialReferenceDefinitionIdentity.
+- Makes SceneContentIdentity alone the content freshness key; ContextFingerprint remains the exact immutable request stamp.
+- Preserves source-free SCID/1 blank-scene identity; adds SCID/2 for every content projection, including empty results.
+- Adds direct Desktop-host refresh after source-changing Application commands and a final serialized stale-result check before publication.
+- Preserves ContextFingerprint schema 1 and §5.6 SceneItem.ContentFingerprint encoding/vectors.
+- No production code, tests, database/migrations, scripts or CI are changed by this design revision.
+
+### 22.1 Pinned SCID/1 and SCID/2 vectors
+
+### 7.1 Base fixture
+
+All vectors below use these values unless a row states otherwise:
+
+| Field | Value |
+|---|---|
+| ProjectId | `20212223-2425-2627-2829-2a2b2c2d2e2f` |
+| MapId | `00010203-0405-0607-0809-0a0b0c0d0e0f` |
+| MapInitialStateRevisionId | `30313233-3435-3637-3839-3a3b3c3d3e3f` |
+| BranchId | absent |
+| RootHistoryId | `10111213-1415-1617-1819-1a1b1c1d1e1f` |
+| HistoricalTime | Epoch: DayNumber 0, OffsetSeconds 0 |
+| WorldStateRevision | NotEvaluated |
+| Projection | NotConfigured |
+| SpatialReferenceId | `test.spatial-reference/v2` |
+| Spatial Reference DefinitionVersion | 2 |
+| Spatial Reference DefinitionFingerprint bytes | `aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899` |
+| StyleToken / FontToken | `BuiltinNeutralStyle/v1` / `BuiltinFontBaseline/v1` |
+| SceneAssemblerVersion | 2 |
+
+All GUIDs and the SpatialReferenceId in this vector table are synthetic serializer-fixture inputs. The fingerprint is opaque, format-valid input for SCID/2 byte testing; it is not a claim that those bytes are the result of computing SpatialReferenceRules over the illustrative identifier. These vectors test only the Presentation canonical byte encoder. Their identity objects may be constructed through a test-only internal/friend-assembly fixture path; no public factory is permitted. Separate Application/Domain tests must prove that production identities can be minted only from actual source records validated by Domain rules. The field-isolation vectors deliberately bypass source-record validation and are never admissible production identities.
+
+### 7.2 Pinned streams
+
+Each stream is hexadecimal bytes, wrapped only for display. Concatenate its lines before decoding.
+
+**SCID1-BLANK-V1 — active M1 background-only blank-scene identity**
+
+- Inputs: MapId `00010203-0405-0607-0809-0a0b0c0d0e0f`, BranchId absent, RootHistoryId `10111213-1415-1617-1819-1a1b1c1d1e1f`, HistoricalTime Epoch, WorldStateRevision NotEvaluated, Projection NotConfigured, the baseline StyleToken/FontToken, SceneAssemblerVersion 1.
+- Length: 111 bytes
+- SHA-256: `4e7c99ebd2dc17b8201a868ffbe0151c57dc8249fd486260a3dcdcb34350d8e0`
+
+```text
+5343494401000000030201000504070608090a0b0c0d0e0f00131211101514171618191a1b1c1d1e1f0000000000000000000000000101160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e74426173656c696e652f763101000000
+```
+
+
+**SCID2-V1 — base identity**
+
+- Length: 208 bytes
+- SHA-256: `59d47babe87b3cc91fe79dfb6f5a1da4347bef37a904318234010231d93d8580`
+
+```text
+5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f3332313035343736
+38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
+7370617469616c2d7265666572656e63652f763202000000aabbccddeeff00112233445566778899aabbccddeeff0011
+2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
+74426173656c696e652f763102000000
+```
+
+**SCID2-V2 — active Map Initial State revision changes**
+
+- Variation: MapInitialStateRevisionId = `40414243-4445-4647-4849-4a4b4c4d4e4f`
+- Length: 208 bytes
+- SHA-256: `a0f782f486794758f0b8e46c96a68acac2f78dbfadff0e2758038f5813c435bb`
+
+```text
+5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f4342414045444746
+48494a4b4c4d4e4f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
+7370617469616c2d7265666572656e63652f763202000000aabbccddeeff00112233445566778899aabbccddeeff0011
+2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
+74426173656c696e652f763102000000
+```
+
+**SCID2-V3 — Spatial Reference DefinitionFingerprint changes**
+
+- Variation: DefinitionFingerprint bytes = `bbccddeeff00112233445566778899aabbccddeeff00112233445566778899aa`
+- Length: 208 bytes
+- SHA-256: `ec8031b71c135c765344aa8745a941530196cf04d8aa48a33c56901d1c9ae73a`
+
+```text
+5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f3332313035343736
+38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
+7370617469616c2d7265666572656e63652f763202000000bbccddeeff00112233445566778899aabbccddeeff001122
+33445566778899aa160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
+74426173656c696e652f763102000000
+```
+
+**SCID2-V4 — Spatial Reference DefinitionVersion changes**
+
+- Variation: DefinitionVersion = 3; the fingerprint remains the same synthetic serializer input to isolate the encoded version field (not a valid source-definition tuple)
+- Length: 208 bytes
+- SHA-256: `ce607544cf41050ca1ed971fa1ad8e2994406b5735936bb0284aa550dd858d86`
+
+```text
+5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f3332313035343736
+38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
+7370617469616c2d7265666572656e63652f763203000000aabbccddeeff00112233445566778899aabbccddeeff0011
+2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
+74426173656c696e652f763102000000
+```
+
+**SCID2-V5 — SpatialReferenceId changes**
+
+- Variation: SpatialReferenceId = `test.spatial-reference/adopted`; the fingerprint remains the same synthetic serializer input to isolate the encoded identifier field (not a valid source-definition tuple)
+- Length: 213 bytes
+- SHA-256: `6d4184b085cc95fdb0a2dc499c31c101fd3329181e8db95dd7c189ef807bfd2c`
+
+```text
+5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f3332313035343736
+38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f00000000000000000000000001011e000000746573742e
+7370617469616c2d7265666572656e63652f61646f7074656402000000aabbccddeeff00112233445566778899aabbcc
+ddeeff00112233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74
+696e466f6e74426173656c696e652f763102000000
+```
+
+
+**SCID2-V6 — ProjectId changes**
+
+- Variation: ProjectId = `50515253-5455-5657-5859-5a5b5c5d5e5f` in both typed source identities; the fingerprint remains the same synthetic serializer input to isolate the encoded ProjectId field (not a valid source-definition tuple).
+- Length: 208 bytes
+- SHA-256: `8b6163b41e421a5082f2e043f97a096fd36fea89b858d947a730d6a07f9ad787`
+
+```text
+5343494402000000535251505554575658595a5b5c5d5e5f030201000504070608090a0b0c0d0e0f3332313035343736
+38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
+7370617469616c2d7265666572656e63652f763202000000aabbccddeeff00112233445566778899aabbccddeeff0011
+2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
+74426173656c696e652f763102000000
+```
+
+**SCID2-V7 — MapId changes**
+
+- Variation: MapId = `60616263-6465-6667-6869-6a6b6c6d6e6f`; the same value is supplied by PresentationContext and MapInitialStateContentIdentity.
+- Length: 208 bytes
+- SHA-256: `5b0f452bb824859ecb9cfe3799ea54854da01ccaa729ab3c497f2e65ff8b8ffd`
+
+```text
+5343494402000000232221202524272628292a2b2c2d2e2f636261606564676668696a6b6c6d6e6f3332313035343736
+38393a3b3c3d3e3f00131211101514171618191a1b1c1d1e1f000000000000000000000000010119000000746573742e
+7370617469616c2d7265666572656e63652f763202000000aabbccddeeff00112233445566778899aabbccddeeff0011
+2233445566778899160000004275696c74696e4e65757472616c5374796c652f7631160000004275696c74696e466f6e
+74426173656c696e652f763102000000
+```
+
+
+**SCID2-V8 — BranchId presence and value**
+
+- Variation: BranchId = `70717273-7475-7677-7879-7a7b7c7d7e7f`.
+- Length: 224 bytes
+- SHA-256: `df1419b99ed708ea3d335206738461502f7354247079ceff707f6e966371414f`
+
+```text
+5343494402000000232221202524272628292a2b2c2d2e2f030201000504070608090a0b0c0d0e0f3332313035343736
+38393a3b3c3d3e3f01737271707574777678797a7b7c7d7e7f131211101514171618191a1b1c1d1e1f00000000000000
+0000000000010119000000746573742e7370617469616c2d7265666572656e63652f763202000000aabbccddeeff0011
+2233445566778899aabbccddeeff00112233445566778899160000004275696c74696e4e65757472616c5374796c652f
+7631160000004275696c74696e466f6e74426173656c696e652f763102000000
+```
+
+#### 22.1.3 Required invariance relations
+
+For the SCID2-V1 fixture:
+
+- ViewportGeneration 7 and 8 produce the same SCID/2 byte stream and digest:
+  `59d47babe87b3cc91fe79dfb6f5a1da4347bef37a904318234010231d93d8580`.
+- ContextFingerprint schema 1 remains different because it includes ViewportGeneration:
+  - generation 7: 115-byte context stream; SHA-256 `16de2ece76477c6bfa3b9e7f158c4a7977ab5537ed2403c48310cbe4b15c4720`;
+  - generation 8: 115-byte context stream; SHA-256 `851b42584b399321207040c9ec17b05cdcabbc71035a1b8b715ac9bc465d867a`.
+- CursorVersion 1 and 2 produce the same SCID/2 bytes and digest when active revision and active Spatial Reference identity are unchanged; cursor version is not a field.
+- Changing Map Initial State RevisionId changes the digest (SCID2-V2).
+- Changing SpatialReferenceId, DefinitionVersion or DefinitionFingerprint changes the digest (SCID2-V3/V4/V5). Changing ProjectId and MapId changes the digest (SCID2-V6/V7). V3–V6 are raw serializer-field isolation fixtures; they are deliberately not admissible source-definition tuples. Production identity minting still requires a fingerprint validated against the complete immutable Domain definition.
+
+#### 22.1.4 Invalid identity vectors
+
+The following are typed rejection tests; no byte stream or digest may be returned:
+
+- MapInitialStateContentIdentity.MapId differs from PresentationContext.MapId.
+- The Map Initial State revision ProjectId differs from the active Spatial Reference identity ProjectId.
+- The Spatial Reference identity's ProjectId or SpatialReferenceId differs from the authoritative Map binding.
+- DefinitionVersion is less than 1.
+- DefinitionFingerprint is not exactly 64 lowercase hexadecimal characters.
+- Domain SpatialReferenceRules rejects the source definition or its fingerprint.
+- The Map Initial State snapshot's revision ID differs from Cursor.ActiveRevisionId.
+- Any identity GUID is Guid.Empty or any required string is blank/invalid.
