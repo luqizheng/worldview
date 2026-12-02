@@ -116,7 +116,7 @@ The sole creation path is Application code consuming authoritative Map and Spati
 6. Validate the definition and its DefinitionFingerprint through the Domain Spatial Reference rules.
 7. Copy the validated immutable identity fields into the Application-owned result type.
 
-A missing active binding, missing definition, cross-Project definition, invalid definition fingerprint, or invalid precision-profile payload is a fail-closed content-projection failure. The background-only blank-scene path does not require this identity.
+A missing active binding, missing definition, cross-Project definition, invalid definition fingerprint, or invalid precision-profile payload is a fail-closed content-projection failure. The WP-40-B1 geometry content path also requires a non-null precision profile because the first-slice geometry publication gate requires one. The background-only blank-scene path does not require this identity.
 
 Profile Adoption may install a new immutable definition and change the active Map binding. Such a change changes SceneContentIdentity even when the active Map Initial State revision remains unchanged.
 
@@ -141,7 +141,7 @@ For the WP-40-B1 first slice, the content projection input set is:
 - the pinned Object Type semantics/schema and the DESIGN-SCENE assembler version;
 - the semantic PresentationContext fields and style/font tokens.
 
-The WP-40-B1 adapter must not use mutable current Object Definition fields to derive geometry content. If source inspection finds that any mutable Object Definition or other mutable external fact affects projected output, its validated identity/hash must be added to SceneContentIdentity before implementation; otherwise that dependency must be excluded from the projection. No untracked mutable input is permitted.
+The Map Initial State member's ObjectIdentityId resolves to an ObjectRecord whose ObjectTypeSemanticsId and ObjectTypeSchemaVersion are pinned at Bound; the ObjectTypeRecord.TypeKey is stable. These pins are transitively anchored by the ObjectIdentityId in the immutable Map Initial State revision, and any code-level descriptor change must bump SceneAssemblerVersion. Mutable ObjectTypeRecord.DisplayName and mutable current ObjectDefinitionRecord payload/hash are not projection inputs. The WP-40-B1 adapter must not use them to derive geometry content. If source inspection finds that any mutable Object Definition or other mutable external fact affects projected output, its validated identity/hash must be added to SceneContentIdentity before implementation; otherwise that dependency must be excluded from the projection. No untracked mutable input is permitted.
 
 The Asset content hashes are already embedded in the immutable Initial State membership manifests; the Asset bytes are content-addressed and immutable. They therefore remain covered by the Map Initial State revision identity, with byte integrity re-verified before use.
 
@@ -276,7 +276,7 @@ The SHA-256 digest is computed over the entire SCID/2 stream, including the doma
 
 Before emitting any byte, the encoder requires:
 
-- ProjectId, MapId and Map Initial State RevisionId are non-empty;
+- ProjectId, MapId, Map Initial State RevisionId and RootHistoryId are non-empty; if BranchId is present, it is non-empty;
 - MapInitialStateContentIdentity.ProjectId equals SpatialReferenceDefinitionIdentity.ProjectId;
 - MapInitialStateContentIdentity.MapId equals PresentationContext.MapId;
 - the Spatial Reference identity belongs to the same Project and matches the active Map binding;
@@ -435,7 +435,7 @@ For the SCID2-V1 fixture:
   - generation 8: 115-byte context stream; SHA-256 `851b42584b399321207040c9ec17b05cdcabbc71035a1b8b715ac9bc465d867a`.
 - CursorVersion 1 and 2 produce the same SCID/2 bytes and digest when active revision and active Spatial Reference identity are unchanged; cursor version is not a field.
 - Changing Map Initial State RevisionId changes the digest (SCID2-V2).
-- Changing SpatialReferenceId, DefinitionVersion or DefinitionFingerprint changes the digest (SCID2-V3/V4/V5). V4 and V5 are raw serializer-field isolation fixtures; they are deliberately not admissible source-definition tuples. Production identity minting still requires a fingerprint validated against the complete immutable Domain definition.
+- Changing SpatialReferenceId, DefinitionVersion or DefinitionFingerprint changes the digest (SCID2-V3/V4/V5). Changing ProjectId and MapId changes the digest (SCID2-V6/V7). V4–V6 are raw serializer-field isolation fixtures; they are deliberately not admissible source-definition tuples. Production identity minting still requires a fingerprint validated against the complete immutable Domain definition.
 
 ### 7.4 Invalid identity vectors
 
