@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Linq;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -259,9 +258,9 @@ public sealed partial class SqliteCoreDomainDatabase
                 || !Enum.IsDefined(precisionAxisOrder)
                 || !Enum.TryParse<MidpointRounding>(entity.RoundingMode, false, out var roundingMode)
                 || !Enum.IsDefined(roundingMode)
-                || !decimal.TryParse(entity.MaximumAbsoluteQuantizationError, NumberStyles.Float, CultureInfo.InvariantCulture, out var maxError)
-                || !decimal.TryParse(entity.MinimumAuthoringTolerance, NumberStyles.Float, CultureInfo.InvariantCulture, out var minTolerance)
-                || !decimal.TryParse(entity.SmallestMeaningfulFeatureSize, NumberStyles.Float, CultureInfo.InvariantCulture, out var minFeature))
+                || !TryParseProfileDecimalText(entity.MaximumAbsoluteQuantizationError, out var maxError)
+                || !TryParseProfileDecimalText(entity.MinimumAuthoringTolerance, out var minTolerance)
+                || !TryParseProfileDecimalText(entity.SmallestMeaningfulFeatureSize, out var minFeature))
                 throw new CoreDomainDataException($"Spatial Reference {entity.SpatialReferenceId} contains an incomplete or invalid precision profile.");
             profile = new CoordinatePrecisionProfileRecord
             {
@@ -322,7 +321,32 @@ public sealed partial class SqliteCoreDomainDatabase
     /// <summary>
     /// Profile Decimal 的 invariant TEXT 持久化统一走 Domain 共享精确 formatter
     /// （DESIGN-EXTENT §8.1/§23.2：一个 canonical fixed-point 权威；不使用平台默认
-    /// G29 格式）。读取侧 decimal.TryParse 本身即精确（decimal 解析不经过 binary64）。
+    /// G29 格式）。读取侧同样统一走 Domain 共享精确解析器（FIX1）：只接受精确、
+    /// 规范的 invariant fixed-point TEXT——底层为 BigInteger 精确构造，不经过
+    /// <c>decimal.TryParse</c>（其对 29 位以上有效数字会静默舍入）。无法精确读取
+    /// 即返回 false，由统一的数据完整性异常 fail-closed；绝不静默修正或舍入损坏字段。
     /// </summary>
     private static string FormatDecimal(decimal value) => ExactDecimalText.Format(value);
+
+    /// <summary>
+    /// SQLite Profile Decimal TEXT 的精确读取（FIX1）：TEXT 必须是规范的 invariant
+    /// fixed-point 表示（无 exponent、无前导正号/零、无尾随小数零、无空白）且可被
+    /// 精确表示为 System.Decimal；任何非规范或不可精确表示的形式 fail-closed。
+    /// </summary>
+    private static bool TryParseProfileDecimalText(string? text, out decimal value)
+    {
+        value = default;
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+
+        try
+        {
+            value = ExactDecimalText.Parse(text);
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
 }

@@ -42,6 +42,44 @@ public sealed class ExactDecimalTextTests
         Assert.Throws<FormatException>(() => ExactDecimalText.Parse(text));
     }
 
+    // ---- FIX1：Parse 底层为 BigInteger 精确构造，绝不经过 decimal.TryParse 舍入 ----
+
+    [Fact]
+    public void Parse_AcceptsExactTwentyNineSignificantDigitCanonicalText()
+    {
+        // 28 位小数（29 位有效数字、系数 10^28+1 @ scale 28）：恰好可表示且拼写规范，
+        // 必须精确接受——有效数字位数不构成舍入理由。
+        const string text = "1.0000000000000000000000000001";
+        var value = ExactDecimalText.Parse(text);
+
+        var parts = ExactDecimalText.GetParts(value);
+        Assert.Equal(
+            System.Numerics.BigInteger.Parse("10000000000000000000000000001", System.Globalization.CultureInfo.InvariantCulture),
+            parts.Coefficient);
+        Assert.Equal(28, parts.Scale);
+        Assert.Equal(text, ExactDecimalText.Format(value));
+    }
+
+    [Theory]
+    [InlineData("1.000000000000000000000000000001")]   // scale 29：不可精确表示
+    [InlineData("0.0000000000000000000000000000001")]  // scale 31：旧 decimal.TryParse 会舍入成 0
+    [InlineData("79228162514264337593543950336")]      // 系数 = 2^96 越界
+    [InlineData("1.")]                                 // 小数点后无数字
+    [InlineData("1.2.3")]                              // 第二分隔符
+    public void Parse_RejectsTextBeyondExactDecimalPrecision_InsteadOfRounding(string text)
+    {
+        Assert.Throws<FormatException>(() => ExactDecimalText.Parse(text));
+    }
+
+    [Fact]
+    public void Parse_RoundTripsExactScaleTwentyEightMaximumMagnitude()
+    {
+        // M_max(28) = (2^96−1)·10^-28：29 位有效数字的精确往返。
+        const string text = "7.9228162514264337593543950335";
+        Assert.Equal(text, ExactDecimalText.Format(ExactDecimalText.Parse(text)));
+        Assert.Equal(decimal.MaxValue, ExactDecimalText.Parse("79228162514264337593543950335"));
+    }
+
     [Fact]
     public void CompareRational_UsesExactCrossMultiplication()
     {

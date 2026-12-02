@@ -100,6 +100,103 @@ public sealed class ExactGeometryCoordinatesTests
         Assert.Equal((double)one, (double)collision); // binary64 视角确实无法区分
     }
 
+    // ---- FIX1：原始 token 的 BigInteger 精确解析（不经 decimal.TryParse 舍入）----
+
+    [Fact]
+    public void NumberToken_TwentyNineSignificantDigits_ParseExactly_AndB3SeesTheRawValue()
+    {
+        // 28 位小数（29 位有效数字，系数 10^28+1 @ scale 28）恰好可表示：精确解析
+        // 原样保留全部有效数字；B3 针对原始精确值执行，不经过任何舍入。
+        const string token = "1.0000000000000000000000000001";
+        Assert.True(ExactGeometryCoordinates.TryParseNumberToken(token, out var value));
+
+        var parts = ExactDecimalText.GetParts(value);
+        Assert.Equal(
+            System.Numerics.BigInteger.Parse("10000000000000000000000000001", System.Globalization.CultureInfo.InvariantCulture),
+            parts.Coefficient);
+        Assert.Equal(28, parts.Scale);
+        Assert.Equal(token, ExactDecimalText.Format(value));
+
+        // B3（p*=0）：精确值 1+10^-28 不在整数网格 → 拒绝（B3 必须看到原始值）。
+        Assert.Throws<CoreDomainDataException>(() =>
+            ExactGeometryCoordinates.RequireOnGridWithinCoefficient(value, 0));
+        // 对照：在 p*=28 网格上（scale 28）→ 通过。
+        ExactGeometryCoordinates.RequireOnGridWithinCoefficient(value, 28);
+    }
+
+    [Theory]
+    [InlineData("1.000000000000000000000000000001")]   // scale 29（尾随数字非零，规范化无效）
+    [InlineData("0.0000000000000000000000000000001")]  // scale 31；旧实现会舍入成 0
+    [InlineData("0.00000000000000000000000000000001")] // scale 32；规范化后仍 > 28
+    [InlineData("79228162514264337593543950336")]      // 系数 = 2^96 > 2^96−1
+    [InlineData("-1.000000000000000000000000000001")]  // 负号 + 超精度
+    public void NumberToken_NotExactlyRepresentable_IsRejectedWithoutRounding(string token)
+    {
+        Assert.False(ExactGeometryCoordinates.TryParseNumberToken(token, out _));
+    }
+
+    [Fact]
+    public void NumberToken_TrailingZeros_NormalizeExactly()
+    {
+        Assert.True(ExactGeometryCoordinates.TryParseNumberToken("1.2300", out var trailing));
+        Assert.Equal(1.23m, trailing);
+        Assert.True(ExactGeometryCoordinates.TryParseNumberToken("1.00000000000000000000000000000", out var zeroRun));
+        Assert.Equal(1m, zeroRun);
+        Assert.True(ExactGeometryCoordinates.TryParseNumberToken("-0.000", out var negativeZero));
+        Assert.Equal(0m, negativeZero); // 负零单表示（§8.5）：解析规范为无符号零
+        Assert.True(ExactGeometryCoordinates.TryParseNumberToken("-1.2300", out var negativeTrailing));
+        Assert.Equal(-1.23m, negativeTrailing);
+        Assert.True(ExactGeometryCoordinates.TryParseNumberToken("0.5000000000000000000000000000", out var padded));
+        Assert.Equal(0.5m, padded);
+    }
+
+    [Fact]
+    public void NumberToken_DecimalBoundaryVectors_AcceptExactAndRejectBeyond()
+    {
+        // 最大系数（= decimal.MaxValue，scale 0）精确接受；+1 拒绝。
+        Assert.True(ExactGeometryCoordinates.TryParseNumberToken("79228162514264337593543950335", out var max));
+        Assert.Equal(decimal.MaxValue, max);
+        Assert.False(ExactGeometryCoordinates.TryParseNumberToken("79228162514264337593543950336", out _));
+        Assert.True(ExactGeometryCoordinates.TryParseNumberToken("-79228162514264337593543950335", out var min));
+        Assert.Equal(decimal.MinValue, min);
+
+        // scale 28 合法边界：M_max(28) = (2^96−1)·10^-28 精确接受（29 位有效数字）。
+        Assert.True(ExactGeometryCoordinates.TryParseNumberToken("7.9228162514264337593543950335", out var maxScale28));
+        Assert.Equal(28, ExactDecimalText.GetParts(maxScale28).Scale);
+        Assert.Equal("7.9228162514264337593543950335", ExactDecimalText.Format(maxScale28));
+
+        // scale 28 最小幅度的镜像 -10^-28 精确接受。
+        Assert.True(ExactGeometryCoordinates.TryParseNumberToken("-0.0000000000000000000000000001", out var minScale28));
+        Assert.Equal(-0.0000000000000000000000000001m, minScale28);
+    }
+
+    [Fact]
+    public void Envelope_RoundingOntoGridToken_CannotBypassB3()
+    {
+        // 回归核心（复审 P1 原例）：token "1.00000000000000000000000000001" 为 29 位
+        // 小数、不可精确表示。旧实现 decimal.TryParse 静默舍入为 scale-28 的
+        // 1.0000000000000000000000000000（规范化后恰为 1，落在任意 p* 网格上）
+        // → B3 通过、坐标被静默接受。精确解析 fail-closed：token 层即拒绝。
+        var error = RejectsBody("[1.00000000000000000000000000001,0]");
+        Assert.Contains("不是 V1 支持", error.Message);
+
+        // 超精度小坐标同理（10^-31；旧实现舍入成 0 → 任意 p* 网格通过）。
+        var tiny = RejectsBody("[0.0000000000000000000000000000001,0]");
+        Assert.Contains("不是 V1 支持", tiny.Message);
+
+        // 对照：数学值相同的合法 token（整数 1）精确解析后按真实值上网格 → 通过。
+        AcceptsBody("[1,0]");
+    }
+
+    [Fact]
+    public void Envelope_BeyondSignificanceToken_IsRejectedNotRoundedOntoGrid()
+    {
+        // 旧实现将 29 位小数 token 舍入成 scale-28 全零小数（规范化 = 1）——在 p*=1
+        // 网格上恰好合法且通过 B4′；精确解析 fail-closed，绝不放行舍入值。
+        var error = RejectsBody("[1.00000000000000000000000000001,0]", Profile(pStar: 1, q: 0.05m));
+        Assert.Contains("不是 V1 支持", error.Message);
+    }
+
     // ---- p* 解析 ----
 
     [Fact]

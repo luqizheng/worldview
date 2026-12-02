@@ -21,9 +21,12 @@ public static class ExactGeometryCoordinates
 
     /// <summary>
     /// 从原始 JSON number token 解析精确 Decimal。V1 契约：只接受无指数的
-    /// canonical JSON 数字词法（可选负号、无前导零整数位、可选小数位）；
+    /// JSON 数字词法（可选负号、无前导零整数位、可选小数位）；
     /// 指数形式、前导正号、前导零（"01"）、空白、超出 Decimal 表示范围的
-    /// token 一律拒绝，绝不经过 double。
+    /// token 一律拒绝，绝不经过 double。数值构造统一经共享
+    /// <see cref="Maps.ExactDecimalText.TryCreateFromDigitRuns"/> 的 BigInteger
+    /// 精确核心——绝不经过 <c>decimal.TryParse</c>（.NET 解析器对 29 位以上有效
+    /// 数字会静默舍入，令 B3 针对舍入值而非原始值执行）。
     /// </summary>
     public static bool TryParseNumberToken(string rawToken, out decimal value)
     {
@@ -55,29 +58,28 @@ public static class ExactGeometryCoordinates
                 index++;
         }
 
-        var intDigits = index - intStart;
+        var intDigits = rawToken.AsSpan(intStart, index - intStart);
         // 小数位：可选 "." + 至少一位数字。
-        var fractionDigits = 0;
-        if (index < rawToken.Length && rawToken[index] == '.')
+        ReadOnlySpan<char> fractionDigits = [];
+        if (index < rawToken.Length)
         {
+            if (rawToken[index] != '.')
+                return false;
             index++;
             var fractionStart = index;
             while (index < rawToken.Length && rawToken[index] is >= '0' and <= '9')
                 index++;
-            fractionDigits = index - fractionStart;
-            if (fractionDigits == 0)
+            if (index == fractionStart)
                 return false; // "1." 非法
+            fractionDigits = rawToken.AsSpan(fractionStart, index - fractionStart);
         }
 
         if (index != rawToken.Length)
             return false; // 指数（e/E）、空白、尾随垃圾一律拒绝
 
-        // Decimal 精确解析（不经 binary64）：超过 28 位有效数字或 scale > 28 时 TryParse 失败。
-        return decimal.TryParse(
-            rawToken,
-            NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
-            CultureInfo.InvariantCulture,
-            out value);
+        // 精确 Decimal 构造（不经 decimal.TryParse、不经 binary64）：规范化后
+        // 系数 > 2^96−1 或 scale > 28 的 token 返回 false，绝不舍入接受。
+        return Maps.ExactDecimalText.TryCreateFromDigitRuns(negative, intDigits, fractionDigits, out value);
     }
 
     /// <summary>
