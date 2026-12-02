@@ -67,6 +67,14 @@ public sealed class InitialStateGeometryMemberValidatorTests
     }
 
     [Fact]
+    public void Validate_RejectsNonCanonicalTypeKeyBeforeRequiredRoleProjection()
+    {
+        Assert.Throws<CoreDomainDataException>(() =>
+            InitialStateGeometryMemberValidator.Validate(
+                Identity("river"), " river ", Membership("reach", "line_string")));
+    }
+
+    [Fact]
     public void Validate_RejectsNonActiveObjectIdentity()
     {
         Assert.Throws<CoreDomainConflictException>(() =>
