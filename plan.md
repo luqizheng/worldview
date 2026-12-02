@@ -656,7 +656,7 @@ PR #56 completed FOUNDATION-01C and is integrated at `f9a1c961277f16096bdce79b19
 
 PRA-02 / WP-30C is now fully integrated by PR #58 (merge commit `20d6c81e5feba004ff7d879ebed8e7c698b71c3c`, 2026-11-30). The final merged head is `4d36eea69e0da893442836703a99711548d3e98b`. This includes the independent-review fixes for the create-project→open lifecycle and MapSummary selection consistency. Windows/macOS × Debug/Release CI passed, and user manual GUI acceptance passed. The merged deterministic Demo fixture remains transient presentation-only data; it is not formal map geometry and does not advance WP-40-B1.
 
-**G3 implementation authorization received on 2026-12-02.** STYLE-01 is approved and pinned in DESIGN-SCENE r14 §5.7; the implementation taskbook is accepted by independent review 01; source re-audit is complete. G0, G1, G2 and G3 are satisfied. WP-40-B1 is now being implemented serially, beginning with I1 on branch `feat/wp-40-b1-i1-domain-geometry-reader`, stacked on documentation PR #74. I1 adds a typed exact-decimal first-slice geometry reader and a Domain Initial State member validator that reuses existing descriptor pin, manifest and required-role rules. Tests have been added; Windows Debug/Release CI verification is pending. No predecessor/documentation PR has been merged or is being merged as part of this authorization. The broader DESIGN-EXTENT / DESIGN-SCENE / Ownership combined acceptance remains pending. Theme System remains deferred. Execution remains serial; Windows Debug/Release are mandatory, macOS is informational/non-blocking.
+**WP-40-B1 is in serial implementation; I1 is integrated and I2 implementation and second-pass technical review are complete; integration is pending.** G0 source re-audit, G1 taskbook acceptance, G2 STYLE-01 palette approval and G3 product-owner implementation authorization are satisfied. PRs #70–#75 were merged into `master` in dependency order on 2026-12-02 after separate explicit merge authorization. I1 is integrated by PR #75 merge commit `076d85014e6c955a0a3a84e886d1244216123a41`; its exact source/test blobs were verified byte-identical to four-platform CI mirror run #902 and technically accepted. I2 is implemented on `feat/wp-40-b1-i2-application-source-loader`: Application-owned Map Initial State and Spatial Reference identities, immutable source snapshot DTO, synchronous authoritative source read, and side-effect-free actual Asset byte/hash/UTF-8/envelope validation. PR #79 is open/Draft; CI run #917 passed Windows Debug/Release and macOS Debug/Release. A second-pass technical review accepted I2 with no P0/P1/P2 findings. It is not merged, and I3 has not started. The broader DESIGN-EXTENT / DESIGN-SCENE / Ownership combined acceptance remains pending; accepted r13/r14 identity/style amendments remain the WP-40-B1 implementation baseline. Theme System remains deferred. Execution remains serial; Windows Debug/Release are mandatory, macOS is informational/non-blocking.
 
 
 ## 10.9 MAP-EXTENT-01 integration (2026-12-01)
@@ -747,3 +747,44 @@ I1 on PR #75 was independently reviewed and accepted for its bounded Domain-read
 The repository's existing branch filters do not run CI on the stacked PR #75 branch. Verification-only PR #78 therefore tested the exact three source/test file blobs from PR #75 against the master baseline. Workflow run `46826547084` / run #902 passed Windows Debug, Windows Release, macOS Debug and macOS Release. All three source/test blob SHAs were compared and matched byte-for-byte. PR #78 was closed after recording evidence and is not to be merged.
 
 **I1 is COMPLETE. I2 has not started.** PR #75 remains open/Draft and unmerged. The dependency chain PR #70 → #71 → #72 → #73 → #74 → #75 remains unmerged. No merge authorization is inferred from the G3 implementation authorization. Under the serial work-package rule, I2 remains blocked until I1 is integrated through the explicitly authorized dependency chain.
+
+
+## 10.21 WP-40-B1 dependency integration and I2 start (2026-12-02)
+
+After explicit product-owner authorization, PRs #70–#75 were merged into `master` in dependency order using merge commits (not squash), preserving the stacked history:
+
+| PR | Scope | Merge commit |
+|---|---|---|
+| #70 | WP-40-B1 source audit admission | `6d596ef46fc6b3b5a7d56f22711018b51f85c592` |
+| #71 | DESIGN-SCENE identity amendment taskbook | `2ff141690b4e5b2eb84576b7f4c03f47f7f8bf02` |
+| #72 | DESIGN-SCENE r13/r14 contract amendment | `bd3f6529b56bee49e86d8b0de76fb8d2563ba76f` |
+| #73 | WP-40-B1 R13 implementation taskbook | `5efad7f74d579221b62c37a83576ebfbcc11f5f2` |
+| #74 | STYLE-01 neutral palette | `cf48790d5592df8e0cf25e8649912b740b83200f` |
+| #75 | I1 exact Domain geometry reader | `076d85014e6c955a0a3a84e886d1244216123a41` |
+
+Each PR was confirmed closed with `merged=true`. The stacked PRs were retargeted to `master` one at a time after the preceding merge; each exact head SHA was supplied to GitHub's merge operation. No unrelated PR or temporary verification PR was merged. PR #78 remains closed and verification-only.
+
+I1 is now integrated. Its bounded Domain reader review was accepted with no P0/P1/P2 findings. Workflow run `46826547084` / #902 passed Windows Debug, Windows Release, macOS Debug and macOS Release against source/test blobs verified byte-identical to PR #75. No new database/schema/migration/project/assembly or concurrency infrastructure was introduced.
+
+**I2 started serially** on branch `feat/wp-40-b1-i2-application-source-loader`, based on I1 merge commit `076d85014e6c955a0a3a84e886d1244216123a41`. Scope: Application-owned immutable `MapInitialStateContentIdentity` and `SpatialReferenceDefinitionIdentity`; authoritative synchronous source snapshot read with Project/Map/revision/cursor/SR binding checks, Object lifecycle/type-pin and manifest validation, active extent handling and Asset metadata closure; asynchronous read-only Asset loader that verifies actual byte length and SHA-256, parses strict UTF-8, and reuses the I1 exact typed geometry reader without integrity/evidence writes. I2 remains in progress pending implementation tests and independent review. No I3 work starts before I2 is complete and integrated.
+
+
+## 10.22 WP-40-B1 I2 implementation and CI verification (2026-12-02)
+
+I2 implementation is complete on `feat/wp-40-b1-i2-application-source-loader`, based on I1 merge commit `076d85014e6c955a0a3a84e886d1244216123a41`. Implementation report: `docs/map-engine/WP-40-B1-I2-APPLICATION-SOURCE-LOADER-REPORT.md`.
+
+The Application layer now owns separate immutable `MapInitialStateContentIdentity` (ProjectId/MapId/RevisionId) and `SpatialReferenceDefinitionIdentity` (ProjectId/SpatialReferenceId/DefinitionVersion/DefinitionFingerprint). CursorVersion is retained only as source-read coherence evidence and is excluded from both semantic identities. The synchronous source use case validates active Map/MapSpace, active revision/cursor ownership, immutable active Spatial Reference, member ownership/lifecycle/type pins, Map registration, manifest/Asset metadata and declared extent. It performs a final Map/state re-read to reject a torn source snapshot. Presentation-facing DTOs do not expose persistence records or database handles.
+
+The asynchronous Asset loader reads through `IAssetStore.OpenReadAsync`, bounds the read by declared byte length, verifies actual byte length and recomputed SHA-256, decodes strict UTF-8 and delegates envelope/profile/family/dimension/typed exact-Decimal validation to I1's `ExactGeometryEnvelopeReader`. It performs no Asset integrity-state mutation and writes no envelope validation evidence. No database/schema/migration/project/assembly or concurrency infrastructure changed.
+
+CI run `46836180680` / #917 passed all four jobs on exact I2 implementation HEAD `5fc18a06c7a0338be35fa04894b9330336cdd933`: Windows Debug, Windows Release, macOS Debug and macOS Release. All five test assemblies passed in each matrix job. Release: Application 200, Domain 649, Infrastructure 422, Presentation 111, Desktop 178 (1,560 total). Debug: Application 200, Domain 649, Infrastructure 422, Presentation 111, Desktop 182 (1,564 total). The two earlier failed attempts exposed and corrected (1) a missing test namespace import and (2) the incorrect assumption that the initial Map cursor version must be >=1; Map creation intentionally initializes cursor_version=0. The final run is fully green.
+
+A second-pass technical review accepted I2 with no P0/P1/P2 findings. Review record: `docs/map-engine/WP-40-B1-I2-INDEPENDENT-REVIEW-01.md`. **I2 implementation and technical review: COMPLETE; integration: PENDING.** PR #79 remains open/Draft and unmerged. I3 must not start until I2 is integrated.
+
+## 10.23 WP-40-B1 I2 macOS remediation and final branch verification (2026-12-02)
+
+The final I2 branch was rechecked after the macOS-related correction was pushed. Commit `99f3610c28078ea8748cb697755a0441d1af19ef` hardens the Asset loader to require canonical non-empty GUID MapSpace identity and to revalidate Spatial Reference ProjectId ownership. Commit `5fc18a06c7a0338be35fa04894b9330336cdd933` updates the source DTO test fixture to use a canonical GUID MapSpace identity. The latter is the exact implementation HEAD used by CI run #917 (`46836180680`), which passed Windows Debug/Release and macOS Debug/Release; all five test assemblies passed in each matrix job.
+
+The branch tip is `4950dcef9af8a90a5baf49642f6aadca39062181`. Its only change after the reviewed implementation HEAD is documentation (commit `docs: record WP-40-B1 I2 review and final CI evidence`). CI run #918 (`46836869389`) passed all four Windows/macOS Debug/Release jobs on that exact branch tip. The implementation review remains ACCEPTED with no P0/P1/P2 findings.
+
+**I2 implementation, review and cross-platform CI are complete. PR #79 remains open/Draft and unmerged; I2 integration and I3 remain blocked pending explicit product-owner merge authorization.**

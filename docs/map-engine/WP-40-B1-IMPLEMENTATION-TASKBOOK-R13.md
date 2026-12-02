@@ -2,7 +2,7 @@
 
 - Version: 1.0
 - Date: 2026-12-02
-- Status: **TASKBOOK ACCEPTED; G0–G3 SATISFIED; I1 COMPLETE; I2 BLOCKED UNTIL I1 INTEGRATION**
+- Status: **TASKBOOK ACCEPTED; G0–G3 SATISFIED; I1 INTEGRATED; I2 IMPLEMENTATION AND TECHNICAL REVIEW ACCEPTED — INTEGRATION PENDING**
 - Repository: https://github.com/luqizheng/worldview
 - Source baseline: master `5a6f26e80068a46a983b495955763719fa695700`
 - Design baseline: DESIGN-SCENE r13 identity amendment, accepted by independent contract review 01 on PR #72 branch
@@ -254,7 +254,7 @@ STYLE-01 is **CLOSED / G2 SATISFIED**. The product owner subsequently granted ex
 | G2 | STYLE-01 | **SATISFIED** — product owner approved neutral palette; DESIGN-SCENE r14 §5.7 pins exact values |
 | G3 | Implementation authorization | **SATISFIED** — explicit product-owner authorization received 2026-12-02 |
 | I1 | Domain geometry reader + pin/manifest validation | **COMPLETE** — independent technical review accepted; run #902 passed Windows Debug/Release and macOS Debug/Release on byte-identical source/test blobs (verification mirror PR #78, now closed) |
-| I2 | Application identity + source snapshot + asset loader | Read-only immutable source DTO and actual byte verification tests pass |
+| I2 | Application identity + source snapshot + asset loader | **COMPLETE** — immutable Application DTOs, synchronous authoritative source read, read-only actual Asset SHA-256/length/UTF-8/envelope validation; CI run #917 4/4 green; second-pass technical review accepted with no P0/P1/P2 findings |
 | I3 | Presentation SCID/2 + context + scene model | SCID2-V1…V8, SCID1-BLANK-V1, item fingerprint and bounds vectors pass |
 | I4 | Content projection + assembler v3 | Content result schema 2, NotEvaluated capability matrix and empty-content cases pass |
 | I5 | Publisher/coordinator + Desktop source refresh | Same-ContextFingerprint stale-source interleavings reject old results and preserve last-known-good snapshot |
@@ -339,7 +339,7 @@ This implementation package is complete only when:
 
 ## 10. Authorization boundary
 
-Current status: **TASKBOOK ACCEPTED; STYLE-01 APPROVED; G3 AUTHORIZED — I1 COMPLETE; I2 NOT STARTED**.
+Current status: **TASKBOOK ACCEPTED; STYLE-01 APPROVED; G3 AUTHORIZED — I1 INTEGRATED; I2 IMPLEMENTATION AND TECHNICAL REVIEW ACCEPTED; INTEGRATION PENDING**.
 
 The source re-audit and this taskbook defined the implementation boundary. The required gates were:
 
@@ -347,4 +347,13 @@ The source re-audit and this taskbook defined the implementation boundary. The r
 - product-owner decision on STYLE-01 (satisfied by the approved r14 palette);
 - explicit product-owner authorization to begin implementation — **received 2026-12-02**.
 
-PR #73 remains documentation-only and open/Draft; PR #74 carries this STYLE-01 amendment and remains open/Draft. No PR merge is implied or authorized by this taskbook. Production implementation is being developed on `feat/wp-40-b1-i1-domain-geometry-reader`, stacked on PR #74; I1 is complete at reviewed implementation HEAD `1c10f0595ca132bcd67b8aafe4cecb96688c4aae`; the technical review is recorded in `WP-40-B1-I1-INDEPENDENT-REVIEW-01.md`. I2 must not start until I1 is integrated through the authorized PR dependency chain.
+PRs #70–#75 were merged sequentially into `master` on 2026-12-02 after explicit product-owner authorization. I1 is integrated by PR #75 merge commit `076d85014e6c955a0a3a84e886d1244216123a41`; its technical review is recorded in `WP-40-B1-I1-INDEPENDENT-REVIEW-01.md`. I2 is now proceeding serially on branch `feat/wp-40-b1-i2-application-source-loader`, based on that master commit. No database/schema/migration changes, new project/assembly or distributed/concurrent architecture are authorized by this taskbook.
+
+
+## 10.1 I2 implementation and review status — 2026-12-02
+
+I2 implementation is complete on `feat/wp-40-b1-i2-application-source-loader`, based on I1 merge commit `076d85014e6c955a0a3a84e886d1244216123a41`. The MapSpace identity hardening in commit `99f3610c28078ea8748cb697755a0441d1af19ef` requires a canonical non-empty GUID and rechecks Spatial Reference ProjectId ownership in the Asset loader; the following test commit `5fc18a06c7a0338be35fa04894b9330336cdd933` updates the source DTO fixture to use that canonical MapSpace identity.
+
+CI run #917 (`46836180680`) passed Windows Debug/Release and macOS Debug/Release on exact implementation HEAD `5fc18a06c7a0338be35fa04894b9330336cdd933`. All five test assemblies passed in each matrix job: Release total 1,560 (Desktop 178); Debug total 1,564 (Desktop 182); Application 200, Domain 649, Infrastructure 422 and Presentation 111 in both configurations. The subsequent documentation-only branch HEAD `4950dcef9af8a90a5baf49642f6aadca39062181` passed all four matrix jobs in CI run #918 (`46836869389`).
+
+The second-pass technical review accepted I2 with no P0/P1/P2 findings; see `WP-40-B1-I2-INDEPENDENT-REVIEW-01.md`. **I2 implementation, cross-platform CI and technical review are COMPLETE; PR #79 integration remains PENDING.** PR #79 is open/Draft and unmerged. I3 remains blocked until I2 is integrated through explicit merge authorization.
