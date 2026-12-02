@@ -69,9 +69,8 @@ internal class MapViewportBinding
     private readonly WorkspaceViewState _viewState;
     private readonly bool _contentProjectionEnabled;
     private ViewportDemoScene? _demoScene;
-    private MapSceneExtentSnapshot? _declaredMapExtent;
-    private string? _declaredMapExtentSpatialReferenceId;
-    private string? _activeSpatialReferenceId;
+    private sealed record DeclaredMapExtentState(MapSceneExtentSnapshot? Extent, string SpatialReferenceId);
+    private DeclaredMapExtentState? _declaredExtentState;
     private bool _cameraExplicitlyAdjusted;
     private readonly object _closeGate = new();
     private readonly List<string> _closeStageLog = new();
@@ -423,8 +422,6 @@ internal class MapViewportBinding
         try
         {
             outcome = await _runtime.RequestSceneAsync(presentationContext, cancellationToken).ConfigureAwait(false);
-            if (outcome.State == PresentationRequestState.Published)
-                ApplyDefaultCamera();
         }
         catch (Exception ex)
         {
@@ -731,10 +728,9 @@ internal class MapViewportBinding
         if (extent is not null && (extent.MinX >= extent.MaxX || extent.MinY >= extent.MaxY))
             throw new ArgumentException("Declared Map Extent must have positive width and height.", nameof(extent));
 
-        _declaredMapExtent = extent;
-        _declaredMapExtentSpatialReferenceId = extent is null ? null : spatialReferenceId;
-        _activeSpatialReferenceId = spatialReferenceId;
-        ApplyDefaultCamera();
+        // One immutable reference prevents a frame from observing extent/SR values from
+        // different source captures. Camera application itself remains on the UI thread.
+        _declaredExtentState = new DeclaredMapExtentState(extent, spatialReferenceId);
     }
 
     /// <summary>
@@ -743,15 +739,12 @@ internal class MapViewportBinding
     /// </summary>
     private void ApplyDefaultCamera()
     {
-        if (_cameraExplicitlyAdjusted || _width <= 0 || _height <= 0)
+        if (_cameraExplicitlyAdjusted || _demoScene is not null || _width <= 0 || _height <= 0)
             return;
 
-        if (_declaredMapExtent is { } extent
-            && !string.IsNullOrWhiteSpace(_activeSpatialReferenceId)
-            && string.Equals(
-                _declaredMapExtentSpatialReferenceId,
-                _activeSpatialReferenceId,
-                StringComparison.Ordinal))
+        var declaredExtent = _declaredExtentState;
+        if (declaredExtent?.Extent is { } extent
+            && !string.IsNullOrWhiteSpace(declaredExtent.SpatialReferenceId))
         {
             FitDefaultCamera(
                 (double)extent.MinX,
@@ -804,6 +797,9 @@ internal class MapViewportBinding
     /// </summary>
     internal ViewportFrameInput CaptureFrame()
     {
+        // Render is invoked by Avalonia on the UI thread. Resolve default framing here so
+        // async preparation continuations never mutate WorkspaceViewState off-thread.
+        ApplyDefaultCamera();
         return new ViewportFrameInput(
             Snapshot: _runtime.Publisher.Current,
             Width: _width,
