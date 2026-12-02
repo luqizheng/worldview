@@ -497,87 +497,117 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
             };
         }
 
-        bool closed;
-        lock (_gate) { closed = _closed; }
-        if (closed || _publisher.IsDisposed)
-            return RejectedClosedOutcome(request.Sequence, request.Context, "内容准备完成时视口已关闭。");
-        if (request.IsSuperseded)
-            return outcomeBase with
-            {
-                State = PresentationRequestState.Superseded,
-                Diagnostic = "内容准备完成前已被来源变更或更新请求取代。",
-                CompletedAtUtc = DateTimeOffset.UtcNow,
-            };
-
-        request.TransitionTo(PresentationRequestState.Assembling);
-        long candidateVersion;
-        try
+        if (output.Content is { Status: PresentationResultStatus.Completed, Payload: not null } completedContent
+            && (completedContent.Payload.ContentIdentity != plan.ContentIdentity
+                || !completedContent.Payload.MapInitialStateIdentity.Equals(plan.MapInitialStateIdentity)
+                || !completedContent.Payload.SpatialReferenceIdentity.Equals(plan.SpatialReferenceIdentity)))
         {
-            candidateVersion = _publisher.AllocateCandidateVersion();
-        }
-        catch (InvalidOperationException ex)
-        {
-            return RejectedClosedOutcome(request.Sequence, request.Context, $"候选版本分配被拒绝：{ex.Message}");
-        }
-
-        SceneAssemblyResult assembly;
-        try
-        {
-            assembly = _assembler.AssembleContent(
-                request.Context,
-                output.Background,
-                output.Content,
-                plan.MapInitialStateIdentity,
-                plan.SpatialReferenceIdentity,
-                candidateVersion,
-                output.ExplicitlyOptionalLayers);
-        }
-        catch (Exception ex)
-        {
-            return outcomeBase with
-            {
-                State = PresentationRequestState.Failed,
-                Diagnostic = $"内容装配异常：{ex.Message}",
-                CompletedAtUtc = DateTimeOffset.UtcNow,
-            };
-        }
-
-        if (!assembly.Success || assembly.Snapshot is null)
-        {
-            return outcomeBase with
-            {
-                State = PresentationRequestState.Failed,
-                Diagnostic = $"内容装配被拒绝（{assembly.RejectionStage}）：{assembly.Diagnostic}",
-                RejectionStage = assembly.RejectionStage,
-                CompletedAtUtc = DateTimeOffset.UtcNow,
-            };
-        }
-
-        request.TransitionTo(PresentationRequestState.Ready);
-        if (!_publisher.TryPublish(assembly.Snapshot, request.Sequence, out var published, out var rejectionReason))
-        {
-            if (rejectionReason is SceneSnapshotPublisher.RejectCoordinatorClosed
-                or SceneSnapshotPublisher.RejectPublisherDisposed)
-                return RejectedClosedOutcome(request.Sequence, request.Context, $"内容发布被拒绝（{rejectionReason}）。");
-
             return outcomeBase with
             {
                 State = PresentationRequestState.RejectedStale,
-                Diagnostic = $"内容发布被拒绝（{rejectionReason}）。",
+                Diagnostic = "Completed content payload does not match the synchronously activated SCID/2 source identity.",
                 CompletedAtUtc = DateTimeOffset.UtcNow,
             };
         }
 
-        request.TransitionTo(PresentationRequestState.Published);
-        return outcomeBase with
+        // The latest desired SCID/2 check, assembly and final publisher call share the coordinator
+        // gate. Source mutation invalidation therefore cannot slip between freshness validation
+        // and the atomic publication attempt; TryPublish independently repeats the source checks.
+        lock (_gate)
         {
-            State = PresentationRequestState.Published,
-            PublishedSnapshotVersion = published!.SnapshotVersion,
-            CompletedAtUtc = DateTimeOffset.UtcNow,
-        };
+            if (_closed || _publisher.IsDisposed)
+                return RejectedClosedOutcome(request.Sequence, request.Context, "内容准备完成时视口已关闭。");
+            if (request.IsSuperseded || !ReferenceEquals(_activeRequest, request))
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Superseded,
+                    Diagnostic = "内容准备完成前已被来源变更或更新请求取代。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+
+            if (!_publisher.IsDesiredContentRequest(
+                    request.Sequence,
+                    request.Fingerprint,
+                    plan.ContentIdentity,
+                    plan.MapInitialStateIdentity,
+                    plan.SpatialReferenceIdentity))
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.RejectedStale,
+                    Diagnostic = "内容候选的 SCID/2 或来源身份已不再是当前期望身份。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+
+            request.TransitionTo(PresentationRequestState.Assembling);
+            long candidateVersion;
+            try
+            {
+                candidateVersion = _publisher.AllocateCandidateVersion();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return RejectedClosedOutcome(request.Sequence, request.Context, $"候选版本分配被拒绝：{ex.Message}");
+            }
+
+            SceneAssemblyResult assembly;
+            try
+            {
+                assembly = _assembler.AssembleContent(
+                    request.Context,
+                    output.Background,
+                    output.Content,
+                    plan.MapInitialStateIdentity,
+                    plan.SpatialReferenceIdentity,
+                    candidateVersion,
+                    output.ExplicitlyOptionalLayers);
+            }
+            catch (Exception ex)
+            {
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Failed,
+                    Diagnostic = $"内容装配异常：{ex.Message}",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+            }
+
+            if (!assembly.Success || assembly.Snapshot is null)
+            {
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.Failed,
+                    Diagnostic = $"内容装配被拒绝（{assembly.RejectionStage}）：{assembly.Diagnostic}",
+                    RejectionStage = assembly.RejectionStage,
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+            }
+
+            request.TransitionTo(PresentationRequestState.Ready);
+            if (!_publisher.TryPublish(assembly.Snapshot, request.Sequence, out var published, out var rejectionReason))
+            {
+                if (rejectionReason is SceneSnapshotPublisher.RejectCoordinatorClosed
+                    or SceneSnapshotPublisher.RejectPublisherDisposed)
+                    return RejectedClosedOutcome(request.Sequence, request.Context, $"内容发布被拒绝（{rejectionReason}）。");
+
+                return outcomeBase with
+                {
+                    State = PresentationRequestState.RejectedStale,
+                    Diagnostic = $"内容发布被拒绝（{rejectionReason}）。",
+                    CompletedAtUtc = DateTimeOffset.UtcNow,
+                };
+            }
+
+            request.TransitionTo(PresentationRequestState.Published);
+            return outcomeBase with
+            {
+                State = PresentationRequestState.Published,
+                PublishedSnapshotVersion = published!.SnapshotVersion,
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+        }
     }
 
-    private static PresentationRequestOutcome RejectedClosedOutcome(long sequence, PresentationContext context, string diagnostic)
+    private static PresentationRequestOutcome RejectedClosedOutcome    private static PresentationRequestOutcome RejectedClosedOutcome(long sequence, PresentationContext context, string diagnostic)
         => new()
         {
             Sequence = sequence,
