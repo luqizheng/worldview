@@ -842,3 +842,16 @@ I4 implementation is complete on PR #81: https://github.com/luqizheng/worldview/
 I4 delivers the immutable M1 content projector, result schema 2, assembler v3, SCID/2 source identity retention, deterministic Polygon→Line→Point ordering, exact decimal-to-binary64 conversion, closed POI/River/Landmass geometry handling (including multi-part families), fail-closed validation, SCID/2 empty-content semantics, and optional-layer ordering after the content layer. Source-free blank-only SCID/1 remains separate.
 
 **I4 implementation, regression tests, review and active Windows CI are COMPLETE/ACCEPTED. PR #81 remains unmerged pending explicit product-owner merge authorization. I5 is blocked until I4 is integrated into master.** No I5 publisher/coordinator/Desktop refresh or I6 renderer work has been started.
+
+
+## 10.29 I4 PR review handoff (2026-12-02)
+
+PR #81 was marked **Ready for review** after the implementation review and exact-head verification.
+
+- PR: https://github.com/luqizheng/worldview/pull/81
+- Current branch HEAD: \`3f387e612c67a72572c9574a49c51944f79f0312\`
+- This HEAD contains only the implementation/review record and plan/taskbook documentation; the reviewed implementation HEAD remains \`0a0aead2f314ba2a1834bd538d47e8bfad23e4e2\`.
+- Exact current-HEAD Windows Debug/Release CI: run #1014 (\`46873801570\`), both PASS Restore, Build and Test.
+- PR is open, Ready for review, mergeable and unmerged.
+
+**I4 is review-accepted and ready for integration. It must not be merged without explicit product-owner authorization. I5 remains blocked until the merge commit is present on master.**
