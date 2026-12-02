@@ -788,3 +788,19 @@ The final I2 branch was rechecked after the macOS-related correction was pushed.
 The branch tip is `4950dcef9af8a90a5baf49642f6aadca39062181`. Its only change after the reviewed implementation HEAD is documentation (commit `docs: record WP-40-B1 I2 review and final CI evidence`). CI run #918 (`46836869389`) passed all four Windows/macOS Debug/Release jobs on that exact branch tip. The implementation review remains ACCEPTED with no P0/P1/P2 findings.
 
 **I2 implementation, review and cross-platform CI are complete. PR #79 remains open/Draft and unmerged; I2 integration and I3 remain blocked pending explicit product-owner merge authorization.**
+
+
+## 10.24 WP-40-B1 I2 integration (2026-12-02)
+
+PR #79 (`feat: implement WP-40-B1 I2 scene source snapshot and Asset loader`) was marked ready for review after the final branch-tip verification, then merged into `master` with a regular merge commit after explicit product-owner authorization.
+
+- PR: https://github.com/luqizheng/worldview/pull/79
+- Reviewed PR head: `432da92c14b7e5987fec24ee96760b4bc0f69eb2`
+- Merge commit / new `master` HEAD: `672f1d0efc132366f1a779b6bd45c26515dbbc44`
+- Final exact-head CI: run #920 (`46839164914`), all four Windows/macOS Debug/Release jobs passed.
+- Independent second-pass review: ACCEPTED, with no P0/P1/P2 findings.
+- The PR includes the I2 implementation, MapSpace canonical GUID and Spatial Reference ownership hardening, test fixture correction, implementation report, review record and updated taskbook.
+
+**I2 is COMPLETE and INTEGRATED.** This supersedes the pre-merge status in §10.22 and §10.23 that PR #79 was still open/Draft and integration was pending.
+
+The next serial implementation slice is I3, as defined by the current WP-40-B1 implementation taskbook. I3 may now be admitted for its prescribed source/contract checks; do not expand its scope or start later slices in parallel. Preserve the project constraints: local-first single-user Windows/macOS desktop application, no multi-user/concurrency infrastructure, and no unnecessary compatibility work for nonexistent production data.
