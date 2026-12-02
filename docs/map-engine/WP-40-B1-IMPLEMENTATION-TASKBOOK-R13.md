@@ -2,14 +2,14 @@
 
 - Version: 1.0
 - Date: 2026-12-02
-- Status: **TASKBOOK ACCEPTED; G0–G3 SATISFIED; I1/I2 INTEGRATED; I3 IMPLEMENTATION AND INDEPENDENT TECHNICAL REVIEW ACCEPTED — PR #80 INTEGRATION PENDING EXPLICIT AUTHORIZATION**
+- Status: **TASKBOOK ACCEPTED; G0–G3 SATISFIED; I1–I6 COMPLETE AND INTEGRATED; I7 ADMITTED FOR WINDOWS V1.0 END-TO-END ACCEPTANCE**
 - Repository: https://github.com/luqizheng/worldview
 - Source baseline: master `5a6f26e80068a46a983b495955763719fa695700`
 - Design baseline: DESIGN-SCENE r13 identity amendment, accepted by independent contract review 01 on PR #72 branch
 - Source audit: `docs/map-engine/WP-40-B1-SOURCE-REAUDIT-R13.md`
 - Predecessor audit: WP-40-B1 source audit / contract conflict record in PR #70
 - Execution model: single-machine desktop application; serial source mutations; reuse existing per-viewport request lifecycle; no distributed or multi-user concurrency architecture
-- Platforms: Windows and macOS desktop; Windows Debug and Release are the only active mandatory CI gates. macOS CI is temporarily disabled by product-owner decision and deferred for later re-evaluation.
+- V1.0 platform: Windows desktop only. Windows Debug and Release are the mandatory CI gates. macOS implementation, CI, testing, packaging and acceptance are explicitly deferred until after V1.0 by product-owner decision.
 
 ---
 
@@ -80,7 +80,7 @@ The full source re-audit is in `WP-40-B1-SOURCE-REAUDIT-R13.md`. The critical fi
 - No Theme System or user-configurable style editor.
 - No cache/result reuse across ContextFingerprints.
 - No multi-user, distributed, generalized concurrency or worker-pool architecture.
-- No Windows/macOS product split; both remain supported desktop targets.
+- V1.0 is Windows-only. Do not add macOS-specific implementation or compatibility work before V1.0; reassess macOS separately after V1.0.
 
 ## 5. Required architecture
 
@@ -259,7 +259,7 @@ STYLE-01 is **CLOSED / G2 SATISFIED**. The product owner subsequently granted ex
 | I4 | Content projection + assembler v3 | Content result schema 2, NotEvaluated capability matrix and empty-content cases pass |
 | I5 | Publisher/coordinator + Desktop source refresh | Same-ContextFingerprint stale-source interleavings reject old results and preserve last-known-good snapshot |
 | I6 | Renderer | POI/River/Landmass render from real SceneSnapshot content using approved STYLE-01 palette |
-| I7 | Cross-platform acceptance | Windows Debug and Release mandatory CI green; macOS CI is temporarily disabled and is not a current completion gate |
+| I7 | Windows V1.0 end-to-end acceptance | Complete solution Windows Debug/Release CI green on exact candidate HEAD; real Domain-backed map content verified through the Desktop rendering and lifecycle path; independent review accepted. macOS is out of scope until after V1.0 |
 
 No implementation work may start before G1, G2 and G3. Gates I1–I7 are serial and may not be silently parallelized.
 
@@ -524,7 +524,7 @@ The pre-integration status in §10.31 is superseded. PR #82 was merged into `mas
 - Independent technical review: ACCEPTED, no P0/P1/P2 findings.
 - macOS remains a supported target platform; its CI is temporarily disabled by product-owner decision and I5 has not been validated on macOS.
 
-**I5 is COMPLETE and INTEGRATED. I6 Desktop Renderer is now admitted as the sole active serial slice.**
+**I5 is COMPLETE and INTEGRATED. I6 Desktop Renderer was admitted as the sole active serial slice.**
 
 I6 scope is exactly §5.8:
 1. Extend `MapSceneRenderer` to draw real `SceneSnapshot` content items from the content layer.
@@ -535,9 +535,9 @@ I6 scope is exactly §5.8:
 6. Keep `ViewportDemoScene` as a separate Desktop-only acceptance fixture; never convert demo fixtures into Presentation SceneItems.
 7. Apply the already-approved STYLE-01 palette and semantics from DESIGN-SCENE r14 §5.7.
 
-Explicit exclusions remain: hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, distributed coordination and generalized concurrency infrastructure. Preserve the single-machine Windows/macOS desktop product boundary. Current blocking CI is Windows Debug and Release; macOS is still a supported target but its CI matrix is temporarily disabled and must not be represented as validated.
+Explicit exclusions remain: hit testing, selection, editing, labels, culling, spatial indexes, LOD, database/schema/migration changes, new projects/assemblies, distributed coordination and generalized concurrency infrastructure. Preserve the single-machine desktop product boundary. V1.0 implementation and validation are Windows-only; macOS is deferred until after V1.0. Current blocking CI is Windows Debug and Release.
 
-Before implementation, re-audit current `master`, renderer composition, camera/viewport code and existing tests. Implement only I6, add regression tests for real content rendering, deterministic order, style semantics, binary64 transform behavior and the three-level default-framing fallback. Then run exact-head Windows Debug/Release CI and obtain independent technical review. I7 cross-platform acceptance remains a later serial gate; do not start it in parallel.
+Before implementation, re-audit current `master`, renderer composition, camera/viewport code and existing tests. Implement only I6, add regression tests for real content rendering, deterministic order, style semantics, binary64 transform behavior and the three-level default-framing fallback. Then run exact-head Windows Debug/Release CI and obtain independent technical review. I7 Windows V1.0 end-to-end acceptance remains the next serial gate; do not start it in parallel.
 
 ## 10.33 I6 Desktop Renderer implementation, corrected independent review and exact-head CI — 2026-12-02
 
@@ -581,3 +581,32 @@ The product owner explicitly authorized integration. PR #83 was successfully mer
 - macOS remains supported but was not validated in this work package because its CI matrix is disabled.
 
 **I6 is COMPLETE and INTEGRATED. I7 is now eligible as the next serial work package; do not run it in parallel with other implementation slices.**
+
+
+## 10.35 V1.0 platform policy and I7 admission — 2026-12-02
+
+The product owner explicitly decided: **do not consider macOS before V1.0**. This is stronger than the previous temporary macOS-CI disablement and supersedes all earlier taskbook statements that treated macOS as an active V1.0 target or a future near-term validation item.
+
+### Binding V1.0 platform scope
+
+- Windows is the only platform for V1.0 implementation, mandatory CI, testing, desktop-runtime checks, GUI acceptance and release preparation.
+- Keep the existing `windows-latest` × `Debug/Release` CI matrix unchanged. Do not enable `macos-latest`.
+- Do not schedule macOS builds, tests, packaging or manual acceptance before V1.0.
+- Do not add macOS-specific compatibility code or abstractions before V1.0. Avoid gratuitous Windows coupling, but keep engineering effort focused on Windows correctness.
+- macOS is deferred, not cancelled; evaluate it in a distinct post-V1.0 work package.
+- Historical macOS CI runs remain historical evidence and do not satisfy or create a current acceptance gate.
+
+### I7 — Windows V1.0 End-to-End Acceptance
+
+I7 is renamed from Cross-platform acceptance. Its completion gate is Windows-only and covers the integrated real-content path:
+
+1. Exact candidate HEAD: complete solution Restore/Build/Test in Windows Debug and Release.
+2. Real Domain-backed map: authoritative source capture → Asset validation → SCID/2 content assembly → atomic publication → Desktop SceneSnapshot rendering. The demo fixture is not acceptable as a substitute.
+3. Rendering correctness: deterministic Landmass → River → POI order, approved STYLE-01 semantics, authoritative extent identity matching, RenderBounds fallback and neutral-camera fallback.
+4. Desktop lifecycle: window/viewport resize, Windows DPI behavior, pan/zoom, loading/cancellation/failure recovery, workspace/tab close and resource disposal.
+5. End-to-end/regression evidence: execute all relevant automated suites and document any GUI-only manual checks with exact environment and results.
+6. Independent technical review: no unresolved P0/P1/P2 findings; acceptance claims must match exact tested HEAD and actual evidence.
+
+I7 is an acceptance/evidence slice only. It does not add new renderer features, macOS work, database/schema/migration changes, generalized concurrency infrastructure or new subsystems.
+
+**Admission:** I1–I6 are COMPLETE and INTEGRATED. I7 is admitted as the next serial slice on the current master baseline. macOS is explicitly not a V1.0 prerequisite and must not be used to block I7 or V1.0.

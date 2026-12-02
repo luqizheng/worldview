@@ -4,7 +4,7 @@
 - Date: 2026-12-02
 - Status: Project-level execution baseline; phase details are refined through versioned design contracts before implementation
 - Product: World View — local-first desktop software for creating, editing, reconstructing and presenting fictional or historical worlds and maps
-- Target platforms: Windows and macOS
+- Target platforms: Windows for V1.0; macOS is deferred until after V1.0 and is not part of current implementation or acceptance.
 - Application direction: C# / Avalonia desktop application; local project data
 - Planning authority: This file is the top-level development sequence. Domain-specific contracts remain authoritative for their own semantics.
 - Scope: Product design, architecture, implementation, verification, integration and release preparation
@@ -76,7 +76,7 @@ Use a design-first, vertical-slice delivery strategy:
 2. Confirm the owning architecture and contracts for each capability.
 3. Implement the smallest end-to-end slice through UI → Application → Domain → persistence/read model → presentation where applicable.
 4. Add automated tests and failure-path evidence with the implementation, not afterward.
-5. Run mandatory CI on Windows Debug and Windows Release. macOS remains a target platform, but its CI matrix is temporarily disabled by product-owner decision and will be revisited separately.
+5. For V1.0, run mandatory CI on Windows Debug and Windows Release. macOS implementation, CI and acceptance are deferred until after V1.0; see §10.36.
 6. Expand capability only after the vertical slice is stable.
 
 Avoid two extremes:
@@ -97,7 +97,7 @@ The following is the planning baseline inferred from the repository documentatio
 | ME-07 / PRA | Rendering architecture and implementation sequencing exist; PRA-01 is the snapshot foundation; PRA-02 onward require evidence and dependency gates | Execute in the order defined below |
 | Spatial Chunk & LOD | Contract V0.1 merged by PR #41 at `73da06f0ef143c9a2df9a690aaed0acf1268e6e6`; it is a presentation design contract, not an implementation | Use as PRA-05 design authority; implementation remains gated by PRA-02/03 correctness and representative fixtures |
 | WP-RA-02-A | Desktop presentation integration merged by PR #40 at `6ec34ea`; BASELINE-01 source audit verified the integrated pipeline and test evidence | Reuse the existing implementation; do not reimplement PRA-01/viewport plumbing |
-| macOS | Remains a supported target platform; current macOS CI is temporarily disabled by product-owner decision | Windows Debug/Release are the only blocking CI jobs for current development; revisit macOS validation separately |
+| macOS | Deferred until after V1.0 by product-owner decision | No macOS implementation, CI, testing, packaging or acceptance before V1.0; reassess separately post-V1.0 |
 
 At the start of each phase, verify the actual default-branch code, open PRs, CI and relevant implementation reports. Never infer implementation completion from a document's existence.
 
@@ -106,14 +106,14 @@ At the start of each phase, verify the actual default-branch code, open PRs, CI 
 | Milestone | Product outcome | Exit condition |
 |---|---|---|
 | M0 — Executable roadmap | One approved project sequence, ownership and task rules | This plan reviewed and merged; in-flight work reconciled |
-| M1 — Reliable project foundation | Create/open/save/close a local project and map without bypassing Core Domain | End-to-end project lifecycle passes on Windows and macOS |
+| M1 — Reliable project foundation | Create/open/save/close a local project and map without bypassing Core Domain | V1.0 lifecycle acceptance passes on Windows; macOS is deferred until after V1.0 |
 | M2 — Usable map workspace | Open a map, navigate, inspect layers/objects and perform basic manual edits | A user can create, edit, save, close and reopen a basic map |
 | M3 — Production map viewport | Correct, responsive multi-scale 2D renderer with vector and raster presentation | Renderer correctness, lifecycle and benchmark gates pass |
 | M4 — Geography authoring | Create and edit land/water, elevation, terrain, rivers and other natural geography | Terrain/field authoring vertical slices pass and persist correctly |
 | M5 — Settlement and built environment | Create settlements, roads, buildings, interiors and caves | Exterior/interior authoring flows pass through Domain Services |
 | M6 — World creation workflow | Guided initialization, map generation and optional AI assistance | Generated proposals can be reviewed, validated and applied safely |
 | M7 — Authoring and export workflow | Layout, annotation, print/export and project interchange | Reproducible exports and project recovery pass |
-| M8 — V1 release candidate | Stable Windows/macOS application with documented limitations | Release acceptance matrix passes; no blocking P0/P1 issues |
+| M8 — V1 release candidate | Stable Windows application with documented limitations | Windows V1.0 release acceptance matrix passes; macOS is a separate post-V1.0 evaluation |
 
 Milestones are capability outcomes, not calendar promises. A milestone may contain several design and implementation packages.
 
@@ -560,7 +560,7 @@ Every implementation package follows this lifecycle:
 
 ## 10. First execution queue
 
-This queue is updated after BASELINE-01 and PR #41. Statuses below are grounded in the 2026-11-27 audit and current GitHub state. Continue sequentially; refresh the default-branch SHA before each work package.
+This queue is the current execution sequence. Historical entries below are retained as an audit trail; the latest integration addenda at the end of this file are authoritative where earlier statuses conflict. Continue sequentially; refresh the default-branch SHA before each work package.
 
 | Order | Work package | Status | Deliverable / gate |
 |---:|---|---|---|
@@ -576,13 +576,13 @@ This queue is updated after BASELINE-01 and PR #41. Statuses below are grounded 
 | 10 | DESIGN-EXTENT + DESIGN-SCENE — Map Extent / Scene contracts incl. N2/N3 | COMPLETE — PR #60 merged (`4ef8d1e`, 2026-12-01) | Accepted Extent/Scene/Ownership contracts integrated; independent review 03 accepted; Windows/macOS × Debug/Release CI passed |
 | 11 | MAP-EXTENT-01 — Authoritative Initial State Extent persistence and Domain operations | ACCEPTED / INTEGRATED — PR #65 (`51552f3`) plus corrective PR #66 (`26d2cf4`); four-platform CI passed on both exact PR heads; user-authorized technical review acceptance | Revision-backed Extent, v3 fingerprint, SQLite persistence/migration, Domain operations, Undo/Redo, active/historical reads, P2-1 projection and v1 write guard integrated |
 | 12 | PROFILE-ADOPTION-01 — Production precision-profile adoption and exact geometry numeric gate | ACCEPTED / INTEGRATED — PR #68 merged at `b3afbae793191f137480bd6dbce0b9412e652e15`; FIX1 technical review accepted; exact-head CI run `46789366900` passed | Exact r10 derivation, provenance/fingerprint, persistence-port transaction enforcement, immutable evidence versioning and decimal-exact geometry B3/B4′ validation |
-| 13 | WP-40-B1 — Real Domain Map content projection and scene rendering | I1/I2 integrated; I3 implementation + independent review ACCEPTED on PR #80 with Windows Debug/Release green; PR #80 integration pending explicit authorization; I4–I7 blocked until I3 integrates | Real active-Initial-State content projection, immutable scene assembly, separate Map Initial State + active Spatial Reference identities, NotEvaluated admission, SCID/2 and renderer integration |
+| 13 | WP-40-B1 — Real Domain Map content projection and scene rendering | I1–I6 COMPLETE / INTEGRATED (PR #83 merged; see §10.35); I7 is the next serial slice | Real active-Initial-State content projection, immutable scene assembly, SCID/2 and real SceneSnapshot rendering; I7 is Windows-only V1.0 end-to-end acceptance |
 | 14 | PRA-03 — Projection, spatial index and geometry interaction | PENDING | Coordinate transforms, broad/narrow phase, hit-test/snap correctness |
 | 15 | PRA-04 — Text shaping, glyph drawing and viewport-wide labels | PENDING | HarfBuzz/package proof, CJK/mixed-script shaping and deterministic label layout |
 | 16 | PRA-05 — Batching, Spatial Chunks, LOD, caches and performance | DESIGN READY / IMPLEMENTATION BLOCKED | Implement only after PRA-02/03 correctness and representative fixtures; consume PRA-04 label capabilities where applicable |
 | 17 | TERRAIN-01 — Field and natural geography vertical slices | PENDING | Versioned field authoring and viewport presentation |
 | 18 | BUILT-01 — Settlement, road, Building and interior slices | PENDING | Exterior/interior authoring flows |
-| 19 | GENERATION-01 / AI-01 / OUTPUT-01 / RELEASE-01 | PENDING | Guided generation, optional AI, export/recovery and Windows/macOS release acceptance |
+| 19 | GENERATION-01 / AI-01 / OUTPUT-01 / RELEASE-01 | PENDING | Guided generation, optional AI, export/recovery and Windows V1.0 release acceptance; macOS deferred until after V1.0 |
 
 
 No work package may bypass a failed prerequisite. PR #41 being merged closes only the PRA-05 design-input gate; it does not authorize PRA-05 implementation.
@@ -979,3 +979,33 @@ The product owner explicitly authorized integration of I6. PR #83 was successful
 - Corrected review report: `docs/map-engine/WP-40-B1-I6-INDEPENDENT-REVIEW-01.md`; the earlier inaccurate ACCEPTED disposition at `eca2e8c` is superseded.
 
 **I6 is COMPLETE and INTEGRATED into master. I7 is eligible to begin as the next serial slice, subject to reading the current plan/taskbook and checking the integrated master baseline.**
+
+
+## 10.36 V1.0 platform scope and I7 admission — 2026-12-02
+
+The product owner has explicitly decided that **macOS is out of scope until after V1.0**. This supersedes earlier planning language that treated Windows and macOS as simultaneous V1.0 targets.
+
+### Binding platform policy
+
+1. Windows is the only implementation, CI, test, desktop-runtime and release-acceptance platform before V1.0.
+2. Keep the existing GitHub Actions matrix at `windows-latest` × `Debug/Release`. Do not re-enable macOS CI before V1.0.
+3. Do not schedule macOS builds, tests, packaging, GUI acceptance or platform-specific fixes before V1.0.
+4. Do not add macOS-only abstractions, compatibility branches or dependencies before V1.0. Keep architecture clean and avoid gratuitous Windows coupling, but do not spend V1.0 effort validating or adapting macOS.
+5. macOS support is deferred, not cancelled. Reassess it as a separate post-V1.0 work package.
+6. Historical four-platform CI results remain historical evidence only; they do not create a current macOS acceptance obligation.
+
+### I7 redefinition
+
+I7 is renamed **Windows V1.0 End-to-End Acceptance**. It is not cross-platform acceptance.
+
+I7 must verify the integrated WP-40-B1 path on Windows:
+- Restore, build and test the complete solution in Debug and Release on the exact candidate HEAD.
+- Exercise real Domain-backed map content through source capture, Asset validation, SCID/2 assembly, publication and Desktop rendering; do not substitute the demo fixture.
+- Verify deterministic Landmass → River → POI rendering, declared-extent identity matching and RenderBounds/default-camera fallback behavior.
+- Verify viewport interaction and lifecycle: resize/DPI behavior on Windows, pan/zoom, loading/cancellation/failure recovery, workspace/tab close and resource disposal.
+- Run the available end-to-end and regression suites; record any remaining manual GUI acceptance explicitly.
+- Obtain independent technical review of the I7 evidence and close findings before declaring I7 complete.
+
+I7 does not add new rendering features, macOS work, database/schema/migration changes, generalized concurrency infrastructure, or new subsystems. It is an acceptance/evidence slice, not permission to expand product scope.
+
+**Current admission:** I6 is COMPLETE and INTEGRATED by PR #83. I7 is the next serial slice and may proceed against the current master baseline under this Windows-only V1.0 policy. No macOS validation is required or implied.
