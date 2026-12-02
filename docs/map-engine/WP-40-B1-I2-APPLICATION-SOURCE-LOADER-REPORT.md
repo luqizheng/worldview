@@ -85,14 +85,14 @@ Workflow run: `46834918145` (run #913), exact HEAD `90812543f181d1e44f31782f1ae9
 
 Each matrix job passed all test assemblies:
 
-| Test assembly | Passed |
-|---|---:|
-| Application | 194 |
-| Domain | 649 |
-| Infrastructure | 422 |
-| Presentation | 111 |
-| Desktop | 182 |
-| **Total per matrix job** | **1,558** |
+| Test assembly | Release | Debug |
+|---|---:|---:|
+| Application | 194 | 194 |
+| Domain | 649 | 649 |
+| Infrastructure | 422 | 422 |
+| Presentation | 111 | 111 |
+| Desktop | 178 | 182 |
+| **Total per matrix job** | **1,554** | **1,558** |
 
 Remediation history is retained for traceability:
 1. Initial run exposed a missing `WorldView.Domain.Persistence` test namespace import; fixed.
