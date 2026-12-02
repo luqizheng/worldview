@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
 using WorldView.Application.Abstractions;
-using WorldView.Domain.Time;
 
 namespace WorldView.Presentation.Identity;
 
@@ -60,12 +59,11 @@ public readonly struct SceneContentIdentity : IEquatable<SceneContentIdentity>
     {
         if (_digest is not { Length: 32 } digest)
             return 0;
-        return HashCode.Combine(
-            IdentitySchemaVersion,
-            BitConverter.ToInt32(digest, 0),
-            BitConverter.ToInt32(digest, 8),
-            BitConverter.ToInt32(digest, 16),
-            BitConverter.ToInt32(digest, 24));
+        var hash = new HashCode();
+        hash.Add(IdentitySchemaVersion);
+        foreach (var value in digest)
+            hash.Add(value);
+        return hash.ToHashCode();
     }
 
     public override string ToString()
