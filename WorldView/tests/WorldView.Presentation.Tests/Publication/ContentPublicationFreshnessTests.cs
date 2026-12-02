@@ -98,7 +98,7 @@ public sealed class ContentPublicationFreshnessTests
         var mapIdentity = MapIdentity();
         var spatialIdentity = SpatialIdentity();
         var secondPreparationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var releaseSecondPreparation = new TaskCompletionSource<ContentScenePreparationOutput>(
+        var releaseSecondPreparation = new TaskCompletionSource<bool>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var preparationCount = 0;
 
@@ -115,7 +115,8 @@ public sealed class ContentPublicationFreshnessTests
                         if (call == 1)
                             return EmptyOutput(request, mapIdentity, spatialIdentity);
                         secondPreparationStarted.TrySetResult();
-                        return await releaseSecondPreparation.Task.ConfigureAwait(false);
+                        await releaseSecondPreparation.Task.ConfigureAwait(false);
+                        return EmptyOutput(request, mapIdentity, spatialIdentity);
                     });
             });
 
@@ -133,8 +134,7 @@ public sealed class ContentPublicationFreshnessTests
             Assert.Same(lastKnownGood, runtime.Publisher.Current);
             runtime.Coordinator.CompleteSourceMutation();
 
-            releaseSecondPreparation.SetResult(EmptyOutput(
-                new PresentationRequestProxy(Context()), mapIdentity, spatialIdentity));
+            releaseSecondPreparation.SetResult(true);
             var outcome = await pending;
 
             Assert.Equal(PresentationRequestState.Superseded, outcome.State);
@@ -178,11 +178,4 @@ public sealed class ContentPublicationFreshnessTests
         Assert.Null(publisher.Current);
     }
 
-    private sealed class PresentationRequestProxy : PresentationRequest
-    {
-        public PresentationRequestProxy(PresentationContext context)
-            : base(1, context, new CancellationTokenSource())
-        {
-        }
-    }
-}
+
