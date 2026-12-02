@@ -72,15 +72,23 @@ public sealed class MapViewportBindingDefaultCameraFallbackTests
                 _ => Task.FromResult(new ContentScenePreparationOutput(background, contentResult)));
         });
 
-    [Fact]
-    public async Task Binding_DeclaredExtentWithMismatchedSnapshotIdentities_FitsSnapshotRenderBounds()
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Binding_DeclaredExtentWithEitherMismatchedSnapshotIdentity_FitsSnapshotRenderBounds(
+        bool mismatchMapInitialState,
+        bool mismatchSpatialReference)
     {
         var mapId = Guid.NewGuid();
         var viewState = new WorkspaceViewState();
         var publishedInitialState = InitialState(mapId, Guid.NewGuid());
         var publishedSpatialReference = SpatialReference('b');
-        var staleInitialState = InitialState(mapId, Guid.NewGuid());
-        var staleSpatialReference = SpatialReference('c');
+        var staleInitialState = mismatchMapInitialState
+            ? InitialState(mapId, Guid.NewGuid())
+            : publishedInitialState;
+        var staleSpatialReference = mismatchSpatialReference
+            ? SpatialReference('c')
+            : publishedSpatialReference;
         var runtime = CreateContentRuntime(publishedInitialState, publishedSpatialReference, includePoint: true);
         var binding = new MapViewportBinding(viewState, runtime: runtime);
 
@@ -104,8 +112,8 @@ public sealed class MapViewportBindingDefaultCameraFallbackTests
             var frame = binding.CaptureFrame();
 
             Assert.NotNull(frame.Snapshot);
-            Assert.NotEqual(publishedInitialState, staleInitialState);
-            Assert.NotEqual(publishedSpatialReference, staleSpatialReference);
+            Assert.Equal(mismatchMapInitialState, !publishedInitialState.Equals(staleInitialState));
+            Assert.Equal(mismatchSpatialReference, !publishedSpatialReference.Equals(staleSpatialReference));
             Assert.True(frame.Snapshot!.RenderBounds.HasContent);
             Assert.Equal(100, viewState.CameraX, 8);
             Assert.Equal(200, viewState.CameraY, 8);
