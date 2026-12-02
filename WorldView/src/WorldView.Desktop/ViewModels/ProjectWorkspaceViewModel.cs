@@ -43,6 +43,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     private readonly IMapQueryService? _mapQuery;
     private readonly IWorkspaceContextResolver? _contextResolver;
     private readonly IAppLog? _log;
+    private readonly ContentScenePreparationFactory? _contentPreparationFactory;
 
     /// <summary>
     /// UI Dispatcher 边界（WP-RA-02-A R1-P1-01）：<c>ContextSwitched</c> 由
@@ -84,7 +85,8 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         IWorkspaceContextResolver? contextResolver,
         CreateMapUseCase createMap,
         IAppLog? log = null,
-        IUiDispatcher? uiDispatcher = null)
+        IUiDispatcher? uiDispatcher = null,
+        ContentScenePreparationFactory? contentPreparationFactory = null)
     {
         Session = session;
         _mapQuery = mapQuery;
@@ -92,6 +94,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         CreateMap = createMap;
         _log = log;
         _uiDispatcher = uiDispatcher ?? AvaloniaUiDispatcher.Instance;
+        _contentPreparationFactory = contentPreparationFactory;
 
         // WP-30C-UI-TABS-01：集合增删 → 派生布尔属性的可见性通知（空工作区状态）。
         Workspaces.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasOpenWorkspaces));
@@ -639,7 +642,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
 
     /// <summary>视口 Binding 工厂（创建者唯一：工作区打开时创建，每工作区一个，M1 1:1）。</summary>
     internal virtual MapViewportBinding CreateViewportBinding(MapWorkspaceSession workspace)
-        => new(workspace.ViewState);
+        => new(workspace.ViewState, contentPreparationFactory: _contentPreparationFactory);
 
     /// <summary>
     /// 订阅工作区的语义上下文切换事件（WP-RA-02-A §3.4）：SwitchContextAsync 成功替换
