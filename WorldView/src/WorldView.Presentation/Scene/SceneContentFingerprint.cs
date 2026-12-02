@@ -93,10 +93,9 @@ public readonly struct SceneContentFingerprint : IEquatable<SceneContentFingerpr
 
     public static SceneContentFingerprint ComputeBackground(string token)
     {
-        ArgumentNullException.ThrowIfNull(token);
+        if (string.IsNullOrWhiteSpace(token))
+            throw new ArgumentException("Background token cannot be blank.", nameof(token));
         var tokenBytes = new UTF8Encoding(false, true).GetBytes(token);
-        if (tokenBytes.Length == 0)
-            throw new ArgumentException("Background token cannot be empty.", nameof(token));
         var bytes = new List<byte>();
         WriteHeader(bytes, 16);
         WriteUInt32(bytes, checked((uint)tokenBytes.Length));
