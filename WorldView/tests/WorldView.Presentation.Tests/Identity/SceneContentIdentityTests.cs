@@ -277,21 +277,21 @@ public sealed class SceneContentIdentityTests
         Assert.Throws<ArgumentException>(() =>
             SceneContentIdentity.Compute(Context(styleToken: new string('x', 65_536)), MapIdentity(), SpatialIdentity()));
         Assert.Throws<System.Text.EncoderFallbackException>(() =>
-            SceneContentIdentity.Compute(Context(styleToken: "\\ud800"), MapIdentity(), SpatialIdentity()));
+            SceneContentIdentity.Compute(Context(styleToken: "\ud800"), MapIdentity(), SpatialIdentity()));
 
         Assert.Throws<ArgumentException>(() =>
             SceneContentIdentity.ComputeBlankScene(Context(assemblerVersion: PresentationAssemblerVersions.BlankScene, fontToken: "")));
         Assert.Throws<ArgumentException>(() =>
             SceneContentIdentity.ComputeBlankScene(Context(assemblerVersion: PresentationAssemblerVersions.BlankScene, fontToken: new string('y', 65_536))));
         Assert.Throws<System.Text.EncoderFallbackException>(() =>
-            SceneContentIdentity.ComputeBlankScene(Context(assemblerVersion: PresentationAssemblerVersions.BlankScene, fontToken: "\\ud800")));
+            SceneContentIdentity.ComputeBlankScene(Context(assemblerVersion: PresentationAssemblerVersions.BlankScene, fontToken: "\ud800")));
     }
 
     [Fact]
     public void ScidEncoders_DoNotNormalizeUnicodeStrings()
     {
-        var composed = SceneContentIdentity.Compute(Context(styleToken: "\\u00e9"), MapIdentity(), SpatialIdentity());
-        var decomposed = SceneContentIdentity.Compute(Context(styleToken: "e\\u0301"), MapIdentity(), SpatialIdentity());
+        var composed = SceneContentIdentity.Compute(Context(styleToken: "\u00e9"), MapIdentity(), SpatialIdentity());
+        var decomposed = SceneContentIdentity.Compute(Context(styleToken: "e\u0301"), MapIdentity(), SpatialIdentity());
         Assert.NotEqual(composed, decomposed);
     }
 
