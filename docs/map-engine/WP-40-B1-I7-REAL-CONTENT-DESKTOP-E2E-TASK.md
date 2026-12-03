@@ -166,3 +166,26 @@ The code reviewed by the current report is **Reviewed Code HEAD** `dae860dde93a1
 Exact Final PR HEAD Windows CI is [workflow 47063953358](https://github.com/luqizheng/worldview/actions/runs/47063953358): Debug and Release jobs both completed Restore, Build and Test successfully. The latest job summary did not expose test counts, so no new totals are asserted here.
 
 This synchronization does not change acceptance criteria. Physical GUI visual confirmation and GUI refresh/close-reopen remain incomplete, and the existing SELF_REVIEW does not satisfy independent review. I7 remains IN PROGRESS.
+
+
+## 12. Refresh-failure LKG regression fix — 2026-12-03
+
+Independent-review finding I7-RV-003 (P3) identified that last-known-good retention was proven only while a refresh was pending or superseded, not when post-mutation content preparation fails. Source inspection confirmed the production path already returns `State=Failed` before assembly and `SceneSnapshotPublisher.TryPublish`, and that mutation invalidation retains `Publisher.Current`; therefore **no production implementation change was needed**. The gap was missing automated evidence.
+
+Added to `WorldView/tests/WorldView.Desktop.Tests/Presentation/DesktopRealMapContentEndToEndTests.cs`:
+
+- `RefreshPreparationFailure_PreservesLastKnownGoodSnapshot_AfterRealSourceMutation` — a second real-content Desktop E2E test using a real on-disk `.wvproject`, real SQLite Core Domain state, real `FileAssetStore`, supported Map Extent / Spatial Reference Adoption / first-slice authoring services, and the production `DesktopContentScenePreparationFactory`.
+- The existing `contentPreparationFactory` delegate seam is reused. The first request publishes the real initial SCID/2 snapshot. After a real POI mutation advances the authoritative revision, the second request still performs the real synchronous source capture and SCID/2 activation, then fails deterministically inside `PrepareAsync` before the production plan loads Assets or assembles a candidate. No production API, schema, retry mechanism or generalized fault-injection framework was added.
+- The caller observes `RefreshRequest.Outcome.State == Failed` with the injected reason in `Diagnostic`, and `MapViewportBinding.LastRequestOutcome` records the same failure. Nothing is silently swallowed.
+- The previously published snapshot is asserted by reference identity, `SnapshotVersion`, SCID/2 content identity, Map Initial State revision, Spatial Reference identity, geometry/item signature, item counts, `Publisher.PublishedCount`, `Publisher.PublishedVersion`, `VersionsAllocated`, `RejectedPublicationCount` and `ContextSwitchClearCount`. The mutated POI is absent. A dedicated gate proves the old snapshot remains published while the failing preparation is pending.
+- The workspace and session are closed through the normal lifecycle; the package directory and temporary root are deleted, demonstrating SQLite and Asset-store handles are released.
+
+Verification:
+
+- Focused test: Debug 1/1 passed; Release 1/1 passed. Ten consecutive Debug runs passed (2.4–3.0 s each), with no sleep-based or timing-dependent synchronization.
+- Full local Windows suites: Debug 1,632 passed / 0 failed (Desktop 200); Release 1,628 passed / 0 failed (Desktop 196). Local runs redirected `TMP`/`TEMP` into the workspace because this sandbox denies system-temp `.spool` creation used by unrelated Field Package writer tests; CI uses the normal runner temp directory.
+- Debug and Release solution builds: 0 errors. `dotnet format whitespace --verify-no-changes` on the modified test file: clean.
+- Implementation/test HEAD: `a9bb383fdf20ba18c8f5a986b6b70be65a712493`.
+- Exact-head Windows CI: [workflow 47111629382](https://github.com/luqizheng/worldview/actions/runs/47111629382), Debug 1,632 / Release 1,628 passed, 0 failed.
+
+This closes the automated refresh-failure LKG evidence gap only. Physical Windows GUI visual confirmation, GUI refresh/close-reopen, and a genuinely independent review remain open; I7 is still IN PROGRESS and PR #86 remains OPEN / DRAFT and unmerged.

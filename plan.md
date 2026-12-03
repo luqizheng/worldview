@@ -1063,3 +1063,14 @@ The current PR #86 state was re-queried from GitHub:
 This corrects the stale final-HEAD/CI references in §10.39 and the PR description. It does not upgrade the formal review verdict: the review remains CHANGES_REQUIRED, its original reviewer designation is SELF_REVIEW, and physical GUI visual confirmation plus GUI refresh/close-reopen remain incomplete.
 
 **I7 remains IN PROGRESS and PR #86 must remain unmerged.** The next required work is to obtain physical Windows GUI evidence in a session with functioning screen capture and a genuinely independent technical review. The refresh-failure LKG test and overlap-probe hardening remain review follow-ups; do not represent them as completed by this documentation/CI synchronization.
+
+
+## 10.41 WP-40-B1 I7 refresh-failure LKG regression evidence — 2026-12-03
+
+Independent-review finding I7-RV-003 (P3) required automated evidence that a failed post-mutation refresh preserves the last-known-good snapshot. Source inspection of `PresentationRequestCoordinator` and `SceneSnapshotPublisher` found no production defect: preparation failures return `State=Failed` before candidate assembly and publication, and source-mutation invalidation deliberately retains `Publisher.Current`. Only the test was changed.
+
+Implementation/test HEAD: `a9bb383fdf20ba18c8f5a986b6b70be65a712493`. PR #86 test-only change: `DesktopRealMapContentEndToEndTests.RefreshPreparationFailure_PreservesLastKnownGoodSnapshot_AfterRealSourceMutation`. It uses the real on-disk SQLite project and file-backed AssetStore, the production `DesktopContentScenePreparationFactory`, a real POI mutation, and a deterministic preparation-time exception injected through the existing test seam after authoritative source capture and before Asset loading/publication. It asserts the caller-visible `Failed` outcome and diagnostic, then proves the previously published snapshot is unchanged by reference, version, revision, SCID/2 identity, geometry signature, item counts and publisher counters; no partial candidate appears, and the package/temporary files are deleted.
+
+Focused Debug/Release runs passed; ten repeated Debug runs passed with explicit gates and no sleeps. Full local Windows suites: Debug 1,632 / Release 1,628 passed, 0 failed. Exact-head Windows CI: [workflow 47111629382](https://github.com/luqizheng/worldview/actions/runs/47111629382), Debug 1,632 and Release 1,628 passed, 0 failed. The historical review report keeps its `CHANGES_REQUIRED` / `SELF_REVIEW` verdict and records this as a later fix-evidence addendum for I7-RV-003 only.
+
+**Refresh-failure LKG now has automated regression evidence at HEAD `a9bb383f`.** This does not complete I7: physical Windows GUI visual confirmation, GUI refresh/close-reopen and a genuinely independent review remain open. I7-RV-004 (overlap pixel margin) remains open. PR #86 remains OPEN / DRAFT and unmerged.

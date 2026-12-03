@@ -227,3 +227,28 @@ Exact Final PR HEAD CI: [workflow 47063953358](https://github.com/luqizheng/worl
 The workflow job evidence confirms success for the full solution validation jobs. This addendum does not claim new test-count totals because the retrieved job summary did not expose test totals. CI does not close the physical GUI evidence gap.
 
 **Current status is unchanged:** automated real-content chain PASS; exact Final PR HEAD CI PASS; physical GUI visual confirmation and GUI refresh/close-reopen remain BLOCKED or NOT RUN; independent technical review remains unsatisfied under the existing SELF_REVIEW report. I7 remains IN PROGRESS and PR #86 remains unmerged.
+
+
+## 14. Refresh-failure LKG automated evidence — 2026-12-03
+
+This section records **automated** evidence only. Nothing here upgrades the physical GUI observations in §11.
+
+| Gate | Status at fix HEAD `a9bb383f` |
+|---|---|
+| Real on-disk project / SQLite / FileAssetStore / production preparation factory | PASS |
+| Initial SCID/2 snapshot publication | PASS |
+| Real source mutation (POI added, revision advanced) | PASS |
+| Post-mutation refresh fails deterministically in content preparation before publication | PASS |
+| Failure observable to caller (`State=Failed` + injected reason in `Diagnostic`) | PASS |
+| Previously published snapshot still published | PASS |
+| Snapshot revision, SCID/2 identity, geometry signature and item counts unchanged | PASS |
+| No partial candidate publication or pollution of the old snapshot | PASS |
+| Workspace/session close and temporary package deletion | PASS |
+
+The new test is `DesktopRealMapContentEndToEndTests.RefreshPreparationFailure_PreservesLastKnownGoodSnapshot_AfterRealSourceMutation` in `WorldView/tests/WorldView.Desktop.Tests/Presentation/DesktopRealMapContentEndToEndTests.cs`. It reuses the existing `contentPreparationFactory` seam and the production `DesktopContentScenePreparationFactory`; the fault is raised in the test wrapper's `PrepareAsync` body after the real synchronous source capture, before the production plan loads Assets or a candidate is assembled. No production implementation, database schema or general-purpose fault-injection framework was introduced.
+
+Focused runs: Debug 1/1 and Release 1/1 passed; ten consecutive Debug runs passed with explicit task gates and no sleeps. Full local Windows suites: Debug 1,632 / 0 failed (Desktop 200), Release 1,628 / 0 failed (Desktop 196). Local `TMP`/`TEMP` were redirected to a workspace directory because this sandbox denies system-temp `.spool` creation used by unrelated Field Package writer tests; CI ran with standard runner temp. Debug/Release builds had 0 errors and the modified file passed `dotnet format whitespace --verify-no-changes`.
+
+Exact implementation HEAD `a9bb383fdf20ba18c8f5a986b6b70be65a712493` Windows CI: [workflow 47111629382](https://github.com/luqizheng/worldview/actions/runs/47111629382) — Debug and Release jobs both `success` (Restore, Build and Test).
+
+Physical GUI refresh/close-reopen and visual pixel confirmation remain NOT RUN / BLOCKED for the reasons in §11.4. The formal review remains `SELF_REVIEW` with verdict `CHANGES_REQUIRED`; its addendum records the new automated evidence for I7-RV-003 only. **I7 remains IN PROGRESS; PR #86 remains OPEN / DRAFT and unmerged.**

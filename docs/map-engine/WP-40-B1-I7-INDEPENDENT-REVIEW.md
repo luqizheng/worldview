@@ -127,3 +127,22 @@ The PR body, taskbook and roadmap previously retained stale HEAD/CI references. 
 - Final PR HEAD CI: workflow `47063953358`, Debug and Release successful.
 
 **Disposition remains CHANGES_REQUIRED.** R-14 physical GUI evidence remains BLOCKED; the original review remains SELF_REVIEW and does not satisfy the independent-review gate. No P0 was identified. Do not merge or declare I7 complete on the basis of the CI revalidation.
+
+
+## 10. Fix evidence addendum for I7-RV-003 — 2026-12-03
+
+The original review above is retained unchanged as the historical record: Review ID `I7-RV-2026-12-03-001`, Reviewed Code HEAD `dae860dde93a1cf13fdd1841e5eea49082f4ddde`, verdict `CHANGES_REQUIRED`, reviewer designation `SELF_REVIEW`. The table in §5 still records I7-RV-003 as `OPEN` **at that reviewed HEAD**. This addendum does not rewrite that fact; it records later, separately verifiable evidence.
+
+| Field | Value |
+|---|---|
+| Fix HEAD | `a9bb383fdf20ba18c8f5a986b6b70be65a712493` |
+| Fix scope | Test-only: `WorldView/tests/WorldView.Desktop.Tests/Presentation/DesktopRealMapContentEndToEndTests.cs` |
+| Production code changed | No |
+| New test | `RefreshPreparationFailure_PreservesLastKnownGoodSnapshot_AfterRealSourceMutation` |
+| Exact-head CI | [workflow 47111629382](https://github.com/luqizheng/worldview/actions/runs/47111629382): Debug 1,632 / Release 1,628 passed, 0 failed |
+
+**Root cause re-check:** `PresentationRequestCoordinator.PrepareAndPublishContentAsync` returns `State=Failed` on preparation failure before candidate assembly, version allocation and `SceneSnapshotPublisher.TryPublish` (`PresentationRequestCoordinator.cs:514-563`, `:630-721`). `SceneSnapshotPublisher.InvalidateForSourceMutation` and `ActivateRequest` do not clear `_current` for a same-semantic refresh (`:151-177`, `:240-251`). No production defect was found; rewriting the refresh architecture would have exceeded the authorized scope.
+
+**Evidence added:** the real SQLite + file-backed AssetStore E2E fixture publishes an initial SCID/2 snapshot, performs a real POI mutation, then deterministically throws inside the second preparation body after the production synchronous source capture. The test asserts the visible `Failed` outcome and diagnostic, then proves the same snapshot object and its version, SCID/2 identity, Map Initial State revision, Spatial Reference identity, geometry signature, item counts and publication counters are unchanged. The mutated POI is not present, and no candidate version is allocated. Cleanup deletes the package and temporary root. Ten consecutive Debug runs and both Debug/Release focused runs passed.
+
+**Disposition of I7-RV-003 at the later HEAD:** automated refresh-failure LKG evidence is now present and CI-green. R-09 is no longer limited to pending/stale refreshes **at fix HEAD `a9bb383f`**. This does **not** change the original SELF_REVIEW verdict, does not close I7-RV-004/005/006, and does not substitute for R-14 physical GUI evidence. **I7 remains IN PROGRESS; do not merge PR #86 without explicit product-owner authorization.**
