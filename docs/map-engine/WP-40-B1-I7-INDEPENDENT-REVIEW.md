@@ -159,3 +159,19 @@ After the historical review and its GUI-capture limitation, the product owner ex
 The earlier BLOCKED / NOT RUN observations in the original report remain accurate for the earlier automation session and are not rewritten. The later owner confirmation is a distinct acceptance event and supersedes that session's incomplete status for the product acceptance decision.
 
 **The overall review verdict is not upgraded by this addendum.** The original report remains SELF_REVIEW at its original reviewed HEAD. I7-RV-006 (independent reviewer) remains OPEN / P1 until a reviewer who did not implement or modify the reviewed change records an exact-HEAD review. I7-RV-004 remains subject to the current exact-head pixel-probe CI result. PR #86 remains OPEN / DRAFT and unmerged.
+
+## 12. I7-RV-004 overlap pixel-probe hardening closure — 2026-12-03
+
+The original finding I7-RV-004 remains preserved as OPEN at the historical reviewed HEAD in §5. The later test-only fix is recorded separately here.
+
+| Field | Value |
+|---|---|
+| Fix / code-test HEAD | 067ab198d270f66e3af4b0dcfdf79c5f2138cc7c |
+| Scope | Test-only changes in DesktopRealMapContentEndToEndTests.cs; no production renderer change |
+| Geometry | River polyline (-20,10) → (0,10) → (40,40) → (100,40); POI center (40,40) is an interior polyline vertex, not a line endpoint |
+| Samples | River sampled on both sides of the POI; far-side sample searches a bounded 7×7 pixel neighborhood with per-channel tolerance to account for anti-aliasing; POI center remains exact-color asserted |
+| Exact-head CI | [workflow 47122116681](https://github.com/luqizheng/worldview/actions/runs/47122116681) — Debug 1,632 / Release 1,628 passed, 0 failed |
+
+The first hardening attempt at 80e7c2c and the intermediate attempt at 0c0aee9 failed their exact pixel assertions in both configurations; those attempts are superseded by 067ab198. The successful exact-head CI above closes the robustness finding without relaxing the semantic check to a broad background-tolerant assertion.
+
+**Disposition: I7-RV-004 CLOSED at code/test HEAD 067ab198.** I7-RV-003 has separate later automated evidence at a9bb383f; I7-RV-005 is closed by the product-owner manual GUI acceptance recorded in §11. I7-RV-006 remains OPEN / P1 because the formal review still needs an exact-head reviewer who did not implement or modify the reviewed changes. Overall verdict remains CHANGES_REQUIRED and I7 remains IN PROGRESS.
