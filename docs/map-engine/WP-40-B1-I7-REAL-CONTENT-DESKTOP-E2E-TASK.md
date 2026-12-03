@@ -136,18 +136,18 @@ Until then, I7 remains IN PROGRESS.
 
 Implementation PR: [#86](https://github.com/luqizheng/worldview/pull/86), branch `feat/wp-40-b1-i7-real-content-desktop-e2e`.
 
-Exact implementation HEAD: `82807f1ff5fb61aa4921f93c1c499320131a8f25`.
+Exact implementation HEAD: `b7a44746dc022462f824413de295d6a5bb2b54f7`.
 
 Files:
 - `WorldView/src/WorldView.Desktop/DesktopContentScenePreparationFactory.cs` — the internal production composition helper shared by `Program` and the integration test.
 - `WorldView/src/WorldView.Desktop/Program.cs` — production composition now calls that helper.
 - `WorldView/tests/WorldView.Desktop.Tests/Presentation/DesktopRealMapContentEndToEndTests.cs` — one full real-content Desktop E2E test.
 
-Exact-head Windows CI: [Workflow 47050221717](https://github.com/luqizheng/worldview/actions/runs/47050221717) — Restore, Build and full solution Test passed in both configurations.
+Exact-head Windows CI: [Workflow 47051000482](https://github.com/luqizheng/worldview/actions/runs/47051000482) — Restore, Build and full solution Test passed in both configurations.
 - Debug: 1,628 passed, 0 failed (Desktop suite: 196 passed).
 - Release: 1,624 passed, 0 failed (Desktop suite: 192 passed; four existing DEBUG-only tests are excluded).
 
-The E2E path uses a real on-disk SQLite package and file-backed Asset Store, supported Map Extent and Spatial Reference Profile Adoption services, and formal first-slice geometry authoring. It exercises the shared production preparation factory, SCID/2 source identities, real SceneItems and Skia pixels, Point-over-River draw order, a source mutation, a gated refresh proving last-known-good retention, stale-request terminal state, and workspace/session/file cleanup.
+The E2E path uses a real on-disk SQLite package and file-backed Asset Store, supported Map Extent and Spatial Reference Profile Adoption services, and formal first-slice geometry authoring. Set `WV_I7_GUI_FIXTURE_OUT` to an unused path outside the test's temporary root to export a separate populated package copy for physical GUI acceptance; the test still deletes its own temporary package. It exercises the shared production preparation factory, SCID/2 source identities, real SceneItems and Skia pixels, Point-over-River draw order, a source mutation, a gated refresh proving last-known-good retention, stale-request terminal state, and workspace/session/file cleanup.
 
 Remaining:
 1. Physical Windows GUI acceptance is **NOT RUN**. Record Windows version/build, app commit/configuration, monitor resolution and display scaling, then execute the GUI checks in §5.3 of the acceptance report.
