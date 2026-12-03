@@ -633,3 +633,10 @@ Physical Windows GUI acceptance is likewise not evidenced by the headless suite.
 No macOS work, new rendering features, database/schema/migration changes, generalized concurrency, demo-fixture substitution or unrelated subsystem work is in scope.
 
 **Status: I7 IN PROGRESS — baseline audit complete; real-content automated integration, exact-head CI and Windows GUI evidence remain pending.**
+
+
+### I7 implementation task detail
+
+The executable implementation contract is `WP-40-B1-I7-REAL-CONTENT-DESKTOP-E2E-TASK.md`. It pins the real fixture construction path and acceptance assertions, including the mandatory Profile Adoption and persisted geometry-envelope validation steps for first-slice POI/River/Landmass Objects. It also requires a shared production composition helper rather than a copied test lambda, explicit async gates rather than sleeps, source mutation/freshness proof, and normal workspace/session resource disposal.
+
+The detailed task is intentionally stricter than a conventional component integration test: the central happy path must use real SQLite and file-backed Assets, and it must render a published production SceneSnapshot through the actual Skia renderer. If a supported validation/fixture seam is missing, stop and report that boundary instead of bypassing Domain invariants.
