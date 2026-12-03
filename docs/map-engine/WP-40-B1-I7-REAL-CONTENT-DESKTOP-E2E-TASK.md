@@ -157,3 +157,12 @@ Update — 2026-12-03 (see acceptance report §§11–12):
 - PR #86 remains OPEN / DRAFT and is not merged.
 
 Therefore I7 remains **IN PROGRESS**, not complete.
+
+
+## 11. Final PR HEAD and CI synchronization — 2026-12-03
+
+The code reviewed by the current report is **Reviewed Code HEAD** `dae860dde93a1cf13fdd1841e5eea49082f4ddde`. The current **Final PR HEAD** is `6f9be6d9037d3739822ebfa04e15e6c4bcb7316c`; intervening commits changed documentation only, not the implementation/test source.
+
+Exact Final PR HEAD Windows CI is [workflow 47063953358](https://github.com/luqizheng/worldview/actions/runs/47063953358): Debug and Release jobs both completed Restore, Build and Test successfully. The latest job summary did not expose test counts, so no new totals are asserted here.
+
+This synchronization does not change acceptance criteria. Physical GUI visual confirmation and GUI refresh/close-reopen remain incomplete, and the existing SELF_REVIEW does not satisfy independent review. I7 remains IN PROGRESS.
