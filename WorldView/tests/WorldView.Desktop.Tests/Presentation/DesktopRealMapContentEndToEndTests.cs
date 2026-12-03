@@ -50,6 +50,8 @@ public sealed class DesktopRealMapContentEndToEndTests
         MapWorkspaceSession? workspace = null;
         MapViewportBinding? binding = null;
         string? packageRoot = null;
+        TaskCompletionSource? releaseStale = null;
+        TaskCompletionSource? releaseMutation = null;
 
         try
         {
@@ -140,7 +142,7 @@ public sealed class DesktopRealMapContentEndToEndTests
             // Gate only the second preparation. It still executes the exact production plan
             // and reads the real FileAssetStore; the wrapper controls only test scheduling.
             var staleEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var releaseStale = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            releaseStale = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var stalePrepared = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var preparationCount = 0;
             ContentScenePreparationFactory gatedFactory = request =>
@@ -227,7 +229,7 @@ public sealed class DesktopRealMapContentEndToEndTests
             // The mutation barrier must keep the last-known-good complete snapshot visible
             // while the real Domain/Application mutation is still pending.
             var mutationEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var releaseMutation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            releaseMutation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var mutationTask = viewModel.ExecuteMapSourceMutationAsync(
                 workspace,
                 async cancellationToken =>
@@ -293,6 +295,10 @@ public sealed class DesktopRealMapContentEndToEndTests
         }
         finally
         {
+            // Always release deterministic test gates before lifecycle cleanup. This keeps
+            // an assertion/mutation failure from stranding a deliberately held preparation.
+            releaseMutation?.TrySetResult();
+            releaseStale?.TrySetResult();
             if (binding is not null && !binding.IsClosed)
             {
                 try { await binding.RequestClose(); } catch { /* preserve the primary failure */ }
