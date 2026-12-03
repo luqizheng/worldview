@@ -333,10 +333,12 @@ public sealed class DesktopRealMapContentEndToEndTests
             {
                 var outputPath = Path.GetFullPath(fixtureOutput);
                 var relativeOutput = Path.GetRelativePath(root, outputPath);
-                if (relativeOutput == "."
-                    || (!relativeOutput.Equals("..", StringComparison.Ordinal)
-                        && !relativeOutput.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                        && !relativeOutput.StartsWith($"..{Path.AltDirectorySeparatorChar}", StringComparison.Ordinal)))
+                var outputIsInsideTemporaryRoot = !Path.IsPathRooted(relativeOutput)
+                    && (relativeOutput == "."
+                        || (!relativeOutput.Equals("..", StringComparison.Ordinal)
+                            && !relativeOutput.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                            && !relativeOutput.StartsWith($"..{Path.AltDirectorySeparatorChar}", StringComparison.Ordinal)));
+                if (outputIsInsideTemporaryRoot)
                     throw new InvalidOperationException("WV_I7_GUI_FIXTURE_OUT must be outside the test's temporary root.");
                 if (Directory.Exists(outputPath) || File.Exists(outputPath))
                     throw new IOException($"GUI fixture output already exists: {outputPath}");
