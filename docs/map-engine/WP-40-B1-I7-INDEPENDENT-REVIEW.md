@@ -113,3 +113,17 @@
 | Final Verdict | CHANGES_REQUIRED |
 | I7 Completion | INCOMPLETE |
 | PR Merge Recommendation | NO |
+
+
+## 9. Final PR HEAD and exact-head CI addendum — 2026-12-03
+
+The review above remains locked to **Reviewed Code HEAD** `dae860dde93a1cf13fdd1841e5eea49082f4ddde`. GitHub now reports the PR's **Final PR HEAD** as `6f9be6d9037d3739822ebfa04e15e6c4bcb7316c`. The intervening commits are documentation-only; the implementation/test source reviewed above is unchanged. This distinction does not upgrade the review verdict or close any finding.
+
+Exact Final PR HEAD Windows CI: [workflow 47063953358](https://github.com/luqizheng/worldview/actions/runs/47063953358). GitHub reports both `windows-latest / Debug` and `windows-latest / Release` jobs completed successfully; each completed Restore, Build and Test successfully. This confirms the exact final PR HEAD CI gate, but does not substitute for physical GUI acceptance.
+
+The PR body, taskbook and roadmap previously retained stale HEAD/CI references. They are being synchronized to distinguish:
+- Reviewed Code HEAD: `dae860dde93a1cf13fdd1841e5eea49082f4ddde`;
+- Final PR HEAD: `6f9be6d9037d3739822ebfa04e15e6c4bcb7316c`;
+- Final PR HEAD CI: workflow `47063953358`, Debug and Release successful.
+
+**Disposition remains CHANGES_REQUIRED.** R-14 physical GUI evidence remains BLOCKED; the original review remains SELF_REVIEW and does not satisfy the independent-review gate. No P0 was identified. Do not merge or declare I7 complete on the basis of the CI revalidation.
