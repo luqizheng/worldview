@@ -1087,7 +1087,7 @@ The product owner explicitly confirmed that the requested Windows physical GUI a
 - At the time this section was written, overlap pixel-probe CI was pending. It subsequently passed at code/test HEAD 067ab198 (Debug/Release) and I7-RV-004 was closed; see §10.43.
 - The historical review remains SELF_REVIEW; independent review finding I7-RV-006 is still OPEN / P1. No independent approval is inferred from this owner acceptance.
 
-**I7 remains IN PROGRESS pending exact-head CI and a genuinely independent technical review. PR #86 remains OPEN / DRAFT and unmerged.**
+**I7 remains IN PROGRESS pending a genuinely independent technical review.** The exact final PR HEAD CI subsequently passed on 2026-12-03; see §10.44. PR #86 remains OPEN / DRAFT and unmerged.
 
 ## 10.43 WP-40-B1 I7 overlap-probe closure and Windows CI — 2026-12-03
 
@@ -1100,3 +1100,9 @@ Exact code/test HEAD Windows CI [workflow 47122116681](https://github.com/luqizh
 I7-RV-004 is CLOSED at code/test HEAD 067ab198. The earlier failing probe attempts at 80e7c2c and 0c0aee9 are superseded. Product-owner manual GUI acceptance is PASS per §10.42; refresh-failure LKG evidence is recorded in §10.41.
 
 The remaining open P1 gate is I7-RV-006: a genuinely independent technical review of the exact final source tree. The historical review remains SELF_REVIEW and is not promoted to independent approval. **I7 remains IN PROGRESS; PR #86 remains OPEN / DRAFT and unmerged.**
+
+## 10.44 WP-40-B1 I7 exact final documentation HEAD CI — 2026-12-03
+
+The documentation-only finalization HEAD before this addendum, 1a2cdfb59a8e45c753588ae32029ec7d52290611, received exact-head Windows CI [workflow 47123400635](https://github.com/luqizheng/worldview/actions/runs/47123400635): Debug PASS and Release PASS. No implementation or test source changed after code/test HEAD 067ab198d270f66e3af4b0dcfdf79c5f2138cc7c, whose exact-head CI [workflow 47122116681](https://github.com/luqizheng/worldview/actions/runs/47122116681) also passed (Debug 1,632 / Release 1,628; zero failures).
+
+This addendum itself is documentation-only and therefore creates a newer PR HEAD; its own CI must complete before describing the newest PR HEAD as CI-verified. The only remaining I7 P1 gate is I7-RV-006: a genuinely independent technical review of the exact final source tree. The historical review remains SELF_REVIEW. **I7 remains IN PROGRESS; PR #86 remains OPEN / DRAFT and unmerged.**
