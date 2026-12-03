@@ -237,7 +237,7 @@ public sealed class DesktopRealMapContentEndToEndTests
             var refreshedSnapshot = Assert.IsType<SceneSnapshot>(binding.Runtime.Publisher.Current);
             Assert.NotSame(initialSnapshot, refreshedSnapshot);
             Assert.Equal(mutation.MutationResult.RevisionId, refreshedSnapshot.MapInitialStateIdentity!.RevisionId);
-            Assert.NotEqual(initialSnapshot.MapInitialStateIdentity!.RevisionId, refreshedSnapshot.MapInitialStateIdentity.RevisionId);
+            Assert.NotEqual(initialSnapshot.MapInitialStateIdentity!.RevisionId, refreshedSnapshot.MapInitialStateIdentity!.RevisionId);
             Assert.Equal(2, refreshedSnapshot.Diagnostics.PointItemCount);
             Assert.Equal(1, refreshedSnapshot.Diagnostics.LineItemCount);
             Assert.Equal(1, refreshedSnapshot.Diagnostics.PolygonItemCount);
