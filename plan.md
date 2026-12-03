@@ -1021,3 +1021,16 @@ I7 therefore remains **IN PROGRESS**. The bounded next work is a real-content De
 
 
 I7 的具体实施任务已细化到 `docs/map-engine/WP-40-B1-I7-REAL-CONTENT-DESKTOP-E2E-TASK.md`：要求使用真实 SQLite 文件、FileAssetStore、Profile Adoption、正式 Geometry Asset envelope validation、POI/River/Landmass membership，以及生产 Desktop 组合入口；禁止 fake store、预组装 SceneSnapshot 和 raw SQL 伪造可信验证证据。该任务仅是实施约束，不代表代码或验收已完成。
+
+
+## 10.38 WP-40-B1 I7 real-content Desktop E2E implementation and exact-head CI — 2026-12-03
+
+PR #86 implements the missing populated-map Desktop end-to-end path on branch `feat/wp-40-b1-i7-real-content-desktop-e2e`, based on the I7 audit integration commit `af622d1e1843d1bece66467d9de5d7e383a7a277`.
+
+The production content preparation factory is extracted into an internal Desktop helper used by both `Program` and the real-content E2E test. The test creates a real on-disk SQLite project and file-backed Asset Store, establishes Map Extent and Spatial Reference through supported services, authors POI/River/Landmass through the formal Application use case, and exercises SCID/2 identities, SceneItems, actual Skia pixel rendering, STYLE-01 overlap order, source mutation, last-known-good refresh behavior, stale candidate rejection and resource cleanup. No raw SQL, fake central-path store, memory database, schema or migration change is introduced.
+
+Exact implementation HEAD `82807f1ff5fb61aa4921f93c1c499320131a8f25` passed full Windows Debug/Release Restore, Build and Test in [workflow 47050221717](https://github.com/luqizheng/worldview/actions/runs/47050221717):
+- Debug: 1,628 passed, 0 failed (Desktop: 196 passed).
+- Release: 1,624 passed, 0 failed (Desktop: 192 passed; four existing DEBUG-only tests are excluded).
+
+**I7 remains IN PROGRESS.** Physical Windows GUI acceptance is NOT RUN and still requires recorded Windows version/build, application commit/configuration, monitor resolution and display scaling. Independent technical review of PR #86 is also PENDING. PR #86 remains OPEN/DRAFT and unmerged. Do not infer GUI acceptance from CI and do not declare I7 complete until the remaining gates are resolved.
