@@ -1,9 +1,9 @@
 # WP-40-B1 I7 — Real-Content Desktop End-to-End Implementation Task
 
 Date: 2026-12-03  
-Base: master `461aa8e62548fc7cf5ebdf88a3a70071d1e363be`  
+Base: master `af622d1e1843d1bece66467d9de5d7e383a7a277` (PR #85 merge; task originally audited against PR #84)  
 Parent audit: `WP-40-B1-I7-WINDOWS-E2E-ACCEPTANCE-REPORT.md`  
-Status: **READY FOR IMPLEMENTATION — no code or test result is implied by this taskbook**
+Status: **IMPLEMENTED IN PR #86 — exact-head automated evidence recorded below; GUI acceptance and independent review remain open**
 
 ## 1. Objective
 
@@ -131,3 +131,27 @@ Physical Windows GUI acceptance is a separate required gate and must record Wind
 The task is not complete until the real populated-map test proves the complete path, exact-head Windows Debug/Release pass, Windows GUI evidence is recorded (or explicitly marked NOT RUN with product-owner disposition), and an independent review finds no unresolved P0/P1/P2.
 
 Until then, I7 remains IN PROGRESS.
+
+## 10. Implementation evidence and remaining gates — 2026-12-03
+
+Implementation PR: [#86](https://github.com/luqizheng/worldview/pull/86), branch `feat/wp-40-b1-i7-real-content-desktop-e2e`.
+
+Exact implementation HEAD: `82807f1ff5fb61aa4921f93c1c499320131a8f25`.
+
+Files:
+- `WorldView/src/WorldView.Desktop/DesktopContentScenePreparationFactory.cs` — the internal production composition helper shared by `Program` and the integration test.
+- `WorldView/src/WorldView.Desktop/Program.cs` — production composition now calls that helper.
+- `WorldView/tests/WorldView.Desktop.Tests/Presentation/DesktopRealMapContentEndToEndTests.cs` — one full real-content Desktop E2E test.
+
+Exact-head Windows CI: [Workflow 47050221717](https://github.com/luqizheng/worldview/actions/runs/47050221717) — Restore, Build and full solution Test passed in both configurations.
+- Debug: 1,628 passed, 0 failed (Desktop suite: 196 passed).
+- Release: 1,624 passed, 0 failed (Desktop suite: 192 passed; four existing DEBUG-only tests are excluded).
+
+The E2E path uses a real on-disk SQLite package and file-backed Asset Store, supported Map Extent and Spatial Reference Profile Adoption services, and formal first-slice geometry authoring. It exercises the shared production preparation factory, SCID/2 source identities, real SceneItems and Skia pixels, Point-over-River draw order, a source mutation, a gated refresh proving last-known-good retention, stale-request terminal state, and workspace/session/file cleanup.
+
+Remaining:
+1. Physical Windows GUI acceptance is **NOT RUN**. Record Windows version/build, app commit/configuration, monitor resolution and display scaling, then execute the GUI checks in §5.3 of the acceptance report.
+2. Independent technical review is **PENDING**. The implementation author's second-pass source inspection is not an independent approval.
+3. PR #86 remains OPEN / DRAFT and is not merged.
+
+Therefore I7 remains **IN PROGRESS**, not complete.
