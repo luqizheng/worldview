@@ -325,6 +325,28 @@ public sealed class DesktopRealMapContentEndToEndTests
             await session.CloseAsync();
             Assert.Equal(ProjectSessionState.Closed, session.State);
 
+            // Optional physical-GUI fixture export. The test's own temporary package is
+            // still deleted below; the caller receives an independent copy after all handles
+            // have closed. This keeps the normal CI path fully self-cleaning.
+            var fixtureOutput = Environment.GetEnvironmentVariable("WV_I7_GUI_FIXTURE_OUT");
+            if (!string.IsNullOrWhiteSpace(fixtureOutput))
+            {
+                var outputPath = Path.GetFullPath(fixtureOutput);
+                var relativeOutput = Path.GetRelativePath(root, outputPath);
+                if (relativeOutput == "."
+                    || (!relativeOutput.Equals("..", StringComparison.Ordinal)
+                        && !relativeOutput.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                        && !relativeOutput.StartsWith($"..{Path.AltDirectorySeparatorChar}", StringComparison.Ordinal)))
+                    throw new InvalidOperationException("WV_I7_GUI_FIXTURE_OUT must be outside the test's temporary root.");
+                if (Directory.Exists(outputPath) || File.Exists(outputPath))
+                    throw new IOException($"GUI fixture output already exists: {outputPath}");
+                var outputParent = Path.GetDirectoryName(outputPath);
+                if (!string.IsNullOrEmpty(outputParent))
+                    Directory.CreateDirectory(outputParent);
+                CopyDirectory(packageRoot!, outputPath);
+                Console.WriteLine($"WP-40-B1 I7 GUI fixture created: {outputPath}");
+            }
+
             // A successful delete proves SQLite and all Asset file handles have been released.
             Directory.Delete(packageRoot!, recursive: true);
             Assert.False(Directory.Exists(packageRoot));
@@ -356,6 +378,26 @@ public sealed class DesktopRealMapContentEndToEndTests
             }
             if (Directory.Exists(root))
                 Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static void CopyDirectory(string source, string destination)
+    {
+        Directory.CreateDirectory(destination);
+        foreach (var directory in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(source, directory);
+            Directory.CreateDirectory(Path.Combine(destination, relative));
+        }
+
+        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(source, file);
+            var target = Path.Combine(destination, relative);
+            var targetDirectory = Path.GetDirectoryName(target);
+            if (!string.IsNullOrEmpty(targetDirectory))
+                Directory.CreateDirectory(targetDirectory);
+            File.Copy(file, target);
         }
     }
 
