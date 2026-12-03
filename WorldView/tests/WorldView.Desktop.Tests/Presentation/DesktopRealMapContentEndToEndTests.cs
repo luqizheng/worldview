@@ -122,7 +122,7 @@ public sealed class DesktopRealMapContentEndToEndTests
                 projectId, mapId, "river", "centerline", "line_string",
                 """{"canonical_name":"River","river_class":"perennial"}""",
                 EnvelopeBytes(spatialReference.SpatialReferenceId, profileId, "line_string",
-                    new decimal[][] { new[] { -20m, 10m }, new[] { 0m, 10m }, new[] { 40m, 40m } })));
+                    new decimal[][] { new[] { -20m, 40m }, new[] { 100m, 40m } })));
             var landmass = await author.ExecuteAsync(CreateAuthoringRequest(
                 projectId, mapId, "landmass", "extent", "polygon",
                 """{"canonical_name":"Island","landform_class":"island"}""",
@@ -234,15 +234,17 @@ public sealed class DesktopRealMapContentEndToEndTests
             Assert.Same(initialSnapshot, binding.Runtime.Publisher.Current);
             Assert.Same(initialSnapshot, binding.CaptureFrame().Snapshot);
 
-            // Real CPU Skia rendering of the captured production snapshot. Probe interior
-            // pixels away from edges so antialiasing does not weaken the semantic assertions.
+            // Real CPU Skia rendering of the captured production snapshot. Probe the River
+            // at two interior points away from the POI and assert the POI wins at an
+            // interior crossing (not a shared line endpoint), avoiding antialiasing edges.
             using (var surface = SKSurface.Create(new SKImageInfo(800, 600, SKColorType.Bgra8888, SKAlphaType.Premul)))
             {
                 Assert.NotNull(surface);
                 binding.Renderer.Draw(surface.Canvas, initialFrame);
                 using var pixels = surface.PeekPixels()!;
                 Assert.Equal(new SKColor(213, 222, 208, 255), pixels.GetPixelColor(ToPixelX(-40, initialFrame), ToPixelY(-40, initialFrame)));
-                Assert.Equal(new SKColor(86, 140, 175, 255), pixels.GetPixelColor(ToPixelX(-10, initialFrame), ToPixelY(10, initialFrame)));
+                Assert.Equal(new SKColor(86, 140, 175, 255), pixels.GetPixelColor(ToPixelX(10, initialFrame), ToPixelY(40, initialFrame)));
+                Assert.Equal(new SKColor(86, 140, 175, 255), pixels.GetPixelColor(ToPixelX(70, initialFrame), ToPixelY(40, initialFrame)));
                 Assert.Equal(new SKColor(231, 184, 91, 255), pixels.GetPixelColor(ToPixelX(40, initialFrame), ToPixelY(40, initialFrame)));
             }
 
@@ -469,7 +471,7 @@ public sealed class DesktopRealMapContentEndToEndTests
                 projectId, mapId, "river", "centerline", "line_string",
                 """{"canonical_name":"River","river_class":"perennial"}""",
                 EnvelopeBytes(spatialReference.SpatialReferenceId, profileId, "line_string",
-                    new decimal[][] { new[] { -20m, 10m }, new[] { 0m, 10m }, new[] { 40m, 40m } })));
+                    new decimal[][] { new[] { -20m, 40m }, new[] { 100m, 40m } })));
             var landmass = await author.ExecuteAsync(CreateAuthoringRequest(
                 projectId, mapId, "landmass", "extent", "polygon",
                 """{"canonical_name":"Island","landform_class":"island"}""",
