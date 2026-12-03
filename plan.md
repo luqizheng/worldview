@@ -1084,7 +1084,7 @@ The product owner explicitly confirmed that the requested Windows physical GUI a
 - Evidence qualification: this is an explicit owner attestation. No new screenshot files, capture logs, Windows build, monitor resolution or display-scaling metadata were supplied with the confirmation. Do not describe the earlier failed screen-capture automation as successful or invent artifacts.
 - The prior NOT RUN / INCONCLUSIVE observations remain valid historical records of the earlier automation session; the later owner confirmation supersedes them for the product acceptance decision.
 - Refresh-failure LKG automated coverage is recorded in §10.41.
-- The overlap pixel-probe hardening is under exact-head Windows CI revalidation at test/code HEAD 067ab198d270f66e3af4b0dcfdf79c5f2138cc7c (workflow [47122116681](https://github.com/luqizheng/worldview/actions/runs/47122116681)); do not claim PASS until both Debug and Release complete successfully.
+- At the time this section was written, overlap pixel-probe CI was pending. It subsequently passed at code/test HEAD 067ab198 (Debug/Release) and I7-RV-004 was closed; see §10.43.
 - The historical review remains SELF_REVIEW; independent review finding I7-RV-006 is still OPEN / P1. No independent approval is inferred from this owner acceptance.
 
 **I7 remains IN PROGRESS pending exact-head CI and a genuinely independent technical review. PR #86 remains OPEN / DRAFT and unmerged.**
