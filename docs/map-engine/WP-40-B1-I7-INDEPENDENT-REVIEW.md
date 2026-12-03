@@ -158,7 +158,7 @@ After the historical review and its GUI-capture limitation, the product owner ex
 
 The earlier BLOCKED / NOT RUN observations in the original report remain accurate for the earlier automation session and are not rewritten. The later owner confirmation is a distinct acceptance event and supersedes that session's incomplete status for the product acceptance decision.
 
-**The overall review verdict is not upgraded by this addendum.** The original report remains SELF_REVIEW at its original reviewed HEAD. I7-RV-006 (independent reviewer) remains OPEN / P1 until a reviewer who did not implement or modify the reviewed change records an exact-HEAD review. I7-RV-004 remains subject to the current exact-head pixel-probe CI result. PR #86 remains OPEN / DRAFT and unmerged.
+**The overall review verdict is not upgraded by this addendum.** The original report remains SELF_REVIEW at its original reviewed HEAD. I7-RV-006 (independent reviewer) remains OPEN / P1 until a reviewer who did not implement or modify the reviewed change records an exact-HEAD review. At the time this addendum was written, I7-RV-004 remained subject to the exact-head pixel-probe CI result; the later closure at code/test HEAD 067ab198 is recorded in §12. PR #86 remains OPEN / DRAFT and unmerged.
 
 ## 12. I7-RV-004 overlap pixel-probe hardening closure — 2026-12-03
 
