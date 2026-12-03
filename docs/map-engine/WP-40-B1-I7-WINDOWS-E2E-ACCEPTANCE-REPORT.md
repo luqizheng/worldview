@@ -214,3 +214,16 @@ Findings: no P0; the P1 fixture-path defect (§12.3) was fixed; one P2 (docs att
 ### 12.4 Current disposition
 
 Gates reported honestly: real-content automated chain PASS; final-HEAD Windows Debug/Release CI PASS; physical GUI acceptance BLOCKED for visual confirmation (process/UIA evidence recorded, but all screen-capture APIs failed and the refresh/close-reopen cycle was not completed); independent review **NOT SATISFIED** (`SELF_REVIEW`, formal verdict `CHANGES_REQUIRED`, R-14 `BLOCKED`). The formal report is `docs/map-engine/WP-40-B1-I7-INDEPENDENT-REVIEW.md` (Review ID I7-RV-2026-12-03-001). **I7 is NOT complete.** PR #86 remains OPEN / DRAFT and unmerged, pending product-owner authorization. A genuinely independent reviewer and a GUI session with working screen capture are still required.
+
+
+## 13. Final PR HEAD CI revalidation — 2026-12-03
+
+The implementation and test source reviewed in §12 remains at **Reviewed Code HEAD** `dae860dde93a1cf13fdd1841e5eea49082f4ddde`. The current **Final PR HEAD** is `6f9be6d9037d3739822ebfa04e15e6c4bcb7316c`; the commits after the reviewed code HEAD are documentation-only, with no implementation/test source changes.
+
+Exact Final PR HEAD CI: [workflow 47063953358](https://github.com/luqizheng/worldview/actions/runs/47063953358).
+- Windows Debug: Restore PASS, Build PASS, Test PASS; job conclusion `success`.
+- Windows Release: Restore PASS, Build PASS, Test PASS; job conclusion `success`.
+
+The workflow job evidence confirms success for the full solution validation jobs. This addendum does not claim new test-count totals because the retrieved job summary did not expose test totals. CI does not close the physical GUI evidence gap.
+
+**Current status is unchanged:** automated real-content chain PASS; exact Final PR HEAD CI PASS; physical GUI visual confirmation and GUI refresh/close-reopen remain BLOCKED or NOT RUN; independent technical review remains unsatisfied under the existing SELF_REVIEW report. I7 remains IN PROGRESS and PR #86 remains unmerged.
