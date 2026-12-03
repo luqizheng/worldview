@@ -5,6 +5,7 @@ using WorldView.Application.Sessions;
 using WorldView.Application.UseCases;
 using WorldView.Infrastructure.Persistence.CoreDomain;
 using WorldView.Presentation.Publication;
+using WorldView.Presentation.Projection;
 using WorldView.Presentation.Results;
 using WorldView.Presentation.Scene;
 
