@@ -116,7 +116,7 @@ public sealed class DesktopRealMapContentEndToEndTests
                 projectId, mapId, "river", "centerline", "line_string",
                 """{"canonical_name":"River","river_class":"perennial"}""",
                 EnvelopeBytes(spatialReference.SpatialReferenceId, profileId, "line_string",
-                    new decimal[][] { new[] { -20m, 10m }, new[] { 20m, 10m } })));
+                    new decimal[][] { new[] { -20m, 10m }, new[] { 0m, 10m }, new[] { 40m, 40m } })));
             var landmass = await author.ExecuteAsync(CreateAuthoringRequest(
                 projectId, mapId, "landmass", "extent", "polygon",
                 """{"canonical_name":"Island","landform_class":"island"}""",
@@ -192,6 +192,19 @@ public sealed class DesktopRealMapContentEndToEndTests
             Assert.Contains(initialSnapshot.Layers.SelectMany(layer => layer.Items), item => item is ScenePointItem);
             Assert.Contains(initialSnapshot.Layers.SelectMany(layer => layer.Items), item => item is SceneLineItem);
             Assert.Contains(initialSnapshot.Layers.SelectMany(layer => layer.Items), item => item is ScenePolygonItem);
+            var initialContentItems = initialSnapshot.Layers
+                .SelectMany(layer => layer.Items)
+                .OfType<SceneContentItem>()
+                .ToArray();
+            Assert.Contains(initialContentItems, item =>
+                item.Source.ObjectIdentityId == poi.ObjectIdentityId
+                && item.Source.ObjectTypeKey == "point_of_interest");
+            Assert.Contains(initialContentItems, item =>
+                item.Source.ObjectIdentityId == river.ObjectIdentityId
+                && item.Source.ObjectTypeKey == "river");
+            Assert.Contains(initialContentItems, item =>
+                item.Source.ObjectIdentityId == landmass.ObjectIdentityId
+                && item.Source.ObjectTypeKey == "landmass");
             Assert.Same(initialSnapshot, binding.Runtime.Publisher.Current);
             Assert.Same(initialSnapshot, binding.CaptureFrame().Snapshot);
 
@@ -241,6 +254,22 @@ public sealed class DesktopRealMapContentEndToEndTests
             Assert.Equal(2, refreshedSnapshot.Diagnostics.PointItemCount);
             Assert.Equal(1, refreshedSnapshot.Diagnostics.LineItemCount);
             Assert.Equal(1, refreshedSnapshot.Diagnostics.PolygonItemCount);
+            var refreshedContentItems = refreshedSnapshot.Layers
+                .SelectMany(layer => layer.Items)
+                .OfType<SceneContentItem>()
+                .ToArray();
+            Assert.Contains(refreshedContentItems, item =>
+                item.Source.ObjectIdentityId == poi.ObjectIdentityId
+                && item.Source.ObjectTypeKey == "point_of_interest");
+            Assert.Contains(refreshedContentItems, item =>
+                item.Source.ObjectIdentityId == mutation.MutationResult.ObjectIdentityId
+                && item.Source.ObjectTypeKey == "point_of_interest");
+            Assert.Contains(refreshedContentItems, item =>
+                item.Source.ObjectIdentityId == river.ObjectIdentityId
+                && item.Source.ObjectTypeKey == "river");
+            Assert.Contains(refreshedContentItems, item =>
+                item.Source.ObjectIdentityId == landmass.ObjectIdentityId
+                && item.Source.ObjectTypeKey == "landmass");
 
             // Release the fully prepared old-source candidate. It must not replace the new
             // SCID/2 publication, even though its real Asset reads complete successfully.
