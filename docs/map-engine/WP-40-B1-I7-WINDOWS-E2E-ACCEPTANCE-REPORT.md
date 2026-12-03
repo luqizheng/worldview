@@ -192,13 +192,16 @@ Genuine pixel/screenshot evidence could **not** be captured in this session. All
 
 ### 12.1 CI at the actual PR HEAD
 
-The PR body and prior sections cited implementation HEAD `b7a44746` ([workflow 47051000482](https://github.com/luqizheng/worldview/actions/runs/47051000482)). GitHub was re-queried: PR #86 HEAD was `28588f756d294d98bd26feb223f7a7eee22695ab` (three docs-only commits after `b7a44746`). CI at the real HEAD: [workflow 47051594309](https://github.com/luqizheng/worldview/actions/runs/47051594309), `windows-latest / Debug` and `windows-latest / Release` both `success`.
-- Debug: 1,628 passed / 0 failed (Desktop suite 196).
-- Release: 1,624 passed / 0 failed (Desktop suite 192; four DEBUG-only tests excluded).
+The PR body and prior sections cited implementation HEAD `b7a44746` ([workflow 47051000482](https://github.com/luqizheng/worldview/actions/runs/47051000482)). GitHub was re-queried: PR #86 HEAD was `28588f756d294d98bd26feb223f7a7eee22695ab` (three docs-only commits after `b7a44746`). CI at that HEAD: [workflow 47051594309](https://github.com/luqizheng/worldview/actions/runs/47051594309), Debug and Release both `success` (1,628 / 1,624 passed, 0 failed).
+
+After the P1 fixture-path fix was pushed, the final PR HEAD became `dae860dde93a1cf13fdd1841e5eea49082f4ddde`. Full Windows Debug/Release CI was re-run at that exact HEAD: [workflow 47063118507](https://github.com/luqizheng/worldview/actions/runs/47063118507), both jobs `success`.
+- Debug: 1,631 passed / 0 failed (Desktop suite 199).
+- Release: 1,627 passed / 0 failed (Desktop suite 195; four DEBUG-only tests excluded).
+- The +3 tests in each configuration are the newly added `GuiFixtureOutput_CarriesPackageSuffix` theory cases.
 
 ### 12.2 Technical review — SELF_REVIEW, not an independent approval
 
-The 12 I7 criteria were examined against the incremental diff `af622d1e..28588f7` (production factory, E2E test, Program call site; docs). **The same executor performed both the implementation fix and this review**, so per §8.6 of the mandatory review spec this is recorded as `SELF_REVIEW` and is **not** an independent technical review. The formal report is `docs/map-engine/WP-40-B1-I7-INDEPENDENT-REVIEW.md`; its verdict is **BLOCKED** (R-14 GUI evidence unavailable; independence gate unmet). Do not treat this section as an independent approval.
+The 12 I7 criteria were examined against the incremental diff `af622d1e..dae860dd` (production factory, E2E test, Program call site; docs). **The same executor performed both the implementation fix and this review**, so per §8.6 of the mandatory review spec this is recorded as `SELF_REVIEW` and is **not** an independent technical review. The formal report is `docs/map-engine/WP-40-B1-I7-INDEPENDENT-REVIEW.md`; its verdict is **CHANGES_REQUIRED** with R-14 `BLOCKED` (GUI evidence unavailable; independence gate unmet). Do not treat this section as an independent approval.
 
 Findings: no P0; the P1 fixture-path defect (§12.3) was fixed; one P2 (docs attributed CI to `b7a44746` instead of PR HEAD `28588f7`) was fixed; two P3 evidence-hardening suggestions remain open —
 - last-known-good is verified only while a refresh is pending, not on the refresh-failure path (`MapViewportBinding.cs:495-514`);
@@ -210,4 +213,4 @@ Findings: no P0; the P1 fixture-path defect (§12.3) was fixed; one P2 (docs att
 
 ### 12.4 Current disposition
 
-Gates reported honestly: real-content automated chain PASS; exact-head Windows Debug/Release CI PASS; physical GUI acceptance BLOCKED for visual confirmation (process/UIA evidence recorded, but all screen-capture APIs failed and the refresh/close-reopen cycle was not completed); independent review **NOT SATISFIED** (`SELF_REVIEW`, formal verdict BLOCKED). **I7 is NOT complete.** PR #86 remains OPEN / DRAFT and unmerged, pending product-owner authorization. A genuinely independent reviewer and a GUI session with working screen capture are still required.
+Gates reported honestly: real-content automated chain PASS; final-HEAD Windows Debug/Release CI PASS; physical GUI acceptance BLOCKED for visual confirmation (process/UIA evidence recorded, but all screen-capture APIs failed and the refresh/close-reopen cycle was not completed); independent review **NOT SATISFIED** (`SELF_REVIEW`, formal verdict `CHANGES_REQUIRED`, R-14 `BLOCKED`). The formal report is `docs/map-engine/WP-40-B1-I7-INDEPENDENT-REVIEW.md` (Review ID I7-RV-2026-12-03-001). **I7 is NOT complete.** PR #86 remains OPEN / DRAFT and unmerged, pending product-owner authorization. A genuinely independent reviewer and a GUI session with working screen capture are still required.
