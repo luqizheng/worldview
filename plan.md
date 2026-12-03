@@ -1074,3 +1074,17 @@ Implementation/test HEAD: `a9bb383fdf20ba18c8f5a986b6b70be65a712493`. PR #86 tes
 Focused Debug/Release runs passed; ten repeated Debug runs passed with explicit gates and no sleeps. Full local Windows suites: Debug 1,632 / Release 1,628 passed, 0 failed. Exact-head Windows CI: [workflow 47111629382](https://github.com/luqizheng/worldview/actions/runs/47111629382), Debug 1,632 and Release 1,628 passed, 0 failed. The historical review report keeps its `CHANGES_REQUIRED` / `SELF_REVIEW` verdict and records this as a later fix-evidence addendum for I7-RV-003 only.
 
 **Refresh-failure LKG now has automated regression evidence at HEAD `a9bb383f`.** This does not complete I7: physical Windows GUI visual confirmation, GUI refresh/close-reopen and a genuinely independent review remain open. I7-RV-004 (overlap pixel margin) remains open. PR #86 remains OPEN / DRAFT and unmerged.
+
+
+## 10.42 WP-40-B1 I7 product-owner manual GUI acceptance — 2026-12-03
+
+The product owner explicitly confirmed that the requested Windows physical GUI acceptance has already been manually performed and passed. The confirmed scope includes application startup, opening the real populated map, visual POI/River/Landmass verification, wheel zoom, drag-pan, window resize, content refresh, and close/reopen.
+
+- Physical Windows GUI acceptance: **PASS — product-owner-confirmed manual acceptance**.
+- Evidence qualification: this is an explicit owner attestation. No new screenshot files, capture logs, Windows build, monitor resolution or display-scaling metadata were supplied with the confirmation. Do not describe the earlier failed screen-capture automation as successful or invent artifacts.
+- The prior NOT RUN / INCONCLUSIVE observations remain valid historical records of the earlier automation session; the later owner confirmation supersedes them for the product acceptance decision.
+- Refresh-failure LKG automated coverage is recorded in §10.41.
+- The overlap pixel-probe hardening is under exact-head Windows CI revalidation at test/code HEAD 067ab198d270f66e3af4b0dcfdf79c5f2138cc7c (workflow [47122116681](https://github.com/luqizheng/worldview/actions/runs/47122116681)); do not claim PASS until both Debug and Release complete successfully.
+- The historical review remains SELF_REVIEW; independent review finding I7-RV-006 is still OPEN / P1. No independent approval is inferred from this owner acceptance.
+
+**I7 remains IN PROGRESS pending exact-head CI and a genuinely independent technical review. PR #86 remains OPEN / DRAFT and unmerged.**
