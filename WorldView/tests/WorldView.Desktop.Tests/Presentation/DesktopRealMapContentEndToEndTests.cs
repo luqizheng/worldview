@@ -385,6 +385,272 @@ public sealed class DesktopRealMapContentEndToEndTests
     }
 
     /// <summary>
+    /// A real mutation changes the authoritative revision, but a failing post-mutation
+    /// content preparation must not replace, clear or partially overwrite the previously
+    /// published SCID/2 snapshot. The fault is injected only in the preparation body of
+    /// the production factory wrapper, after the synchronous source capture has run.
+    /// </summary>
+    [Fact]
+    public async Task RefreshPreparationFailure_PreservesLastKnownGoodSnapshot_AfterRealSourceMutation()
+    {
+        const string injectedReason = "I7 injected refresh preparation failure";
+        var root = Path.Combine(Path.GetTempPath(), $"wv-i7-refresh-failure-e2e-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+
+        ProjectSession? session = null;
+        ProjectWorkspaceViewModel? viewModel = null;
+        MapWorkspaceSession? workspace = null;
+        MapViewportBinding? binding = null;
+        string? packageRoot = null;
+        var refreshEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task? pendingMutation = null;
+
+        try
+        {
+            var fileSystem = new FileSystem();
+            var databaseFactory = new SqlitePackageDatabaseFactory();
+            var bootstrapper = new ApplicationBootstrapper();
+            var registry = new ProjectSessionRegistry();
+            var createProject = new CreateProjectUseCase(
+                fileSystem,
+                databaseFactory,
+                bootstrapper,
+                new CoreDomainProjectCreationService(databaseFactory));
+
+            var created = await createProject.ExecuteAsync(root, "I7 refresh failure", "I7 refresh failure");
+            Assert.Equal(CreateProjectOutcome.Succeeded, created.Outcome);
+            Assert.NotNull(created.Identity);
+            packageRoot = created.PackageRootPath!;
+
+            var openProject = new OpenProjectUseCase(
+                fileSystem,
+                databaseFactory,
+                bootstrapper,
+                new FileAssetStoreFactory(),
+                registry,
+                new CoreDomainProjectIdentityReader());
+            var opened = await openProject.ExecuteAsync(packageRoot);
+            Assert.Equal(OpenProjectOutcome.Succeeded, opened.Outcome);
+            session = Assert.IsType<ProjectSession>(opened.Session);
+            Assert.True(session.IsReady);
+            var projectId = Assert.IsType<Guid>(session.ProjectId);
+
+            var core = new SqliteCoreDomainDatabase(session.Database);
+            var createdMap = MapService.CreateMap(core, projectId, "I7 refresh failure map", nowUtcMs: 100);
+            var mapId = createdMap.Map.MapId;
+
+            var initial = MapInitialStateService.ReadActiveState(core, projectId, mapId);
+            var extent = new MapExtent(-100m, -100m, 100m, 100m);
+            MapInitialStateService.DeclareMapExtent(
+                core, projectId, mapId,
+                initial.Cursor.ActiveRevisionId, initial.Cursor.CursorVersion,
+                extent, nowUtcMs: 110);
+            var adoptedMap = MapSpatialReferenceService.AdoptDefinition(
+                core,
+                new MapSpatialReferenceAdoptionRequest
+                {
+                    ProjectId = projectId,
+                    MapId = mapId,
+                    SmallestMeaningfulFeatureSize = 1m,
+                    NowUtcMs = 120,
+                });
+            var spatialReference = Assert.IsType<SpatialReferenceDefinitionRecord>(
+                core.FindSpatialReferenceDefinition(projectId, adoptedMap.SpatialReferenceId!));
+            var profileId = Assert.IsType<CoordinatePrecisionProfileRecord>(spatialReference.PrecisionProfile).ProfileId;
+
+            var author = new AuthorFirstSliceGeometryUseCase(core, session.AssetStore);
+            var poi = await author.ExecuteAsync(CreateAuthoringRequest(
+                projectId, mapId, "point_of_interest", "location", "point",
+                """{"canonical_name":"Spring","poi_category":"natural_feature"}""",
+                EnvelopeBytes(spatialReference.SpatialReferenceId, profileId, "point",
+                    new decimal[] { 40m, 40m })));
+            var river = await author.ExecuteAsync(CreateAuthoringRequest(
+                projectId, mapId, "river", "centerline", "line_string",
+                """{"canonical_name":"River","river_class":"perennial"}""",
+                EnvelopeBytes(spatialReference.SpatialReferenceId, profileId, "line_string",
+                    new decimal[][] { new[] { -20m, 10m }, new[] { 0m, 10m }, new[] { 40m, 40m } })));
+            var landmass = await author.ExecuteAsync(CreateAuthoringRequest(
+                projectId, mapId, "landmass", "extent", "polygon",
+                """{"canonical_name":"Island","landform_class":"island"}""",
+                EnvelopeBytes(spatialReference.SpatialReferenceId, profileId, "polygon",
+                    new decimal[][][] { new[] {
+                        new[] { -60m, -60m }, new[] { -20m, -60m },
+                        new[] { -20m, -20m }, new[] { -60m, -20m },
+                        new[] { -60m, -60m }
+                    } })));
+            Assert.NotEmpty(poi.AssetIds);
+            Assert.NotEmpty(river.AssetIds);
+            Assert.NotEmpty(landmass.AssetIds);
+
+            var mapQuery = new CoreDomainMapQueryService(session.Database);
+            var contextResolver = new CoreDomainWorkspaceContextResolver(session.Database);
+            var mapCreation = new CoreDomainMapCreationService(session.Database);
+            var createMap = new CreateMapUseCase(session, mapCreation);
+            var productionFactory = DesktopContentScenePreparationFactory.Create(session);
+
+            // The first preparation is the real published snapshot. The second is the
+            // post-mutation refresh: keep the real synchronous source capture and SCID/2
+            // activation, then fail deterministically before the production plan loads
+            // any Asset or assembles a candidate.
+            var preparationCount = 0;
+            ContentScenePreparationFactory factory = request =>
+            {
+                var plan = productionFactory(request);
+                if (Interlocked.Increment(ref preparationCount) != 2)
+                    return plan;
+
+                return new ContentScenePreparationPlan(
+                    request.Context,
+                    plan.MapInitialStateIdentity,
+                    plan.SpatialReferenceIdentity,
+                    async cancellationToken =>
+                    {
+                        refreshEntered.TrySetResult();
+                        await releaseRefresh.Task.WaitAsync(GateTimeout).ConfigureAwait(false);
+                        cancellationToken.ThrowIfCancellationRequested();
+                        throw new InvalidOperationException(injectedReason);
+                    },
+                    plan.DeclaredExtent);
+            };
+
+            viewModel = new ProjectWorkspaceViewModel(
+                session,
+                mapQuery,
+                contextResolver,
+                createMap,
+                uiDispatcher: InlineUiDispatcher.Instance,
+                contentPreparationFactory: factory);
+
+            var mapSummary = await mapQuery.GetMapAsync(projectId, mapId);
+            Assert.NotNull(mapSummary);
+            await viewModel.OpenMapAsync(mapSummary!);
+            Assert.Equal(OpenLoadingState.Idle, viewModel.OpenLoadingState);
+            workspace = Assert.Single(viewModel.Workspaces);
+            binding = Assert.IsType<MapViewportBinding>(viewModel.GetViewportBinding(workspace));
+            binding.OnViewportChanged(800, 600, 1);
+
+            var initialSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
+            Assert.Equal(PresentationRequestState.Published, binding.LastRequestOutcome?.State);
+            Assert.Equal(2, initialSnapshot.ContentIdentity.IdentitySchemaVersion);
+            Assert.Equal(3, initialSnapshot.SceneAssemblerVersion);
+            Assert.Equal(landmass.RevisionId, initialSnapshot.MapInitialStateIdentity!.RevisionId);
+            Assert.Equal(spatialReference.SpatialReferenceId, initialSnapshot.SpatialReferenceIdentity!.SpatialReferenceId);
+            Assert.Equal(1, initialSnapshot.Diagnostics.PointItemCount);
+            Assert.Equal(1, initialSnapshot.Diagnostics.LineItemCount);
+            Assert.Equal(1, initialSnapshot.Diagnostics.PolygonItemCount);
+            Assert.Same(initialSnapshot, binding.Runtime.Publisher.Current);
+
+            var publisher = binding.Runtime.Publisher;
+            var initialVersion = initialSnapshot.SnapshotVersion;
+            var initialContentIdentity = initialSnapshot.ContentIdentity;
+            var initialRevision = initialSnapshot.MapInitialStateIdentity!.RevisionId;
+            var initialSpatialReferenceId = initialSnapshot.SpatialReferenceIdentity!.SpatialReferenceId;
+            var initialGeometry = GeometrySignature(initialSnapshot);
+            var initialPublishedCount = publisher.PublishedCount;
+            var initialPublishedVersion = publisher.PublishedVersion;
+            var initialVersionsAllocated = publisher.VersionsAllocated;
+            var initialRejectedCount = publisher.RejectedPublicationCount;
+            var initialContextSwitchClears = publisher.ContextSwitchClearCount;
+
+            // A real authoritative mutation adds a second POI and advances the revision.
+            var mutationTask = viewModel.ExecuteMapSourceMutationAsync(
+                workspace,
+                async cancellationToken => await author.ExecuteAsync(CreateAuthoringRequest(
+                    projectId, mapId, "point_of_interest", "location", "point",
+                    """{"canonical_name":"Unpublished spring","poi_category":"natural_feature"}""",
+                    EnvelopeBytes(spatialReference.SpatialReferenceId, profileId, "point",
+                        new decimal[] { 70m, 70m })),
+                    cancellationToken).ConfigureAwait(false));
+            pendingMutation = mutationTask;
+
+            await refreshEntered.Task.WaitAsync(GateTimeout);
+            var mutatedRevision = MapInitialStateService.ReadActiveState(core, projectId, mapId).Cursor.ActiveRevisionId;
+            Assert.NotEqual(initialRevision, mutatedRevision);
+            Assert.Same(initialSnapshot, publisher.Current);
+            releaseRefresh.TrySetResult();
+
+            var execution = await mutationTask.WaitAsync(GateTimeout);
+            pendingMutation = null;
+            Assert.Equal(mutatedRevision, execution.MutationResult.RevisionId);
+            Assert.Equal(PresentationRequestState.Failed, execution.RefreshRequest.Outcome.State);
+            Assert.Contains(injectedReason, execution.RefreshRequest.Outcome.Diagnostic);
+            Assert.Equal(PresentationRequestState.Failed, binding.LastRequestOutcome?.State);
+            Assert.Contains(injectedReason, binding.LastRequestOutcome!.Diagnostic);
+            Assert.Equal(2, Volatile.Read(ref preparationCount));
+
+            var preserved = Assert.IsType<SceneSnapshot>(publisher.Current);
+            Assert.Same(initialSnapshot, preserved);
+            Assert.Equal(initialVersion, preserved.SnapshotVersion);
+            Assert.Equal(initialContentIdentity, preserved.ContentIdentity);
+            Assert.Equal(initialRevision, preserved.MapInitialStateIdentity!.RevisionId);
+            Assert.Equal(initialSpatialReferenceId, preserved.SpatialReferenceIdentity!.SpatialReferenceId);
+            Assert.Equal(initialGeometry, GeometrySignature(preserved));
+            Assert.Equal(1, preserved.Diagnostics.PointItemCount);
+            Assert.DoesNotContain(
+                preserved.Layers.SelectMany(layer => layer.Items).OfType<SceneContentItem>(),
+                item => item.Source.ObjectIdentityId == execution.MutationResult.ObjectIdentityId);
+            Assert.Same(initialSnapshot, binding.CaptureFrame().Snapshot);
+
+            // No half-published candidate: the failed preparation never reached assembly,
+            // candidate-version allocation, TryPublish or a semantic snapshot clear.
+            Assert.Equal(initialPublishedCount, publisher.PublishedCount);
+            Assert.Equal(initialPublishedVersion, publisher.PublishedVersion);
+            Assert.Equal(initialVersionsAllocated, publisher.VersionsAllocated);
+            Assert.Equal(initialRejectedCount, publisher.RejectedPublicationCount);
+            Assert.Equal(initialContextSwitchClears, publisher.ContextSwitchClearCount);
+
+            await viewModel.CloseTabAsync(workspace);
+            Assert.True(binding.IsClosed);
+            Assert.True(binding.IsCloseSucceeded);
+            Assert.Empty(session.Workspaces);
+            await session.CloseAsync();
+            Assert.Equal(ProjectSessionState.Closed, session.State);
+
+            // A successful delete proves SQLite and all Asset file handles were released.
+            Directory.Delete(packageRoot!, recursive: true);
+            Assert.False(Directory.Exists(packageRoot));
+            packageRoot = null;
+            Directory.Delete(root, recursive: true);
+            Assert.False(Directory.Exists(root));
+        }
+        finally
+        {
+            releaseRefresh.TrySetResult();
+            if (pendingMutation is not null)
+            {
+                try { await pendingMutation.WaitAsync(GateTimeout); } catch { /* preserve the primary failure */ }
+            }
+            if (binding is not null && !binding.IsClosed)
+            {
+                try { await binding.RequestClose(); } catch { /* preserve the primary failure */ }
+            }
+            if (session is not null && session.State != ProjectSessionState.Closed)
+            {
+                try { await session.CloseAsync(); } catch { /* preserve the primary failure */ }
+            }
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static (
+        string ItemId,
+        SceneContentFingerprint Fingerprint,
+        SceneBounds GeometryBounds,
+        SceneBounds RenderBounds)[] GeometrySignature(SceneSnapshot snapshot)
+        => snapshot.Layers
+            .SelectMany(layer => layer.Items)
+            .OfType<SceneContentItem>()
+            .OrderBy(item => item.ItemId, StringComparer.Ordinal)
+            .Select(item => (
+                item.ItemId,
+                item.ContentFingerprint,
+                item.GeometryBounds,
+                item.RenderBounds))
+            .ToArray();
+
+    /// <summary>
     /// The GUI fixture must be a directory whose name carries .wvproject; otherwise
     /// ProjectPackageValidator rejects it in the Desktop app before any content loads.
     /// </summary>
