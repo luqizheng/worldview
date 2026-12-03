@@ -184,8 +184,7 @@ public sealed class DesktopRealMapContentEndToEndTests
             var initialSnapshot = Assert.IsType<SceneSnapshot>(initialFrame.Snapshot);
             Assert.Equal(2, initialSnapshot.ContentIdentity.IdentitySchemaVersion);
             Assert.Equal(3, initialSnapshot.SceneAssemblerVersion);
-            Assert.Equal(poi.RevisionId == river.RevisionId ? poi.RevisionId : landmass.RevisionId,
-                initialSnapshot.MapInitialStateIdentity!.RevisionId);
+            Assert.Equal(landmass.RevisionId, initialSnapshot.MapInitialStateIdentity!.RevisionId);
             Assert.Equal(spatialReference.SpatialReferenceId, initialSnapshot.SpatialReferenceIdentity!.SpatialReferenceId);
             Assert.Equal(1, initialSnapshot.Diagnostics.PointItemCount);
             Assert.Equal(1, initialSnapshot.Diagnostics.LineItemCount);
@@ -265,7 +264,6 @@ public sealed class DesktopRealMapContentEndToEndTests
         }
         finally
         {
-            releaseNoop:
             if (binding is not null && !binding.IsClosed)
             {
                 try { await binding.RequestClose(); } catch { /* preserve the primary failure */ }
