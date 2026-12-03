@@ -122,10 +122,11 @@ Implementation:
 - It verifies SCID/2 and both authoritative source identities, exact object provenance, Point/Line/Polygon SceneItems and coordinates, actual `MapSceneRenderer` output on `SKSurface`, STYLE-01 pixel values and Point-over-River overlap order.
 - It gates an old-source candidate across a real mutation, holds the new-source refresh to verify last-known-good retention, checks the refreshed geometry/revision, and requires the old request to finish as `Superseded` or `RejectedStale`.
 - It closes the workspace/session and deletes the package root; failure cleanup releases gates and drains started work before closing the owning session.
+- For physical GUI acceptance, `WV_I7_GUI_FIXTURE_OUT` optionally exports a separate copy of the populated package after session closure; the test's own temporary package is still deleted.
 
 Exact-head automated validation:
-- Commit: `82807f1ff5fb61aa4921f93c1c499320131a8f25`
-- Workflow: [47050221717](https://github.com/luqizheng/worldview/actions/runs/47050221717) — Windows Debug and Release Restore/Build/Test all succeeded.
+- Commit: `b7a44746dc022462f824413de295d6a5bb2b54f7`
+- Workflow: [47051000482](https://github.com/luqizheng/worldview/actions/runs/47051000482) — Windows Debug and Release Restore/Build/Test all succeeded.
 - Debug: 1,628 passed, 0 failed.
 - Release: 1,624 passed, 0 failed. The four-test difference is the repository's existing DEBUG-only test coverage.
 - The focused Desktop test is included in both full-suite runs: 196 Debug tests and 192 Release tests, all passed.
