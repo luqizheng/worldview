@@ -53,6 +53,8 @@ public sealed class DesktopRealMapContentEndToEndTests
         var releaseStale = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseMutation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task? pendingStaleRequest = null;
+        Task? pendingMutation = null;
 
         try
         {
@@ -245,6 +247,7 @@ public sealed class DesktopRealMapContentEndToEndTests
 
             // Start a candidate from the old authoritative source and hold it before Asset I/O.
             var staleRequest = binding.RequestSceneAsync(workspace.Context);
+            pendingStaleRequest = staleRequest;
             await staleEntered.Task.WaitAsync(GateTimeout);
 
             // The mutation barrier must keep the last-known-good complete snapshot visible
@@ -263,6 +266,7 @@ public sealed class DesktopRealMapContentEndToEndTests
                             new decimal[] { 70m, 70m })),
                         cancellationToken).ConfigureAwait(false);
                 });
+            pendingMutation = mutationTask;
             await mutationEntered.Task.WaitAsync(GateTimeout);
             Assert.Same(initialSnapshot, binding.Runtime.Publisher.Current);
             releaseMutation.TrySetResult();
@@ -310,7 +314,8 @@ public sealed class DesktopRealMapContentEndToEndTests
             releaseStale.TrySetResult();
             await stalePrepared.Task.WaitAsync(GateTimeout);
             var staleOutcome = await staleRequest.WaitAsync(GateTimeout);
-            Assert.NotEqual(PresentationRequestState.Published, staleOutcome.Outcome.State);
+            Assert.True(staleOutcome.Outcome.State is
+                PresentationRequestState.Superseded or PresentationRequestState.RejectedStale);
             Assert.Same(refreshedSnapshot, binding.Runtime.Publisher.Current);
 
             await viewModel.CloseTabAsync(workspace);
@@ -332,6 +337,15 @@ public sealed class DesktopRealMapContentEndToEndTests
             releaseMutation.TrySetResult();
             releaseRefresh.TrySetResult();
             releaseStale.TrySetResult();
+            // Drain any started mutation/request before closing their owning session.
+            if (pendingMutation is not null)
+            {
+                try { await pendingMutation.WaitAsync(GateTimeout); } catch { /* preserve the primary failure */ }
+            }
+            if (pendingStaleRequest is not null)
+            {
+                try { await pendingStaleRequest.WaitAsync(GateTimeout); } catch { /* preserve the primary failure */ }
+            }
             if (binding is not null && !binding.IsClosed)
             {
                 try { await binding.RequestClose(); } catch { /* preserve the primary failure */ }
