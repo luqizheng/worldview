@@ -1027,9 +1027,9 @@ I7 的具体实施任务已细化到 `docs/map-engine/WP-40-B1-I7-REAL-CONTENT-D
 
 PR #86 implements the missing populated-map Desktop end-to-end path on branch `feat/wp-40-b1-i7-real-content-desktop-e2e`, based on the I7 audit integration commit `af622d1e1843d1bece66467d9de5d7e383a7a277`.
 
-The production content preparation factory is extracted into an internal Desktop helper used by both `Program` and the real-content E2E test. The test creates a real on-disk SQLite project and file-backed Asset Store, establishes Map Extent and Spatial Reference through supported services, authors POI/River/Landmass through the formal Application use case, and exercises SCID/2 identities, SceneItems, actual Skia pixel rendering, STYLE-01 overlap order, source mutation, last-known-good refresh behavior, stale candidate rejection and resource cleanup. No raw SQL, fake central-path store, memory database, schema or migration change is introduced.
+The production content preparation factory is extracted into an internal Desktop helper used by both `Program` and the real-content E2E test. The test creates a real on-disk SQLite project and file-backed Asset Store, establishes Map Extent and Spatial Reference through supported services, authors POI/River/Landmass through the formal Application use case, and exercises SCID/2 identities, SceneItems, actual Skia pixel rendering, STYLE-01 overlap order, source mutation, last-known-good refresh behavior, stale candidate rejection and resource cleanup. No raw SQL, fake central-path store, memory database, schema or migration change is introduced. The test can optionally export a separate populated project copy via `WV_I7_GUI_FIXTURE_OUT` for physical Windows GUI acceptance while still deleting its own temporary package.
 
-Exact implementation HEAD `82807f1ff5fb61aa4921f93c1c499320131a8f25` passed full Windows Debug/Release Restore, Build and Test in [workflow 47050221717](https://github.com/luqizheng/worldview/actions/runs/47050221717):
+Exact implementation HEAD `b7a44746dc022462f824413de295d6a5bb2b54f7` passed full Windows Debug/Release Restore, Build and Test in [workflow 47051000482](https://github.com/luqizheng/worldview/actions/runs/47051000482):
 - Debug: 1,628 passed, 0 failed (Desktop: 196 passed).
 - Release: 1,624 passed, 0 failed (Desktop: 192 passed; four existing DEBUG-only tests are excluded).
 
