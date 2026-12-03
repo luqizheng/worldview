@@ -759,7 +759,7 @@ public sealed class DesktopRealMapContentEndToEndTests
             }
         }
 
-        Assert.Fail($"Expected pixel near ({centerX},{centerY}) to match {expected} within {channelTolerance} per channel.");
+        Assert.True(false, $"Expected pixel near ({centerX},{centerY}) to match {expected} within {channelTolerance} per channel.");
     }
 
     private static int ToPixelX(decimal worldX, ViewportFrameInput frame)
