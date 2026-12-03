@@ -640,3 +640,12 @@ No macOS work, new rendering features, database/schema/migration changes, genera
 The executable implementation contract is `WP-40-B1-I7-REAL-CONTENT-DESKTOP-E2E-TASK.md`. It pins the real fixture construction path and acceptance assertions, including the mandatory Profile Adoption and persisted geometry-envelope validation steps for first-slice POI/River/Landmass Objects. It also requires a shared production composition helper rather than a copied test lambda, explicit async gates rather than sleeps, source mutation/freshness proof, and normal workspace/session resource disposal.
 
 The detailed task is intentionally stricter than a conventional component integration test: the central happy path must use real SQLite and file-backed Assets, and it must render a published production SceneSnapshot through the actual Skia renderer. If a supported validation/fixture seam is missing, stop and report that boundary instead of bypassing Domain invariants.
+
+
+### I7 manual Windows GUI acceptance — product-owner confirmation (2026-12-03)
+
+The product owner explicitly confirmed that Windows physical GUI verification has already been completed manually and passed. Confirmed scope: launch and open the real populated project/map; visually inspect POI, River and Landmass; wheel zoom; drag-pan; resize; refresh content; close and reopen.
+
+Disposition: **MANUAL WINDOWS GUI ACCEPTANCE = PASS (product-owner-confirmed).** This confirmation is an owner attestation. No additional screenshots, capture logs or environment metadata were supplied in the confirmation, so this taskbook does not claim such artifacts exist. The earlier automated GUI session's capture failures and NOT RUN / INCONCLUSIVE observations remain historical facts and are superseded only for the product-owner acceptance decision.
+
+The remaining I7 gate is an exact-HEAD independent technical review and closure of any remaining P1 finding. Do not mark I7 complete or merge PR #86 solely on this GUI confirmation.
