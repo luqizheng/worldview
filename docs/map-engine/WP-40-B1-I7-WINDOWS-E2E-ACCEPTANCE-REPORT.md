@@ -252,3 +252,21 @@ Focused runs: Debug 1/1 and Release 1/1 passed; ten consecutive Debug runs passe
 Exact implementation HEAD `a9bb383fdf20ba18c8f5a986b6b70be65a712493` Windows CI: [workflow 47111629382](https://github.com/luqizheng/worldview/actions/runs/47111629382) — Debug and Release jobs both `success` (Restore, Build and Test).
 
 Physical GUI refresh/close-reopen and visual pixel confirmation remain NOT RUN / BLOCKED for the reasons in §11.4. The formal review remains `SELF_REVIEW` with verdict `CHANGES_REQUIRED`; its addendum records the new automated evidence for I7-RV-003 only. **I7 remains IN PROGRESS; PR #86 remains OPEN / DRAFT and unmerged.**
+
+
+## 15. Product-owner-confirmed manual Windows GUI acceptance — 2026-12-03
+
+The product owner explicitly confirmed in the project conversation on 2026-12-03 that the Windows desktop GUI acceptance had already been manually performed and passed. This confirmation supersedes the earlier NOT RUN / INCONCLUSIVE GUI status recorded in §§11–14 for the acceptance decision; those earlier observations remain intact as historical evidence of the separate automation/capture session.
+
+The owner confirmed the requested physical GUI acceptance scope:
+
+- application startup and opening the real populated project/map;
+- visual display of POI, River and Landmass content;
+- mouse-wheel zoom and drag-pan;
+- window resize and rendering response;
+- content refresh;
+- close and reopen behavior.
+
+**Manual GUI acceptance: PASS — product-owner-confirmed.** This is an explicit product-owner attestation of completed manual verification, not a claim that the earlier AI automation session captured screenshots or independently observed those actions. No new screenshots, capture logs, Windows build, monitor resolution or display-scaling metadata were supplied with this confirmation; none are fabricated or inferred here.
+
+This closes the product GUI acceptance decision for I7. It does not close the separate independent technical review requirement, does not upgrade the historical SELF_REVIEW report, and does not by itself declare I7 complete.
