@@ -1018,3 +1018,6 @@ PR #84 is integrated at merge commit `461aa8e62548fc7cf5ebdf88a3a70071d1e363be`.
 The production Desktop composition root is wired to the real SQLite/Asset/SCID2/SceneSnapshot content path. Existing tests cover each major layer, including renderer pixels and Desktop lifecycle. However, the inspected tests do not yet prove one populated real Domain-backed map from persisted SQLite state and actual Asset bytes through the production Desktop preparation factory and Skia rendering. Physical Windows GUI evidence is also not present in the inspected automated suite.
 
 I7 therefore remains **IN PROGRESS**. The bounded next work is a real-content Desktop integration test using temporary SQLite and file-backed Assets, exact-head Windows Debug/Release solution CI, recorded Windows GUI acceptance, and independent review. Do not treat component-level tests or the demo fixture as end-to-end evidence. No new feature scope, schema/migration, macOS work or generalized concurrency infrastructure is authorized.
+
+
+I7 的具体实施任务已细化到 `docs/map-engine/WP-40-B1-I7-REAL-CONTENT-DESKTOP-E2E-TASK.md`：要求使用真实 SQLite 文件、FileAssetStore、Profile Adoption、正式 Geometry Asset envelope validation、POI/River/Landmass membership，以及生产 Desktop 组合入口；禁止 fake store、预组装 SceneSnapshot 和 raw SQL 伪造可信验证证据。该任务仅是实施约束，不代表代码或验收已完成。
