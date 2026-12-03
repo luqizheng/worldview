@@ -110,3 +110,30 @@ The production composition root is wired to the real content path. Existing comp
 The follow-on implementation task is `WP-40-B1-I7-REAL-CONTENT-DESKTOP-E2E-TASK.md`. It now specifies the supported fixture path in greater detail: real SQLite file, real FileAssetStore, profile installation through Map Profile Adoption (not direct profile insertion), persisted geometry-envelope validation evidence, formal POI/River/Landmass insertion, production composition reuse, actual Skia pixel rendering, source mutation freshness, and normal workspace/session disposal.
 
 The task explicitly prohibits raw SQL fabrication of trusted envelope evidence, fake stores on the central path, preassembled SceneSnapshots, and sleep-based synchronization. If the existing supported services do not expose a viable fixture seam, implementation must stop and report the exact missing seam rather than bypassing Domain rules.
+
+## 9. I7 implementation and automated evidence update — 2026-12-03
+
+The real-content Desktop end-to-end test is implemented in PR #86, based on the integrated I7 audit baseline `af622d1e1843d1bece66467d9de5d7e383a7a277` (PR #85 merge).
+
+Implementation:
+- Production content preparation wiring was extracted to `WorldView/src/WorldView.Desktop/DesktopContentScenePreparationFactory.cs`. Both `Program` and the test invoke this same internal factory.
+- `DesktopRealMapContentEndToEndTests.RealPopulatedMap_ProjectsPublishesRendersMutatesAndCloses` creates a real on-disk project/SQLite database and file-backed `FileAssetStore`.
+- It creates a Map Extent, adopts the active Spatial Reference/precision profile through `MapSpatialReferenceService.AdoptDefinition`, and authors POI, River and Landmass through `AuthorFirstSliceGeometryUseCase`; no raw SQL, memory database or fake central-path store is used.
+- It verifies SCID/2 and both authoritative source identities, exact object provenance, Point/Line/Polygon SceneItems and coordinates, actual `MapSceneRenderer` output on `SKSurface`, STYLE-01 pixel values and Point-over-River overlap order.
+- It gates an old-source candidate across a real mutation, holds the new-source refresh to verify last-known-good retention, checks the refreshed geometry/revision, and requires the old request to finish as `Superseded` or `RejectedStale`.
+- It closes the workspace/session and deletes the package root; failure cleanup releases gates and drains started work before closing the owning session.
+
+Exact-head automated validation:
+- Commit: `82807f1ff5fb61aa4921f93c1c499320131a8f25`
+- Workflow: [47050221717](https://github.com/luqizheng/worldview/actions/runs/47050221717) — Windows Debug and Release Restore/Build/Test all succeeded.
+- Debug: 1,628 passed, 0 failed.
+- Release: 1,624 passed, 0 failed. The four-test difference is the repository's existing DEBUG-only test coverage.
+- The focused Desktop test is included in both full-suite runs: 196 Debug tests and 192 Release tests, all passed.
+
+## 10. Remaining acceptance gates
+
+- Physical Windows GUI acceptance: **NOT RUN**. CI/headless tests are not physical GUI evidence. The required Windows version/build, app commit/configuration, monitor resolution and display scaling have not been recorded.
+- Independent technical review of PR #86: **PENDING**. This implementation pass's source inspection is not represented as an independent reviewer approval.
+- PR #86 remains OPEN / DRAFT and unmerged.
+
+**Current disposition: I7 remains IN PROGRESS.** The real-content automated end-to-end path and exact-head Windows Debug/Release CI are complete for the current implementation HEAD; physical Windows GUI acceptance and independent technical review remain open.
