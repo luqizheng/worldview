@@ -146,3 +146,16 @@ The original review above is retained unchanged as the historical record: Review
 **Evidence added:** the real SQLite + file-backed AssetStore E2E fixture publishes an initial SCID/2 snapshot, performs a real POI mutation, then deterministically throws inside the second preparation body after the production synchronous source capture. The test asserts the visible `Failed` outcome and diagnostic, then proves the same snapshot object and its version, SCID/2 identity, Map Initial State revision, Spatial Reference identity, geometry signature, item counts and publication counters are unchanged. The mutated POI is not present, and no candidate version is allocated. Cleanup deletes the package and temporary root. Ten consecutive Debug runs and both Debug/Release focused runs passed.
 
 **Disposition of I7-RV-003 at the later HEAD:** automated refresh-failure LKG evidence is now present and CI-green. R-09 is no longer limited to pending/stale refreshes **at fix HEAD `a9bb383f`**. This does **not** change the original SELF_REVIEW verdict, does not close I7-RV-004/005/006, and does not substitute for R-14 physical GUI evidence. **I7 remains IN PROGRESS; do not merge PR #86 without explicit product-owner authorization.**
+
+
+## 11. Product-owner manual GUI acceptance disposition — 2026-12-03
+
+After the historical review and its GUI-capture limitation, the product owner explicitly confirmed in the project conversation that the requested Windows desktop GUI checks had already been manually performed and passed. The confirmed scope is startup/open real populated map, visual POI/River/Landmass display, wheel zoom, drag-pan, window resize, content refresh, and close/reopen.
+
+| Finding / gate | Updated disposition | Basis | Limitation |
+|---|---|---|---|
+| I7-RV-005 / R-14 Physical Windows GUI | **CLOSED — PASS (product-owner-confirmed manual acceptance)** | Explicit product-owner confirmation on 2026-12-03 that the requested manual GUI verification was completed and passed | No new screenshot files, capture logs or machine/display metadata were supplied in this confirmation. This is an owner attestation, not independent screenshot-level evidence. |
+
+The earlier BLOCKED / NOT RUN observations in the original report remain accurate for the earlier automation session and are not rewritten. The later owner confirmation is a distinct acceptance event and supersedes that session's incomplete status for the product acceptance decision.
+
+**The overall review verdict is not upgraded by this addendum.** The original report remains SELF_REVIEW at its original reviewed HEAD. I7-RV-006 (independent reviewer) remains OPEN / P1 until a reviewer who did not implement or modify the reviewed change records an exact-HEAD review. I7-RV-004 remains subject to the current exact-head pixel-probe CI result. PR #86 remains OPEN / DRAFT and unmerged.
