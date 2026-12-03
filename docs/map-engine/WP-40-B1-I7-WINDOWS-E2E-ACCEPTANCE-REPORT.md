@@ -103,3 +103,10 @@ I7 can be declared complete only after the real-content integration test, exact-
 **I7 is IN PROGRESS — BASELINE AUDIT COMPLETE; END-TO-END AUTOMATED AND GUI ACCEPTANCE EVIDENCE PENDING.**
 
 The production composition root is wired to the real content path. Existing component tests pass through prior exact-head evidence, but this audit does not claim that the new I7 integration test, current master CI, or physical Windows GUI acceptance has passed.
+
+
+## 8. Detailed implementation contract
+
+The follow-on implementation task is `WP-40-B1-I7-REAL-CONTENT-DESKTOP-E2E-TASK.md`. It now specifies the supported fixture path in greater detail: real SQLite file, real FileAssetStore, profile installation through Map Profile Adoption (not direct profile insertion), persisted geometry-envelope validation evidence, formal POI/River/Landmass insertion, production composition reuse, actual Skia pixel rendering, source mutation freshness, and normal workspace/session disposal.
+
+The task explicitly prohibits raw SQL fabrication of trusted envelope evidence, fake stores on the central path, preassembled SceneSnapshots, and sleep-based synchronization. If the existing supported services do not expose a viable fixture seam, implementation must stop and report the exact missing seam rather than bypassing Domain rules.
