@@ -1047,3 +1047,19 @@ A P1 defect was found through the GUI run: the documented `WV_I7_GUI_FIXTURE_OUT
 A formal review report exists at `docs/map-engine/WP-40-B1-I7-INDEPENDENT-REVIEW.md` (Review ID `I7-RV-2026-12-03-001`, Reviewed HEAD `dae860dde93a1cf13fdd1841e5eea49082f4ddde`). Because the same executor performed both the implementation fix and the review, the review is `SELF_REVIEW`, not an independent approval; its verdict is **CHANGES_REQUIRED** with R-14 `BLOCKED`. No P0; P1: I7-RV-001 fixed, I7-RV-005 (GUI evidence) and I7-RV-006 (independence) open; P2 I7-RV-002 fixed; P3 I7-RV-003/004 open (refresh-failure LKG path; overlap pixel margin).
 
 **I7 is still NOT complete.** The automated real-content chain and exact-head CI pass, but visual pixel confirmation and the GUI refresh/close-reopen cycle remain unverified, and the independent-review gate is unsatisfied (`SELF_REVIEW`). Per §9, `I7 Completion = INCOMPLETE`; PR #86 remains OPEN/DRAFT and unmerged, pending explicit product-owner authorization.
+
+
+## 10.40 WP-40-B1 I7 final PR HEAD CI synchronization — 2026-12-03
+
+The current PR #86 state was re-queried from GitHub:
+
+- PR: https://github.com/luqizheng/worldview/pull/86
+- State: OPEN / DRAFT / unmerged.
+- Reviewed Code HEAD: `dae860dde93a1cf13fdd1841e5eea49082f4ddde`.
+- Final PR HEAD: `6f9be6d9037d3739822ebfa04e15e6c4bcb7316c`.
+- The commits between those SHAs are documentation-only; implementation and test source are unchanged.
+- Exact Final PR HEAD Windows CI: [workflow 47063953358](https://github.com/luqizheng/worldview/actions/runs/47063953358). Windows Debug and Release jobs both completed Restore, Build and Test successfully.
+
+This corrects the stale final-HEAD/CI references in §10.39 and the PR description. It does not upgrade the formal review verdict: the review remains CHANGES_REQUIRED, its original reviewer designation is SELF_REVIEW, and physical GUI visual confirmation plus GUI refresh/close-reopen remain incomplete.
+
+**I7 remains IN PROGRESS and PR #86 must remain unmerged.** The next required work is to obtain physical Windows GUI evidence in a session with functioning screen capture and a genuinely independent technical review. The refresh-failure LKG test and overlap-probe hardening remain review follow-ups; do not represent them as completed by this documentation/CI synchronization.
