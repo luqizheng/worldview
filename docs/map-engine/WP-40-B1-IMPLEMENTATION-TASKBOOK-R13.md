@@ -610,3 +610,33 @@ I7 is renamed from Cross-platform acceptance. Its completion gate is Windows-onl
 I7 is an acceptance/evidence slice only. It does not add new renderer features, macOS work, database/schema/migration changes, generalized concurrency infrastructure or new subsystems.
 
 **Admission:** I1–I6 are COMPLETE and INTEGRATED. I7 is admitted as the next serial slice on the current master baseline. macOS is explicitly not a V1.0 prerequisite and must not be used to block I7 or V1.0.
+
+
+## 10.36 I7 integrated-master baseline audit — 2026-12-03
+
+Baseline: master merge commit `461aa8e62548fc7cf5ebdf88a3a70071d1e363be`, after PR #84.
+
+The detailed audit is `WP-40-B1-I7-WINDOWS-E2E-ACCEPTANCE-REPORT.md`. Source inspection confirms that `Program.CreateProjectWorkspaceViewModel` wires the production content preparation factory to the session's SQLite Core Domain database and file Asset Store. It synchronously captures the authoritative Map Initial State and Spatial Reference identities, then loads/verifies Asset bytes and projects content before SCID/2 assembly/publication. The Desktop workspace open path creates a content-enabled Binding and requests the initial scene.
+
+Existing tests cover the Infrastructure source read (currently empty-map identity cases), Application Asset loading, Presentation projection/SCID2/freshness, Desktop rendering pixels, viewport input and Desktop lifecycle. The existing `DesktopPresentationPipelineIntegrationTests` A01–A10 use stub database/Asset Store and scripted blank-scene preparation; they do not exercise the real Domain-backed content factory. No single test currently proves a populated real SQLite map plus real file Assets through Desktop workspace open, SCID/2 publication, captured frame and Skia rendering.
+
+Physical Windows GUI acceptance is likewise not evidenced by the headless suite. This is an evidence gap; this audit does not assert a production-path defect.
+
+### I7 bounded next work
+
+1. Add one deterministic Desktop integration test using a temporary real SQLite Core Domain database and file-backed Asset Store, with authoritative POI/River/Landmass geometry and real membership/manifests.
+2. Exercise the production content preparation factory. Extract only a small internal composition helper if required to avoid copying Program's production wiring.
+3. Open through the normal Desktop ViewModel, assert both SCID/2 source identities and real SceneItems, capture a frame and render through actual Skia surface; include one source-mutation refresh and normal workspace close/disposal.
+4. Run full-solution Windows Debug and Release Restore/Build/Test on the exact candidate HEAD.
+5. Record physical Windows GUI acceptance with OS/build, monitor resolution/display scaling, actual populated map, pan/zoom/resize, source refresh, workspace close/reopen and app shutdown. Mark anything not executed as NOT RUN.
+
+No macOS work, new rendering features, database/schema/migration changes, generalized concurrency, demo-fixture substitution or unrelated subsystem work is in scope.
+
+**Status: I7 IN PROGRESS — baseline audit complete; real-content automated integration, exact-head CI and Windows GUI evidence remain pending.**
+
+
+### I7 implementation task detail
+
+The executable implementation contract is `WP-40-B1-I7-REAL-CONTENT-DESKTOP-E2E-TASK.md`. It pins the real fixture construction path and acceptance assertions, including the mandatory Profile Adoption and persisted geometry-envelope validation steps for first-slice POI/River/Landmass Objects. It also requires a shared production composition helper rather than a copied test lambda, explicit async gates rather than sleeps, source mutation/freshness proof, and normal workspace/session resource disposal.
+
+The detailed task is intentionally stricter than a conventional component integration test: the central happy path must use real SQLite and file-backed Assets, and it must render a published production SceneSnapshot through the actual Skia renderer. If a supported validation/fixture seam is missing, stop and report that boundary instead of bypassing Domain invariants.
