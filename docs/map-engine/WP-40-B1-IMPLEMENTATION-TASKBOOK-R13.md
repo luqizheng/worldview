@@ -649,3 +649,11 @@ The product owner explicitly confirmed that Windows physical GUI verification ha
 Disposition: **MANUAL WINDOWS GUI ACCEPTANCE = PASS (product-owner-confirmed).** This confirmation is an owner attestation. No additional screenshots, capture logs or environment metadata were supplied in the confirmation, so this taskbook does not claim such artifacts exist. The earlier automated GUI session's capture failures and NOT RUN / INCONCLUSIVE observations remain historical facts and are superseded only for the product-owner acceptance decision.
 
 The remaining I7 gate is an exact-HEAD independent technical review and closure of any remaining P1 finding. Do not mark I7 complete or merge PR #86 solely on this GUI confirmation.
+
+### I7 overlap pixel-probe follow-up — closed (2026-12-03)
+
+The overlap probe was hardened in the Desktop real-content E2E test only. The River now passes through the POI center as an interior polyline vertex, with a stable sample on each side; the far-side sample searches a bounded 7×7 neighborhood with a per-channel tolerance for anti-aliasing, while the POI center remains an exact-color assertion.
+
+Code/test HEAD: 067ab198d270f66e3af4b0dcfdf79c5f2138cc7c. Exact-head Windows CI [workflow 47122116681](https://github.com/luqizheng/worldview/actions/runs/47122116681) passed: Debug 1,632 / Release 1,628, 0 failures (Desktop 200 / 196). **I7-RV-004 CLOSED.** The intermediate failed attempts are historical and superseded.
+
+Combined with the product-owner-confirmed manual Windows GUI acceptance above and refresh-failure LKG test evidence at a9bb383f, the remaining P1 gate is a genuinely independent technical review (I7-RV-006).
