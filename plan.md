@@ -1088,3 +1088,15 @@ The product owner explicitly confirmed that the requested Windows physical GUI a
 - The historical review remains SELF_REVIEW; independent review finding I7-RV-006 is still OPEN / P1. No independent approval is inferred from this owner acceptance.
 
 **I7 remains IN PROGRESS pending exact-head CI and a genuinely independent technical review. PR #86 remains OPEN / DRAFT and unmerged.**
+
+## 10.43 WP-40-B1 I7 overlap-probe closure and Windows CI — 2026-12-03
+
+The final test-only overlap-probe correction is at code/test HEAD 067ab198d270f66e3af4b0dcfdf79c5f2138cc7c. The River polyline now passes through the POI center as an interior vertex, samples both sides of the crossing, and uses a bounded neighborhood with channel tolerance for the far-side anti-aliased stroke; the POI center remains an exact-color assertion. No production renderer code changed.
+
+Exact code/test HEAD Windows CI [workflow 47122116681](https://github.com/luqizheng/worldview/actions/runs/47122116681) passed both configurations:
+- Debug: 1,632 passed, 0 failed (Desktop 200).
+- Release: 1,628 passed, 0 failed (Desktop 196).
+
+I7-RV-004 is CLOSED at code/test HEAD 067ab198. The earlier failing probe attempts at 80e7c2c and 0c0aee9 are superseded. Product-owner manual GUI acceptance is PASS per §10.42; refresh-failure LKG evidence is recorded in §10.41.
+
+The remaining open P1 gate is I7-RV-006: a genuinely independent technical review of the exact final source tree. The historical review remains SELF_REVIEW and is not promoted to independent approval. **I7 remains IN PROGRESS; PR #86 remains OPEN / DRAFT and unmerged.**
