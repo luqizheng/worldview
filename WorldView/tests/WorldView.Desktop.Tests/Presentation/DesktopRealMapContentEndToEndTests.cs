@@ -52,6 +52,7 @@ public sealed class DesktopRealMapContentEndToEndTests
         string? packageRoot = null;
         var releaseStale = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseMutation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         try
         {
@@ -143,26 +144,45 @@ public sealed class DesktopRealMapContentEndToEndTests
             // and reads the real FileAssetStore; the wrapper controls only test scheduling.
             var staleEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var stalePrepared = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var refreshEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var preparationCount = 0;
             ContentScenePreparationFactory gatedFactory = request =>
             {
                 var plan = productionFactory(request);
-                if (Interlocked.Increment(ref preparationCount) != 2)
-                    return plan;
+                var call = Interlocked.Increment(ref preparationCount);
+                if (call == 2)
+                {
+                    return new ContentScenePreparationPlan(
+                        request.Context,
+                        plan.MapInitialStateIdentity,
+                        plan.SpatialReferenceIdentity,
+                        async _ =>
+                        {
+                            staleEntered.TrySetResult();
+                            await releaseStale.Task.WaitAsync(GateTimeout).ConfigureAwait(false);
+                            var output = await plan.PrepareAsync(CancellationToken.None).ConfigureAwait(false);
+                            stalePrepared.TrySetResult();
+                            return output;
+                        },
+                        plan.DeclaredExtent);
+                }
 
-                return new ContentScenePreparationPlan(
-                    request.Context,
-                    plan.MapInitialStateIdentity,
-                    plan.SpatialReferenceIdentity,
-                    async _ =>
-                    {
-                        staleEntered.TrySetResult();
-                        await releaseStale.Task.WaitAsync(GateTimeout).ConfigureAwait(false);
-                        var output = await plan.PrepareAsync(CancellationToken.None).ConfigureAwait(false);
-                        stalePrepared.TrySetResult();
-                        return output;
-                    },
-                    plan.DeclaredExtent);
+                if (call == 3)
+                {
+                    return new ContentScenePreparationPlan(
+                        request.Context,
+                        plan.MapInitialStateIdentity,
+                        plan.SpatialReferenceIdentity,
+                        async cancellationToken =>
+                        {
+                            refreshEntered.TrySetResult();
+                            await releaseRefresh.Task.WaitAsync(GateTimeout).ConfigureAwait(false);
+                            return await plan.PrepareAsync(cancellationToken).ConfigureAwait(false);
+                        },
+                        plan.DeclaredExtent);
+                }
+
+                return plan;
             };
 
             viewModel = new ProjectWorkspaceViewModel(
@@ -247,6 +267,12 @@ public sealed class DesktopRealMapContentEndToEndTests
             Assert.Same(initialSnapshot, binding.Runtime.Publisher.Current);
             releaseMutation.TrySetResult();
 
+            // Once the authoritative mutation has completed and the new-source refresh is
+            // preparing, the old complete snapshot must remain published until replacement.
+            await refreshEntered.Task.WaitAsync(GateTimeout);
+            Assert.Same(initialSnapshot, binding.Runtime.Publisher.Current);
+            releaseRefresh.TrySetResult();
+
             var mutation = await mutationTask.WaitAsync(GateTimeout);
             Assert.Equal(PresentationRequestState.Published, mutation.RefreshRequest.Outcome.State);
             var refreshedSnapshot = Assert.IsType<SceneSnapshot>(binding.Runtime.Publisher.Current);
@@ -304,6 +330,7 @@ public sealed class DesktopRealMapContentEndToEndTests
             // Always release deterministic test gates before lifecycle cleanup. This keeps
             // an assertion/mutation failure from stranding a deliberately held preparation.
             releaseMutation.TrySetResult();
+            releaseRefresh.TrySetResult();
             releaseStale.TrySetResult();
             if (binding is not null && !binding.IsClosed)
             {
