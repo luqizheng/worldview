@@ -270,3 +270,13 @@ The owner confirmed the requested physical GUI acceptance scope:
 **Manual GUI acceptance: PASS — product-owner-confirmed.** This is an explicit product-owner attestation of completed manual verification, not a claim that the earlier AI automation session captured screenshots or independently observed those actions. No new screenshots, capture logs, Windows build, monitor resolution or display-scaling metadata were supplied with this confirmation; none are fabricated or inferred here.
 
 This closes the product GUI acceptance decision for I7. It does not close the separate independent technical review requirement, does not upgrade the historical SELF_REVIEW report, and does not by itself declare I7 complete.
+
+## 16. Overlap pixel-probe hardening and exact code-head CI — 2026-12-03
+
+The initial overlap-probe hardening attempt at HEAD 80e7c2c changed the River to a horizontal segment through the POI, but its new sample coordinates did not correspond to rendered River pixels; exact-head CI failed in both configurations. A follow-up at 0c0aee9 moved the POI to an interior polyline vertex and sampled both sides, but the far-side exact pixel sample remained sensitive to rasterization. The final test-only correction at code/test HEAD 067ab198 uses the polyline (-20,10) → (0,10) → (40,40) → (100,40), places the POI at the interior vertex (40,40), keeps the previously stable near-side sample, and uses a bounded 7×7 pixel neighborhood with per-channel tolerance for the far-side anti-aliased stroke. The POI center remains an exact-color assertion.
+
+Exact code/test HEAD Windows CI: [workflow 47122116681](https://github.com/luqizheng/worldview/actions/runs/47122116681) — Debug and Release both PASS.
+- Debug: 1,632 passed / 0 failed; Desktop 200 passed.
+- Release: 1,628 passed / 0 failed; Desktop 196 passed.
+
+**I7-RV-004 is CLOSED at code/test HEAD 067ab198.** This is test-only assertion hardening; no production renderer behavior changed. The current final PR tree contains documentation-only commits after this code/test HEAD.
