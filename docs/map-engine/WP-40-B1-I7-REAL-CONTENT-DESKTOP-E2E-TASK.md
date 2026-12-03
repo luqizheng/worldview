@@ -1,0 +1,133 @@
+# WP-40-B1 I7 — Real-Content Desktop End-to-End Implementation Task
+
+Date: 2026-12-03  
+Base: master `461aa8e62548fc7cf5ebdf88a3a70071d1e363be`  
+Parent audit: `WP-40-B1-I7-WINDOWS-E2E-ACCEPTANCE-REPORT.md`  
+Status: **READY FOR IMPLEMENTATION — no code or test result is implied by this taskbook**
+
+## 1. Objective
+
+Add one deterministic Windows-runnable Desktop integration test proving the actual populated-map content path:
+
+`real SQLite Core Domain` → `real file-backed FileAssetStore` → `Program production preparation composition` → `ProjectWorkspaceViewModel.OpenMapAsync` → `MapViewportBinding / SCID2 publication` → `SceneSnapshot` → `MapSceneRenderer / Skia pixels`.
+
+This is a single-machine application. Use temporary isolated test directories and SQLite files. Do not add distributed coordination, generalized concurrency, background workers, or multi-user behavior.
+
+## 2. Test location and production composition
+
+Create:
+`WorldView/tests/WorldView.Desktop.Tests/Presentation/DesktopRealMapContentEndToEndTests.cs`
+
+Production composition currently lives in:
+`WorldView/src/WorldView.Desktop/Program.cs` → `CreateProjectWorkspaceViewModel(IServiceProvider, ProjectSession)`.
+
+The production factory is currently a local delegate inside this method. Extract only the content-preparation wiring into a small `internal` helper/factory in the Desktop assembly if needed, so both production and test call the exact same code. Keep ownership/session dependencies explicit. Do not copy the lambda into the test, use reflection, or make a second “test-only production-like” pipeline.
+
+The helper must preserve the existing ordering:
+1. synchronously call `ReadMapSceneProjectionSourceUseCase.Execute` against the session's `SqliteCoreDomainDatabase`;
+2. capture Map Initial State and Spatial Reference identities plus declared extent into `ContentScenePreparationPlan`;
+3. asynchronously load the referenced bytes through `session.AssetStore`;
+4. call `MapSceneContentProjector.Project`;
+5. return the existing background + content preparation output.
+Do not move SQLite source capture behind the first Asset I/O await.
+
+## 3. Real fixture construction
+
+Use a temporary on-disk package root and database file, not `:memory:`, `StubPackageDatabase`, `StubAssetStore`, `MemoryAssetStore`, `FakeMapQueryService`, or scripted blank-scene preparation for the central test path.
+
+Reuse established production services and proven fixture patterns rather than hand-writing SQL for normal domain facts:
+
+- `SqliteConnectionAccess` + `SqliteCoreDomainDatabase` (internal visibility may require the existing test assembly friendship or a minimal internal test factory; do not make Infrastructure implementation public solely for the test).
+- `ProjectRules.CreateProject` + `ProjectCreationPlan.Create` + `InsertProject`.
+- `MapService.CreateMap` / `MapRules.CreateMap` + `CreateMapStructure`.
+- Create and declare a valid Map Extent with `MapInitialStateService`.
+- Install the map's coordinate precision profile using the only supported path, `MapSpatialReferenceService.AdoptDefinition`, after establishing a valid profile-free initial binding and an Extent. Do not insert a profile-bearing definition directly or bypass Profile Adoption.
+- `FileAssetStore` for actual immutable content-addressed files.
+- `AssetService.RegisterAsset`, actual byte digest verification, and the existing `ValidateGeometryAssetEnvelopeUseCase` / envelope evidence persistence path. The formal first-slice insertion gate requires both Verified Asset metadata and persisted envelope validation evidence; do not fake or skip this evidence.
+- `ObjectIdReservationService.ReserveByTypeKey`, `Bind`, and `ObjectCreationService.InsertObject` for formal Object creation and same-Map registration + Initial State membership.
+
+Populate all three accepted first-slice types in one map:
+- `point_of_interest`: required role `location`, geometry family `point`;
+- `river`: required role `centerline`, geometry family `line`;
+- `landmass`: required role `extent`, geometry family `polygon`.
+
+Each membership manifest must point to its registered Asset ID, exact content SHA-256, byte length, spatial-reference identity, and supported geometry schema. Use valid geometry JSON envelopes matching the active Spatial Reference and precision profile. Derive manifest and envelope shapes from existing tests and the Domain validators; do not invent alternate JSON fields.
+
+If the existing application-level envelope validation path cannot be invoked in the Desktop test without a broad production refactor, stop and document the exact missing seam. Do not directly write trusted validation evidence with raw SQL to make the happy path pass.
+
+## 4. Open and assert through the actual Desktop path
+
+Construct a real `ProjectSession` using the same package/database/asset-store lifetime model as `OpenProjectUseCase`. Use a real `CoreDomainMapQueryService` and `CoreDomainWorkspaceContextResolver`. Call the real `ProjectWorkspaceViewModel.OpenMapAsync`.
+
+Wait on explicit publication/task completion gates; do not use `Task.Delay`, sleeps, polling loops with timeouts as synchronization, or arbitrary dispatcher pumping.
+
+Assert:
+- workspace opens successfully and the normal ViewModel registers exactly one workspace/binding;
+- the published result is SCID/2 and has the exact expected Map Initial State revision identity and Spatial Reference definition identity;
+- the published `SceneSnapshot` contains the three expected object identities and Point/Line/Polygon geometry items;
+- the content geometry is not the demo fixture and the test did not preassemble the SceneSnapshot;
+- `MapViewportBinding.CaptureFrame` exposes the published snapshot and expected camera/transform state;
+- the actual `MapSceneRenderer` draws to an `SKSurface`; assert representative non-background pixels for each geometry and a stable overlap/order assertion where geometry placement permits;
+- use the approved STYLE-01 semantics; do not add new styling.
+
+The assertions must fail if the production factory is replaced with blank-scene-only preparation, if the Asset Store returns missing or altered bytes, or if the source snapshot is stale.
+
+## 5. Source mutation and freshness
+
+Exercise one supported authoritative Domain operation that changes the active Map Initial State membership/revision after the initial render.
+
+Use the normal `MapViewportBinding.ExecuteMapSourceMutationAsync` path and its established cancellation/invalidation contract. Gate the preparation candidate at a deterministic point (e.g. TaskCompletionSource with RunContinuationsAsynchronously), perform the mutation, then release the candidate.
+
+Prove:
+- a candidate based on the old source identities cannot become the current publication after mutation;
+- the refreshed request captures the new revision identity;
+- the new snapshot reflects the changed geometry/membership;
+- last-known-good behavior remains as specified while refresh is pending/fails.
+
+Do not introduce extra concurrency abstractions. The explicit gate exists only to make the lifecycle test deterministic.
+
+## 6. Close and resource ownership
+
+Close the map workspace using the normal `ProjectWorkspaceViewModel.CloseWorkspaceCommand` / `ProjectSession.CloseWorkspaceAsync` ownership path, then close the project/session. Verify:
+- workspace and Binding lifecycle reach Closed/Disposed;
+- request coordinator/publisher stop accepting work and release subscriptions/resources;
+- SQLite connection is closed and temporary database can be deleted;
+- Asset Store is disposed and temporary package root can be deleted;
+- no manually duplicated Dispose calls are needed from the ViewModel/test.
+
+Use `try/finally` / `await using` so cleanup happens after assertion failures too. Avoid asserting private implementation details when public lifecycle state or observable file deletion is sufficient.
+
+## 7. Implementation boundaries
+
+Allowed:
+- one narrowly scoped internal production composition helper;
+- one end-to-end integration test and minimal test fixture helpers;
+- additional assertions required to expose a genuine defect in the existing content path.
+
+Not allowed:
+- changes to database schema or migrations;
+- bypassing Profile Adoption or envelope validation;
+- changing authoritative Domain ownership rules for test convenience;
+- demo fixtures as real-content evidence;
+- macOS support/CI/testing;
+- new rendering features, selection/editing, labels, culling, spatial index, LOD;
+- generalized concurrency or new runtime subsystems.
+
+If the supported service path makes the fixture too expensive or impossible, report the precise boundary and propose the smallest architecture correction before coding around it.
+
+## 8. Required validation and evidence
+
+On the exact final PR HEAD:
+1. Run focused Desktop test in Debug and Release.
+2. Run full solution Restore/Build/Test in Windows Debug and Release.
+3. Record exact commit SHA, workflow run URLs, result and test counts.
+4. Ensure temporary SQLite and Asset files are removed after both success and injected failure.
+5. Update the I7 report with exact automated evidence.
+
+Physical Windows GUI acceptance is a separate required gate and must record Windows version/build, app commit/configuration, monitor resolution and display scaling. Headless CI cannot satisfy this gate.
+
+## 9. Completion criteria
+
+The task is not complete until the real populated-map test proves the complete path, exact-head Windows Debug/Release pass, Windows GUI evidence is recorded (or explicitly marked NOT RUN with product-owner disposition), and an independent review finds no unresolved P0/P1/P2.
+
+Until then, I7 remains IN PROGRESS.
