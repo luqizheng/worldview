@@ -193,6 +193,8 @@ public sealed class DesktopRealMapContentEndToEndTests
             Assert.Contains(initialSnapshot.Layers.SelectMany(layer => layer.Items), item => item is ScenePointItem);
             Assert.Contains(initialSnapshot.Layers.SelectMany(layer => layer.Items), item => item is SceneLineItem);
             Assert.Contains(initialSnapshot.Layers.SelectMany(layer => layer.Items), item => item is ScenePolygonItem);
+            Assert.Contains(initialSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePointItem>(),
+                item => item.Position == new ScenePoint(40d, 40d));
             var initialContentItems = initialSnapshot.Layers
                 .SelectMany(layer => layer.Items)
                 .OfType<SceneContentItem>()
@@ -217,7 +219,7 @@ public sealed class DesktopRealMapContentEndToEndTests
                 binding.Renderer.Draw(surface.Canvas, initialFrame);
                 using var pixels = surface.PeekPixels()!;
                 Assert.Equal(new SKColor(213, 222, 208, 255), pixels.GetPixelColor(ToPixelX(-40, initialFrame), ToPixelY(-40, initialFrame)));
-                Assert.Equal(new SKColor(86, 140, 175, 255), pixels.GetPixelColor(ToPixelX(0, initialFrame), ToPixelY(10, initialFrame)));
+                Assert.Equal(new SKColor(86, 140, 175, 255), pixels.GetPixelColor(ToPixelX(-10, initialFrame), ToPixelY(10, initialFrame)));
                 Assert.Equal(new SKColor(231, 184, 91, 255), pixels.GetPixelColor(ToPixelX(40, initialFrame), ToPixelY(40, initialFrame)));
             }
 
@@ -254,6 +256,12 @@ public sealed class DesktopRealMapContentEndToEndTests
             Assert.Equal(2, refreshedSnapshot.Diagnostics.PointItemCount);
             Assert.Equal(1, refreshedSnapshot.Diagnostics.LineItemCount);
             Assert.Equal(1, refreshedSnapshot.Diagnostics.PolygonItemCount);
+            var refreshedPointItems = refreshedSnapshot.Layers
+                .SelectMany(layer => layer.Items)
+                .OfType<ScenePointItem>()
+                .ToArray();
+            Assert.Contains(refreshedPointItems, item => item.Position == new ScenePoint(40d, 40d));
+            Assert.Contains(refreshedPointItems, item => item.Position == new ScenePoint(70d, 70d));
             var refreshedContentItems = refreshedSnapshot.Layers
                 .SelectMany(layer => layer.Items)
                 .OfType<SceneContentItem>()
