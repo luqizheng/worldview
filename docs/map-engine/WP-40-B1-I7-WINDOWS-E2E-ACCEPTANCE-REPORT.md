@@ -138,3 +138,76 @@ Exact-head automated validation:
 - PR #86 remains OPEN / DRAFT and unmerged.
 
 **Current disposition: I7 remains IN PROGRESS.** The real-content automated end-to-end path and exact-head Windows Debug/Release CI are complete for the current implementation HEAD; physical Windows GUI acceptance and independent technical review remain open.
+
+
+## 11. Physical Windows GUI acceptance — 2026-12-03
+
+This section records real observations from a Windows desktop session. It deliberately separates what was actually observed through the running application from what could not be verified. Headless CI is not substituted for GUI evidence.
+
+### 11.1 Recorded environment
+
+| Item | Observed value |
+|---|---|
+| OS | Microsoft Windows 11 专业版 (Professional) |
+| Version / build | 10.0.26300 / 26300.9974 (DisplayVersion 26H2) |
+| Session | Interactive, SessionId 1, `Environment.UserInteractive = true` |
+| Display adapter | Microsoft Remote Display Adapter (primary) + AMD Radeon(TM) Graphics |
+| Primary monitor bounds | 1536 × 960 (WinDisc), working area 1536 × 912 |
+| Display scaling | 100% (DPI 96 × 96) — measured in-process from the Win32 desktop session |
+| Secondary adapter resolution | 1024 × 768 (AMD Radeon) |
+| App commit | `28588f756d294d98bd26feb223f7a7eee22695ab` (PR #86 HEAD at time of GUI run) |
+| App configuration | Debug (`dotnet run --project WorldView.Desktop.csproj --configuration Debug --no-build`) |
+| .NET SDK | 11.0.100 |
+
+### 11.2 Fixture preparation
+
+The focused real-content test was run with `WV_I7_GUI_FIXTURE_OUT` set and exported a populated package containing `manifest.json`, `project.sqlite` (573,440 bytes) and four content-addressed files under `Assets/sha256/`. The test itself passed (1 test, 0 failed) and deleted its own temporary package.
+
+**P1 defect found and fixed during GUI acceptance:** the originally documented output path `...\.artifacts\i7-real-content` has no `.wvproject` suffix. Opening it in the real Desktop app failed with the status text `包校验失败：路径不是 .wvproject 包目录。` (`ProjectPackageValidator.ValidateAsync`, `ProjectPackageFormat.PackageSuffix`). The test's fixture export now normalizes the output path to carry the `.wvproject` suffix via `NormalizeGuiFixtureOutputPath`, with a focused `GuiFixtureOutput_CarriesPackageSuffix` theory. After the fix, running the same command produced `i7-real-content.wvproject`, which opened successfully in the real GUI and published the scene (see 11.3). All 4 focused tests pass after the fix.
+
+### 11.3 GUI operations actually performed and observed
+
+The Desktop app was launched as a real process (`WorldView.Desktop.exe`), created a `StartWindow` ("World View"), and its live control tree was inspected via Windows UI Automation. The exported fixture project was opened through the recent-project entry; the map was opened through the normal "打开地图" dialog.
+
+| Check | Method | Observed result |
+|---|---|---|
+| App launches and shows Start window | Process + Win32 window enumeration | PASS — `WorldView.Desktop.exe` running; `StartWindow` hwnd present; UIA tree shows project-center controls |
+| Real project opens from fixture | UIA select recent entry + "打开所选项目" | PASS — `ProjectWindow` "World View — 项目工作区" created; title shows `I7 real content` |
+| Map dialog lists the real map | UIA "⌕ 打开地图 ^P" → dialog | PASS — `MapSummary { DisplayName = I7 populated map, DeclaredExtent = MapExtent { MinX=-100, MinY=-100, MaxX=100, MaxY=100 } }`, "共 1 个地图" |
+| Real map opens and scene publishes | UIA select map + "打开" | PASS — status `工作区「I7 populated map」(...) 已打开。场景已发布（快照 v1）。`, `已打开 1 个工作区`, `缩放 100%` |
+| Zoom controls respond | UIA invoke ＋ / − / 适应窗口 | PASS (control state) — zoom changed from 100% to 225%; "适应窗口" showed `适应窗口当前仅对已生成的 Demo 诊断地图可用（正式地图尚无权威显示范围）。` (existing product limitation, not I7 regression) |
+| Mouse wheel zoom / drag pan | Win32 `mouse_event` wheel + left-drag over map | INCONCLUSIVE — zoom/coordinate text did not change; pointer-coordinate readout stayed `X —  Y —`. No visual confirmation possible (see 11.4). Not marked PASS. |
+| Window resize rendering | Win32 `SetWindowPos` to 1100×700 | INCONCLUSIVE — window remained alive and responsive, no crash, but pixels could not be inspected. Not marked PASS. |
+| Refresh / stale-content after edit | GUI edit path | NOT RUN — the current UI exposes no map-source editing control; cannot be exercised through the GUI. Headless E2E covers this separately. |
+| Close workspace / reopen | UIA | PARTIAL — one workspace opened and reported `已打开 1 个工作区`; a dedicated close-then-reopen GUI cycle was not completed. Not marked PASS. |
+| Clean exit | UIA `WindowPattern.Close()` on StartWindow | PASS — window removed, `WorldView.Desktop.exe` no longer in process list, exit code 0, no stderr output |
+| Exceptions / resource release | stderr + process lifetime | PASS (observable) — no stderr output, no unhandled-exception log, process exited cleanly and the exported package directory remained usable/deletable |
+
+### 11.4 GUI evidence limitation — stated honestly
+
+Genuine pixel/screenshot evidence could **not** be captured in this session. All three available capture mechanisms failed at the OS level: `Graphics.CopyFromScreen` returned `句柄无效` (invalid handle), PrintScreen placed no image on the clipboard, and `mss`/GDI `BitBlt` failed. `PrintWindow` returned false and produced an all-black bitmap. The foreground window handle was 0 throughout. Therefore **visual confirmation of POI/River/Landmass colours and shapes on the physical desktop is NOT RUN**. The content path is proven by the automated Skia-pixel assertions in the E2E test, and the physical app demonstrably opened the real map and published a scene, but no claim is made that the on-screen pixels were visually inspected. Items marked INCONCLUSIVE or NOT RUN above remain open; nothing is inferred from headless tests.
+
+
+## 12. Independent technical review and PR #86 final HEAD — 2026-12-03
+
+### 12.1 CI at the actual PR HEAD
+
+The PR body and prior sections cited implementation HEAD `b7a44746` ([workflow 47051000482](https://github.com/luqizheng/worldview/actions/runs/47051000482)). GitHub was re-queried: PR #86 HEAD was `28588f756d294d98bd26feb223f7a7eee22695ab` (three docs-only commits after `b7a44746`). CI at the real HEAD: [workflow 47051594309](https://github.com/luqizheng/worldview/actions/runs/47051594309), `windows-latest / Debug` and `windows-latest / Release` both `success`.
+- Debug: 1,628 passed / 0 failed (Desktop suite 196).
+- Release: 1,624 passed / 0 failed (Desktop suite 192; four DEBUG-only tests excluded).
+
+### 12.2 Technical review — SELF_REVIEW, not an independent approval
+
+The 12 I7 criteria were examined against the incremental diff `af622d1e..28588f7` (production factory, E2E test, Program call site; docs). **The same executor performed both the implementation fix and this review**, so per §8.6 of the mandatory review spec this is recorded as `SELF_REVIEW` and is **not** an independent technical review. The formal report is `docs/map-engine/WP-40-B1-I7-INDEPENDENT-REVIEW.md`; its verdict is **BLOCKED** (R-14 GUI evidence unavailable; independence gate unmet). Do not treat this section as an independent approval.
+
+Findings: no P0; the P1 fixture-path defect (§12.3) was fixed; one P2 (docs attributed CI to `b7a44746` instead of PR HEAD `28588f7`) was fixed; two P3 evidence-hardening suggestions remain open —
+- last-known-good is verified only while a refresh is pending, not on the refresh-failure path (`MapViewportBinding.cs:495-514`);
+- the Point-over-River overlap pixel probe sits at a shared endpoint with sub-pixel margin; a crossing geometry with interior samples is preferable.
+
+### 12.3 P1 found during GUI acceptance (fixed)
+
+- **I7-RV-001 / P1 (FIXED)** — documented GUI fixture export path had no `.wvproject` suffix; the real app rejected the package before loading content with `包校验失败：路径不是 .wvproject 包目录。`. Fixed by normalizing `WV_I7_GUI_FIXTURE_OUT` in `DesktopRealMapContentEndToEndTests.NormalizeGuiFixtureOutputPath` plus the `GuiFixtureOutput_CarriesPackageSuffix` theory. Verified: the corrected fixture opened in the real GUI, published the scene, and all 4 focused tests pass.
+
+### 12.4 Current disposition
+
+Gates reported honestly: real-content automated chain PASS; exact-head Windows Debug/Release CI PASS; physical GUI acceptance BLOCKED for visual confirmation (process/UIA evidence recorded, but all screen-capture APIs failed and the refresh/close-reopen cycle was not completed); independent review **NOT SATISFIED** (`SELF_REVIEW`, formal verdict BLOCKED). **I7 is NOT complete.** PR #86 remains OPEN / DRAFT and unmerged, pending product-owner authorization. A genuinely independent reviewer and a GUI session with working screen capture are still required.

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using SkiaSharp;
 using WorldView.Application.Abstractions;
 using WorldView.Application.Bootstrap;
+using WorldView.Application.Packaging;
 using WorldView.Application.Sessions;
 using WorldView.Application.UseCases;
 using WorldView.Desktop.Rendering;
@@ -331,7 +332,7 @@ public sealed class DesktopRealMapContentEndToEndTests
             var fixtureOutput = Environment.GetEnvironmentVariable("WV_I7_GUI_FIXTURE_OUT");
             if (!string.IsNullOrWhiteSpace(fixtureOutput))
             {
-                var outputPath = Path.GetFullPath(fixtureOutput);
+                var outputPath = NormalizeGuiFixtureOutputPath(fixtureOutput);
                 var relativeOutput = Path.GetRelativePath(root, outputPath);
                 var outputIsInsideTemporaryRoot = !Path.IsPathRooted(relativeOutput)
                     && (relativeOutput == "."
@@ -381,6 +382,28 @@ public sealed class DesktopRealMapContentEndToEndTests
             if (Directory.Exists(root))
                 Directory.Delete(root, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// The GUI fixture must be a directory whose name carries .wvproject; otherwise
+    /// ProjectPackageValidator rejects it in the Desktop app before any content loads.
+    /// </summary>
+    internal static string NormalizeGuiFixtureOutputPath(string fixtureOutput)
+    {
+        var outputPath = Path.GetFullPath(fixtureOutput);
+        return outputPath.EndsWith(ProjectPackageFormat.PackageSuffix, StringComparison.OrdinalIgnoreCase)
+            ? outputPath
+            : outputPath + ProjectPackageFormat.PackageSuffix;
+    }
+
+    [Theory]
+    [InlineData("i7-real-content", "i7-real-content.wvproject")]
+    [InlineData("i7-real-content.wvproject", "i7-real-content.wvproject")]
+    [InlineData("I7-REAL-CONTENT.WVPROJECT", "I7-REAL-CONTENT.WVPROJECT")]
+    public void GuiFixtureOutput_CarriesPackageSuffix(string requested, string expectedFileName)
+    {
+        var normalized = NormalizeGuiFixtureOutputPath(Path.Combine(Path.GetTempPath(), requested));
+        Assert.Equal(expectedFileName, Path.GetFileName(normalized));
     }
 
     private static void CopyDirectory(string source, string destination)
