@@ -1,10 +1,10 @@
 # PRA-03 G0 Independent Source Review R1 — Disposition Record
 
-- Review target: PR #91 `audit/pra-03-g0-source-audit` @ `eeba5d85e08e7365267c152968aafa532819bc64`, report `docs/map-engine/PRA-03-G0-SOURCE-AUDIT-2026-12-04.md`, against G0 source baseline `master` @ `012f0b75e3a8dc5304c605ab1af733bcbbe61e49`
+- Review target: PR #91 `audit/pra-03-g0-source-audit` @ `eeba5d85e08e7365267c152968aafa532819bc64`, report `docs/map-engine/PRA-03-G0-SOURCE-AUDIT-2026-12-04.md`, against G0 source baseline `master` @ `012f0b75e3a8dc5304c605ab1af733bcbbe61e49`. **PR #91 status (GitHub-verified, corrected 2026-12-05): CLOSED unmerged at 2026-12-04T13:05:50Z — before PR #94 was created (13:11:20Z).**
 - Reviewer report: `docs/map-engine/PRA-03-G0-INDEPENDENT-SOURCE-REVIEW-R1.md`, merged by PR #92 (merge commit `4c3b10ff21f2327730bfbd60d75e96998694ecbc`, 2026-12-04). **Reviewer-authored evidence; never modified.**
 - Reviewer conclusion: **APPROVED_WITH_FOLLOW_UP** — G0 audit accepted; two blocking P2 findings (R1-P2-01, R1-P2-02); two non-blocking P3 findings (R1-P3-01, R1-P3-02); G0-P3-01/02/03 confirmed as non-blocking follow-ups.
-- Disposition record: task **PRA-03-G0-P2-CLOSURE-01** (2026-12-04), documentation-only branch `docs/pra-03-g0-p2-closure`.
-- Normative fix standard: `docs/map-engine/PRA-03-G0-P2-CLOSURE-01.md`; audit-author amendments in the audit report §3.4/§6/§7; taskbook upgraded to `PRA-03-IMPLEMENTATION-TASKBOOK-v0.4.md`.
+- Disposition record: task **PRA-03-G0-P2-CLOSURE-01** (2026-12-04), revised by **PRA-03-G0-P2-CLOSURE-02** (2026-12-05, R2 corrections), documentation-only branch `docs/pra-03-g0-p2-closure` (PR #94).
+- Normative fix standard: `docs/map-engine/PRA-03-G0-P2-CLOSURE-01.md` (incl. §3.5 and §6.2a as revised); audit-author amendments in the audit report §3.4/§6/§7; taskbook `PRA-03-IMPLEMENTATION-TASKBOOK-v0.4.md` (R2-revised).
 
 ## Finding dispositions
 
@@ -23,10 +23,21 @@
 - G0-P2-01: **confirmed** (executed counterexamples + path analysis); severity P2, G1-blocking retained.
 - G0-P3-01/02/03: **confirmed**; non-blocking with original timing.
 
+## R2 technical audit disposition (2026-12-05, PRA-03-G0-P2-CLOSURE-02)
+
+The R2 technical audit of PR #94 at exact HEAD `56da3875` (audit note 2026-12-04T13:48:45Z) returned two P2 specification gaps and one P3 consistency finding; dispositions in the 2026-12-05 revision:
+
+| Finding | Disposition | Status |
+|---|---|---|
+| R2-P2-01 — Branch B cannot obtain raw persisted `ProvenanceJson` bytes through the documented read path | Source re-verification proved the deeper write-side fact: the digest input is the pre-canonicalization `BuildProvenance` text (`ProfileAdoptionValidator.cs:426-428`) while persistence stores the RFC 8785 canonicalized text (`SqliteCoreDomainDatabase.SpatialReferences.cs:197,316`) — the digest input is not persisted anywhere. Fix standard amended (CLOSURE-01 §3.5): generation rule redefined to canonicalize-then-hash (digest input ≡ persisted bytes ≡ read-delivered text via the fixed-point identity); B7 hashes as-received text only after the persisted-canonicality check B13; IB-01/IB-02 integration controls prove byte-transparency per-record; full data flow, fail-closed enumeration and rejected alternatives specified. | **SPECIFIED — OPEN.** Implementation at the G1 predicate sub-gate + independent confirmation. |
+| R2-P2-02 — Branch B does not verify the adoption-generated profile identity/version pair | CLOSURE-01 §3.2 adds B11 (`ProfileId == $"profile-{mapId:N}-v{DefinitionVersion}"`, `Profile.Version == DefinitionVersion`; source `ProfileAdoptionValidator.cs:425-429,448-458`) and B12 (generation-rule consistency group: NumericRepresentation/decimalPlaces, ToEven, T/Q/S ↔ provenance values); NB-14…NB-18; §3.3 boundary statement extended (structural authenticity, not derivation legitimacy). | **SPECIFIED — OPEN.** Implementation at the G1 predicate sub-gate + independent confirmation. |
+| R2-P3-01 — stale PR lifecycle statements; competing draft unacknowledged | All documents corrected to the GitHub-verified timeline (see header). **PR #93** (`pra-03-g0-p2-closure-01` @ `1398c459`, OPEN/Draft, created 2026-12-04T13:04:59Z) is a competing, non-identical closure draft (own audit addendum variant, own V0.4 variant, plan.md §10.49 record; no CLOSURE-01 design standard; shares both R2-P2 gaps). Integration order (CLOSURE-01 §6.2a): exactly one closure version integrates — this PR #94 revision is the normative continuation; **#93 must not be merged** and is to be closed as superseded after this revision passes independent review and integrates. PR #91 stays closed/unmerged; its branch-tip addendum commits (`ce2df170`/`35d24e6f`/`bdc89f85`) are unintegrated parallel documentation, superseded. | **CORRECTED** (final #93 closure awaits review/integration of this revision) |
+
 ## Gate
 
 This record documents dispositions; it does not close any finding and authorizes no production implementation.
 
 - **G0 = APPROVED_WITH_FOLLOW_UP** (review R1 verdict, unchanged).
-- **G1 = NO-GO** until an independent reviewer confirms R1-P2-01 and R1-P2-02 closed **separately**, on the implemented predicate sub-gate (Taskbook V0.4 G1), with CI evidence at the reviewed exact HEAD.
-- Reviewer-authored evidence (R1 report) is untouched; taskbook V0.1–V0.3 are untouched (V0.3 superseded by V0.4 as a new file).
+- **R1-P2-01 = OPEN; R1-P2-02 = OPEN; R2-P2-01/R2-P2-02 dispositioned at spec level, OPEN pending implementation.**
+- **G1 = NO-GO** until a fresh independent review confirms, **separately**, R1-P2-01 and R1-P2-02 (including the R2 corrections) closed on the implemented predicate sub-gate (Taskbook V0.4 G1), with CI evidence at the reviewed exact HEAD.
+- Reviewer-authored evidence (R1 report; the R2 audit note on PR #94) is untouched; taskbook V0.1–V0.3 are untouched (V0.3 superseded by V0.4 as a new file); PR #93 is not merged.
