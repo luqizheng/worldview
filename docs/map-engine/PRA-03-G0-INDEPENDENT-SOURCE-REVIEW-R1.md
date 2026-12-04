@@ -22,7 +22,7 @@
 - PR #91: `OPEN`, **Draft**, base `master` @ `012f0b75e3a8dc5304c605ab1af733bcbbe61e49`, head `eeba5d85e08e7365267c152968aafa532819bc64`, `MERGEABLE`. Both values match the review taskbook's fixed baseline exactly; no re-baselining was needed.
 - PR diff vs master: 2 files, +258/−0 — the audit report (236 lines) and `plan.md` updates. Docs-only; no production code in the PR.
 - Commits on the branch: `a4fdba0` (audit), `d884d4d` (plan.md), `eeba5d8` (canonical reference validator test evidence).
-- CI for PR #91 head: `.NET CI` runs triggered on the pull_request event; Windows Debug passed, Windows Release and remaining jobs were still running at review start (runs `47334020775`, `47334097300`, both `docs: PRA-03 G0 source audit against current master`). Final state re-checked at publication (§15 note).
+- CI for PR #91 head: two `.NET CI` pull_request runs, both completed `success` (runs `47334020775` and `47334097300`, each windows-latest Debug + Release, `docs: PRA-03 G0 source audit against current master`).
 
 ## 3. Scope and non-coverage
 
