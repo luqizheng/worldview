@@ -1021,3 +1021,107 @@ I7 therefore remains **IN PROGRESS**. The bounded next work is a real-content De
 
 
 I7 的具体实施任务已细化到 `docs/map-engine/WP-40-B1-I7-REAL-CONTENT-DESKTOP-E2E-TASK.md`：要求使用真实 SQLite 文件、FileAssetStore、Profile Adoption、正式 Geometry Asset envelope validation、POI/River/Landmass membership，以及生产 Desktop 组合入口；禁止 fake store、预组装 SceneSnapshot 和 raw SQL 伪造可信验证证据。该任务仅是实施约束，不代表代码或验收已完成。
+
+
+## 10.38 WP-40-B1 I7 real-content Desktop E2E implementation and exact-head CI — 2026-12-03
+
+PR #86 implements the missing populated-map Desktop end-to-end path on branch `feat/wp-40-b1-i7-real-content-desktop-e2e`, based on the I7 audit integration commit `af622d1e1843d1bece66467d9de5d7e383a7a277`.
+
+The production content preparation factory is extracted into an internal Desktop helper used by both `Program` and the real-content E2E test. The test creates a real on-disk SQLite project and file-backed Asset Store, establishes Map Extent and Spatial Reference through supported services, authors POI/River/Landmass through the formal Application use case, and exercises SCID/2 identities, SceneItems, actual Skia pixel rendering, STYLE-01 overlap order, source mutation, last-known-good refresh behavior, stale candidate rejection and resource cleanup. No raw SQL, fake central-path store, memory database, schema or migration change is introduced. The test can optionally export a separate populated project copy via `WV_I7_GUI_FIXTURE_OUT` for physical Windows GUI acceptance while still deleting its own temporary package.
+
+Exact implementation HEAD `b7a44746dc022462f824413de295d6a5bb2b54f7` passed full Windows Debug/Release Restore, Build and Test in [workflow 47051000482](https://github.com/luqizheng/worldview/actions/runs/47051000482):
+- Debug: 1,628 passed, 0 failed (Desktop: 196 passed).
+- Release: 1,624 passed, 0 failed (Desktop: 192 passed; four existing DEBUG-only tests are excluded).
+
+**I7 remains IN PROGRESS.** Physical Windows GUI acceptance is NOT RUN and still requires recorded Windows version/build, application commit/configuration, monitor resolution and display scaling. Independent technical review of PR #86 is also PENDING. PR #86 remains OPEN/DRAFT and unmerged. Do not infer GUI acceptance from CI and do not declare I7 complete until the remaining gates are resolved.
+
+
+## 10.39 WP-40-B1 I7 CI revalidation, physical GUI evidence and independent review — 2026-12-03
+
+PR #86 HEAD was re-verified from GitHub: `28588f756d294d98bd26feb223f7a7eee22695ab` (three docs-only commits after implementation HEAD `b7a44746`), with CI in [workflow 47051594309](https://github.com/luqizheng/worldview/actions/runs/47051594309): Debug 1,628 / Release 1,624 passed, 0 failed. After the P1 fixture-path fix, the final PR HEAD is `dae860dde93a1cf13fdd1841e5eea49082f4ddde`; full Windows Debug/Release CI was re-run at that exact HEAD in [workflow 47063118507](https://github.com/luqizheng/worldview/actions/runs/47063118507): Debug 1,631 passed / 0 failed (Desktop 199), Release 1,627 passed / 0 failed (Desktop 195; four DEBUG-only tests excluded). The earlier `47051000482` evidence belongs to `b7a44746`.
+
+Physical Windows GUI acceptance was performed and recorded in `docs/map-engine/WP-40-B1-I7-WINDOWS-E2E-ACCEPTANCE-REPORT.md` §11: Windows 11 Pro 26H2 build 26300.9974, interactive session, 1536×960 display, 100% scaling, Debug app at the HEAD above. Observed: app launches; real fixture project opens; the real "I7 populated map" opens from the normal map dialog and publishes `场景已发布（快照 v1）`; zoom control state changes; window resize does not crash; clean exit with no stderr output. Not verifiable in this session: on-screen pixels (all screen-capture APIs failed), mouse wheel/pan state changes, resize visuals, GUI refresh and a dedicated close-reopen cycle; these are recorded as INCONCLUSIVE/NOT RUN, not as passes.
+
+A P1 defect was found through the GUI run: the documented `WV_I7_GUI_FIXTURE_OUT` path had no `.wvproject` suffix, so `ProjectPackageValidator` rejected the exported package. Fixed in the E2E test by `NormalizeGuiFixtureOutputPath` plus the `GuiFixtureOutput_CarriesPackageSuffix` theory; all 4 focused tests pass and the corrected fixture opened and published a scene in the real app.
+
+A formal review report exists at `docs/map-engine/WP-40-B1-I7-INDEPENDENT-REVIEW.md` (Review ID `I7-RV-2026-12-03-001`, Reviewed HEAD `dae860dde93a1cf13fdd1841e5eea49082f4ddde`). Because the same executor performed both the implementation fix and the review, the review is `SELF_REVIEW`, not an independent approval; its verdict is **CHANGES_REQUIRED** with R-14 `BLOCKED`. No P0; P1: I7-RV-001 fixed, I7-RV-005 (GUI evidence) and I7-RV-006 (independence) open; P2 I7-RV-002 fixed; P3 I7-RV-003/004 open (refresh-failure LKG path; overlap pixel margin).
+
+**I7 is still NOT complete.** The automated real-content chain and exact-head CI pass, but visual pixel confirmation and the GUI refresh/close-reopen cycle remain unverified, and the independent-review gate is unsatisfied (`SELF_REVIEW`). Per §9, `I7 Completion = INCOMPLETE`; PR #86 remains OPEN/DRAFT and unmerged, pending explicit product-owner authorization.
+
+
+## 10.40 WP-40-B1 I7 final PR HEAD CI synchronization — 2026-12-03
+
+The current PR #86 state was re-queried from GitHub:
+
+- PR: https://github.com/luqizheng/worldview/pull/86
+- State: OPEN / DRAFT / unmerged.
+- Reviewed Code HEAD: `dae860dde93a1cf13fdd1841e5eea49082f4ddde`.
+- Final PR HEAD: `6f9be6d9037d3739822ebfa04e15e6c4bcb7316c`.
+- The commits between those SHAs are documentation-only; implementation and test source are unchanged.
+- Exact Final PR HEAD Windows CI: [workflow 47063953358](https://github.com/luqizheng/worldview/actions/runs/47063953358). Windows Debug and Release jobs both completed Restore, Build and Test successfully.
+
+This corrects the stale final-HEAD/CI references in §10.39 and the PR description. It does not upgrade the formal review verdict: the review remains CHANGES_REQUIRED, its original reviewer designation is SELF_REVIEW, and physical GUI visual confirmation plus GUI refresh/close-reopen remain incomplete.
+
+**I7 remains IN PROGRESS and PR #86 must remain unmerged.** The next required work is to obtain physical Windows GUI evidence in a session with functioning screen capture and a genuinely independent technical review. The refresh-failure LKG test and overlap-probe hardening remain review follow-ups; do not represent them as completed by this documentation/CI synchronization.
+
+
+## 10.41 WP-40-B1 I7 refresh-failure LKG regression evidence — 2026-12-03
+
+Independent-review finding I7-RV-003 (P3) required automated evidence that a failed post-mutation refresh preserves the last-known-good snapshot. Source inspection of `PresentationRequestCoordinator` and `SceneSnapshotPublisher` found no production defect: preparation failures return `State=Failed` before candidate assembly and publication, and source-mutation invalidation deliberately retains `Publisher.Current`. Only the test was changed.
+
+Implementation/test HEAD: `a9bb383fdf20ba18c8f5a986b6b70be65a712493`. PR #86 test-only change: `DesktopRealMapContentEndToEndTests.RefreshPreparationFailure_PreservesLastKnownGoodSnapshot_AfterRealSourceMutation`. It uses the real on-disk SQLite project and file-backed AssetStore, the production `DesktopContentScenePreparationFactory`, a real POI mutation, and a deterministic preparation-time exception injected through the existing test seam after authoritative source capture and before Asset loading/publication. It asserts the caller-visible `Failed` outcome and diagnostic, then proves the previously published snapshot is unchanged by reference, version, revision, SCID/2 identity, geometry signature, item counts and publisher counters; no partial candidate appears, and the package/temporary files are deleted.
+
+Focused Debug/Release runs passed; ten repeated Debug runs passed with explicit gates and no sleeps. Full local Windows suites: Debug 1,632 / Release 1,628 passed, 0 failed. Exact-head Windows CI: [workflow 47111629382](https://github.com/luqizheng/worldview/actions/runs/47111629382), Debug 1,632 and Release 1,628 passed, 0 failed. The historical review report keeps its `CHANGES_REQUIRED` / `SELF_REVIEW` verdict and records this as a later fix-evidence addendum for I7-RV-003 only.
+
+**Refresh-failure LKG now has automated regression evidence at HEAD `a9bb383f`.** This does not complete I7: physical Windows GUI visual confirmation, GUI refresh/close-reopen and a genuinely independent review remain open. I7-RV-004 (overlap pixel margin) remains open. PR #86 remains OPEN / DRAFT and unmerged.
+
+
+## 10.42 WP-40-B1 I7 product-owner manual GUI acceptance — 2026-12-03
+
+The product owner explicitly confirmed that the requested Windows physical GUI acceptance has already been manually performed and passed. The confirmed scope includes application startup, opening the real populated map, visual POI/River/Landmass verification, wheel zoom, drag-pan, window resize, content refresh, and close/reopen.
+
+- Physical Windows GUI acceptance: **PASS — product-owner-confirmed manual acceptance**.
+- Evidence qualification: this is an explicit owner attestation. No new screenshot files, capture logs, Windows build, monitor resolution or display-scaling metadata were supplied with the confirmation. Do not describe the earlier failed screen-capture automation as successful or invent artifacts.
+- The prior NOT RUN / INCONCLUSIVE observations remain valid historical records of the earlier automation session; the later owner confirmation supersedes them for the product acceptance decision.
+- Refresh-failure LKG automated coverage is recorded in §10.41.
+- At the time this section was written, overlap pixel-probe CI was pending. It subsequently passed at code/test HEAD 067ab198 (Debug/Release) and I7-RV-004 was closed; see §10.43.
+- The historical review remains SELF_REVIEW; independent review finding I7-RV-006 is still OPEN / P1. No independent approval is inferred from this owner acceptance.
+
+**I7 remains IN PROGRESS pending a genuinely independent technical review.** The exact final PR HEAD CI subsequently passed on 2026-12-03; see §10.44. PR #86 remains OPEN / DRAFT and unmerged.
+
+## 10.43 WP-40-B1 I7 overlap-probe closure and Windows CI — 2026-12-03
+
+The final test-only overlap-probe correction is at code/test HEAD 067ab198d270f66e3af4b0dcfdf79c5f2138cc7c. The River polyline now passes through the POI center as an interior vertex, samples both sides of the crossing, and uses a bounded neighborhood with channel tolerance for the far-side anti-aliased stroke; the POI center remains an exact-color assertion. No production renderer code changed.
+
+Exact code/test HEAD Windows CI [workflow 47122116681](https://github.com/luqizheng/worldview/actions/runs/47122116681) passed both configurations:
+- Debug: 1,632 passed, 0 failed (Desktop 200).
+- Release: 1,628 passed, 0 failed (Desktop 196).
+
+I7-RV-004 is CLOSED at code/test HEAD 067ab198. The earlier failing probe attempts at 80e7c2c and 0c0aee9 are superseded. Product-owner manual GUI acceptance is PASS per §10.42; refresh-failure LKG evidence is recorded in §10.41.
+
+The remaining open P1 gate is I7-RV-006: a genuinely independent technical review of the exact final source tree. The historical review remains SELF_REVIEW and is not promoted to independent approval. **I7 remains IN PROGRESS; PR #86 remains OPEN / DRAFT and unmerged.**
+
+## 10.44 WP-40-B1 I7 exact final documentation HEAD CI — 2026-12-03
+
+The documentation-only finalization HEAD before this addendum, 1a2cdfb59a8e45c753588ae32029ec7d52290611, received exact-head Windows CI [workflow 47123400635](https://github.com/luqizheng/worldview/actions/runs/47123400635): Debug PASS and Release PASS. No implementation or test source changed after code/test HEAD 067ab198d270f66e3af4b0dcfdf79c5f2138cc7c, whose exact-head CI [workflow 47122116681](https://github.com/luqizheng/worldview/actions/runs/47122116681) also passed (Debug 1,632 / Release 1,628; zero failures).
+
+This addendum itself is documentation-only and therefore creates a newer PR HEAD; its own CI must complete before describing the newest PR HEAD as CI-verified. The only remaining I7 P1 gate is I7-RV-006: a genuinely independent technical review of the exact final source tree. The historical review remains SELF_REVIEW. **I7 remains IN PROGRESS; PR #86 remains OPEN / DRAFT and unmerged.**
+
+
+## 10.45 WP-40-B1 I7 independent technical review R2 — 2026-12-04
+
+A second, genuinely separate review execution completed against exact PR #86 HEAD `b3bd243ffa8b709452f70d3e3e773d1db1702495` (Base `af622d1e1843d1bece66467d9de5d7e383a7a277`). The reviewer reports no participation in implementation, fixes, or the historical SELF_REVIEW; it independently inspected the source tree, tests, project rules, and exact-head CI.
+
+Formal report: [WP-40-B1-I7-INDEPENDENT-REVIEW-R2.md](docs/map-engine/WP-40-B1-I7-INDEPENDENT-REVIEW-R2.md), committed separately on review branch `review/wp-40-b1-i7-independent-review` at `cccb93f2a0b700fb580f74eb38b75dbfbf6abe68`. The report is based on the exact PR source HEAD and is not part of the PR implementation branch.
+
+R2 verdict: **APPROVED_WITH_FOLLOW_UP**.
+- Mandatory review matrix A–H: PASS.
+- Historical I7-RV-001 through I7-RV-006: rechecked; I7-RV-006 is CLOSED by this independent review.
+- No P0/P1/P2 findings.
+- New I7-RV-007: P3 documentation-only stale CI status in this roadmap section and the PR description.
+- Exact reviewed HEAD CI: [workflow 47145754654](https://github.com/luqizheng/worldview/actions/runs/47145754654), Debug and Release both successful.
+- Windows GUI acceptance remains separately classified as product-owner-confirmed manual PASS; it is not inferred from CI.
+
+The historical statements in §10.44 accurately describe the state at the time they were written. This §10.45 addendum supersedes their then-open I7-RV-006 status. The P3 documentation discrepancy is being reconciled separately. The review conclusion applies to source HEAD `b3bd243`; any later source changes require appropriate review, and any new documentation-only PR HEAD must receive its own exact-head CI.
+
+**I7 technical review gate: SATISFIED. I7 is APPROVED_WITH_FOLLOW_UP, with only I7-RV-007 (P3 documentation synchronization) outstanding. PR #86 remains OPEN / DRAFT and unmerged; merge authorization remains with the product owner.**

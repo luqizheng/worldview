@@ -1,9 +1,9 @@
 # WP-40-B1 I7 — Real-Content Desktop End-to-End Implementation Task
 
 Date: 2026-12-03  
-Base: master `461aa8e62548fc7cf5ebdf88a3a70071d1e363be`  
+Base: master `af622d1e1843d1bece66467d9de5d7e383a7a277` (PR #85 merge; task originally audited against PR #84)  
 Parent audit: `WP-40-B1-I7-WINDOWS-E2E-ACCEPTANCE-REPORT.md`  
-Status: **READY FOR IMPLEMENTATION — no code or test result is implied by this taskbook**
+Status: **IMPLEMENTED IN PR #86 — exact-head automated evidence recorded below; GUI acceptance and independent review remain open**
 
 ## 1. Objective
 
@@ -131,3 +131,61 @@ Physical Windows GUI acceptance is a separate required gate and must record Wind
 The task is not complete until the real populated-map test proves the complete path, exact-head Windows Debug/Release pass, Windows GUI evidence is recorded (or explicitly marked NOT RUN with product-owner disposition), and an independent review finds no unresolved P0/P1/P2.
 
 Until then, I7 remains IN PROGRESS.
+
+## 10. Implementation evidence and remaining gates — 2026-12-03
+
+Implementation PR: [#86](https://github.com/luqizheng/worldview/pull/86), branch `feat/wp-40-b1-i7-real-content-desktop-e2e`.
+
+Exact implementation HEAD: `b7a44746dc022462f824413de295d6a5bb2b54f7`.
+
+Files:
+- `WorldView/src/WorldView.Desktop/DesktopContentScenePreparationFactory.cs` — the internal production composition helper shared by `Program` and the integration test.
+- `WorldView/src/WorldView.Desktop/Program.cs` — production composition now calls that helper.
+- `WorldView/tests/WorldView.Desktop.Tests/Presentation/DesktopRealMapContentEndToEndTests.cs` — one full real-content Desktop E2E test.
+
+Exact-head Windows CI: [Workflow 47051000482](https://github.com/luqizheng/worldview/actions/runs/47051000482) — Restore, Build and full solution Test passed in both configurations.
+- Debug: 1,628 passed, 0 failed (Desktop suite: 196 passed).
+- Release: 1,624 passed, 0 failed (Desktop suite: 192 passed; four existing DEBUG-only tests are excluded).
+
+The E2E path uses a real on-disk SQLite package and file-backed Asset Store, supported Map Extent and Spatial Reference Profile Adoption services, and formal first-slice geometry authoring. Set `WV_I7_GUI_FIXTURE_OUT` to an unused path outside the test's temporary root to export a separate populated package copy for physical GUI acceptance; the test still deletes its own temporary package. The export path is normalized to carry the `.wvproject` directory suffix (`ProjectPackageFormat.PackageSuffix`), because the real Desktop app rejects any package directory without it. It exercises the shared production preparation factory, SCID/2 source identities, real SceneItems and Skia pixels, Point-over-River draw order, a source mutation, a gated refresh proving last-known-good retention, stale-request terminal state, and workspace/session/file cleanup.
+
+Update — 2026-12-03 (see acceptance report §§11–12):
+- The PR HEAD was `28588f756d294d98bd26feb223f7a7eee22695ab` (three docs-only commits after `b7a44746`); CI at that HEAD was [workflow 47051594309](https://github.com/luqizheng/worldview/actions/runs/47051594309), Debug/Release both success (1,628 / 1,624 passed, 0 failed). After the P1 fixture-path fix the final HEAD is `dae860dde93a1cf13fdd1841e5eea49082f4ddde`, with full CI re-run at that exact HEAD in [workflow 47063118507](https://github.com/luqizheng/worldview/actions/runs/47063118507): Debug 1,631 / Release 1,627 passed, 0 failed.
+- A P1 fixture-path defect was found during physical GUI acceptance and fixed: without the `.wvproject` suffix the exported package was rejected by `ProjectPackageValidator`. Fixed by `NormalizeGuiFixtureOutputPath` plus the `GuiFixtureOutput_CarriesPackageSuffix` theory; all 4 focused tests pass and the corrected fixture opened and published a scene in the real app.
+- Physical Windows GUI acceptance is **BLOCKED for visual confirmation**: environment recorded (Windows 11 26H2 build 26300.9974, 1536×960, 100% scaling, Debug, commit above); app launch, project open, map open/scene publish, zoom controls, clean exit and no-stderr observed through process/UIA evidence. Visual pixel confirmation of POI/River/Landmass, wheel/pan, resize rendering and GUI refresh/close-reopen are NOT RUN/INCONCLUSIVE because every screen-capture API failed in this session and the UI has no GUI edit control. No GUI result is inferred from CI.
+- Independent technical review is **NOT SATISFIED**: the same executor performed the fix and the review, so it is `SELF_REVIEW`. The formal report `docs/map-engine/WP-40-B1-I7-INDEPENDENT-REVIEW.md` (I7-RV-2026-12-03-001) records verdict **CHANGES_REQUIRED** with R-14 `BLOCKED`. No P0; P1: I7-RV-001 fixed, I7-RV-005 and I7-RV-006 open; P2 I7-RV-002 fixed; P3 I7-RV-003/004 open.
+- PR #86 remains OPEN / DRAFT and is not merged.
+
+Therefore I7 remains **IN PROGRESS**, not complete.
+
+
+## 11. Final PR HEAD and CI synchronization — 2026-12-03
+
+The code reviewed by the current report is **Reviewed Code HEAD** `dae860dde93a1cf13fdd1841e5eea49082f4ddde`. The current **Final PR HEAD** is `6f9be6d9037d3739822ebfa04e15e6c4bcb7316c`; intervening commits changed documentation only, not the implementation/test source.
+
+Exact Final PR HEAD Windows CI is [workflow 47063953358](https://github.com/luqizheng/worldview/actions/runs/47063953358): Debug and Release jobs both completed Restore, Build and Test successfully. The latest job summary did not expose test counts, so no new totals are asserted here.
+
+This synchronization does not change acceptance criteria. Physical GUI visual confirmation and GUI refresh/close-reopen remain incomplete, and the existing SELF_REVIEW does not satisfy independent review. I7 remains IN PROGRESS.
+
+
+## 12. Refresh-failure LKG regression fix — 2026-12-03
+
+Independent-review finding I7-RV-003 (P3) identified that last-known-good retention was proven only while a refresh was pending or superseded, not when post-mutation content preparation fails. Source inspection confirmed the production path already returns `State=Failed` before assembly and `SceneSnapshotPublisher.TryPublish`, and that mutation invalidation retains `Publisher.Current`; therefore **no production implementation change was needed**. The gap was missing automated evidence.
+
+Added to `WorldView/tests/WorldView.Desktop.Tests/Presentation/DesktopRealMapContentEndToEndTests.cs`:
+
+- `RefreshPreparationFailure_PreservesLastKnownGoodSnapshot_AfterRealSourceMutation` — a second real-content Desktop E2E test using a real on-disk `.wvproject`, real SQLite Core Domain state, real `FileAssetStore`, supported Map Extent / Spatial Reference Adoption / first-slice authoring services, and the production `DesktopContentScenePreparationFactory`.
+- The existing `contentPreparationFactory` delegate seam is reused. The first request publishes the real initial SCID/2 snapshot. After a real POI mutation advances the authoritative revision, the second request still performs the real synchronous source capture and SCID/2 activation, then fails deterministically inside `PrepareAsync` before the production plan loads Assets or assembles a candidate. No production API, schema, retry mechanism or generalized fault-injection framework was added.
+- The caller observes `RefreshRequest.Outcome.State == Failed` with the injected reason in `Diagnostic`, and `MapViewportBinding.LastRequestOutcome` records the same failure. Nothing is silently swallowed.
+- The previously published snapshot is asserted by reference identity, `SnapshotVersion`, SCID/2 content identity, Map Initial State revision, Spatial Reference identity, geometry/item signature, item counts, `Publisher.PublishedCount`, `Publisher.PublishedVersion`, `VersionsAllocated`, `RejectedPublicationCount` and `ContextSwitchClearCount`. The mutated POI is absent. A dedicated gate proves the old snapshot remains published while the failing preparation is pending.
+- The workspace and session are closed through the normal lifecycle; the package directory and temporary root are deleted, demonstrating SQLite and Asset-store handles are released.
+
+Verification:
+
+- Focused test: Debug 1/1 passed; Release 1/1 passed. Ten consecutive Debug runs passed (2.4–3.0 s each), with no sleep-based or timing-dependent synchronization.
+- Full local Windows suites: Debug 1,632 passed / 0 failed (Desktop 200); Release 1,628 passed / 0 failed (Desktop 196). Local runs redirected `TMP`/`TEMP` into the workspace because this sandbox denies system-temp `.spool` creation used by unrelated Field Package writer tests; CI uses the normal runner temp directory.
+- Debug and Release solution builds: 0 errors. `dotnet format whitespace --verify-no-changes` on the modified test file: clean.
+- Implementation/test HEAD: `a9bb383fdf20ba18c8f5a986b6b70be65a712493`.
+- Exact-head Windows CI: [workflow 47111629382](https://github.com/luqizheng/worldview/actions/runs/47111629382), Debug 1,632 / Release 1,628 passed, 0 failed.
+
+This closes the automated refresh-failure LKG evidence gap only. Physical Windows GUI visual confirmation, GUI refresh/close-reopen, and a genuinely independent review remain open; I7 is still IN PROGRESS and PR #86 remains OPEN / DRAFT and unmerged.
