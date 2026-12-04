@@ -234,3 +234,52 @@ Status is **READY FOR INDEPENDENT REVIEW WITH FOLLOW-UP**, not independently acc
 - G2 must record the in-process index construction boundary before choosing an index.
 - The stale polygon comment must be corrected in a separate reviewed documentation-only change before G3.
 - No production implementation, schema change, macOS work, generalized concurrency infrastructure or scope expansion is authorized by this audit.
+
+
+## 8. Audit-author disposition addendum — R1-P2-01 / R1-P2-02 (2026-12-04)
+
+This addendum supersedes the single-branch wording in §3.4's “Required disposition” and clarifies the admission predicate for G1. The original source-audit observations and evidence inventory above remain unchanged.
+
+### 8.1 R1-P2-01 — strengthen the bare canonical-default validator
+
+The Domain canonical-default validator must prove the complete bare built-in definition, not merely that a record is internally self-consistent:
+
+- Validate the record's own fingerprint and require equality with a freshly constructed `CreateDefaultLocalCartesian(actualProjectId, actualMapId, actualCreatedAtUtcMs)` canonical fingerprint. The factory's fingerprint is timestamp-independent, as established in the audit.
+- Require the canonical map-bound SpatialReferenceId, `DefinitionVersion == 1`, LocalCartesian, `world-unit`, XY, Dimension=2, WrapBehavior=None, null vertical reference and precision profile, canonical empty valid-domain/parameters values, empty `MeasurementCapabilitiesJson`, and exact built-in default `ProvenanceJson`.
+- The caller must separately require `definition.ProjectId == actualProjectId` and that the authoritative Map binding resolves to this exact definition identity. A helper that does not accept ProjectId must not be treated as proving Project binding.
+- Add direct positive and negative tests. Negative cases must include altered version, capabilities, provenance, ProjectId/MapId binding, precision profile and a self-consistent recomputed fingerprint over non-canonical fields. A correct self-fingerprint alone is not proof of canonicality.
+
+### 8.2 R1-P2-02 — two admissible identity-mapping branches
+
+The G1 identity adapter may admit exactly one of the following machine-verifiable forms. Both branches must also satisfy the common frame constraints: ProjectId equals the actual Project; the authoritative Map binding points to this exact definition; the record's own fingerprint validates; Kind=LocalCartesian; CoordinateUnit=`world-unit`; AxisOrder=XY; Dimension=2; WrapBehavior=None; VerticalReferenceId=null; canonical valid-domain and map-local definition parameters; and no frame-semantic mismatch.
+
+**Branch A — bare canonical built-in default**
+
+- The complete R1-P2-01 predicate passes.
+- SpatialReferenceId is `local-cartesian-2d-world-unit-{mapId:N}`; DefinitionVersion=1; PrecisionProfile=null.
+- Measurement capabilities and built-in provenance exactly match the Domain factory output.
+- The definition fingerprint equals the canonical factory fingerprint for the actual Project/Map.
+
+**Branch B — structurally verified Profile Adoption descendant**
+
+- PrecisionProfile is non-null and DefinitionVersion >= 2.
+- MeasurementCapabilitiesJson remains exactly the canonical empty capabilities value; adoption must preserve the coordinate-frame semantics.
+- SpatialReferenceId exactly matches `adopted-profile-{mapId:N}-v{version}-{digest16}`, where `digest16` is recomputed as the first 16 hexadecimal characters of SHA-256 over the exact stored ProvenanceJson bytes/text using the Domain's canonical encoding.
+- ProvenanceJson must parse as the expected `profile-adoption/v1` schema; `source.mapId` must equal the current MapId in the required lowercase GUID “D” format. Reject unknown/invalid schema, malformed source, wrong MapId, wrong version or digest mismatch.
+- The adoption record must preserve the common frame fields listed above. No inference from the presence of a PrecisionProfile alone is allowed.
+
+The digest is an integrity linkage between the stored provenance and the adopted identity, not a secret-key signature or proof against a malicious actor who can rewrite both values. “Machine-verifiable descendant” here means the persisted Domain adoption shape and invariants are checked; do not describe the digest as cryptographic authorization.
+
+**All other records fail closed.** In particular, a custom definition that merely shares the four familiar semantic values is not admitted. No guessed fallback, no synthesized `Configured` identity, and no change to `ProjectionDefinition.NotConfigured` semantics.
+
+### 8.3 Required regression matrix before G1
+
+At minimum, tests must prove:
+- Branch A accepts the factory-produced bare default and rejects altered version, capabilities, provenance, ProjectId, MapId, precision profile and a self-consistent but non-canonical fingerprint.
+- Branch B accepts a valid Profile Adoption result and rejects wrong digest, wrong MapId, malformed/foreign provenance schema, version below 2, capabilities mutation, missing profile and frame-field mutation.
+- Unknown/ambiguous definitions fail closed.
+- `ProjectionDefinition.NotConfigured` remains `NotConfigured`; the identity adapter does not synthesize `Configured`.
+
+### 8.4 Gate disposition
+
+PR #92 merged the independent R1 report with verdict `APPROVED_WITH_FOLLOW_UP`. G0 report acceptance is satisfied. **G1 remains NO-GO** until R1-P2-01 and R1-P2-02 are implemented as a documented/tested predicate, then independently reviewed and explicitly closed. This addendum authorizes only the documentation/taskbook clarification and P2 closure work; it does not authorize production implementation or G1.
