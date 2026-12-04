@@ -45,6 +45,7 @@ All source references below were fetched from exact audit baseline 012f0b75e3a8d
 | Projector tests | WorldView/tests/WorldView.Presentation.Tests/Projection/MapSceneContentProjectorTests.cs | 14766244dee26764dd3c81f30585cbf202fbf2fd | 55–180 |
 | Renderer pixel tests | WorldView/tests/WorldView.Desktop.Tests/Presentation/MapSceneRendererPixelTests.cs | 5bf42603180650906860c0d49f8aa9c6a6140281 | 185–260 |
 | Publisher tests | WorldView/tests/WorldView.Presentation.Tests/Publication/SceneSnapshotPublisherTests.cs | 458a568fa2185061120998ea8aa5108daca9ee93 | 1–80 |
+| Spatial Reference rule tests | WorldView/tests/WorldView.Domain.Tests/Maps/SpatialReferenceRulesTests.cs | cafd7da044f571c13d938bf6e3c32280ac088486 | 150–185 |
 
 ## 3. G0 audit matrix
 
@@ -107,7 +108,7 @@ SpatialReferenceRules.ValidateDefaultLocalCartesian(definition, mapId) first cal
 
 It does **not** compare the record fingerprint with the fingerprint of a freshly constructed canonical default. It also does not require definition version 1, empty measurement capabilities or canonical built-in provenance. Therefore, a self-consistent record with the expected map-bound ID and checked semantic fields but altered unchecked canonical fields can pass this helper. This is a validation-completeness gap, not evidence that the current immutable Map-creation path routinely produces such a record.
 
-The current scene source-capture path calls SpatialReferenceService.FindDefinition, which calls SpatialReferenceRules.Validate (self-fingerprint validation); it does not call ValidateDefaultLocalCartesian.
+The current scene source-capture path calls SpatialReferenceService.FindDefinition, which calls SpatialReferenceRules.Validate (self-fingerprint validation); it does not call ValidateDefaultLocalCartesian. Existing SpatialReferenceRulesTests cover canonical factory output and generic self-fingerprint validation, but contain no direct test that ValidateDefaultLocalCartesian rejects altered definition version, measurement capabilities or provenance.
 
 **Required disposition before G1 identity mapping**
 
