@@ -1174,3 +1174,39 @@ The independent V0.2 follow-up review is available in the repository at [PRA-03-
 V0.3 taskbook: `docs/map-engine/PRA-03-IMPLEMENTATION-TASKBOOK-v0.3.md`. It resolves N1, N2, N4 and N5 in the normative taskbook text, strengthens G0 to inspect the exact snapshot counter semantics, canonical Spatial Reference creation/validation rules, polygon comment/renderer divergence and actual camera capability, and requires the stale `ScenePolygonRings` source comment to be corrected in a separate documentation-only reviewed change before G3 implementation (N3). The R2 report's overview contains a minor count typo (“Four ... N1–N4”) while its detailed findings/verdict correctly enumerate N1–N5; this is recorded as an editorial erratum, without modifying reviewer-authored evidence or changing the verdict.
 
 **V0.3 is the final taskbook candidate, not production implementation authorization.** After the V0.3 documentation PR is independently checked and integrated into master, perform a fresh G0 against then-current master, including the N3 documentation-only correction and all source evidence. G0 itself must be reviewed/accepted before G1 begins. Execute G1→G5 serially, Windows Debug/Release only before V1.0, single-machine/in-process, and no macOS, schema, persistence, or generalized concurrency expansion.
+
+
+## 10.48 PRA-03 G0 current-master source audit — 2026-12-04
+
+G0 source inspection has been completed against exact master HEAD `012f0b75e3a8dc5304c605ab1af733bcbbe61e49`. The audit report is `docs/map-engine/PRA-03-G0-SOURCE-AUDIT-2026-12-04.md` on branch `audit/pra-03-g0-source-audit`.
+
+Disposition: **READY FOR INDEPENDENT REVIEW WITH FOLLOW-UP**; this is not independent acceptance and does not authorize G1.
+
+Confirmed source facts:
+- SceneSnapshot.SnapshotVersion is a per-publisher lifecycle counter. SCID/2 ContentIdentity is the content identity; source CursorVersion is a read-coherence token only. Index cache identity must use exact SCID, not SnapshotVersion or CursorVersion.
+- MapSceneRenderer uses Skia EvenOdd polygon fill, while ScenePolygonRings retains a stale ring-zero-shell/remaining-holes XML comment. A separate documentation-only reviewed correction is required before G3; geometry behavior must not change.
+- Current ViewportTransform is axis-aligned pan + uniform zoom only; no rotation or non-uniform scale.
+- Domain geometry vocabulary includes curve, but the current scene projector accepts only the integrated Point/Line/Polygon cases and fails closed for unsupported combinations. Curve remains deferred.
+- No spatial index, viewport culling, hit-test or snap-proposal implementation exists in the current production tree. Existing renderer traversal and draw ordering must be preserved by future culling.
+
+G0-P2-01: SpatialReferenceRules.ValidateDefaultLocalCartesian verifies the record's self-consistent fingerprint and selected semantic fields, but does not compare the fingerprint to a freshly constructed canonical default and does not explicitly enforce definition version 1, empty measurement capabilities or canonical built-in provenance. The active source-capture path uses SpatialReferenceService.FindDefinition / Validate, not ValidateDefaultLocalCartesian. Before G1 identity mapping, require exact canonical fingerprint equality for the actual Project/Map or strengthen the Domain validator and add negative tests. G1 remains blocked until this predicate is closed.
+
+G0-P3-01: correct the stale ScenePolygonRings comment in a separate documentation-only reviewed change before G3. G0-P3-02: add three-level nested EvenOdd analytic and pixel fixtures in G3. G0-P3-03: G2 must select and document a bounded in-process index-build lifecycle; async preparation resumes through ConfigureAwait(false), whereas frame capture is UI-thread-bound. Do not add a scheduler, worker pool, event bus or generalized concurrency infrastructure.
+
+The audit records exact current ME-05/ME-06/ME-08 document versions and distinguishes recommended/working interaction contracts from adopted Core Domain authority. No production source, schema, persistence, macOS or generalized concurrency changes were made.
+
+**Next gate:** independent review of the exact G0 report. G1 may start only after the report is accepted and G0-P2-01 is closed. G2/G3 follow-ups remain mandatory in their stated gates.
+
+
+## 10.49 PRA-03 G0 independent review and P2 closure gate — 2026-12-04
+
+PR #92 is merged at `4c3b10ff21f2327730bfbd60d75e96998694ecbc`. The independent G0 source review R1 verdict is **APPROVED_WITH_FOLLOW_UP**: G0 report acceptance is complete, but G1 Identity Mapping remains **NO-GO**.
+
+Two blocking findings must be closed before G1:
+
+- **R1-P2-01:** strengthen `ValidateDefaultLocalCartesian` so it proves the complete bare canonical built-in definition, including exact canonical fingerprint, DefinitionVersion=1, empty measurement capabilities, built-in provenance and explicit Project/Map binding; add direct negative tests, including self-consistent non-canonical records.
+- **R1-P2-02:** replace the incomplete single-branch identity predicate with two explicit branches: (A) the complete bare canonical default; or (B) a structurally verified Profile Adoption descendant, including profile/version, preserved frame/capabilities, adopted ID version and recomputed SHA-256 provenance digest, `profile-adoption/v1` schema and source MapId validation. All other definitions fail closed.
+
+The audit-author disposition addendum and PRA-03 taskbook V0.4 specify the complete predicate and regression matrix. The original reviewer-authored R1 report remains unchanged. V0.4 supersedes V0.3 for the admission rule.
+
+**Current gate:** G0 = APPROVED_WITH_FOLLOW_UP / accepted; R1-P2-01 = OPEN; R1-P2-02 = OPEN; G1 = NO-GO. The next authorized work is documentation/predicate closure specification and independent review only. No G1 production implementation, schema/persistence change, macOS work, GIS framework, or generalized concurrency infrastructure is authorized. Continue serially, Windows Debug/Release as applicable, single-machine/in-process.
