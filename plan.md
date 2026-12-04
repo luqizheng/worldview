@@ -1196,3 +1196,17 @@ G0-P3-01: correct the stale ScenePolygonRings comment in a separate documentatio
 The audit records exact current ME-05/ME-06/ME-08 document versions and distinguishes recommended/working interaction contracts from adopted Core Domain authority. No production source, schema, persistence, macOS or generalized concurrency changes were made.
 
 **Next gate:** independent review of the exact G0 report. G1 may start only after the report is accepted and G0-P2-01 is closed. G2/G3 follow-ups remain mandatory in their stated gates.
+
+
+## 10.49 PRA-03 G0 independent review and P2 closure gate — 2026-12-04
+
+PR #92 is merged at `4c3b10ff21f2327730bfbd60d75e96998694ecbc`. The independent G0 source review R1 verdict is **APPROVED_WITH_FOLLOW_UP**: G0 report acceptance is complete, but G1 Identity Mapping remains **NO-GO**.
+
+Two blocking findings must be closed before G1:
+
+- **R1-P2-01:** strengthen `ValidateDefaultLocalCartesian` so it proves the complete bare canonical built-in definition, including exact canonical fingerprint, DefinitionVersion=1, empty measurement capabilities, built-in provenance and explicit Project/Map binding; add direct negative tests, including self-consistent non-canonical records.
+- **R1-P2-02:** replace the incomplete single-branch identity predicate with two explicit branches: (A) the complete bare canonical default; or (B) a structurally verified Profile Adoption descendant, including profile/version, preserved frame/capabilities, adopted ID version and recomputed SHA-256 provenance digest, `profile-adoption/v1` schema and source MapId validation. All other definitions fail closed.
+
+The audit-author disposition addendum and PRA-03 taskbook V0.4 specify the complete predicate and regression matrix. The original reviewer-authored R1 report remains unchanged. V0.4 supersedes V0.3 for the admission rule.
+
+**Current gate:** G0 = APPROVED_WITH_FOLLOW_UP / accepted; R1-P2-01 = OPEN; R1-P2-02 = OPEN; G1 = NO-GO. The next authorized work is documentation/predicate closure specification and independent review only. No G1 production implementation, schema/persistence change, macOS work, GIS framework, or generalized concurrency infrastructure is authorized. Continue serially, Windows Debug/Release as applicable, single-machine/in-process.
