@@ -130,7 +130,7 @@ Requirements:
 - Keep camera transform and projection transform separate.
 - Reuse `ViewportTransform` for pan/zoom and inverse camera mapping.
 - Define forward/inverse projection contracts, validity result, units and failure semantics.
-- Implement identity mapping only when the authoritative Spatial Reference satisfies the complete canonical-default predicate in §2.1, verified through the Domain canonical-default creation/validation rules (including 2D dimension and canonical map-bound identity), Local Cartesian, XY axis order, `world-unit`, and `WrapBehavior.None`. This adapter does not change `ProjectionDefinition.NotConfigured` and does not create a Configured identity. All other, custom/non-canonical or unresolved definitions fail closed.
+- Implement identity mapping only when the authoritative Spatial Reference satisfies exactly one of the two branches in §2.1: (A) the complete bare canonical default, or (B) a structurally verified Profile Adoption descendant. Enforce ProjectId and authoritative Map binding, the common 2D Local Cartesian frame, and each branch's version/metadata/fingerprint or adopted-ID/provenance/schema/digest requirements. All other, custom/non-canonical, malformed or unresolved definitions fail closed. This adapter does not change `ProjectionDefinition.NotConfigured` and does not create a Configured identity.
 - Preserve exact binary64 values through map-to-logical conversion; narrow only at the renderer/device boundary.
 - Reject non-finite values, invalid domains and overflow deterministically.
 - Round-trip tests must include large coordinates, small deltas, negative coordinates, viewport resize, non-unit render scaling and boundary values.
@@ -253,12 +253,13 @@ Tests must use deterministic gates and fixtures; do not use timing sleeps. Perfo
 
 ## 9. Admission and implementation rule
 
-This taskbook is accepted for implementation planning after the independent R2 review, subject to the mandatory fresh G0 gate. Do not begin production implementation, create schema changes, or expand scope until:
-1. G0 source audit is complete against the latest master and its report is reviewed/accepted;
-2. the final taskbook is integrated into master;
-3. algorithm and projection decisions are grounded in current source and representative fixtures.
+V0.4 is the current predicate/taskbook specification following the fresh G0 audit and independent R1 review. G0 report acceptance is satisfied, but this does **not** admit G1. Do not begin G1 production implementation, schema changes or scope expansion until:
+1. R1-P2-01 is implemented: the Domain canonical-default validator proves the complete bare built-in record and has the required negative tests;
+2. R1-P2-02 is implemented: the G1 admission predicate supports exactly Branch A and Branch B in §2.1, with the required positive/negative tests;
+3. both findings are independently reviewed and explicitly closed against the exact implementation/test HEAD;
+4. V0.4 is integrated into master.
 
-The work package must then execute serially: G1 → G2 → G3 → G4 → G5, with review/verification gates between stages. Do not parallelize work packages.
+Until then, G1 is **NO-GO**. Once these gates are satisfied, execute G1 → G2 → G3 → G4 → G5 serially, with review/verification gates between stages. Do not parallelize work packages.
 
 ### Independent review follow-up closure (V0.3)
 
