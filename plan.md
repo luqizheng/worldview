@@ -576,8 +576,8 @@ This queue is the current execution sequence. Historical entries below are retai
 | 10 | DESIGN-EXTENT + DESIGN-SCENE — Map Extent / Scene contracts incl. N2/N3 | COMPLETE — PR #60 merged (`4ef8d1e`, 2026-12-01) | Accepted Extent/Scene/Ownership contracts integrated; independent review 03 accepted; Windows/macOS × Debug/Release CI passed |
 | 11 | MAP-EXTENT-01 — Authoritative Initial State Extent persistence and Domain operations | ACCEPTED / INTEGRATED — PR #65 (`51552f3`) plus corrective PR #66 (`26d2cf4`); four-platform CI passed on both exact PR heads; user-authorized technical review acceptance | Revision-backed Extent, v3 fingerprint, SQLite persistence/migration, Domain operations, Undo/Redo, active/historical reads, P2-1 projection and v1 write guard integrated |
 | 12 | PROFILE-ADOPTION-01 — Production precision-profile adoption and exact geometry numeric gate | ACCEPTED / INTEGRATED — PR #68 merged at `b3afbae793191f137480bd6dbce0b9412e652e15`; FIX1 technical review accepted; exact-head CI run `46789366900` passed | Exact r10 derivation, provenance/fingerprint, persistence-port transaction enforcement, immutable evidence versioning and decimal-exact geometry B3/B4′ validation |
-| 13 | WP-40-B1 — Real Domain Map content projection and scene rendering | I1–I6 COMPLETE / INTEGRATED (PR #83 merged; see §10.35); I7 is the next serial slice | Real active-Initial-State content projection, immutable scene assembly, SCID/2 and real SceneSnapshot rendering; I7 is Windows-only V1.0 end-to-end acceptance |
-| 14 | PRA-03 — Projection, spatial index and geometry interaction | PENDING | Coordinate transforms, broad/narrow phase, hit-test/snap correctness |
+| 13 | WP-40-B1 — Real Domain Map content projection and scene rendering | COMPLETE — I1–I7 integrated by PR #86, merge `3c4720820657ab735fd5561efb6a68896178ec68` | Real active-Initial-State content projection, immutable scene assembly, SCID/2, real Point/Line/Polygon SceneSnapshot rendering, Windows Debug/Release real-content Desktop E2E and independent R2 review |
+| 14 | PRA-03 — Projection, spatial index and geometry interaction | ADMITTED — source audit/taskbook in progress on `work/pra-03-admission` | Typed coordinate pipeline, local-coordinate projection boundary, snapshot-scoped spatial queries/culling, deterministic geometry hit testing and snap proposals; implementation remains gated by taskbook review |
 | 15 | PRA-04 — Text shaping, glyph drawing and viewport-wide labels | PENDING | HarfBuzz/package proof, CJK/mixed-script shaping and deterministic label layout |
 | 16 | PRA-05 — Batching, Spatial Chunks, LOD, caches and performance | DESIGN READY / IMPLEMENTATION BLOCKED | Implement only after PRA-02/03 correctness and representative fixtures; consume PRA-04 label capabilities where applicable |
 | 17 | TERRAIN-01 — Field and natural geography vertical slices | PENDING | Versioned field authoring and viewport presentation |
@@ -1125,3 +1125,43 @@ R2 verdict: **APPROVED_WITH_FOLLOW_UP**.
 The historical statements in §10.44 accurately describe the state at the time they were written. This §10.45 addendum supersedes their then-open I7-RV-006 status. The P3 documentation discrepancy is being reconciled separately. The review conclusion applies to source HEAD `b3bd243`; any later source changes require appropriate review, and any new documentation-only PR HEAD must receive its own exact-head CI.
 
 **I7 technical review gate: SATISFIED. I7 is APPROVED_WITH_FOLLOW_UP, with only I7-RV-007 (P3 documentation synchronization) outstanding. PR #86 remains OPEN / DRAFT and unmerged; merge authorization remains with the product owner.**
+
+
+## 10.46 WP-40-B1 I7 integration and PRA-03 admission — 2026-12-04
+
+PR #86 has been successfully integrated into `master` after explicit product-owner authorization.
+
+- PR: https://github.com/luqizheng/worldview/pull/86
+- Final PR HEAD: `e7d08eb19428bfe9da48d5db91963f15a1f32abe`.
+- Merge method: Squash.
+- Merge commit: `3c4720820657ab735fd5561efb6a68896178ec68`.
+- GitHub confirms PR #86 is CLOSED / MERGED.
+- Exact final PR HEAD Windows CI: [workflow 47267937040](https://github.com/luqizheng/worldview/actions/runs/47267937040), Windows Debug and Release both succeeded.
+- Independent review R2: `APPROVED_WITH_FOLLOW_UP`; mandatory matrix A–H passed; no P0/P1/P2; only P3 documentation synchronization.
+- Physical Windows GUI acceptance remains classified as product-owner-confirmed manual PASS, not as CI evidence.
+
+**WP-40-B1 I1–I7 is COMPLETE and INTEGRATED. PRA-03 is admitted as the next serial work package.**
+
+### PRA-03 admission constraints
+
+The source baseline is merge commit `3c4720820657ab735fd5561efb6a68896178ec68`. The initial source audit confirms:
+
+1. `ProjectionDefinition` currently exposes `NotConfigured` and a future `Configured` identity state; it is not an executable projection engine.
+2. `ViewportTransform` is an existing pure camera transform between map/world units and Avalonia logical pixels. It implements round-trip, pan and pointer-anchored zoom; it is not a CRS/projection transform.
+3. `SceneSnapshot` and its `SceneContentItem` descendants are immutable and already expose geometry/render bounds. Point, Line and Polygon content are the only currently integrated formal geometry families.
+4. `MapSceneRenderer` currently traverses all formal content items and draws them in deterministic Polygon → Line → Point passes. No snapshot-scoped spatial index, viewport culling, geometry hit-test or snap proposal service was found in the inspected production tree.
+5. The existing interaction contract is a recommended V1 baseline, not a frozen implementation mandate. It requires typed coordinate spaces, a two-stage broad/narrow query, logical-screen-pixel interaction tolerances, first-class curve semantics, deterministic ranking and proposal-only snapping.
+6. The current authoritative spatial-reference model is Local Cartesian / XY / `world-unit`. Do not invent geographic CRS/EPSG semantics or claim general projection support while no such authoritative definitions exist.
+
+### PRA-03 initial execution boundary
+
+The admitted work package must begin with a source-backed audit and a reviewed implementation taskbook. Implementation should proceed in narrow sequential gates:
+
+- **PRA-03A — Coordinate pipeline:** define distinct domain/map/viewport-logical/device coordinate types and an explicit projection adapter boundary. Implement only the transformation justified by current authoritative Local Cartesian semantics; preserve `ProjectionDefinition.NotConfigured` semantics where no authoritative projection exists. No guessed CRS or geodetic library.
+- **PRA-03B — Spatial query and viewport culling:** build a disposable, immutable index derived from one `SceneSnapshot`; use conservative RenderBounds for broad-phase viewport/query filtering. Compare indexed results with a deterministic linear-scan oracle. Select an index structure only after representative fixture measurements; do not introduce an external GIS framework by default.
+- **PRA-03C — Geometry hit testing and snap proposals:** implement narrow-phase Point/Line/Polygon hit tests and nearest candidates using logical-pixel tolerances and the captured viewport transform. Return stable, typed candidates/proposals; never mutate Domain geometry or create topology implicitly.
+- All index/query outputs must be bound to the exact immutable snapshot/content identity and viewport generation used to compute them. Stale results must be rejected by the existing in-process lifecycle; do not add a generalized scheduler, worker pool, event bus or distributed coordination.
+- Rendering culling must be correctness-preserving: indexed rendering must produce the same visible output as the uncullled reference path for the same snapshot, camera and viewport.
+- Keep labels, text shaping, LOD, batching, raster/terrain, formal editing commands/UI, topology mutation, persistence/schema/migrations and macOS work out of PRA-03 unless a separately reviewed dependency requires a bounded contract change.
+
+The detailed acceptance matrix, algorithm decision gates, test fixtures and file ownership are recorded in `docs/map-engine/PRA-03-IMPLEMENTATION-TASKBOOK-v0.1.md`. No production implementation is authorized by this admission entry alone; implementation begins after independent taskbook review and baseline refresh.
