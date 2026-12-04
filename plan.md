@@ -1106,3 +1106,22 @@ The remaining open P1 gate is I7-RV-006: a genuinely independent technical revie
 The documentation-only finalization HEAD before this addendum, 1a2cdfb59a8e45c753588ae32029ec7d52290611, received exact-head Windows CI [workflow 47123400635](https://github.com/luqizheng/worldview/actions/runs/47123400635): Debug PASS and Release PASS. No implementation or test source changed after code/test HEAD 067ab198d270f66e3af4b0dcfdf79c5f2138cc7c, whose exact-head CI [workflow 47122116681](https://github.com/luqizheng/worldview/actions/runs/47122116681) also passed (Debug 1,632 / Release 1,628; zero failures).
 
 This addendum itself is documentation-only and therefore creates a newer PR HEAD; its own CI must complete before describing the newest PR HEAD as CI-verified. The only remaining I7 P1 gate is I7-RV-006: a genuinely independent technical review of the exact final source tree. The historical review remains SELF_REVIEW. **I7 remains IN PROGRESS; PR #86 remains OPEN / DRAFT and unmerged.**
+
+
+## 10.45 WP-40-B1 I7 independent technical review R2 — 2026-12-04
+
+A second, genuinely separate review execution completed against exact PR #86 HEAD `b3bd243ffa8b709452f70d3e3e773d1db1702495` (Base `af622d1e1843d1bece66467d9de5d7e383a7a277`). The reviewer reports no participation in implementation, fixes, or the historical SELF_REVIEW; it independently inspected the source tree, tests, project rules, and exact-head CI.
+
+Formal report: [WP-40-B1-I7-INDEPENDENT-REVIEW-R2.md](docs/map-engine/WP-40-B1-I7-INDEPENDENT-REVIEW-R2.md), committed separately on review branch `review/wp-40-b1-i7-independent-review` at `cccb93f2a0b700fb580f74eb38b75dbfbf6abe68`. The report is based on the exact PR source HEAD and is not part of the PR implementation branch.
+
+R2 verdict: **APPROVED_WITH_FOLLOW_UP**.
+- Mandatory review matrix A–H: PASS.
+- Historical I7-RV-001 through I7-RV-006: rechecked; I7-RV-006 is CLOSED by this independent review.
+- No P0/P1/P2 findings.
+- New I7-RV-007: P3 documentation-only stale CI status in this roadmap section and the PR description.
+- Exact reviewed HEAD CI: [workflow 47145754654](https://github.com/luqizheng/worldview/actions/runs/47145754654), Debug and Release both successful.
+- Windows GUI acceptance remains separately classified as product-owner-confirmed manual PASS; it is not inferred from CI.
+
+The historical statements in §10.44 accurately describe the state at the time they were written. This §10.45 addendum supersedes their then-open I7-RV-006 status. The P3 documentation discrepancy is being reconciled separately. The review conclusion applies to source HEAD `b3bd243`; any later source changes require appropriate review, and any new documentation-only PR HEAD must receive its own exact-head CI.
+
+**I7 technical review gate: SATISFIED. I7 is APPROVED_WITH_FOLLOW_UP, with only I7-RV-007 (P3 documentation synchronization) outstanding. PR #86 remains OPEN / DRAFT and unmerged; merge authorization remains with the product owner.**
