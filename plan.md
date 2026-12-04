@@ -1213,3 +1213,33 @@ The R3 technical audit of PR #94 at exact HEAD `06f01de` (audit note 2026-12-04T
 3. Documents synchronized: CLOSURE-01 (header/R3 basis, §0.1 R3 revision record, §3.2 B14–B17 + evaluation order, §3.3 boundary, §3.4 NB-19…NB-27 + IB-01, §3.5.2, §4 matrix, §5 test matrix + G1 sub-gate, §6, §7 verification conditions incl. the new R3-P2-01 condition), audit report (amendment record R3 paragraph; §6 R1-P2-02 block dated R3 extension), Taskbook V0.4 (header/R3 basis bullet, §2.1 Branch B items 13–16 + evaluation order, §5 G1 sub-gate, §6 test matrix, §7 risk, R1-P2-02 disposition correction, new R3 disposition section, gate), disposition record (header, R1-P2-02 supersession pointer, new R3 disposition section, gate). Reviewer-authored evidence (the R1 report; the R2/R3 audit notes on PR #94) remains untouched.
 
 **Gate status (unchanged): G0 = APPROVED_WITH_FOLLOW_UP; R1-P2-01 = OPEN; R1-P2-02 = OPEN; R2-P2-01/R2-P2-02/R3-P2-01 SPECIFIED at spec level, OPEN pending implementation; G1 = NO-GO.** The revision specifies; it does not implement or close. G1 is unblocked only when a fresh independent review confirms the P2 findings — including the R2 and R3 corrections — closed on the implemented G1 predicate sub-gate with CI evidence at the reviewed exact HEAD.
+
+## 10.50 PRA-03 G0 P2 closure — R4 independent review and integration status — 2026-12-05
+
+PR #94 was integrated after explicit product-owner authorization:
+- PR: https://github.com/luqizheng/worldview/pull/94
+- Reviewed source HEAD: `9034031ed3b18da1d3008b00e7ac3be0e4ae980e`.
+- Exact-head Windows Debug/Release CI: workflow `47394474578`, completed successfully.
+- Merge method: Squash.
+- Merge commit: `2e044024d4a73e773c3bba1d538775ba9a53071d`.
+- The merge is documentation/specification-only. It does not implement or close any P2 finding and does not authorize G1 production implementation.
+
+Independent review R4:
+- Review ID: `PRA-03-G0-R4`; report commit `14b7c5d378bdcd693fef41dfb4f9f7809bc45223`, branch `review/pra-03-g0-r4-independent-review`, Draft PR #95 (report integration remains pending).
+- Exact reviewed PR #94 HEAD and fresh-clone independence were verified. The reviewer re-derived source claims and logically re-derived E1–E8 counterexamples; no experiments/build/tests were rerun because the reviewed PR was docs-only. This limitation is explicitly disclosed in the report.
+- Verdict: **APPROVED_WITH_FOLLOW_UP**; 0 new P0/P1/P2, four P3 findings and three INFO notes. The five prior P2 fix standards (R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02, R3-P2-01) pass specification-level re-verification only. They remain OPEN pending implementation and independent re-verification.
+- G0 remains **APPROVED_WITH_FOLLOW_UP**. G1 Identity Mapping remains **NO-GO**.
+
+R4 follow-ups and required disposition:
+1. **R4-P3-01:** correct CLOSURE-01 §3.5.2 stale `:284` citation to `:283`.
+2. **R4-P3-02 — mandatory before NB-13/NB-17 test authoring:** the normative evaluation order currently evaluates B11/B12 before B8, although B11/B12 require a successfully parsed provenance document and B8 performs parse + schema validation. This makes the specified "first failing check" attribution for NB-13/NB-17 unsatisfiable. The next reviewed specification/taskbook revision MUST place B8 before B11/B12 in both CLOSURE-01 §3.2 and Taskbook V0.4 §2.1, then reconcile the NB-13/NB-17 expected-check attribution with the resulting exact order. Do not author these tests until this correction is merged. This is a test-attribution/specification defect, not an admission-correctness defect.
+3. **R4-P3-04a:** correct this historical plan entry's `:197` Create-call citation to `:201`.
+4. **R4-P3-04b:** correct CLOSURE-01 §6's PR #93 audit-addendum count from `+31` to the verified `+49/-0` (or remove the count).
+5. **R4-INFO-01…03:** retain as non-blocking historical/context notes; no semantic change required.
+
+Competing PR disposition:
+- PR #93 was closed unmerged as **superseded** after PR #94 integrated, with a closing comment recording the normative integration order in CLOSURE-01 §6.2a.
+- PR #93 is not an approved source and must not be merged.
+- PR #95 contains the R4 reviewer report and remains a separate Draft PR pending report integration; its existence does not change the gate.
+
+**Next authorized work is documentation/taskbook preparation only:** prepare a reviewed follow-up revision that resolves R4-P3-02 before any NB-13/NB-17 test authoring, and correct R4-P3-01/R4-P3-04a/R4-P3-04b at the same bounded documentation touch. Then prepare the G1 Predicate Sub-gate execution taskbook/checklist covering A1–A10, B1–B17, NA-01…08, NB-01…27, IB-01/02, Windows Debug/Release exact-head CI and independent finding-by-finding closure review. No production implementation, schema/persistence change, macOS expansion or generalized concurrency work is authorized by this section. G1 remains **NO-GO** until the specified predicate sub-gate is implemented, tested, CI-verified and independently reviewed.
