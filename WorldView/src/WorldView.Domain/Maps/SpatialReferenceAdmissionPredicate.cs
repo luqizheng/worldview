@@ -83,6 +83,10 @@ public static class SpatialReferenceAdmissionPredicate
             {
                 return SpatialReferenceAdmissionResult.Reject("A2", ex.Message);
             }
+            catch (CoreDomainDataException ex)
+            {
+                return SpatialReferenceAdmissionResult.Reject("A2", ex.Message);
+            }
         }
 
         return EvaluateBranchB(map, definition);
@@ -143,8 +147,16 @@ public static class SpatialReferenceAdmissionPredicate
 
         // B8 — parse + schema before member-set and field-level checks.
         JsonDocument document;
-        try { document = JsonDocument.Parse(definition.ProvenanceJson); }
-        catch (JsonException ex) { return Reject("B8", ex.Message); }
+        try
+        {
+            if (string.IsNullOrWhiteSpace(definition.ProvenanceJson))
+                return Reject("B8", "Provenance text is missing.");
+            document = JsonDocument.Parse(definition.ProvenanceJson);
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
+        {
+            return Reject("B8", ex.Message);
+        }
         using (document)
         {
             var root = document.RootElement;
@@ -291,10 +303,9 @@ public static class SpatialReferenceAdmissionPredicate
 
     private static string? FindCheck(string message, string prefix)
     {
-        var marker = prefix + "A";
-        var index = message.IndexOf(marker, StringComparison.Ordinal);
-        if (index < 0 || index + marker.Length >= message.Length) return null;
-        var digit = message[index + marker.Length];
-        return digit is >= '1' and <= '9' ? marker + digit : null;
+        for (var number = 1; number <= 10; number++)
+            if (message.Contains($" {prefix}{number}:", StringComparison.Ordinal))
+                return $"{prefix}{number}";
+        return null;
     }
 }
