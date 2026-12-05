@@ -121,11 +121,13 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
     }
 
     [Fact]
-    public void NB11_RetainedDigestWithChangedFrame_FailsB5()
+    public void NB11_RemintedDigestWithChangedFrame_FailsB5()
     {
         var d = Genuine();
-        var profile = d.PrecisionProfile! with { AxisOrder = SpatialAxisOrder.YX };
-        AssertFails(Remint(d with { AxisOrder = SpatialAxisOrder.YX, PrecisionProfile = profile }), "B5");
+        var changedProvenance = d.ProvenanceJson.Replace("\"value\":\"1\"", "\"value\":\"2\"", StringComparison.Ordinal);
+        var changed = ChangeProvenance(d, changedProvenance);
+        var profile = changed.PrecisionProfile! with { AxisOrder = SpatialAxisOrder.YX };
+        AssertFails(Remint(changed with { AxisOrder = SpatialAxisOrder.YX, PrecisionProfile = profile }), "B5");
     }
 
     [Theory]
