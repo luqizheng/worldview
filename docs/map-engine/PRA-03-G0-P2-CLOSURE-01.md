@@ -197,7 +197,7 @@ The task, the reviews and the technical audits require the following rejection c
 | NB-06 | wrong version — ID/record mismatch | ID embeds `v{V-1}` or `v{V+1}` while the record's version is `V` | B6 |
 | NB-07 | illegal provenance schema | `schema = "profile-adoption/v2"`, foreign schema value, or missing `schema` member | B8 |
 | NB-08 | tampered measurement capabilities | capabilities `{"area":true}` or any non-empty document | B4 |
-| NB-09 | fabricated descendant — stale digest | hand-built "adopted" record whose provenance satisfies B8/B9/B12/B14–B17 and B13 (canonical, schema-valid, exact-shape and profile-consistent), but whose ID digest alone is stale; all earlier checks pass so B7 is the first failure | B7 |
+| NB-09 | fabricated descendant — stale digest | start from a genuine one-hop adoption fixture and mutate only one digest hex character in the ID; B6's shape still passes and B8/B9/B11/B12/B14–B17 plus B13 all pass, so B7 is the first failure | B7 |
 | NB-10 | fabricated descendant — mixed state | adoption-shaped ID with `PrecisionProfile == null` | B2 |
 | NB-11 | fabricated descendant — re-minted digest, tampered frame | provenance altered and ID digest re-minted to match, but a frame field (e.g. `AxisOrder=YX`) deviates from the canonical frame set | B5 |
 | NB-12 | frame-preservation violation | each frame field of A3 deviated individually from the canonical set | B5 |
