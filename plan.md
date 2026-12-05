@@ -1399,3 +1399,19 @@ Exact workflow run: [47558165722](https://github.com/luqizheng/worldview/actions
 The two configurations were run on the same exact source HEAD. A subsequent documentation-only update added this ledger entry and the taskbook progress note; current PR #102 HEAD is `6e072ab3280e0ce34acddf8c1690406eea167239`, with exact-head workflow run `47558460042` pending. Therefore the earlier code HEAD has passed full CI, but the current PR HEAD is not yet claimed CI-green.
 
 **Gate remains open:** PR #102 remains Draft/unmerged; no independent fresh-clone implementation review has been completed; all five P2 findings remain OPEN; G1 remains **NO-GO** and the identity adapter remains blocked.
+
+
+## 10.60 PRA-03 G1 dual-branch predicate exact-head CI verified — 2026-12-06
+
+### Final implementation/test HEAD and CI
+
+- PR #102 implementation HEAD: `e9c6262a87fabf9d274739bac365fb9cd5b27474`.
+- Exact-head workflow: [47559359777](https://github.com/luqizheng/worldview/actions/runs/47559359777) — completed **success**.
+- Windows Debug: Build PASS; **1,751 passed, 0 failed, 0 skipped**.
+- Windows Release: Build PASS; **1,747 passed, 0 failed, 0 skipped**.
+- Commands are those in `.github/workflows/dotnet-ci.yml`: restore `WorldView.sln`; build with `--configuration Debug|Release --no-restore`; test with `--configuration Debug|Release --no-build --no-restore -- --show-slowest-tests 20`.
+- The final source HEAD also removes the old helper overload that inferred ProjectId from the definition. Every remaining caller must supply explicit ProjectId + MapId or an authoritative MapRecord; the fake Map writer was updated accordingly.
+
+### Current gate
+
+PR #102 remains Draft/unmerged. The five P2 findings remain OPEN until a new independent fresh-clone review of this exact implementation/test HEAD verifies each finding separately. G0 remains `APPROVED_WITH_FOLLOW_UP`; G1 remains **NO-GO**; the identity adapter remains blocked. No P2 closure is inferred from CI success.
