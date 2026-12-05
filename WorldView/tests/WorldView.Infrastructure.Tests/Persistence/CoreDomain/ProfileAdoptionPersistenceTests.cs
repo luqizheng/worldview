@@ -128,6 +128,17 @@ public sealed class ProfileAdoptionPersistenceTests : IDisposable
         Assert.NotEqual(mapBefore.SpatialReferenceId, bound.SpatialReferenceId);
         var adopted = DefinitionOf(core, projectId, bound.SpatialReferenceId!);
         Assert.NotNull(adopted.PrecisionProfile);
+        var rawProvenance = Access().Execute(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT provenance_json FROM core_spatial_reference WHERE project_id = '"
+                + projectId.ToString("D") + "' AND spatial_reference_id = '" + adopted.SpatialReferenceId + "';";
+            return (string)command.ExecuteScalar()!;
+        });
+        // The authoritative read result is byte-identical to the persisted SQLite text.
+        Assert.Equal(rawProvenance, adopted.ProvenanceJson);
+        Assert.Equal(FieldManifestCanonicalizer.Canonicalize(rawProvenance), rawProvenance);
+        Assert.Equal(CanonicalJson.Sha256Hex(rawProvenance)[..16], adopted.SpatialReferenceId.Split('-')[^1]);
         Assert.Equal(2, adopted.DefinitionVersion);
         // 指纹可由重算验证（read 路径 Validate 已校验指纹一致）。
         Assert.Equal(adopted.DefinitionFingerprint,
