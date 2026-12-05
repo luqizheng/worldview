@@ -64,6 +64,25 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
     }
 
     [Fact]
+    public void NB04_UppercaseIdentityDigest_FailsB6()
+    {
+        var d = Genuine();
+        var id = d.SpatialReferenceId;
+        var changedId = id[..^16] + id[^16..].ToUpperInvariant();
+        AssertFails(Remint(d with { SpatialReferenceId = changedId }), "B6");
+    }
+
+    [Fact]
+    public void NB01_ProjectBindingMismatch_FailsB1()
+    {
+        var d = Genuine();
+        var map = Map(d) with { ProjectId = Guid.Parse("99999999-9999-9999-9999-999999999999") };
+        var result = SpatialReferenceAdmissionPredicate.Evaluate(map, d);
+        Assert.False(result.Accepted);
+        Assert.Equal("B1", result.FailedCheck);
+    }
+
+    [Fact]
     public void NB04_WrongMapIdentity_FailsB6()
     {
         var d = Genuine();
@@ -268,6 +287,14 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
         AssertFails(d with { ProvenanceJson = json }, "B14");
     }
 
+    [Fact]
+    public void NB21_DuplicateNestedGateMember_FailsB14()
+    {
+        var d = Genuine();
+        var json = d.ProvenanceJson.Replace("\"m\":\"1\"", "\"m\":\"1\",\"m\":\"1\"", StringComparison.Ordinal);
+        AssertFails(d with { ProvenanceJson = json }, "B14");
+    }
+
     [Theory]
     [InlineData("upper")]
     [InlineData("N")]
@@ -355,6 +382,8 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
     }
 
     [Theory]
+    [InlineData("\"decimalPlaces\":1", "\"decimalPlaces\":-1")]
+    [Theory]
     [InlineData("\"decimalPlaces\":1", "\"decimalPlaces\":\"1\"")]
     [InlineData("\"decimalPlaces\":1", "\"decimalPlaces\":1.0")]
     [InlineData("\"decimalPlaces\":1", "\"decimalPlaces\":2.8e1")]
@@ -382,6 +411,15 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
         var d = Genuine();
         var json = d.ProvenanceJson.Replace("\"schema\":\"profile-adoption/v1\"", "\"schema\":1", StringComparison.Ordinal);
         AssertFails(d with { ProvenanceJson = json }, "B8");
+    }
+
+    [Fact]
+    public void NB28_NestedArrayInsteadOfObject_FailsB14()
+    {
+        var d = Genuine();
+        var json = d.ProvenanceJson.Replace("\"extent\":{", "\"extent\":[", StringComparison.Ordinal);
+        json = json.Replace("\"minX\":\"-1\"}", "\"minX\":\"-1\"]", StringComparison.Ordinal);
+        AssertFails(d with { ProvenanceJson = json }, "B14");
     }
 
     [Fact]
