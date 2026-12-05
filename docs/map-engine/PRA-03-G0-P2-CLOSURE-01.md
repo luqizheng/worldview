@@ -41,7 +41,7 @@ Independent review R4 of PR #94 at exact HEAD `9034031ed3b18da1d3008b00e7ac3be0e
 
 This bounded follow-up resolves the normative/documentation P3 items:
 - **R4-P3-01:** corrected the live read-path `SpatialReferenceRules.Validate` citation from `:284` to `:283` in §3.5.2.
-- **R4-P3-02:** moved B8 (parse + schema) before every Branch B check that requires parsed provenance, including B11/B12. The normative order is now B1 → B2 → B3 → B4 → B5 → B6 → B8 → B9 → B11 → B12 → B14 → B15 → B16 → B17 → B13 → B7 → B10. NB-13 and NB-17 now both assert B8 as their first failing check. B13 remains before B7 and therefore still fails closed before digest computation. This resolves the impossible first-check attribution; it does not change admission semantics.
+- **R4-P3-02 (initial correction; final ordering further refined by V5-P3-02 below):** moved B8 (parse + schema) before every Branch B check that requires parsed provenance, including B11/B12. The subsequent V5-P3-02 correction inserts B14 exact-member-set validation immediately after B8 and before all provenance field-level checks. The final normative order is B1 → B2 → B3 → B4 → B5 → B6 → B8 → B14 → B9 → B11 → B12 → B15 → B16 → B17 → B13 → B7 → B10 (see §3.2). NB-13 and NB-17 assert B8 as their first failing check; NB-19/NB-20/NB-21 assert B14. B13 remains before B7 and therefore fails closed before digest computation. These ordering corrections do not change admission semantics.
 - **R4-P3-04b:** corrected PR #93's audit-addendum delta from `+31` to `+49/-0` in §6.
 - **R4-P3-04a:** recorded in `plan.md` §10.50 by correcting the historical Create-call reference to `:201`.
 
