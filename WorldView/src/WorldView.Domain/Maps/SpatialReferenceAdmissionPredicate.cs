@@ -67,26 +67,25 @@ public static class SpatialReferenceAdmissionPredicate
         if (map is null || definition is null)
             return SpatialReferenceAdmissionResult.Reject("B1", "Map and definition are required.");
 
-        if (definition.PrecisionProfile is null)
+        // Evaluate Branch A first, but do not let a failed A candidate short-circuit Branch B.
+        // This is what makes the two branches mutually exclusive while preserving B2's first
+        // failure for an adoption-shaped record with no profile.
+        try
         {
-            try
-            {
-                _ = SpatialReferenceRules.ValidateDefaultLocalCartesian(definition, map);
-                return SpatialReferenceAdmissionResult.Admit(SpatialReferenceAdmissionBranch.BranchA);
-            }
-            catch (CoreDomainConflictException ex)
-            {
-                var check = FindCheck(ex.Message, "A");
-                return SpatialReferenceAdmissionResult.Reject(check ?? "A10", ex.Message);
-            }
-            catch (ArgumentException ex)
-            {
-                return SpatialReferenceAdmissionResult.Reject("A2", ex.Message);
-            }
-            catch (CoreDomainDataException ex)
-            {
-                return SpatialReferenceAdmissionResult.Reject("A2", ex.Message);
-            }
+            _ = SpatialReferenceRules.ValidateDefaultLocalCartesian(definition, map);
+            return SpatialReferenceAdmissionResult.Admit(SpatialReferenceAdmissionBranch.BranchA);
+        }
+        catch (CoreDomainConflictException)
+        {
+            // Continue to Branch B; its ordered checks determine the authoritative failure.
+        }
+        catch (ArgumentException)
+        {
+            // Continue to Branch B; its ordered checks determine the authoritative failure.
+        }
+        catch (CoreDomainDataException)
+        {
+            // Continue to Branch B; the authoritative read boundary normally rejects this first.
         }
 
         return EvaluateBranchB(map, definition);
