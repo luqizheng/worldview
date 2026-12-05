@@ -1326,3 +1326,29 @@ Documentation-only closure revision on PR #98's branch `docs/pra-03-v0.5-token-t
 P3 revision and independent-review status: the P3-01/P3-02 corrections are committed and CI-verified on PR #98, which remains **Draft / not merged**. A new independent fresh-clone review targeting the final fixed HEAD has been requested and must confirm both P3 findings are genuinely closed; no closure is self-declared. Until that review, NB test authoring remains blocked.
 
 **Gate unchanged:** G0 = `APPROVED_WITH_FOLLOW_UP`; R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01 all remain **OPEN**; **G1 = NO-GO**. This entry and the revision it records authorize no production implementation, no predicate implementation, and no merge of PR #98 or PR #99.
+
+## 10.57 PRA-03 V0.5 integration complete; G1 predicate sub-gate authorized — 2026-12-06
+
+### Integration and evidence
+
+- PR #95 (reviewer-authored PRA-03-G0-R4 report) was marked Ready and Squash-merged: report HEAD `14b7c5d378bdcd693fef41dfb4f9f7809bc45223` → merge commit `5ad823d8d336317fdbd924747659b7c63f49bf49`. Exact-head docs CI run `47439253852` succeeded. The report remains historical evidence for PR #94's reviewed specification; its R4-P3-02 test-order issue was subsequently corrected in V0.5 and independently reviewed.
+- PR #100 (independent fresh-clone report for PR #98) was Squash-merged first: report HEAD `ef819cc04128a815a59be88d2a67002be73f86e1` → merge commit `bd0200222efe70350f464cf315eaa8537def32ab`. Exact-head docs CI run `47552176009` succeeded. Verdict **APPROVED**; P3-01/P3-02 both PASS; no new findings.
+- PR #98 (V0.5 token-follow-up P3 closure) was then Squash-merged: exact independently reviewed HEAD `7b307b16c00cbcb0a5ebedcdce68aaf62fc40443` → merge commit `53649a44856ccf35302459901cfb1d357b44f873`. Exact-head Windows Debug/Release CI run `47549389732` succeeded. GitHub reported the PR clean/mergeable before merge.
+- PR #99, which reviews only the superseded PR #98 HEAD `fb9fb611…`, was closed unmerged as superseded; its historical report remains available on the PR. It was not used as the final verdict.
+- PR #100's report is now the authoritative independent fresh-clone verdict for PR #98's final HEAD. The report confirms P3-01/P3-02 PASS and confirms the exact reviewed SHA, base, clean clone and exact-head CI.
+- The R4 report PR #95 is integrated. The R4-P3-02 ordering correction is incorporated into V0.5: B8 → B14 → field-level checks; NB-13/NB-17 → B8; NB-19/NB-20/NB-21 → B14; NB-01 → B7.
+
+### Product-owner authorization
+
+The product owner has explicitly authorized commencement of the **PRA-03 G1 Predicate Sub-gate** under the integrated V0.5 Taskbook and CLOSURE-01. This authorization covers the sub-gate's baseline refresh, required NA/NB/IB test authoring, Branch A/Branch B predicate and generation-rule implementation, focused/full test execution, and exact-head Windows Debug/Release CI.
+
+Execution MUST follow Taskbook V0.5 §5 G1 predicate sub-gate and §6, with no reordering:
+1. Re-fetch current master and record the exact baseline; re-verify the integrated V0.5 taskbook, CLOSURE-01, final B1–B17 order and source facts.
+2. Strengthen Branch A's canonical-default validator and explicit Project/Map binding; implement NA-01…NA-08 and genuine positive controls.
+3. Change the single Profile Adoption digest minting rule to canonicalize-then-hash; update genuine adoption fixtures and prove digest input equals persisted canonical bytes.
+4. Implement the dual-branch Branch A/Branch B predicate, preserve `ProjectionDefinition.NotConfigured`, enforce B1–B17 in the exact normative order, and fail closed at B10.
+5. Implement NB-01…NB-28 with per-fixture first-failing-check assertions, plus IB-01/IB-02 through genuine one-hop/two-hop Profile Adoption using real SQLite persistence and the authoritative read chain. Predicate-level constructed-record fixtures MUST NOT be described as SQLite integration tests.
+6. Run focused tests, then full Windows Debug and Release suites; record commands, counts, exact HEAD and exact-head CI.
+7. Obtain a new independent fresh-clone review of the exact implementation/test HEAD. The reviewer must verify R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01 separately.
+
+**Authorization boundary:** this is authorization to START the G1 predicate sub-gate, not a declaration that any P2 finding is closed or that G1 has passed. All five P2 findings remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; G1 remains **NO-GO** until implementation, all required tests, exact-head CI and independent per-finding re-verification succeed. The identity adapter MUST NOT consume the predicate before that gate passes. G2–G5 remain out of scope until the preceding gates pass. No schema/persistence redesign, macOS expansion, generalized concurrency work, or unrelated map-engine work is authorized by this record.
