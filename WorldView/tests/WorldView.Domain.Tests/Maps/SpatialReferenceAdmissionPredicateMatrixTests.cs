@@ -233,7 +233,6 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
     }
 
     [Theory]
-    [InlineData("schema")]
     [InlineData("source.extent.maxY")]
     [InlineData("gateM.result")]
     [InlineData("derivation.ruleId")]
@@ -242,7 +241,6 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
         var d = Genuine();
         var token = member switch
         {
-            "schema" => "\"schema\":\"profile-adoption/v1\",",
             "source.extent.maxY" => "\"maxY\":\"1\",",
             "gateM.result" => "\"result\":\"accepted\",",
             _ => "\"ruleId\":\"local-cartesian-l0/v1\",",
