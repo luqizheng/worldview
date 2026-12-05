@@ -172,6 +172,11 @@ public sealed class ProfileAdoptionPersistenceTests : IDisposable
 
         var second = Adopt(projectId, mapId, s: 0.5m);
         var v2 = DefinitionOf(core, projectId, second.SpatialReferenceId!);
+        var authoritativeMap = core.FindMap(projectId, mapId)!;
+        var authoritativeV2 = SpatialReferenceService.FindDefinition(core, projectId, v2.SpatialReferenceId)!;
+        var admission = SpatialReferenceAdmissionPredicate.Evaluate(authoritativeMap, authoritativeV2);
+        Assert.True(admission.Accepted, $"{admission.FailedCheck}: {admission.Detail}");
+        Assert.Equal(SpatialReferenceAdmissionBranch.BranchB, admission.Branch);
 
         Assert.Equal(2, v1.DefinitionVersion);
         Assert.Equal(3, v2.DefinitionVersion);
