@@ -121,7 +121,7 @@ public static class SpatialReferenceAdmissionPredicate
         // B4 — canonical measurement capabilities.
         string capabilities;
         try { capabilities = FieldManifestCanonicalizer.Canonicalize(definition.MeasurementCapabilitiesJson); }
-        catch (CoreDomainDataException ex) { return Reject("B4", ex.Message); }
+        catch (Exception ex) when (ex is CoreDomainDataException or ArgumentException) { return Reject("B4", ex.Message); }
         if (!string.Equals(capabilities, "{}", StringComparison.Ordinal))
             return Reject("B4", "Measurement capabilities must remain canonical empty capabilities.");
 
@@ -246,7 +246,7 @@ public static class SpatialReferenceAdmissionPredicate
             // B13 — canonical text and strict ASCII, before any digest computation.
             string canonical;
             try { canonical = FieldManifestCanonicalizer.Canonicalize(definition.ProvenanceJson); }
-            catch (CoreDomainDataException ex) { return Reject("B13", ex.Message); }
+            catch (Exception ex) when (ex is CoreDomainDataException or ArgumentException) { return Reject("B13", ex.Message); }
             if (!string.Equals(canonical, definition.ProvenanceJson, StringComparison.Ordinal)
                 || definition.ProvenanceJson.Any(c => c > 0x7f))
                 return Reject("B13", "Predicate provenance input must be canonical RFC 8785 ASCII text.");
@@ -287,7 +287,7 @@ public static class SpatialReferenceAdmissionPredicate
     private static bool IsCanonicalJson(string json, string expected)
     {
         try { return string.Equals(FieldManifestCanonicalizer.Canonicalize(json), expected, StringComparison.Ordinal); }
-        catch (CoreDomainDataException) { return false; }
+        catch (Exception ex) when (ex is CoreDomainDataException or ArgumentException) { return false; }
     }
 
     private static bool IsLowerHex(string value)
