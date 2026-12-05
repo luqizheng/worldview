@@ -73,7 +73,7 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
             ActiveRevisionId = RevisionId,
             CursorVersion = 1,
             Extent = new MapExtent(-0.00000000000001m, -0.00000000000001m, 0.00000000000001m, 0.00000000000001m),
-            S = 0.000000000000000000000000001m,
+            S = 0.000000000000000000000000002m,
         });
         Assert.True(result.Accepted, result.RejectionDetail);
         Assert.Equal(28, result.Candidate!.PStar);
