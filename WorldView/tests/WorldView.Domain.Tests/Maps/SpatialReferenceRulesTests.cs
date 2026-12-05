@@ -227,6 +227,30 @@ public sealed class SpatialReferenceRulesTests
         SpatialReferenceRules.Create(value with { DefinitionFingerprint = string.Empty });
 
     [Fact]
+    public void ValidateDefaultLocalCartesian_RejectsA10WhenDefinitionIsNotTheMapBinding()
+    {
+        var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var mapId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var otherMapId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+        var map = new MapRecord
+        {
+            ProjectId = projectId,
+            MapId = mapId,
+            MapSpaceId = Guid.NewGuid().ToString("D"),
+            SpatialReferenceId = $"local-cartesian-2d-world-unit-{otherMapId:N}",
+            MapName = "fixture",
+            LifecycleStatus = MapLifecycle.ActiveStatus,
+            CreatedAtUtcMs = 1,
+            UpdatedAtUtcMs = 1,
+        };
+        var definition = SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 100);
+
+        var ex = Assert.Throws<CoreDomainConflictException>(() =>
+            SpatialReferenceRules.ValidateDefaultLocalCartesian(definition, map));
+        Assert.Contains("A10", ex.Message);
+    }
+
+    [Fact]
     public void ValidateDefaultLocalCartesian_AcceptsCanonicalFactoryAndTimestampVariance()
     {
         var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
