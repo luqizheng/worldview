@@ -446,3 +446,19 @@ Implementation/test HEAD `30b4aa820ef382debfcf6aece99399bd78b3aea0` passed exact
 This evidence applies to exact HEAD `30b4aa820ef382debfcf6aece99399bd78b3aea0`. The subsequent documentation-only progress update moved PR #102 to `6e072ab3280e0ce34acddf8c1690406eea167239`; exact-head CI run `47558460042` is pending at this entry. No result is transferred across HEADs.
 
 The five P2 findings remain OPEN and G1 remains NO-GO. A fresh independent review of the final implementation/test HEAD is still mandatory before the identity adapter may consume the predicate.
+
+
+### Final implementation/test HEAD exact-head CI (2026-12-06)
+
+Final implementation/test HEAD `e9c6262a87fabf9d274739bac365fb9cd5b27474` passed Windows Debug and Release, exact workflow run `47559359777`:
+
+| Configuration | Build | Test result |
+|---|---|---|
+| Debug | PASS | 1,751 passed; 0 failed; 0 skipped |
+| Release | PASS | 1,747 passed; 0 failed; 0 skipped |
+
+The workflow uses `dotnet restore WorldView.sln`, `dotnet build WorldView.sln --configuration Debug|Release --no-restore`, and `dotnet test WorldView.sln --configuration Debug|Release --no-build --no-restore -- --show-slowest-tests 20`.
+
+The obsolete two-argument `ValidateDefaultLocalCartesian(definition, mapId)` overload has been removed rather than retained as a compatibility path that infers ProjectId from the definition. All callers now supply explicit ProjectId + MapId or an authoritative MapRecord; the fake map writer was updated to pass explicit ProjectId.
+
+**Independent review remains mandatory.** PR #102 is still Draft/unmerged; the five P2 findings remain OPEN; G1 remains NO-GO; no identity adapter may consume the predicate until a fresh independent reviewer has separately verified R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01.
