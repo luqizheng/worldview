@@ -90,7 +90,7 @@ public sealed class ProfileAdoptionValidatorTests
             new[] { "maxX", "maxY", "minX", "minY" },
             PropertyNames(root.GetProperty("source").GetProperty("extent")));
         Assert.Equal(
-            new[] { "maximumAbsoluteQuantizationError", "decimalPlaces", "numericRepresentation", "roundingMode", "ruleId", "t" },
+            new[] { "decimalPlaces", "maximumAbsoluteQuantizationError", "numericRepresentation", "roundingMode", "ruleId", "t" },
             PropertyNames(root.GetProperty("derivation")));
         Assert.Equal(
             new[] { "comparison", "m", "multiplier", "result", "uDenominator", "uNumerator" },
@@ -300,7 +300,7 @@ public sealed class ProfileAdoptionValidatorTests
     }
 
     [Theory]
-    [InlineData("missing-key", "{\"schema\":\"profile-adoption/v1\",", ProfileAdoptionRejection.ProvenanceMissingKey)]
+    [InlineData("missing-key", "\"schema\":\"profile-adoption/v1\",", ProfileAdoptionRejection.ProvenanceMissingKey)]
     [InlineData("duplicate-key", "\"schema\":\"profile-adoption/v1\",", ProfileAdoptionRejection.ProvenanceDuplicateKey)]
     [InlineData("unknown-key", "\"gateM\":{", ProfileAdoptionRejection.ProvenanceUnknownKey)]
     [InlineData("null", "\"source\":\"user_input\"", ProfileAdoptionRejection.ProvenanceNull)]
@@ -313,7 +313,7 @@ public sealed class ProfileAdoptionValidatorTests
         var json = Accepted().ProvenanceJson;
         var mutated = mutation switch
         {
-            "missing-key" => json.Replace(token, "{", StringComparison.Ordinal),
+            "missing-key" => json.Replace(token, string.Empty, StringComparison.Ordinal),
             "duplicate-key" => json.Replace(token, token + token, StringComparison.Ordinal),
             "unknown-key" => json.Replace(token, "\"extra\":1," + token, StringComparison.Ordinal),
             "null" => json.Replace(token, "\"source\":null", StringComparison.Ordinal),
