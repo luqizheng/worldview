@@ -10,7 +10,7 @@ public sealed class SpatialReferenceAdmissionPredicateTests
 {
     private static readonly Guid ProjectId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid MapId = Guid.Parse("22222222-2222-2222-2222-222222222222");
-    private static readonly Guid RevisionId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    private static readonly Guid RevisionId = Guid.Parse("abcdefab-cdef-abcd-efab-cdefabcdefab");
 
     private static ProfileAdoptionCandidate Candidate(SpatialReferenceDefinitionRecord? current = null, decimal s = 1m)
     {
@@ -121,7 +121,7 @@ public sealed class SpatialReferenceAdmissionPredicateTests
     public void Evaluate_RejectsNonCanonicalDeliveredProvenanceAtB13()
     {
         var definition = Materialize(Candidate());
-        var changed = WithProvenance(definition, " " + definition.ProvenanceJson + " ");
+        var changed = definition with { ProvenanceJson = " " + definition.ProvenanceJson + " " };
         var result = SpatialReferenceAdmissionPredicate.Evaluate(MapFor(changed), changed);
         Assert.False(result.Accepted);
         Assert.Equal("B13", result.FailedCheck);
