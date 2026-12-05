@@ -197,7 +197,7 @@ The task, the reviews and the technical audits require the following rejection c
 | NB-06 | wrong version — ID/record mismatch | ID embeds `v{V-1}` or `v{V+1}` while the record's version is `V` | B6 |
 | NB-07 | illegal provenance schema | `schema = "profile-adoption/v2"`, foreign schema value, or missing `schema` member | B8 |
 | NB-08 | tampered measurement capabilities | capabilities `{"area":true}` or any non-empty document | B4 |
-| NB-09 | fabricated descendant — stale digest | hand-built "adopted" record with arbitrary canonical, schema-valid and exact-shape provenance and the digest **not** recomputed into the ID, so B8/B14/B13 pass before the stale digest is checked | B7 |
+| NB-09 | fabricated descendant — stale digest | hand-built "adopted" record whose provenance satisfies B8/B9/B12/B14–B17 and B13 (canonical, schema-valid, exact-shape and profile-consistent), but whose ID digest alone is stale; all earlier checks pass so B7 is the first failure | B7 |
 | NB-10 | fabricated descendant — mixed state | adoption-shaped ID with `PrecisionProfile == null` | B2 |
 | NB-11 | fabricated descendant — re-minted digest, tampered frame | provenance altered and ID digest re-minted to match, but a frame field (e.g. `AxisOrder=YX`) deviates from the canonical frame set | B5 |
 | NB-12 | frame-preservation violation | each frame field of A3 deviated individually from the canonical set | B5 |
@@ -216,7 +216,7 @@ The task, the reviews and the technical audits require the following rejection c
 | NB-25 | changed source token (R3-P2-01) | `source.s.source = "derived"` (any value other than `"user_input"`) | B17 |
 | NB-26 | changed rule ID (R3-P2-01) | `derivation.ruleId = "local-cartesian-l0/v2"` (any value other than `"local-cartesian-l0/v1"`) | B17 |
 | NB-27 | altered gate-M constants (R3-P2-01) | each `gateM` token changed individually, one sub-fixture per token: `uNumerator = "2"`, `uDenominator = "4503599627370496"`, `multiplier = "100"`, `comparison = "greater_than"`, `result = "rejected"` | B17 |
-| NB-28 | provenance JSON token-kind / lexical-spelling mismatch (F-1) | parameterized over every string-valued member pinned by B8/B9/B12/B15/B16/B17: replace its JSON String token with JSON Number and assert rejection at its owning check; include representative Boolean/null/object/array substitutions. Replace `derivation.decimalPlaces` numeric token `28` with JSON string `"28"` and assert B12 rejects without coercion; reject Number spellings `28.0`, `2.8e1`, signed/negative values and Int32 overflow at B12; positive controls retain all genuine string tokens and accept numeric `decimalPlaces: 28` | B8/B9/B12/B14/B15/B16/B17 as applicable; B12 first fails for decimalPlaces string/lexical variants |
+| NB-28 | provenance JSON token-kind / lexical-spelling mismatch (F-1) | parameterized over every string-valued member pinned by B8/B9/B12/B15/B16/B17: replace its JSON String token with JSON Number and assert rejection at its owning check; include representative Boolean/null/object/array substitutions. Replace `derivation.decimalPlaces` numeric token `28` with JSON string `"28"` and assert B12 rejects without coercion; reject Number spellings `28.0`, `2.8e1`, negative values including `-0`, and Int32 overflow at B12; positive controls retain all genuine string tokens and accept numeric `decimalPlaces: 28` | B8/B9/B12/B14/B15/B16/B17 as applicable; B12 first fails for decimalPlaces string/lexical variants |
 
 Required positive controls:
 
