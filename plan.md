@@ -1267,10 +1267,23 @@ Taskbook V0.5 consolidates the serial predicate sub-gate: canonical-default vali
 
 ## 10.52 PRA-03 V0.5 predicate-order follow-up — NB-01 / NB-20 attribution — 2026-12-05
 
-A bounded documentation correction is being prepared on PR #96 after review of exact HEAD `39e7b08ac4542b35a4fd56b1f1f814730b8aac7c`:
+A bounded documentation correction was identified on PR #96 after review of exact HEAD `39e7b08ac4542b35a4fd56b1f1f814730b8aac7c`; the corrections are now present at the later PR HEAD recorded in §10.53:
 
 - **V5-P3-01 / NB-01:** a one-hex-character digest substitution still satisfies B6's ID syntax (16 lowercase hex characters). B6 therefore passes; B7 is the first and only failing check. The matrix now attributes NB-01 to B7 only.
 - **V5-P3-02 / NB-20:** B14 exact member-set validation must run immediately after B8 parse/schema and before B9/B11/B12/B15–B17 field-level reads. This guarantees missing, duplicate and unknown member fixtures are rejected by B14 before a dependent field-level check can dereference a missing member. The normative order is now B1 → B2 → B3 → B4 → B5 → B6 → B8 → B14 → B9 → B11 → B12 → B15 → B16 → B17 → B13 → B7 → B10. NB-19/NB-20/NB-21 attribute their first failure to B14; NB-13/NB-17 remain B8; NB-01 is B7.
-- The same order and first-failing-check attribution are synchronized between CLOSURE-01 §3.2/§3.4 and Taskbook V0.5 §2.1/G1. This is a specification/test-attribution correction only; it does not change product architecture or admission semantics.
+- The same final order and first-failing-check attribution are synchronized between CLOSURE-01 §3.2/§3.4 and Taskbook V0.5 §2.1/G1. This is a specification/test-attribution correction only; it does not change product architecture or admission semantics.
 
 **Gate unchanged:** PR #96 remains Draft pending exact-head CI and review. G0 remains `APPROVED_WITH_FOLLOW_UP`; all five P2 findings remain OPEN; G1 remains **NO-GO**. No production implementation is authorized by this correction.
+
+
+## 10.53 PRA-03 V0.5 final-order consistency review — 2026-12-05
+
+A bounded source-level consistency review was performed against PR #96 exact HEAD `1d81d19e05f88a3d5a7740ac01e4a67e586744a4` using GitHub-fetched file contents and the full PR patch. A fresh local clone could not be obtained in this execution environment because DNS resolution for `github.com` failed; therefore this is not represented as a fresh-clone independent review, and no local tests were run in this review.
+
+Findings and disposition:
+- **V5-P3-03 — stale normative-order prose:** CLOSURE-01 §0.2 and Taskbook V0.5's R4 disposition paragraph still described the intermediate B8 → B9/B11/B12 → B14 sequence, while §3.2/§2.1 and §10.52 already specified B8 → B14 → B9/B11/B12. Corrected both paragraphs to identify the earlier sequence as intermediate and state the final order explicitly.
+- Rechecked the final normative sequence: B8 parse/schema → B14 exact member sets → B9/B11/B12/B15/B16/B17 field checks → B13 persisted canonicality/ASCII → B7 digest → B10 fail-closed catch-all.
+- Rechecked first-failure attribution: NB-01 → B7 (B6 shape passes); NB-13/NB-17 → B8; NB-19/NB-20/NB-21 → B14.
+- PR #96 exact HEAD `1d81d19e05f88a3d5a7740ac01e4a67e586744a4` has Windows Debug and Release CI green (workflow run `47467077426`). The subsequent documentation correction commits require a new exact-head CI run before any readiness decision.
+
+**Gate unchanged:** PR #96 remains Draft; all five P2 findings remain OPEN; G1 remains NO-GO. No production implementation or merge is authorized by this review.
