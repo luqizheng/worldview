@@ -151,6 +151,17 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
     }
 
     [Fact]
+    public void NB18_FabricatedSelfConsistentProfileIdentityPairViolation_FailsB11()
+    {
+        var d = Genuine();
+        var changed = Remint(d with
+        {
+            PrecisionProfile = d.PrecisionProfile! with { ProfileId = "profile-foreign-map-v99" },
+        });
+        AssertFails(changed, "B11");
+    }
+
+    [Fact]
     public void NB15_ProfileVersionMismatch_FailsB11()
     {
         var d = Genuine();
@@ -319,6 +330,28 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
     {
         var d = Genuine();
         AssertFails(ChangeProvenance(d, d.ProvenanceJson.Replace(oldToken, newToken, StringComparison.Ordinal)), "B17");
+    }
+
+    [Theory]
+    [InlineData("\"schema\":\"profile-adoption/v1\"", "\"schema\":1", "B8")]
+    [InlineData("\"mapId\":\"22222222-2222-2222-2222-222222222222\"", "\"mapId\":222", "B9")]
+    [InlineData("\"numericRepresentation\":\"decimal-fixed/1\"", "\"numericRepresentation\":1", "B12")]
+    [InlineData("\"roundingMode\":\"ToEven\"", "\"roundingMode\":1", "B12")]
+    [InlineData("\"t\":\"0.5\"", "\"t\":0.5", "B12")]
+    [InlineData("\"maximumAbsoluteQuantizationError\":\"0.05\"", "\"maximumAbsoluteQuantizationError\":0.05", "B12")]
+    [InlineData("\"value\":\"1\"", "\"value\":1", "B12")]
+    [InlineData("\"extentRevisionId\":\"33333333-3333-3333-3333-333333333333\"", "\"extentRevisionId\":333", "B15")]
+    [InlineData("\"maxX\":\"1\"", "\"maxX\":1", "B16")]
+    [InlineData("\"m\":\"1\"", "\"m\":1", "B16")]
+    [InlineData("\"source\":\"user_input\"", "\"source\":1", "B17")]
+    [InlineData("\"ruleId\":\"local-cartesian-l0/v1\"", "\"ruleId\":1", "B17")]
+    [InlineData("\"uNumerator\":\"1\"", "\"uNumerator\":1", "B17")]
+    [InlineData("\"schema\":\"profile-adoption/v1\"", "\"schema\":true", "B8")]
+    public void NB28_StringValuedMembersRequireStringTokens(string oldToken, string newToken, string check)
+    {
+        var d = Genuine();
+        var json = d.ProvenanceJson.Replace(oldToken, newToken, StringComparison.Ordinal);
+        AssertFails(d with { ProvenanceJson = json }, check);
     }
 
     [Theory]
