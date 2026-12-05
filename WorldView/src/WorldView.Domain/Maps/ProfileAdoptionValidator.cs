@@ -423,7 +423,9 @@ public static class ProfileAdoptionValidator
                 "Definition version cannot progress beyond Int32.MaxValue.");
 
         var version = definition.DefinitionVersion + 1;
-        var provenance = BuildProvenance(facts, prepared);
+        // The identity digest must cover the exact RFC 8785 bytes that SpatialReferenceRules.Create
+        // persists. Canonicalize once here, then hash those bytes; never hash pre-canonical JSON.
+        var provenance = FieldManifestCanonicalizer.Canonicalize(BuildProvenance(facts, prepared));
         var digest = CanonicalJson.Sha256Hex(provenance)[..16];
         var spatialReferenceId = $"adopted-profile-{facts.MapId:N}-v{version}-{digest}";
         var profileId = $"profile-{facts.MapId:N}-v{version}";
