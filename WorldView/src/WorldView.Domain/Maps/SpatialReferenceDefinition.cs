@@ -117,6 +117,23 @@ public static class SpatialReferenceRules
     /// resolved from the authoritative Map binding; this method verifies its Project and
     /// map-scoped identity as well as every canonical factory invariant.
     /// </summary>
+    /// <summary>
+    /// Validates Branch A against the authoritative Map row. The Map must be the result of
+    /// the caller's authoritative read; matching only a caller-supplied MapId is insufficient
+    /// to establish A10's binding relation.
+    /// </summary>
+    public static SpatialReferenceDefinitionRecord ValidateDefaultLocalCartesian(
+        SpatialReferenceDefinitionRecord definition,
+        MapRecord map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        var validated = ValidateDefaultLocalCartesian(definition, map.ProjectId, map.MapId);
+        if (string.IsNullOrWhiteSpace(map.SpatialReferenceId)
+            || !string.Equals(validated.SpatialReferenceId, map.SpatialReferenceId, StringComparison.Ordinal))
+            throw new CoreDomainConflictException("PRA-03 Branch A A10: evaluated definition is not the authoritative Map binding.");
+        return validated;
+    }
+
     public static SpatialReferenceDefinitionRecord ValidateDefaultLocalCartesian(
         SpatialReferenceDefinitionRecord definition,
         Guid projectId,
