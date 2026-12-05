@@ -81,19 +81,19 @@ public sealed class ProfileAdoptionValidatorTests
         using var document = JsonDocument.Parse(candidate.ProvenanceJson);
         var root = document.RootElement;
         Assert.Equal(
-            new[] { "schema", "source", "derivation", "gateM" },
+            new[] { "derivation", "gateM", "schema", "source" },
             PropertyNames(root));
         Assert.Equal(
-            new[] { "mapId", "extentRevisionId", "extent", "s" },
+            new[] { "extent", "extentRevisionId", "mapId", "s" },
             PropertyNames(root.GetProperty("source")));
         Assert.Equal(
-            new[] { "minX", "minY", "maxX", "maxY" },
+            new[] { "maxX", "maxY", "minX", "minY" },
             PropertyNames(root.GetProperty("source").GetProperty("extent")));
         Assert.Equal(
-            new[] { "ruleId", "t", "maximumAbsoluteQuantizationError", "roundingMode", "decimalPlaces", "numericRepresentation" },
+            new[] { "maximumAbsoluteQuantizationError", "decimalPlaces", "numericRepresentation", "roundingMode", "ruleId", "t" },
             PropertyNames(root.GetProperty("derivation")));
         Assert.Equal(
-            new[] { "m", "uNumerator", "uDenominator", "multiplier", "comparison", "result" },
+            new[] { "comparison", "m", "multiplier", "result", "uDenominator", "uNumerator" },
             PropertyNames(root.GetProperty("gateM")));
 
         var gate = root.GetProperty("gateM");
