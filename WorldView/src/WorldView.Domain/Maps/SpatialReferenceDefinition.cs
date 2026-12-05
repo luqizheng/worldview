@@ -105,11 +105,6 @@ public static class SpatialReferenceRules
         });
     }
 
-    public static SpatialReferenceDefinitionRecord ValidateDefaultLocalCartesian(
-        SpatialReferenceDefinitionRecord definition,
-        Guid mapId) =>
-        ValidateDefaultLocalCartesian(definition, definition?.ProjectId ?? Guid.Empty, mapId);
-
     /// <summary>
     /// Validates the complete canonical built-in default identity (PRA-03 G1 Branch A).
     /// Fingerprint self-integrity is necessary but is not proof that a self-consistent record
