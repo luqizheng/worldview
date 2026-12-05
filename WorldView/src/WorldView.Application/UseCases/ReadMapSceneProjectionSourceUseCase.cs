@@ -48,6 +48,12 @@ public static class ReadMapSceneProjectionSourceUseCase
             || !string.Equals(spatialReference.SpatialReferenceId, spatialReferenceId, StringComparison.Ordinal))
             throw new CoreDomainDataException("Active Spatial Reference definition is not bound to the requested Project/Map.");
 
+        // The bare default branch is admitted only when the definition is exactly the one
+        // bound by the authoritative Map row (A1–A10). Profile-bearing descendants are
+        // handled by the separate Branch B predicate; no identity is inferred here for them.
+        if (spatialReference.PrecisionProfile is null)
+            spatialReference = SpatialReferenceRules.ValidateDefaultLocalCartesian(spatialReference, map);
+
         var mapInitialStateIdentity = MapInitialStateContentIdentity.FromAuthoritativeRead(
             projectId, mapId, state.Snapshot.Revision.RevisionId);
         var spatialReferenceIdentity = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
