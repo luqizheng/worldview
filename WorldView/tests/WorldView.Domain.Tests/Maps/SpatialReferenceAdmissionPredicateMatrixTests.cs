@@ -64,6 +64,26 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
     }
 
     [Fact]
+    public void Evaluate_AcceptsCanonicalDecimalPlaces28NumberToken()
+    {
+        var result = ProfileAdoptionValidator.Validate(new ProfileAdoptionFacts
+        {
+            MapId = MapId,
+            CurrentDefinition = SpatialReferenceRules.CreateDefaultLocalCartesian(ProjectId, MapId, 0),
+            ActiveRevisionId = RevisionId,
+            CursorVersion = 1,
+            Extent = new MapExtent(-0.00000000000001m, -0.00000000000001m, 0.00000000000001m, 0.00000000000001m),
+            S = 0.000000000000000000000000001m,
+        });
+        Assert.True(result.Accepted, result.RejectionDetail);
+        Assert.Equal(28, result.Candidate!.PStar);
+        var definition = SpatialReferenceRules.Create(result.Candidate.CreateDefinition(100, "pending"));
+        var admission = SpatialReferenceAdmissionPredicate.Evaluate(Map(definition), definition);
+        Assert.True(admission.Accepted, $"{admission.FailedCheck}: {admission.Detail}");
+        Assert.Equal(SpatialReferenceAdmissionBranch.BranchB, admission.Branch);
+    }
+
+    [Fact]
     public void NB04_UppercaseIdentityDigest_FailsB6()
     {
         var d = Genuine();
@@ -374,7 +394,14 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
     [InlineData("\"m\":\"1\"", "\"m\":1", "B16")]
     [InlineData("\"source\":\"user_input\"", "\"source\":1", "B17")]
     [InlineData("\"ruleId\":\"local-cartesian-l0/v1\"", "\"ruleId\":1", "B17")]
+    [InlineData("\"minX\":\"-1\"", "\"minX\":-1", "B16")]
+    [InlineData("\"minY\":\"-1\"", "\"minY\":-1", "B16")]
+    [InlineData("\"maxY\":\"1\"", "\"maxY\":1", "B16")]
     [InlineData("\"uNumerator\":\"1\"", "\"uNumerator\":1", "B17")]
+    [InlineData("\"uDenominator\":\"9007199254740992\"", "\"uDenominator\":9007199254740992", "B17")]
+    [InlineData("\"multiplier\":\"10\"", "\"multiplier\":10", "B17")]
+    [InlineData("\"comparison\":\"greater_than_or_equal\"", "\"comparison\":1", "B17")]
+    [InlineData("\"result\":\"accepted\"", "\"result\":1", "B17")]
     [InlineData("\"schema\":\"profile-adoption/v1\"", "\"schema\":true", "B8")]
     public void NB28_StringValuedMembersRequireStringTokens(string oldToken, string newToken, string check)
     {
