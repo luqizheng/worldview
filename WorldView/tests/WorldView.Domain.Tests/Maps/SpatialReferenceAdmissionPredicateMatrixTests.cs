@@ -1,0 +1,363 @@
+using System;
+using WorldView.Domain.Maps;
+using WorldView.Domain.Objects;
+using Xunit;
+
+namespace WorldView.Domain.Tests.Maps;
+
+public sealed class SpatialReferenceAdmissionPredicateMatrixTests
+{
+    private static readonly Guid ProjectId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid MapId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid RevisionId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+
+    private static SpatialReferenceDefinitionRecord Genuine()
+    {
+        var result = ProfileAdoptionValidator.Validate(new ProfileAdoptionFacts
+        {
+            MapId = MapId,
+            CurrentDefinition = SpatialReferenceRules.CreateDefaultLocalCartesian(ProjectId, MapId, 0),
+            ActiveRevisionId = RevisionId,
+            CursorVersion = 1,
+            Extent = new MapExtent(-1m, -1m, 1m, 1m),
+            S = 1m,
+        });
+        Assert.True(result.Accepted, result.RejectionDetail);
+        return SpatialReferenceRules.Create(result.Candidate!.CreateDefinition(100, "pending"));
+    }
+
+    private static MapRecord Map(SpatialReferenceDefinitionRecord definition) => new()
+    {
+        ProjectId = ProjectId,
+        MapId = MapId,
+        MapSpaceId = Guid.Parse("44444444-4444-4444-4444-444444444444").ToString("D"),
+        SpatialReferenceId = definition.SpatialReferenceId,
+        MapName = "fixture",
+        LifecycleStatus = MapLifecycle.ActiveStatus,
+        CreatedAtUtcMs = 1,
+        UpdatedAtUtcMs = 1,
+    };
+
+    private static SpatialReferenceDefinitionRecord Remint(SpatialReferenceDefinitionRecord value) =>
+        SpatialReferenceRules.Create(value with { DefinitionFingerprint = string.Empty });
+
+    private static SpatialReferenceDefinitionRecord ChangeProvenance(
+        SpatialReferenceDefinitionRecord definition,
+        string json,
+        bool rehash = true)
+    {
+        var id = definition.SpatialReferenceId;
+        if (rehash)
+        {
+            var canonical = WorldView.Domain.Fields.FieldManifestCanonicalizer.Canonicalize(json);
+            var digest = WorldView.Domain.Objects.CanonicalJson.Sha256Hex(canonical)[..16];
+            id = id[..(id.LastIndexOf('-') + 1)] + digest;
+        }
+        return Remint(definition with { SpatialReferenceId = id, ProvenanceJson = json });
+    }
+
+    private static void AssertFails(SpatialReferenceDefinitionRecord definition, string check)
+    {
+        var result = SpatialReferenceAdmissionPredicate.Evaluate(Map(definition), definition);
+        Assert.False(result.Accepted);
+        Assert.Equal(check, result.FailedCheck);
+    }
+
+    [Fact]
+    public void NB04_WrongMapIdentity_FailsB6()
+    {
+        var d = Genuine();
+        var otherMap = Guid.Parse("99999999-9999-9999-9999-999999999999");
+        var id = d.SpatialReferenceId.Replace($"adopted-profile-{MapId:N}", $"adopted-profile-{otherMap:N}", StringComparison.Ordinal);
+        AssertFails(Remint(d with { SpatialReferenceId = id }), "B6");
+    }
+
+    [Fact]
+    public void NB05_RegressedVersion_FailsB3()
+    {
+        var d = Genuine();
+        AssertFails(Remint(d with { DefinitionVersion = 1 }), "B3");
+    }
+
+    [Fact]
+    public void NB06_IdVersionMismatch_FailsB6()
+    {
+        var d = Genuine();
+        AssertFails(Remint(d with { SpatialReferenceId = d.SpatialReferenceId.Replace("-v2-", "-v3-", StringComparison.Ordinal) }), "B6");
+    }
+
+    [Fact]
+    public void NB07_WrongSchema_FailsB8()
+    {
+        var d = Genuine();
+        var json = d.ProvenanceJson.Replace("profile-adoption/v1", "profile-adoption/v2", StringComparison.Ordinal);
+        AssertFails(ChangeProvenance(d, json), "B8");
+    }
+
+    [Fact]
+    public void NB08_NonEmptyCapabilities_FailsB4()
+    {
+        var d = Genuine();
+        AssertFails(Remint(d with { MeasurementCapabilitiesJson = "{\"area\":true}" }), "B4");
+    }
+
+    [Fact]
+    public void NB11_RetainedDigestWithChangedFrame_FailsB5()
+    {
+        var d = Genuine();
+        var profile = d.PrecisionProfile! with { AxisOrder = SpatialAxisOrder.YX };
+        AssertFails(Remint(d with { AxisOrder = SpatialAxisOrder.YX, PrecisionProfile = profile }), "B5");
+    }
+
+    [Theory]
+    [InlineData("kind")]
+    [InlineData("unit")]
+    [InlineData("axis")]
+    [InlineData("dimension")]
+    [InlineData("wrap")]
+    [InlineData("vertical")]
+    [InlineData("domain")]
+    [InlineData("parameters")]
+    public void NB12_EachFrameFieldDeviation_FailsB5(string field)
+    {
+        var d = Genuine();
+        var changed = field switch
+        {
+            "kind" => d with { Kind = SpatialReferenceKind.Projected },
+            "unit" => d with
+            {
+                CoordinateUnit = "meter",
+                PrecisionProfile = d.PrecisionProfile! with { CoordinateUnit = "meter" },
+            },
+            "axis" => d with
+            {
+                AxisOrder = SpatialAxisOrder.YX,
+                PrecisionProfile = d.PrecisionProfile! with { AxisOrder = SpatialAxisOrder.YX },
+            },
+            "dimension" => d with { Dimension = 3 },
+            "wrap" => d with { WrapBehavior = SpatialWrapBehavior.WrapX },
+            "vertical" => d with { VerticalReferenceId = "fixture:vertical" },
+            "domain" => d with { ValidDomainJson = "{\"max\":1}" },
+            _ => d with { DefinitionParametersJson = "{\"origin\":\"global\"}" },
+        };
+        AssertFails(Remint(changed), "B5");
+    }
+
+    [Fact]
+    public void NB13_UnparseableProvenance_FailsB8()
+    {
+        var d = Genuine() with { ProvenanceJson = "{" };
+        AssertFails(d, "B8");
+    }
+
+    [Fact]
+    public void NB15_ProfileVersionMismatch_FailsB11()
+    {
+        var d = Genuine();
+        AssertFails(Remint(d with { PrecisionProfile = d.PrecisionProfile! with { Version = 1 } }), "B11");
+    }
+
+    [Theory]
+    [InlineData("profile")]
+    [InlineData("provenance-numeric")]
+    [InlineData("profile-rounding")]
+    [InlineData("provenance-rounding")]
+    [InlineData("t")]
+    [InlineData("q")]
+    [InlineData("s")]
+    public void NB16_EachGenerationRuleMismatch_FailsB12(string field)
+    {
+        var d = Genuine();
+        var json = d.ProvenanceJson;
+        var changed = d;
+        switch (field)
+        {
+            case "profile":
+                changed = d with { PrecisionProfile = d.PrecisionProfile! with { NumericRepresentation = "decimal-fixed/2" } };
+                break;
+            case "provenance-numeric":
+                json = json.Replace("\"numericRepresentation\":\"decimal-fixed/1\"", "\"numericRepresentation\":\"decimal-fixed/2\"", StringComparison.Ordinal);
+                changed = ChangeProvenance(d, json);
+                break;
+            case "profile-rounding":
+                changed = d with { PrecisionProfile = d.PrecisionProfile! with { RoundingMode = MidpointRounding.AwayFromZero } };
+                break;
+            case "provenance-rounding":
+                json = json.Replace("\"roundingMode\":\"ToEven\"", "\"roundingMode\":\"AwayFromZero\"", StringComparison.Ordinal);
+                changed = ChangeProvenance(d, json);
+                break;
+            case "t":
+                json = json.Replace("\"t\":\"0.5\"", "\"t\":\"0.6\"", StringComparison.Ordinal);
+                changed = ChangeProvenance(d, json);
+                break;
+            case "q":
+                json = json.Replace("\"maximumAbsoluteQuantizationError\":\"0.05\"", "\"maximumAbsoluteQuantizationError\":\"0.06\"", StringComparison.Ordinal);
+                changed = ChangeProvenance(d, json);
+                break;
+            case "s":
+                json = json.Replace("\"value\":\"1\"", "\"value\":\"2\"", StringComparison.Ordinal);
+                changed = ChangeProvenance(d, json);
+                break;
+        }
+        AssertFails(Remint(changed), "B12");
+    }
+
+    [Fact]
+    public void NB17_MissingProvenance_FailsB8()
+    {
+        var d = Genuine() with { ProvenanceJson = string.Empty };
+        AssertFails(d, "B8");
+    }
+
+    [Theory]
+    [InlineData("root")]
+    [InlineData("source")]
+    [InlineData("extent")]
+    [InlineData("s")]
+    [InlineData("derivation")]
+    [InlineData("gateM")]
+    public void NB19_UnknownMemberAtEveryObjectLevel_FailsB14(string level)
+    {
+        var d = Genuine();
+        var marker = level switch
+        {
+            "root" => "{",
+            "source" => "\"source\":{",
+            "extent" => "\"extent\":{",
+            "s" => "\"s\":{",
+            "derivation" => "\"derivation\":{",
+            _ => "\"gateM\":{",
+        };
+        var json = d.ProvenanceJson.Replace(marker, marker + "\"unknown\":\"x\",", StringComparison.Ordinal);
+        AssertFails(ChangeProvenance(d, json), "B14");
+    }
+
+    [Theory]
+    [InlineData("schema")]
+    [InlineData("source.extent.maxY")]
+    [InlineData("gateM.result")]
+    [InlineData("derivation.ruleId")]
+    public void NB20_MissingRequiredMember_FailsB14(string member)
+    {
+        var d = Genuine();
+        var token = member switch
+        {
+            "schema" => "\"schema\":\"profile-adoption/v1\",",
+            "source.extent.maxY" => "\"maxY\":\"1\",",
+            "gateM.result" => "\"result\":\"accepted\",",
+            _ => "\"ruleId\":\"local-cartesian-l0/v1\",",
+        };
+        AssertFails(ChangeProvenance(d, d.ProvenanceJson.Replace(token, string.Empty, StringComparison.Ordinal)), "B14");
+    }
+
+    [Fact]
+    public void NB21_DuplicateMember_FailsB14()
+    {
+        var d = Genuine();
+        var token = "\"schema\":\"profile-adoption/v1\",";
+        var json = d.ProvenanceJson.Replace(token, token + token, StringComparison.Ordinal);
+        AssertFails(d with { ProvenanceJson = json }, "B14");
+    }
+
+    [Theory]
+    [InlineData("upper")]
+    [InlineData("N")]
+    [InlineData("invalid")]
+    public void NB22_NonCanonicalRevisionGuid_FailsB15(string format)
+    {
+        var d = Genuine();
+        var replacement = format switch
+        {
+            "upper" => RevisionId.ToString("D").ToUpperInvariant(),
+            "N" => RevisionId.ToString("N"),
+            _ => "not-a-guid",
+        };
+        var json = d.ProvenanceJson.Replace(RevisionId.ToString("D").ToLowerInvariant(), replacement, StringComparison.Ordinal);
+        AssertFails(ChangeProvenance(d, json), "B15");
+    }
+
+    [Theory]
+    [InlineData("maxX")]
+    [InlineData("maxY")]
+    [InlineData("minX")]
+    [InlineData("minY")]
+    public void NB23_NonCanonicalExtentDecimal_FailsB16(string edge)
+    {
+        var d = Genuine();
+        var value = edge is "maxX" or "maxY" ? "1" : "-1";
+        var json = d.ProvenanceJson.Replace($"\"{edge}\":\"{value}\"", $"\"{edge}\":\"{value}.0\"", StringComparison.Ordinal);
+        AssertFails(ChangeProvenance(d, json), "B16");
+    }
+
+    [Fact]
+    public void NB24_NonCanonicalGateMDecimal_FailsB16()
+    {
+        var d = Genuine();
+        var json = d.ProvenanceJson.Replace("\"m\":\"1\"", "\"m\":\"1.0\"", StringComparison.Ordinal);
+        AssertFails(ChangeProvenance(d, json), "B16");
+    }
+
+    [Fact]
+    public void NB25_ChangedSourceToken_FailsB17()
+    {
+        var d = Genuine();
+        AssertFails(ChangeProvenance(d, d.ProvenanceJson.Replace("\"user_input\"", "\"derived\"", StringComparison.Ordinal)), "B17");
+    }
+
+    [Fact]
+    public void NB26_ChangedRuleId_FailsB17()
+    {
+        var d = Genuine();
+        AssertFails(ChangeProvenance(d, d.ProvenanceJson.Replace("local-cartesian-l0/v1", "local-cartesian-l0/v2", StringComparison.Ordinal)), "B17");
+    }
+
+    [Theory]
+    [InlineData("\"uNumerator\":\"1\"", "\"uNumerator\":\"2\"")]
+    [InlineData("\"uDenominator\":\"9007199254740992\"", "\"uDenominator\":\"4503599627370496\"")]
+    [InlineData("\"multiplier\":\"10\"", "\"multiplier\":\"100\"")]
+    [InlineData("\"comparison\":\"greater_than_or_equal\"", "\"comparison\":\"greater_than\"")]
+    [InlineData("\"result\":\"accepted\"", "\"result\":\"rejected\"")]
+    public void NB27_AlteredGateToken_FailsB17(string oldToken, string newToken)
+    {
+        var d = Genuine();
+        AssertFails(ChangeProvenance(d, d.ProvenanceJson.Replace(oldToken, newToken, StringComparison.Ordinal)), "B17");
+    }
+
+    [Theory]
+    [InlineData("\"decimalPlaces\":1", "\"decimalPlaces\":\"1\"")]
+    [InlineData("\"decimalPlaces\":1", "\"decimalPlaces\":1.0")]
+    [InlineData("\"decimalPlaces\":1", "\"decimalPlaces\":2.8e1")]
+    [InlineData("\"decimalPlaces\":1", "\"decimalPlaces\":-0")]
+    [InlineData("\"decimalPlaces\":1", "\"decimalPlaces\":2147483648")]
+    public void NB28_DecimalPlacesTokenKindAndLexicalVariants_FailB12(string oldToken, string newToken)
+    {
+        var d = Genuine();
+        // Predicate-level constructed text: do not normalize this lexical fixture through the read chain.
+        var json = d.ProvenanceJson.Replace(oldToken, newToken, StringComparison.Ordinal);
+        AssertFails(d with { ProvenanceJson = json }, "B12");
+    }
+
+    [Fact]
+    public void NB28_StringInsteadOfMapId_FailsB9()
+    {
+        var d = Genuine();
+        var json = d.ProvenanceJson.Replace(MapId.ToString("D").ToLowerInvariant(), "123", StringComparison.Ordinal);
+        AssertFails(d with { ProvenanceJson = json }, "B9");
+    }
+
+    [Fact]
+    public void NB28_NonStringSchema_FailsB8()
+    {
+        var d = Genuine();
+        var json = d.ProvenanceJson.Replace("\"schema\":\"profile-adoption/v1\"", "\"schema\":1", StringComparison.Ordinal);
+        AssertFails(d with { ProvenanceJson = json }, "B8");
+    }
+
+    [Fact]
+    public void NB28_NonStringExtentDecimal_FailsB16()
+    {
+        var d = Genuine();
+        var json = d.ProvenanceJson.Replace("\"maxX\":\"1\"", "\"maxX\":1", StringComparison.Ordinal);
+        AssertFails(d with { ProvenanceJson = json }, "B16");
+    }
+}
