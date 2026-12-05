@@ -1298,3 +1298,11 @@ This entry supersedes the pending-CI status recorded in §10.53 for the then-cur
 - The final normative Branch B order remains B1 → B2 → B3 → B4 → B5 → B6 → B8 → B14 → B9 → B11 → B12 → B15 → B16 → B17 → B13 → B7 → B10. First-failure attribution remains NB-01 → B7; NB-13/NB-17 → B8; NB-19/NB-20/NB-21 → B14.
 
 **Current gate:** G0 = APPROVED_WITH_FOLLOW_UP; all five P2 findings remain OPEN; G1 remains NO-GO. PR #96 remains Draft pending a genuine independent fresh-clone review of this specification revision. No production implementation, readiness conversion, or merge is authorized by this entry. Any subsequent commit must receive its own exact-head Debug/Release CI.
+
+## 10.55 PRA-03 V0.5 integration and independent-review follow-up — 2026-12-05
+
+- PR #97 (independent fresh-clone review report) was Squash-merged first: reviewed report HEAD `2031b21fa3efc3c08909d3a673b795a0bc61a924` → merge commit `13670103c75ed570c040f0f7899bc16d0608c8ad`. Verdict: **APPROVED_WITH_FOLLOW_UP**; no new P0/P1/P2; F-1/F-2/F-3 are P3 and INFO-1…INFO-6 are recorded in the report. The review covered PR #96 at exact HEAD `30d585679988c51a029e8434f170fca54b326338`; it was a fresh-clone source review and did not run build/tests because the reviewed change was documentation-only.
+- PR #96 (V0.5 specification/taskbook) was then marked Ready and Squash-merged: exact reviewed HEAD `30d585679988c51a029e8434f170fca54b326338` → merge commit `82e4fdab672b387eaf874167ef38947a150e3d7a`. Exact-head Windows Debug/Release CI run `47476819134` completed successfully on that HEAD. The reviewer's exact-head CI re-verification and original workflow result agree.
+- PR #97's F-1/F-2/F-3 follow-ups are isolated in branch `docs/pra-03-v0.5-token-type-followup`: explicit JSON token-kind and lexical pins; NB-28 token-type fixtures; operative V0.4 pointers marked superseded by V0.5; PR #93 lifecycle corrected to CLOSED/unmerged/superseded; INFO-1/2/3/5 editorial clarifications. Documentation-only; no production source, tests, schema, migration or configuration changes.
+
+**Gate unchanged:** G0 = `APPROVED_WITH_FOLLOW_UP`; R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01 all remain OPEN; **G1 = NO-GO**. This follow-up authorizes no production implementation. NB test authoring must wait until this follow-up is independently reviewed and integrated.
