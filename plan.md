@@ -1263,3 +1263,14 @@ R4-P3-02 correction proposed:
 Taskbook V0.5 consolidates the serial predicate sub-gate: canonical-default validator + NA-01…08; canonicalize-then-hash generation change; dual-branch predicate B1–B17 + NB-01…27; genuine SQLite one-hop/two-hop IB-01/02 controls; Windows Debug/Release and exact-head CI; fresh independent review closing each of the five P2 findings separately.
 
 **Current gate:** PR #96 is Draft / awaiting independent review. Its specification corrections are proposed, not yet integrated. G0 remains `APPROVED_WITH_FOLLOW_UP`; all five P2 findings remain OPEN; **G1 remains NO-GO**. No production implementation is authorized until V0.5 is independently accepted and integrated, and no implementation may begin until the product owner authorizes the G1 predicate sub-gate.
+
+
+## 10.52 PRA-03 V0.5 predicate-order follow-up — NB-01 / NB-20 attribution — 2026-12-05
+
+A bounded documentation correction is being prepared on PR #96 after review of exact HEAD `39e7b08ac4542b35a4fd56b1f1f814730b8aac7c`:
+
+- **V5-P3-01 / NB-01:** a one-hex-character digest substitution still satisfies B6's ID syntax (16 lowercase hex characters). B6 therefore passes; B7 is the first and only failing check. The matrix now attributes NB-01 to B7 only.
+- **V5-P3-02 / NB-20:** B14 exact member-set validation must run immediately after B8 parse/schema and before B9/B11/B12/B15–B17 field-level reads. This guarantees missing, duplicate and unknown member fixtures are rejected by B14 before a dependent field-level check can dereference a missing member. The normative order is now B1 → B2 → B3 → B4 → B5 → B6 → B8 → B14 → B9 → B11 → B12 → B15 → B16 → B17 → B13 → B7 → B10. NB-19/NB-20/NB-21 attribute their first failure to B14; NB-13/NB-17 remain B8; NB-01 is B7.
+- The same order and first-failing-check attribution are synchronized between CLOSURE-01 §3.2/§3.4 and Taskbook V0.5 §2.1/G1. This is a specification/test-attribution correction only; it does not change product architecture or admission semantics.
+
+**Gate unchanged:** PR #96 remains Draft pending exact-head CI and review. G0 remains `APPROVED_WITH_FOLLOW_UP`; all five P2 findings remain OPEN; G1 remains **NO-GO**. No production implementation is authorized by this correction.
