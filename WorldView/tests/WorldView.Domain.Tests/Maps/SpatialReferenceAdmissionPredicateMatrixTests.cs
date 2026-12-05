@@ -369,7 +369,7 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
     [InlineData("\"t\":\"0.5\"", "\"t\":0.5", "B12")]
     [InlineData("\"maximumAbsoluteQuantizationError\":\"0.05\"", "\"maximumAbsoluteQuantizationError\":0.05", "B12")]
     [InlineData("\"value\":\"1\"", "\"value\":1", "B12")]
-    [InlineData("\"extentRevisionId\":\"33333333-3333-3333-3333-333333333333\"", "\"extentRevisionId\":333", "B15")]
+    [InlineData("\"extentRevisionId\":\"abcdefab-cdef-abcd-efab-cdefabcdefab\"", "\"extentRevisionId\":333", "B15")]
     [InlineData("\"maxX\":\"1\"", "\"maxX\":1", "B16")]
     [InlineData("\"m\":\"1\"", "\"m\":1", "B16")]
     [InlineData("\"source\":\"user_input\"", "\"source\":1", "B17")]
@@ -385,7 +385,6 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
 
     [Theory]
     [InlineData("\"decimalPlaces\":1", "\"decimalPlaces\":-1")]
-    [Theory]
     [InlineData("\"decimalPlaces\":1", "\"decimalPlaces\":\"1\"")]
     [InlineData("\"decimalPlaces\":1", "\"decimalPlaces\":1.0")]
     [InlineData("\"decimalPlaces\":1", "\"decimalPlaces\":2.8e1")]
