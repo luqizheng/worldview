@@ -107,22 +107,65 @@ public static class SpatialReferenceRules
 
     public static SpatialReferenceDefinitionRecord ValidateDefaultLocalCartesian(
         SpatialReferenceDefinitionRecord definition,
+        Guid mapId) =>
+        ValidateDefaultLocalCartesian(definition, definition?.ProjectId ?? Guid.Empty, mapId);
+
+    /// <summary>
+    /// Validates the complete canonical built-in default identity (PRA-03 G1 Branch A).
+    /// Fingerprint self-integrity is necessary but is not proof that a self-consistent record
+    /// is the canonical default for this Project/Map. The caller must pass the definition
+    /// resolved from the authoritative Map binding; this method verifies its Project and
+    /// map-scoped identity as well as every canonical factory invariant.
+    /// </summary>
+    public static SpatialReferenceDefinitionRecord ValidateDefaultLocalCartesian(
+        SpatialReferenceDefinitionRecord definition,
+        Guid projectId,
         Guid mapId)
     {
-        var validated = Validate(definition);
+        ArgumentNullException.ThrowIfNull(definition);
+        if (projectId == Guid.Empty || mapId == Guid.Empty || definition.ProjectId != projectId)
+            throw new CoreDomainConflictException("PRA-03 Branch A A1: Spatial Reference Project binding is invalid.");
+
+        SpatialReferenceDefinitionRecord validated;
+        try
+        {
+            validated = Validate(definition);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new CoreDomainConflictException($"PRA-03 Branch A A2: Spatial Reference fingerprint/self-integrity failed: {ex.Message}");
+        }
+
         var expectedId = $"local-cartesian-2d-world-unit-{mapId:N}";
-        if (mapId == Guid.Empty
-            || !string.Equals(validated.SpatialReferenceId, expectedId, StringComparison.Ordinal)
-            || validated.Kind != SpatialReferenceKind.LocalCartesian
+        if (validated.Kind != SpatialReferenceKind.LocalCartesian
             || !string.Equals(validated.CoordinateUnit, "world-unit", StringComparison.Ordinal)
             || validated.AxisOrder != SpatialAxisOrder.XY
             || validated.Dimension != 2
             || validated.WrapBehavior != SpatialWrapBehavior.None
             || validated.VerticalReferenceId is not null
-            || validated.PrecisionProfile is not null
             || !string.Equals(validated.ValidDomainJson, "{}", StringComparison.Ordinal)
             || !string.Equals(validated.DefinitionParametersJson, "{\"origin\":\"map-local\"}", StringComparison.Ordinal))
-            throw new CoreDomainConflictException("Map creation requires its canonical 2D Local Cartesian / XY / world-unit Map-local Spatial Reference without an invented precision profile or finite extent.");
+            throw new CoreDomainConflictException("PRA-03 Branch A A3: Spatial Reference coordinate frame is not canonical.");
+
+        if (!string.Equals(validated.SpatialReferenceId, expectedId, StringComparison.Ordinal))
+            throw new CoreDomainConflictException("PRA-03 Branch A A4: Spatial Reference ID is not bound to this Map identity.");
+
+        if (validated.DefinitionVersion != 1)
+            throw new CoreDomainConflictException("PRA-03 Branch A A5: canonical default DefinitionVersion must equal 1.");
+
+        if (validated.PrecisionProfile is not null)
+            throw new CoreDomainConflictException("PRA-03 Branch A A6: canonical default must not contain a Precision Profile.");
+
+        if (!string.Equals(validated.MeasurementCapabilitiesJson, "{}", StringComparison.Ordinal))
+            throw new CoreDomainConflictException("PRA-03 Branch A A7: MeasurementCapabilitiesJson is not canonical empty capabilities.");
+
+        if (!string.Equals(validated.ProvenanceJson, "{\"kind\":\"builtin\",\"name\":\"WorldView default\"}", StringComparison.Ordinal))
+            throw new CoreDomainConflictException("PRA-03 Branch A A8: ProvenanceJson is not the canonical built-in provenance.");
+
+        var canonical = CreateDefaultLocalCartesian(projectId, mapId, validated.CreatedAtUtcMs);
+        if (!string.Equals(validated.DefinitionFingerprint, canonical.DefinitionFingerprint, StringComparison.Ordinal))
+            throw new CoreDomainConflictException("PRA-03 Branch A A9: definition fingerprint does not equal the canonical factory fingerprint.");
+
         return validated;
     }
 
