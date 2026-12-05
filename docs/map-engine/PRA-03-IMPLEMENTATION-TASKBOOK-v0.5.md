@@ -461,4 +461,4 @@ The workflow uses `dotnet restore WorldView.sln`, `dotnet build WorldView.sln --
 
 The obsolete two-argument `ValidateDefaultLocalCartesian(definition, mapId)` overload has been removed rather than retained as a compatibility path that infers ProjectId from the definition. All callers now supply explicit ProjectId + MapId or an authoritative MapRecord; the fake map writer was updated to pass explicit ProjectId.
 
-**Independent review remains mandatory.** PR #102 is still Draft/unmerged; the five P2 findings remain OPEN; G1 remains NO-GO; no identity adapter may consume the predicate until a fresh independent reviewer has separately verified R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01.
+**Independent review remains mandatory.** PR #102 is marked Ready for review and remains unmerged; the five P2 findings remain OPEN; G1 remains NO-GO; no identity adapter may consume the predicate until a fresh independent reviewer has separately verified R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01.
