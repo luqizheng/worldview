@@ -409,3 +409,17 @@ R4-P3-01, R4-P3-04a and R4-P3-04b are corrected in the normative specification a
 8. Only after all five findings are independently closed may the identity adapter consume the predicate and G1 proceed to its next reviewed stage.
 
 **Current gate:** G0 = `APPROVED_WITH_FOLLOW_UP`; all five P2 findings remain OPEN pending implementation and independent re-verification; **G1 = NO-GO**. This V0.5 taskbook is a documentation/specification artifact only and authorizes no production implementation.
+
+### Product-owner authorization — G1 predicate sub-gate commencement (2026-12-06)
+
+The product owner has explicitly authorized commencement of the G1 predicate sub-gate after integration of the V0.5 specification and the final independent fresh-clone review.
+
+This authorization is limited to the ordered work in §5 G1 predicate sub-gate and §6:
+- Refresh and record the exact current-master baseline and re-verify source facts.
+- Implement Branch A's strengthened canonical-default validator, Project/Map binding checks, NA-01…NA-08 and genuine positive controls.
+- Change the single Profile Adoption digest generation rule to canonicalize-then-hash and update genuine adoption fixtures.
+- Implement the dual-branch Branch A/Branch B predicate in the exact B1–B17 order, preserving `ProjectionDefinition.NotConfigured` and B10 fail-closed behavior.
+- Implement NB-01…NB-28 with first-failing-check assertions, and IB-01/IB-02 using genuine one-hop/two-hop adoption through real SQLite persistence and the authoritative read chain.
+- Run focused tests and full Windows Debug/Release CI, then request a fresh independent review of the exact implementation/test HEAD.
+
+This is authorization to begin the sub-gate, **not** a finding-closure decision. R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01 all remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; G1 remains **NO-GO** until all five findings are independently re-verified as closed. The identity adapter must not consume the predicate before that gate passes. No G2–G5 work, schema/persistence redesign, macOS expansion, or generalized concurrency work is authorized here.
