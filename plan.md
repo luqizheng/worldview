@@ -1197,7 +1197,7 @@ Constraints honored: no production code, schema, migration or configuration chan
 
 The R2 technical audit of PR #94 at exact HEAD `56da3875` (audit note 2026-12-04T13:48:45Z) returned two P2 specification gaps and one P3 consistency finding; task **PRA-03-G0-P2-CLOSURE-02** (documentation-only, same branch/PR) revises the closure standard accordingly:
 
-1. **R2-P2-01 (raw provenance bytes) — OPEN, spec revised.** Source re-verification proved the deeper write-side fact: the adoption digest is minted over the pre-canonicalization `BuildProvenance` text (`ProfileAdoptionValidator.cs:426-428`) while persistence stores the RFC 8785 canonicalized text (`SqliteCoreDomainDatabase.SpatialReferences.cs:197,316`) — the digest input is not persisted anywhere, so no read-path fix alone could make the digest verifiable. The fix standard (CLOSURE-01 §3.5) now redefines the generation rule to **canonicalize-then-hash** (digest input ≡ persisted bytes ≡ the text delivered by the authoritative read chain, via the fixed-point identity, proven per-record by the mandated IB-01/IB-02 integration tests); Branch B item 7 hashes as-received text only after the new persisted-canonicality/ASCII check (item 10); full data flow, fail-closed enumeration and rejected alternatives are specified. Pre-amendment records fail by design; no dual-rule compatibility (unreleased project, plan.md §2.3).
+1. **R2-P2-01 (raw provenance bytes) — OPEN, spec revised.** Source re-verification proved the deeper write-side fact: the adoption digest is minted over the pre-canonicalization `BuildProvenance` text (`ProfileAdoptionValidator.cs:426-428`) while persistence stores the RFC 8785 canonicalized text (`SqliteCoreDomainDatabase.SpatialReferences.cs:201,316`) — the digest input is not persisted anywhere, so no read-path fix alone could make the digest verifiable. The fix standard (CLOSURE-01 §3.5) now redefines the generation rule to **canonicalize-then-hash** (digest input ≡ persisted bytes ≡ the text delivered by the authoritative read chain, via the fixed-point identity, proven per-record by the mandated IB-01/IB-02 integration tests); Branch B item 7 hashes as-received text only after the new persisted-canonicality/ASCII check (item 10); full data flow, fail-closed enumeration and rejected alternatives are specified. Pre-amendment records fail by design; no dual-rule compatibility (unreleased project, plan.md §2.3).
 2. **R2-P2-02 (profile identity pair) — OPEN, spec revised.** Branch B adds the adoption-generated profile identity pair (`ProfileId == $"profile-{mapId:N}-v{DefinitionVersion}"`, `Profile.Version == DefinitionVersion`; `ProfileAdoptionValidator.cs:425-429,448-458`) and the generation-rule consistency group (NumericRepresentation/decimalPlaces, ToEven, T/Q/S ↔ provenance values), with negative tests NB-14…NB-18; the §3.3 boundary statement is retained verbatim (structural authenticity, not derivation legitimacy; a fully self-consistent fabrication remains undetectable at read side).
 3. **R2-P3-01 (PR lifecycle) — corrected.** GitHub-verified facts: PR #91 CLOSED unmerged 2026-12-04T13:05:50Z (before PR #94 creation 13:11:20Z; its branch tip later moved to `bdc89f85` with three unintegrated documentation commits); **PR #93** (`pra-03-g0-p2-closure-01` @ `1398c459`, OPEN/Draft, created 13:04:59Z) is a competing, non-identical closure draft (own audit addendum variant, own V0.4 variant, plan.md §10.49 record; no CLOSURE-01 design standard; shares both R2-P2 gaps). Integration order (CLOSURE-01 §6.2a): exactly one closure version integrates — **PR #94 (this revision) is the normative continuation; PR #93 must not be merged** and is to be closed as superseded after this revision passes independent review and integrates. The stale "PR #91 remains OPEN/Draft" statements in the original §10.48 above are corrected by this subsection.
 4. Documents synchronized: CLOSURE-01 (§0 revision record, §3.1–§3.5, §4–§7), audit report (provenance note + amendment record + §3.4/§6 amendment blocks), Taskbook V0.4 (header, §2.1 Branch B items 7/10–12 + evaluation order, §5 G1 sub-gate, §6 test matrix, R1/R2 disposition sections), disposition record (R2 disposition section + corrected header). Reviewer-authored evidence (R1 report; the R2 audit note on PR #94) remains untouched.
@@ -1243,3 +1243,58 @@ Competing PR disposition:
 - PR #95 contains the R4 reviewer report and remains a separate Draft PR pending report integration; its existence does not change the gate.
 
 **Next authorized work is documentation/taskbook preparation only:** prepare a reviewed follow-up revision that resolves R4-P3-02 before any NB-13/NB-17 test authoring, and correct R4-P3-01/R4-P3-04a/R4-P3-04b at the same bounded documentation touch. Then prepare the G1 Predicate Sub-gate execution taskbook/checklist covering A1–A10, B1–B17, NA-01…08, NB-01…27, IB-01/02, Windows Debug/Release exact-head CI and independent finding-by-finding closure review. No production implementation, schema/persistence change, macOS expansion or generalized concurrency work is authorized by this section. G1 remains **NO-GO** until the specified predicate sub-gate is implemented, tested, CI-verified and independently reviewed.
+
+
+## 10.51 PRA-03 G1 Predicate Sub-gate taskbook V0.5 — R4 follow-up specification correction — 2026-12-05
+
+A documentation-only follow-up is proposed in PR #96:
+- PR: https://github.com/luqizheng/worldview/pull/96
+- Branch: `docs/pra-03-r4-p3-g1-predicate-subgate`
+- Taskbook: `docs/map-engine/PRA-03-IMPLEMENTATION-TASKBOOK-v0.5.md` (supersedes V0.4 after independent review and integration).
+- Normative standard: `docs/map-engine/PRA-03-G0-P2-CLOSURE-01.md`, with the R4-P3-02 evaluation-order correction.
+- This branch also corrects the historical R2 Create-call citation in §10.48.1 from `:197` to `:201` (R4-P3-04a).
+
+R4-P3-02 correction proposed:
+- B8 (provenance parse + schema) now precedes B9/B11/B12/B14–B17, all of which depend on parsed provenance.
+- NB-13 (unparseable provenance) and NB-17 (null/empty/whitespace provenance) both attribute the first failing check to B8.
+- B13 persisted-canonicality/ASCII remains before B7 digest computation.
+- The order and attribution must remain identical across CLOSURE-01 §3.2 and Taskbook V0.5 §2.1. Do not author NB-13/NB-17 tests against V0.4's superseded order.
+
+Taskbook V0.5 consolidates the serial predicate sub-gate: canonical-default validator + NA-01…08; canonicalize-then-hash generation change; dual-branch predicate B1–B17 + NB-01…27; genuine SQLite one-hop/two-hop IB-01/02 controls; Windows Debug/Release and exact-head CI; fresh independent review closing each of the five P2 findings separately.
+
+**Current gate:** PR #96 is Draft / awaiting independent review. Its specification corrections are proposed, not yet integrated. G0 remains `APPROVED_WITH_FOLLOW_UP`; all five P2 findings remain OPEN; **G1 remains NO-GO**. No production implementation is authorized until V0.5 is independently accepted and integrated, and no implementation may begin until the product owner authorizes the G1 predicate sub-gate.
+
+
+## 10.52 PRA-03 V0.5 predicate-order follow-up — NB-01 / NB-20 attribution — 2026-12-05
+
+A bounded documentation correction was identified on PR #96 after review of exact HEAD `39e7b08ac4542b35a4fd56b1f1f814730b8aac7c`; the corrections are now present at the later PR HEAD recorded in §10.53:
+
+- **V5-P3-01 / NB-01:** a one-hex-character digest substitution still satisfies B6's ID syntax (16 lowercase hex characters). B6 therefore passes; B7 is the first and only failing check. The matrix now attributes NB-01 to B7 only.
+- **V5-P3-02 / NB-20:** B14 exact member-set validation must run immediately after B8 parse/schema and before B9/B11/B12/B15–B17 field-level reads. This guarantees missing, duplicate and unknown member fixtures are rejected by B14 before a dependent field-level check can dereference a missing member. The normative order is now B1 → B2 → B3 → B4 → B5 → B6 → B8 → B14 → B9 → B11 → B12 → B15 → B16 → B17 → B13 → B7 → B10. NB-19/NB-20/NB-21 attribute their first failure to B14; NB-13/NB-17 remain B8; NB-01 is B7.
+- The same final order and first-failing-check attribution are synchronized between CLOSURE-01 §3.2/§3.4 and Taskbook V0.5 §2.1/G1. This is a specification/test-attribution correction only; it does not change product architecture or admission semantics.
+
+**Gate unchanged:** PR #96 remains Draft pending exact-head CI and review. G0 remains `APPROVED_WITH_FOLLOW_UP`; all five P2 findings remain OPEN; G1 remains **NO-GO**. No production implementation is authorized by this correction.
+
+
+## 10.53 PRA-03 V0.5 final-order consistency review — 2026-12-05
+
+A bounded source-level consistency review was performed against PR #96 exact HEAD `1d81d19e05f88a3d5a7740ac01e4a67e586744a4` using GitHub-fetched file contents and the full PR patch. A fresh local clone could not be obtained in this execution environment because DNS resolution for `github.com` failed; therefore this is not represented as a fresh-clone independent review, and no local tests were run in this review.
+
+Findings and disposition:
+- **V5-P3-03 — stale normative-order prose:** CLOSURE-01 §0.2 and Taskbook V0.5's R4 disposition paragraph still described the intermediate B8 → B9/B11/B12 → B14 sequence, while §3.2/§2.1 and §10.52 already specified B8 → B14 → B9/B11/B12. Corrected both paragraphs to identify the earlier sequence as intermediate and state the final order explicitly.
+- Rechecked the final normative sequence: B8 parse/schema → B14 exact member sets → B9/B11/B12/B15/B16/B17 field checks → B13 persisted canonicality/ASCII → B7 digest → B10 fail-closed catch-all.
+- Rechecked first-failure attribution: NB-01 → B7 (B6 shape passes); NB-13/NB-17 → B8; NB-19/NB-20/NB-21 → B14.
+- PR #96 exact HEAD `1d81d19e05f88a3d5a7740ac01e4a67e586744a4` has Windows Debug and Release CI green (workflow run `47467077426`). The subsequent documentation correction commits require a new exact-head CI run before any readiness decision.
+
+**Gate unchanged:** PR #96 remains Draft; all five P2 findings remain OPEN; G1 remains NO-GO. No production implementation or merge is authorized by this review.
+
+## 10.54 PRA-03 V0.5 latest exact-head CI confirmation — 2026-12-05
+
+This entry supersedes the pending-CI status recorded in §10.53 for the then-current PR #96 revision:
+- PR: https://github.com/luqizheng/worldview/pull/96 (still Open / Draft; not merged).
+- Exact documentation HEAD at CI completion: a91757ea6fc82914a6fc8cac828b1c74d008b405.
+- Exact-head GitHub Actions workflow run: 47475168939, completed with conclusion success; both windows-latest / Debug and windows-latest / Release completed Restore, Build and Test successfully.
+- The run is associated with the exact commit via the pull_request event for that head SHA. This is CI verification, not a fresh-clone independent review.
+- The final normative Branch B order remains B1 → B2 → B3 → B4 → B5 → B6 → B8 → B14 → B9 → B11 → B12 → B15 → B16 → B17 → B13 → B7 → B10. First-failure attribution remains NB-01 → B7; NB-13/NB-17 → B8; NB-19/NB-20/NB-21 → B14.
+
+**Current gate:** G0 = APPROVED_WITH_FOLLOW_UP; all five P2 findings remain OPEN; G1 remains NO-GO. PR #96 remains Draft pending a genuine independent fresh-clone review of this specification revision. No production implementation, readiness conversion, or merge is authorized by this entry. Any subsequent commit must receive its own exact-head Debug/Release CI.
