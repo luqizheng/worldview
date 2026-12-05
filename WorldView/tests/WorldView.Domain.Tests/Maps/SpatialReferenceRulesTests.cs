@@ -360,6 +360,7 @@ public sealed class SpatialReferenceRulesTests
     [InlineData("axis")]
     [InlineData("dimension")]
     [InlineData("wrap")]
+    [InlineData("vertical")]
     [InlineData("domain")]
     [InlineData("parameters")]
     public void ValidateDefaultLocalCartesian_RejectsNA08EachNonCanonicalFrameField(string field)
@@ -374,6 +375,7 @@ public sealed class SpatialReferenceRulesTests
             "axis" => canonical with { AxisOrder = SpatialAxisOrder.YX },
             "dimension" => canonical with { Dimension = 3 },
             "wrap" => canonical with { WrapBehavior = SpatialWrapBehavior.WrapX },
+            "vertical" => canonical with { VerticalReferenceId = "fixture:vertical" },
             "domain" => canonical with { ValidDomainJson = "{\"max\":1}" },
             _ => canonical with { DefinitionParametersJson = "{\"origin\":\"global\"}" },
         };
