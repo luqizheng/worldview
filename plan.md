@@ -1352,3 +1352,30 @@ Execution MUST follow Taskbook V0.5 §5 G1 predicate sub-gate and §6, with no r
 7. Obtain a new independent fresh-clone review of the exact implementation/test HEAD. The reviewer must verify R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01 separately.
 
 **Authorization boundary:** this is authorization to START the G1 predicate sub-gate, not a declaration that any P2 finding is closed or that G1 has passed. All five P2 findings remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; G1 remains **NO-GO** until implementation, all required tests, exact-head CI and independent per-finding re-verification succeed. The identity adapter MUST NOT consume the predicate before that gate passes. G2–G5 remain out of scope until the preceding gates pass. No schema/persistence redesign, macOS expansion, generalized concurrency work, or unrelated map-engine work is authorized by this record.
+
+
+## 10.58 PRA-03 G1 dual-branch predicate implementation in progress — 2026-12-06
+
+### Implementation branch and scope
+
+- Integrated baseline: `02574fd5bf176fc25eb8ac5b1b09917726decf91` (PR #101 merge).
+- Implementation branch: `feat/pra-03-g1-predicate-subgate`.
+- Implementation PR: #102 — [dual-branch identity admission predicate](https://github.com/luqizheng/worldview/pull/102).
+- Current implementation HEAD at this ledger update: `30b4aa820ef382debfcf6aece99399bd78b3aea0`.
+- Scope follows §10.57 authorization and Taskbook V0.5 §5 G1 predicate sub-gate only.
+
+### Implemented in the current PR
+
+- Branch A A1–A10: explicit Project context; fingerprint/self-integrity; canonical frame; map-scoped ID; version 1; profile absence; canonical capabilities/provenance; timestamp-independent canonical factory fingerprint; and A10 against the authoritative Map binding.
+- The authoritative scene-source read resolves the definition through the Map's stored binding and applies the dual-branch Domain predicate before constructing the scene source snapshot.
+- Profile Adoption now canonicalizes provenance with the same RFC 8785 `FieldManifestCanonicalizer` used by persistence and hashes that exact canonical text.
+- Branch B predicate implements B1–B17 in the normative order, including B8 before B14, B14 before field-level checks, B13 before B7, and fail-closed rejection.
+- Tests cover NA-01…NA-08, NB-01…NB-28 first-failure attribution, genuine one-hop/two-hop Branch B controls, and real SQLite adoption/read-chain controls proving persisted provenance byte identity and digest equality.
+
+### Verification and gate status
+
+- Exact-head Windows Debug/Release CI for HEAD `30b4aa820ef382debfcf6aece99399bd78b3aea0` is running: workflow run `47558165722`.
+- Build and test conclusions have not yet been accepted as final evidence at this ledger update.
+- PR #102 remains Draft and unmerged.
+- No independent fresh-clone review of this implementation HEAD has been completed.
+- **No P2 finding is declared closed.** R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01 remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; G1 remains **NO-GO**. The identity adapter remains blocked until exact-head CI and independent per-finding review succeed.
