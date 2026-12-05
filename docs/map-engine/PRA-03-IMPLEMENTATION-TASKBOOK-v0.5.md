@@ -423,3 +423,14 @@ This authorization is limited to the ordered work in §5 G1 predicate sub-gate a
 - Run focused tests and full Windows Debug/Release CI, then request a fresh independent review of the exact implementation/test HEAD.
 
 This is authorization to begin the sub-gate, **not** a finding-closure decision. R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01 all remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; G1 remains **NO-GO** until all five findings are independently re-verified as closed. The identity adapter must not consume the predicate before that gate passes. No G2–G5 work, schema/persistence redesign, macOS expansion, or generalized concurrency work is authorized here.
+
+
+### G1 predicate implementation progress — PR #102 (2026-12-06)
+
+Implementation is underway on `feat/pra-03-g1-predicate-subgate`, based on integrated master `02574fd5bf176fc25eb8ac5b1b09917726decf91`. Draft PR #102 currently targets HEAD `30b4aa820ef382debfcf6aece99399bd78b3aea0`.
+
+Current code slice includes Branch A A1–A10, canonicalize-then-hash Profile Adoption identity generation, the dual-branch predicate with normative B1–B17 order, NA-01…NA-08, NB-01…NB-28 first-failure fixtures, genuine one-hop/two-hop Branch B controls, and real SQLite/authoritative-read integration checks for IB-01/IB-02. The authoritative scene-source read invokes the predicate only after resolving the definition from the Map's stored binding. `ProjectionDefinition.NotConfigured` remains unchanged; no identity adapter or synthesized Configured identity has been introduced.
+
+Exact-head Windows Debug/Release CI run `47558165722` is still in progress at this entry; no CI success is claimed here. PR #102 remains Draft/unmerged and has not received a new independent fresh-clone review.
+
+**Gate remains unchanged:** all five P2 findings remain OPEN, G0 remains `APPROVED_WITH_FOLLOW_UP`, G1 remains **NO-GO**, and the identity adapter remains blocked. This progress entry records implementation status only; it is not a closure or approval decision.
