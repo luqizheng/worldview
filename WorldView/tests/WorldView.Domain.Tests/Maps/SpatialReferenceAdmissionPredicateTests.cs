@@ -106,6 +106,18 @@ public sealed class SpatialReferenceAdmissionPredicateTests
     }
 
     [Fact]
+    public void NB09_FabricatedDescendantWithStaleDigest_FailsB7AfterEarlierChecks()
+    {
+        var definition = Materialize(Candidate());
+        var id = definition.SpatialReferenceId;
+        var replacement = id[..^1] + (id[^1] == '0' ? "1" : "0");
+        var changed = Remint(definition with { SpatialReferenceId = replacement });
+        var result = SpatialReferenceAdmissionPredicate.Evaluate(MapFor(changed), changed);
+        Assert.False(result.Accepted);
+        Assert.Equal("B7", result.FailedCheck);
+    }
+
+    [Fact]
     public void Evaluate_RejectsNonCanonicalDeliveredProvenanceAtB13()
     {
         var definition = Materialize(Candidate());
