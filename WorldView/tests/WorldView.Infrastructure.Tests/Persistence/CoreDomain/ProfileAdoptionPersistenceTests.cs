@@ -140,6 +140,11 @@ public sealed class ProfileAdoptionPersistenceTests : IDisposable
         Assert.Equal(rawProvenance, adopted.ProvenanceJson);
         Assert.Equal(FieldManifestCanonicalizer.Canonicalize(rawProvenance), rawProvenance);
         Assert.Equal(CanonicalJson.Sha256Hex(rawProvenance)[..16], adopted.SpatialReferenceId.Split('-')[^1]);
+        var authoritativeMap = core.FindMap(projectId, mapId)!;
+        var authoritativeDefinition = SpatialReferenceService.FindDefinition(core, projectId, adopted.SpatialReferenceId)!;
+        var admission = SpatialReferenceAdmissionPredicate.Evaluate(authoritativeMap, authoritativeDefinition);
+        Assert.True(admission.Accepted, $"{admission.FailedCheck}: {admission.Detail}");
+        Assert.Equal(SpatialReferenceAdmissionBranch.BranchB, admission.Branch);
         Assert.Equal(2, adopted.DefinitionVersion);
         // 指纹可由重算验证（read 路径 Validate 已校验指纹一致）。
         Assert.Equal(adopted.DefinitionFingerprint,
