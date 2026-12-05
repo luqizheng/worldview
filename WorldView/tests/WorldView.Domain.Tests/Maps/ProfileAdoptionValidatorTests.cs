@@ -4,6 +4,8 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
 using WorldView.Domain.Maps;
+using WorldView.Domain.Fields;
+using WorldView.Domain.Objects;
 using Xunit;
 
 namespace WorldView.Domain.Tests.Maps;
@@ -105,6 +107,18 @@ public sealed class ProfileAdoptionValidatorTests
         var recheck = ProfileAdoptionValidator.ValidateProvenance(candidate.ProvenanceJson, Facts());
         Assert.True(recheck.Accepted, $"{recheck.Rejection}: {recheck.RejectionDetail}");
         Assert.Equal(candidate.ProvenanceJson, recheck.Candidate!.ProvenanceJson);
+    }
+
+    [Fact]
+    public void Validate_MintsIdentityFromCanonicalPersistedProvenanceBytes()
+    {
+        var candidate = Accepted();
+        var canonical = FieldManifestCanonicalizer.Canonicalize(candidate.ProvenanceJson);
+
+        Assert.Equal(canonical, candidate.ProvenanceJson);
+        Assert.Equal(
+            CanonicalJson.Sha256Hex(canonical)[..16],
+            candidate.SpatialReferenceId.Split('-')[^1]);
     }
 
     private static string[] PropertyNames(JsonElement element)
