@@ -68,7 +68,7 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
     {
         var d = Genuine();
         var id = d.SpatialReferenceId;
-        var changedId = id[..^16] + id[^16..].ToUpperInvariant();
+        var changedId = id[..^16] + new string('A', 16);
         AssertFails(Remint(d with { SpatialReferenceId = changedId }), "B6");
     }
 
@@ -417,8 +417,10 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
     public void NB28_NestedArrayInsteadOfObject_FailsB14()
     {
         var d = Genuine();
-        var json = d.ProvenanceJson.Replace("\"extent\":{", "\"extent\":[", StringComparison.Ordinal);
-        json = json.Replace("\"minX\":\"-1\"}", "\"minX\":\"-1\"]", StringComparison.Ordinal);
+        var json = d.ProvenanceJson.Replace(
+            "\"extent\":{\"maxX\":\"1\",\"maxY\":\"1\",\"minX\":\"-1\",\"minY\":\"-1\"}",
+            "\"extent\":[\"1\",\"1\",\"-1\",\"-1\"]",
+            StringComparison.Ordinal);
         AssertFails(d with { ProvenanceJson = json }, "B14");
     }
 
