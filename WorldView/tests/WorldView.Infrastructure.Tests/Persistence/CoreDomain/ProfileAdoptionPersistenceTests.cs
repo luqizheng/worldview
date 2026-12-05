@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using WorldView.Application.Abstractions;
 using WorldView.Application.Bootstrap;
+using WorldView.Application.UseCases;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
@@ -145,6 +146,8 @@ public sealed class ProfileAdoptionPersistenceTests : IDisposable
         var admission = SpatialReferenceAdmissionPredicate.Evaluate(authoritativeMap, authoritativeDefinition);
         Assert.True(admission.Accepted, $"{admission.FailedCheck}: {admission.Detail}");
         Assert.Equal(SpatialReferenceAdmissionBranch.BranchB, admission.Branch);
+        var sceneSource = ReadMapSceneProjectionSourceUseCase.Execute(core, projectId, mapId);
+        Assert.Equal(adopted.SpatialReferenceId, sceneSource.SpatialReferenceIdentity.SpatialReferenceId);
         Assert.Equal(2, adopted.DefinitionVersion);
         // 指纹可由重算验证（read 路径 Validate 已校验指纹一致）。
         Assert.Equal(adopted.DefinitionFingerprint,
