@@ -51,12 +51,34 @@ public sealed class ViewportTransformTests
         var transform = new ViewportTransform(new ViewportCamera(0, 0, 1), 100, 100);
 
         Assert.Throws<System.ArgumentOutOfRangeException>(
-            () => transform.Pan(new Point(double.NaN, 0)));
+            () => transform.Pan(new ViewportLogicalDelta(double.NaN, 0)));
 
         var nearLimit = new ViewportTransform(
             new ViewportCamera(double.MaxValue, 0, 1), 100, 100);
         Assert.Throws<System.ArgumentOutOfRangeException>(
-            () => nearLimit.Pan(new Point(-double.MaxValue, 0)));
+            () => nearLimit.Pan(new ViewportLogicalDelta(-double.MaxValue, 0)));
+    }
+
+
+    [Fact]
+    public void LargeCoordinatesAndSmallDeltas_RoundTripWithinBinary64Precision()
+    {
+        var transform = new ViewportTransform(new ViewportCamera(1e12, -1e12, 0.125), 1920, 1080);
+        var world = new ScenePoint(1e12 + 0.125, -1e12 - 0.25);
+
+        var actual = transform.ScreenToWorld(transform.WorldToScreen(world));
+
+        Assert.Equal(world.X, actual.X, 6);
+        Assert.Equal(world.Y, actual.Y, 6);
+    }
+
+    [Fact]
+    public void WorldToScreen_RejectsOverflowAtLogicalPixelBoundary()
+    {
+        var transform = new ViewportTransform(new ViewportCamera(-double.MaxValue, 0, double.MaxValue), 100, 100);
+
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => transform.WorldToScreen(new ScenePoint(double.MaxValue, 0)));
     }
 
     [Fact]
