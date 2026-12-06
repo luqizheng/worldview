@@ -1601,7 +1601,7 @@ The task fixes the exact SHA and requires:
 - G2–G5 remain **BLOCKED / NOT AUTHORIZED**.
 
 
-## 10.67 PRA-03 G1 Identity Adapter FIX1 synchronized implementation merged — independent review pending — 2026-12-06
+## 10.67 PRA-03 G1 Identity Adapter FIX1 synchronized implementation merged — historical pre-acceptance status (superseded by §10.68) — 2026-12-06
 
 - PR #111 was closed unmerged after its base became stale. Its five FIX1 implementation/test file changes were carried unchanged onto current master in PR [#113](https://github.com/luqizheng/worldview/pull/113).
 - Exact implementation/test HEAD: `d59167d1586d9f828a7b8ce143f7edce4430ff2e`; base: `792423c558dd95106b7fdff2a2655c84b5867844`; squash merge commit: `e59848269d107eff25e5fd7ab93f5ccf69b33ff9`.
