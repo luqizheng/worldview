@@ -614,7 +614,7 @@ G2 exit requires exact-head Windows Debug and Release Restore/Build/Test, implem
 Implementation completed on `feat/pra-03-g2-spatial-index` per the authorized minimal design. Scope: index + bounds overlap + viewport helper + tests + diagnostics only. `MapSceneRenderer`, `MapViewportBinding`, Publisher/Coordinator behavior are untouched (verified by diff inspection: no changes outside `SceneContentModel.cs` plus new files).
 
 **Implementation:**
-- `WorldView/src/WorldView.Presentation/Scene/SnapshotSpatialIndex.cs` (new): immutable snapshot-scoped linear index. Indexes only `SceneLayerIds.MapGeometry` formal `SceneContentItem`s with non-empty `RenderBounds`; each entry retains the original item reference, ItemId, ContentFingerprint and RenderBounds; entries sorted by ItemId ordinal at build; queries are inclusive AABB linear scans returning stable ItemId order; binding validated at every query via `ReferenceEquals(requestSnapshot, SourceSnapshot)` + ContentIdentity equality (reference mismatch rejected even with equal SCID); `SnapshotVersion`/`ViewportGeneration` are not part of index identity or results; `QueryAll` is the single fail-open path.
+- `WorldView/src/WorldView.Presentation/Scene/SnapshotSpatialIndex.cs` (new): immutable snapshot-scoped linear index. Indexes only `SceneLayerIds.MapGeometry` formal `SceneContentItem`s with non-empty `RenderBounds`; each entry retains the original item reference, ItemId, ContentFingerprint and RenderBounds; entries sorted by ItemId ordinal at build; queries are inclusive AABB linear scans returning stable ItemId order; binding validated at every query via `ReferenceEquals(requestSnapshot, SourceSnapshot)` + ContentIdentity equality (reference mismatch rejected even with equal SCID); `SnapshotVersion`/`ViewportGeneration` are not part of index identity or results; There are two distinct conservative fallback cases: unsafe viewport-bound derivation with a correctly bound index uses `QueryAll(currentSnapshot)`; a missing or Snapshot-mismatched index uses `GetEligibleEntries(currentSnapshot)` to extract candidates from the current Snapshot. Neither path may weaken `Query` / `QueryAll` exact-snapshot binding validation.
 - `SceneContentModel.cs`: added `SceneBounds.Overlaps(SceneBounds)` — inclusive (edge touch = hit), false when either side is Empty. This is the only overlap-semantics entry point.
 - `WorldView/src/WorldView.Desktop/Rendering/ViewportQueryRegion.cs` (new, internal): `TryComputeVisibleMapBounds(ViewportFrameInput, out SceneBounds)` inverse-transforms all four viewport corners through `ViewportTransform.ScreenToWorld` from the captured frame (no ViewModel reads, no synthetic rotation) and expands by the single AA guard `ε = 1/(Zoom × RenderScaling)`. All inputs (Width/Height, CameraX/Y, Zoom, RenderScaling, product, corner results, expansion) are validated; any unsafe value returns false. `SelectVisibleCandidates(index, frame)` returns the inclusive query on success, or `QueryAll` (all candidates) as the single fail-open path.
 
@@ -627,3 +627,25 @@ Implementation completed on `feat/pra-03-g2-spatial-index` per the authorized mi
 **Limitations:** linear query cost at large item counts; index is not owned/installed anywhere (G5 concern); diagnostics run on developer hardware and are not CI thresholds.
 
 **Gate:** G2 IMPLEMENTATION COMPLETE — awaiting independent fresh-clone review. CI success alone does not approve G2. G3–G5 remain BLOCKED / NOT AUTHORIZED.
+
+
+### G2-FIX-01 — current-Snapshot fail-open correction — 2026-12-07
+
+**Implementation PR:** [#119](https://github.com/luqizheng/worldview/pull/119)  
+**Branch:** `feat/pra-03-g2-spatial-index`  
+**Exact implementation HEAD:** `6a607e3e9a13613b305e864bf703169a263f86b9`
+
+**Defect corrected:** the original viewport selection path could lose eligible candidates when the index was missing or did not belong to the current frame Snapshot. A mismatched index must never serve entries from its own older/different Snapshot, but the absence of a usable index must not make valid current-Snapshot content disappear.
+
+**Corrected selection contract:**
+1. A null frame Snapshot returns an empty candidate set.
+2. If an index exists and `ReferenceEquals(index.SourceSnapshot, currentSnapshot)`, use the normal indexed query when viewport bounds are safe; if bounds cannot be safely derived, use `QueryAll(currentSnapshot)`.
+3. If the index is null or its source Snapshot is not the current Snapshot object (including equal ContentIdentity / SCID on a different object instance), use `SnapshotSpatialIndex.GetEligibleEntries(currentSnapshot)`.
+4. `GetEligibleEntries` and index construction share one eligibility implementation: MapGeometry formal SceneContentItems, non-empty RenderBounds and ItemId ordinal ordering. Fallback entries reference the current Snapshot's own items.
+5. `Query`, `QueryAll` and `ValidateBinding` retain strict exact-object-reference plus ContentIdentity validation. The fallback does not relax index binding.
+
+**Regression evidence:** tests cover missing/mismatched index, same-SCID but different Snapshot instances, and `Assert.Same` / `Assert.NotSame` checks proving returned entries reference the current Snapshot rather than the stale index Snapshot.
+
+**Verification reported for exact HEAD:** CI run [47672202694](https://github.com/luqizheng/worldview/actions/runs/47672202694) passed Windows Debug and Release. Reported local Windows tests: Domain 784/784; Infrastructure 416/422 and Application 190/200, with 6 and 10 `FieldPackageValidationException` failures respectively reported as pre-existing and reproduced against baseline `bdc8773`; Presentation 199/199; Desktop Debug 231/231 and Release 227/227. macOS was not run (deferred by `plan.md §10.36`).
+
+**Review/gate:** source inspection did not identify an obvious defect, but an independent fresh-clone execution has not been completed because the review environment could not resolve `github.com`. Do not describe this as a fresh-clone review or claim G2 approval. PR #119 remains Draft/unmerged; independent fresh-clone review and product-owner acceptance are still required. G3–G5 remain **BLOCKED / NOT AUTHORIZED**.
