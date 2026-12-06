@@ -1,7 +1,7 @@
 # PRA-03 G2 — Design Review and Implementation Preparation V0.1
 
 - Date: 2026-12-06
-- Status: **DESIGN REVIEW COMPLETE; IMPLEMENTATION PREPARATION COMPLETE; PRODUCTION IMPLEMENTATION NOT AUTHORIZED BY THIS RECORD**
+- Status: **DESIGN REVIEW COMPLETE; G2 PRODUCTION IMPLEMENTATION AUTHORIZED BY PRODUCT OWNER (2026-12-06); G3–G5 NOT AUTHORIZED**
 - Repository: https://github.com/luqizheng/worldview
 - Exact source baseline: `master` @ `9f540ed7a8df7704eb5ed2e7f044841c442d5b48`
 - Governing documents: root `plan.md`; `docs/map-engine/PRA-03-IMPLEMENTATION-TASKBOOK-v0.5.md` §§2, 4–7
@@ -162,3 +162,12 @@ The independent fresh-clone review returned **APPROVED_WITH_FOLLOW_UP**. Its fol
 The baseline note that no open PRs were returned refers only to the audit instant before PR #118 was opened.
 
 **Remaining gate:** this is still design and implementation preparation only. It does not authorize production source changes, G3–G5, or merge of an implementation. A separate explicit product-owner authorization is required before G2 production implementation begins.
+
+
+## 9. Product-owner authorization update — 2026-12-06
+
+The product owner has now explicitly authorized G2 production implementation. This authorization supersedes the former “production implementation not authorized” statements in this preparation record, but does not change its technical design or independent review verdict.
+
+Implementation branch: `feat/pra-03-g2-spatial-index`, created from master `57736812060fffbeddf49f5c953bbe3f9ab43df0`. Master baseline CI run `47646199498` completed successfully.
+
+Proceed only with the minimum G2 design in §§4–6. G3–G5 remain blocked and unauthorized. Production Renderer integration remains G5-only.

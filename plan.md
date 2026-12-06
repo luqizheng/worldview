@@ -1691,3 +1691,42 @@ The follow-ups are incorporated into the preparation documents and Taskbook V0.5
 The preparation document's baseline statement that no open PRs were returned describes the audit instant before PR #118 was opened; it is not a current repository-status claim.
 
 **Gate status:** independent design review is **APPROVED_WITH_FOLLOW_UP** and the documentation follow-ups are incorporated in the current preparation branch. This record does not authorize G2 production implementation. G2 implementation still requires separate explicit product-owner authorization. G3–G5 remain **BLOCKED / NOT AUTHORIZED**.
+
+
+## 10.72 PRA-03 G2 production implementation explicitly authorized — 2026-12-06
+
+The product owner explicitly authorized G2 production implementation on 2026-12-06, with the instruction: “严格按已审查收敛后的最小设计执行，G3–G5 仍不授权。” This supersedes only the G2 implementation-authorization statements in §§10.70–10.71; it does not alter the independent design review verdict or expand the approved design.
+
+- Implementation branch: `feat/pra-03-g2-spatial-index`, created from master commit `57736812060fffbeddf49f5c953bbe3f9ab43df0`.
+- Baseline merge CI: workflow run [47646199498](https://github.com/luqizheng/worldview/actions/runs/47646199498), completed successfully on the exact baseline commit.
+- Scope: immutable snapshot-scoped linear AABB index in the existing Presentation project; inclusive RenderBounds overlap; deterministic ItemId ordering; exact source-snapshot reference plus ContentIdentity validation; conservative four-corner viewport query; one device-pixel antialias guard; numeric fail-open to all candidates; independent test-side linear oracle and diagnostic 1k/10k/100k measurements.
+- Explicit exclusions: no production Renderer integration, no Binding/Coordinator behavior changes, no async build/cancellation/install-race framework, no Sorted-X/BVH/R-tree, no new project/package, no persistence/schema changes, and no G3/G4/G5 work.
+- Acceptance: focused and full Windows Debug/Release tests on the exact implementation HEAD, source review and independent fresh-clone review. CI success alone does not close G2.
+- Platform: Windows only for this phase; macOS remains deferred until after V1.0.
+- Gate: **G2 IMPLEMENTATION AUTHORIZED / IN PROGRESS**. G3–G5 remain **BLOCKED / NOT AUTHORIZED**.
+
+## 10.73 PRA-03 G2 production implementation delivered — awaiting independent review — 2026-12-06
+
+G2 implemented on `feat/pra-03-g2-spatial-index` strictly within the authorized minimal design (§10.72). The implementation record, test inventory and diagnostics live in `docs/map-engine/PRA-03-IMPLEMENTATION-TASKBOOK-v0.5.md` §"G2 implementation record".
+
+- **Delivered:** immutable snapshot-scoped linear index `SnapshotSpatialIndex` (Presentation), inclusive `SceneBounds.Overlaps`, Desktop `ViewportQueryRegion` (four-corner inverse transform + single device-pixel AA guard + single numeric fail-open to all candidates), 33 new tests with an independent test-side linear oracle, and a reproducible 1k/10k/100k diagnostic matrix (fixed seed; no timing thresholds).
+- **Identity:** every query validates exact source-snapshot reference + ContentIdentity; equal-SCID/different-reference rejected; SnapshotVersion/ViewportGeneration excluded from index identity and results.
+- **Verification:** full Windows Debug 1832/1832 and Release 1828/1828 passed on the exact implementation HEAD.
+- **Scope discipline:** diff touches only `SceneContentModel.cs` (Overlaps) plus new files; MapSceneRenderer, MapViewportBinding, Publisher/Coordinator unchanged. No new project/package, no async build lifecycle, no Sorted-X/BVH/R-tree.
+- **Diagnostics conclusion:** linear scan retained; at 100k items a query can approach the 16 ms frame budget, so any alternative structure requires a separately reviewed, measured follow-up.
+- **Gate:** G2 IMPLEMENTATION COMPLETE / READY FOR INDEPENDENT REVIEW. G2 is not APPROVED; G3–G5 remain BLOCKED / NOT AUTHORIZED.
+
+
+## 10.74 PRA-03 G2-FIX-01 current-snapshot fail-open correction — 2026-12-07
+
+G2-FIX-01 repairs a candidate-loss defect in the G2 viewport selection helper when the spatial index is absent or is bound to a different `SceneSnapshot` object.
+
+- **Exact implementation HEAD:** `6a607e3e9a13613b305e864bf703169a263f86b9`, PR [#119](https://github.com/luqizheng/worldview/pull/119), branch `feat/pra-03-g2-spatial-index`.
+- **Corrected behavior:** a null frame Snapshot returns no candidates. When the index exists and `ReferenceEquals(index.SourceSnapshot, currentSnapshot)` is true, the normal indexed query is used; if viewport bounds cannot be safely computed, `QueryAll(currentSnapshot)` returns all entries from that correctly bound index. When the index is absent or bound to another Snapshot instance (including equal ContentIdentity / SCID but different object reference), candidates are rebuilt directly from the current frame Snapshot through `SnapshotSpatialIndex.GetEligibleEntries(currentSnapshot)`.
+- **Shared eligibility rule:** index construction and current-snapshot fallback both use the same `BuildEligibleEntries` rule: MapGeometry formal SceneContentItems, non-empty RenderBounds, stable ItemId ordinal ordering. Fallback entries retain references to items from the current Snapshot; tests assert reference identity rather than only value equality.
+- **Identity boundary preserved:** `Query`, `QueryAll` and `ValidateBinding` were not weakened. Exact source-object reference and ContentIdentity checks remain enforced for actual index queries.
+- **Tests and verification reported:** added regression cases cover missing index, mismatched index, equal-SCID/different-Snapshot instances and current-item reference identity. Exact-HEAD CI run [47672202694](https://github.com/luqizheng/worldview/actions/runs/47672202694) passed Windows Debug/Release. Reported local Windows counts: Domain 784/784; Presentation 416/422 (six pre-existing FieldPackageValidationException failures); Application 190/200 (ten pre-existing FieldPackageValidationException failures); Desktop 199/199; Desktop Debug 231/231 and Release 227/227. The Infrastructure/Application failures were compared against baseline `bdc8773` and reported as pre-existing. macOS was not run and remains deferred under §10.36.
+- **Scope:** this is a correctness fallback, not an index-lifecycle or renderer integration change. G3–G5 remain outside this authorization.
+- **Review limitation:** source-level review found no obvious defect, but the review environment could not resolve `github.com`; no independent fresh-clone execution is claimed. CI success and source inspection do not close G2.
+
+**Gate:** G2-FIX-01 implementation and exact-HEAD Windows CI are recorded; independent fresh-clone review and product-owner acceptance remain pending. PR #119 remains Draft and unmerged. G2 is **NOT APPROVED**; G3–G5 remain **BLOCKED / NOT AUTHORIZED**.
