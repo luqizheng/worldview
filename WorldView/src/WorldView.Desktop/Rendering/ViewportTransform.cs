@@ -98,6 +98,14 @@ internal readonly struct ViewportTransform
         return camera;
     }
 
+    private static void EnsureFinite(ScenePoint point, string parameterName)
+    {
+        if (!double.IsFinite(point.X) || !double.IsFinite(point.Y))
+        {
+            throw new ArgumentOutOfRangeException(parameterName, "Map coordinates must be finite.");
+        }
+    }
+
     private static void EnsureFinite(ViewportLogicalPixel point, string parameterName)
     {
         if (!double.IsFinite(point.X) || !double.IsFinite(point.Y))
