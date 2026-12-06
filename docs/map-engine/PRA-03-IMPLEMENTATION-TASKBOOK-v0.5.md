@@ -540,7 +540,7 @@ This entry supersedes the preceding acceptance text's statement that PR #102 sti
 - G0 remains `APPROVED_WITH_FOLLOW_UP`; the existing non-blocking follow-ups and their timing are unchanged.
 
 
-### G1 Identity Adapter FIX1 — exact-head CI passed; independent review task prepared (2026-12-06)
+### G1 Identity Adapter FIX1 — historical pre-sync status (superseded by the following integration entry) — 2026-12-06
 
 Implementation PR #111 remains open and unmerged at exact HEAD `b4a1fd4ae11e27550da255e0eba12bb1d8bb4f97`, based on `c6a161c476be3aec41f80e1953b28fece1d23667`.
 
@@ -549,9 +549,9 @@ Exact-head Windows CI Run [47620601431](https://github.com/luqizheng/worldview/a
 - Release: **1,792 passed / 0 failed / 0 skipped**.
 - Restore, Build and Test steps passed in both configurations.
 
-The independent fresh-clone review task is `docs/map-engine/PRA-03-G1-IDENTITY-ADAPTER-FIX1-INDEPENDENT-REVIEW-TASK.md`. It requires exact-SHA checkout, read-first normative review, call-graph and alternate-path inspection, focused/full Debug+Release execution, separate F1/F2 verdicts, and independence disclosure. The implementation PR is not changed by preparing this task.
+The independent fresh-clone review task is `docs/map-engine/PRA-03-G1-IDENTITY-ADAPTER-FIX1-INDEPENDENT-REVIEW-TASK.md`. It requires exact-SHA checkout, read-first normative review, call-graph and alternate-path inspection, focused/full Debug+Release execution, separate F1/F2 verdicts, and independence disclosure. The original PR #111 was later closed unmerged because its base became stale. The same five implementation/test file changes were carried unchanged onto current master in PR #113; see the following entry for the authoritative integrated status and exact review target.
 
-**Gate status:** F1/F2 remain OPEN pending independent review; overall G1 remains pending independent review and product-owner acceptance; G2–G5 remain BLOCKED / NOT AUTHORIZED.
+**Historical gate status at that time:** F1/F2 remained OPEN pending independent review; overall G1 remained pending independent review and product-owner acceptance; G2–G5 remained BLOCKED / NOT AUTHORIZED.
 
 
 ### G1 Identity Adapter FIX1 synchronized implementation merged — independent review pending (2026-12-06)
