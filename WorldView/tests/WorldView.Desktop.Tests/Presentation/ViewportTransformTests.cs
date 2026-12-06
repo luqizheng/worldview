@@ -1,5 +1,5 @@
-using Avalonia;
 using WorldView.Desktop.Rendering;
+using WorldView.Presentation.Scene;
 using Xunit;
 
 namespace WorldView.Desktop.Tests.Presentation;
@@ -10,7 +10,7 @@ public sealed class ViewportTransformTests
     public void WorldAndScreenCoordinates_RoundTrip()
     {
         var transform = new ViewportTransform(new ViewportCamera(120, -45, 2.5), 800, 600);
-        var world = new Point(-12.5, 87.25);
+        var world = new ScenePoint(-12.5, 87.25);
 
         var actual = transform.ScreenToWorld(transform.WorldToScreen(world));
 
@@ -23,7 +23,7 @@ public sealed class ViewportTransformTests
     {
         var transform = new ViewportTransform(new ViewportCamera(10, 20, 2), 800, 600);
 
-        var camera = transform.Pan(new Point(40, -20));
+        var camera = transform.Pan(new ViewportLogicalDelta(40, -20));
 
         Assert.Equal(-10, camera.CenterX);
         Assert.Equal(30, camera.CenterY);
@@ -34,7 +34,7 @@ public sealed class ViewportTransformTests
     public void ZoomAt_KeepsWorldPointUnderPointerStationary()
     {
         var transform = new ViewportTransform(new ViewportCamera(10, 20, 2), 800, 600);
-        var anchor = new Point(175, 410);
+        var anchor = new ViewportLogicalPixel(175, 410);
         var worldBefore = transform.ScreenToWorld(anchor);
 
         var cameraAfter = transform.ZoomAt(anchor, 3.5);
@@ -65,7 +65,7 @@ public sealed class ViewportTransformTests
         var transform = new ViewportTransform(new ViewportCamera(0, 0, 1), 100, 100);
 
         Assert.Throws<System.ArgumentOutOfRangeException>(
-            () => transform.ScreenToWorld(new Point(0, double.PositiveInfinity)));
+            () => transform.ScreenToWorld(new ViewportLogicalPixel(0, double.PositiveInfinity)));
     }
 
     [Theory]
