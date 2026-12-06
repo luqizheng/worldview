@@ -152,4 +152,34 @@ public sealed class ViewportTransformTests
         Assert.Throws<System.ArgumentOutOfRangeException>(
             () => new ViewportTransform(new ViewportCamera(0, 0, double.PositiveInfinity), 100, 100));
     }
+    [Theory]
+    [InlineData(2.0, 1.5, 2.0, 6.0f)]
+    [InlineData(10.0, 0.5, 1.25, 6.25f)]
+    [InlineData(0.125, 8.0, 2.0, 2.0f)]
+    public void DevicePixel_FromMapLengthChecksAndNarrowsAfterZoomAndDpi(
+        double mapLength, double zoom, double scaling, float expected)
+    {
+        var actual = DevicePixel.FromMapLength(mapLength, zoom, scaling);
+
+        Assert.Equal(expected, actual);
+        Assert.True(float.IsFinite(actual));
+    }
+
+    [Fact]
+    public void DevicePixel_FromMapLengthRejectsNonFiniteInvalidAndOverflowingInputs()
+    {
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => DevicePixel.FromMapLength(double.NaN, 1, 1));
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => DevicePixel.FromMapLength(-1, 1, 1));
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => DevicePixel.FromMapLength(1, 0, 1));
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => DevicePixel.FromMapLength(1, 1, double.PositiveInfinity));
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => DevicePixel.FromMapLength((double)float.MaxValue, 2, 1));
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => DevicePixel.FromMapLength(double.MaxValue, 2, 1));
+    }
+
 }
