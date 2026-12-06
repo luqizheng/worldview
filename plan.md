@@ -1497,3 +1497,33 @@ The report records three P3/information notes: focused-filter tooling limitation
 - PR #106 is a reviewer-report carrier whose branch also contains implementation changes inherited from PR #102. It MUST NOT be merged as-is. This accepted report is copied unchanged to the documentation-only acceptance branch so the review evidence can be integrated without accidentally merging implementation code.
 
 This entry supersedes the earlier §10.61/§10.62-era statements that the five P2 findings remain OPEN and G1 Predicate Sub-gate remains NO-GO, but only for the exact reviewed implementation SHA and the five findings listed above. It does not authorize merging PR #106 or starting G2–G5.
+
+## 10.63 PRA-03 G1 predicate implementation integrated — PR #102 merged — 2026-12-06
+
+### Synchronization and preservation of the reviewed implementation
+
+- Implementation PR: [#102](https://github.com/luqizheng/worldview/pull/102).
+- Independent-review-approved implementation HEAD: `9f930e25cb06e9c6aa6c8627f9a893aae09e88a9`.
+- Synchronized branch: `feat/pra-03-g1-predicate-subgate`, final PR HEAD `855ce4d10015c92d1836214cda5de2c5899d9975`.
+- Master before synchronization: `7cffb7efe19066d69153e99e99291be5d172ec1b` (PR #107 merge).
+- Synchronization used a no-rebase merge of master into the implementation branch. The resulting synchronization merge commit is `855ce4d10015c92d1836214cda5de2c5899d9975`; its parents are the reviewed implementation HEAD `9f930e25...` and master `7cffb7ef...`.
+- Comparison of `9f930e25...` to `855ce4d1...` shows six commits and only four changed documentation files: the independent-review report, review-task record, PRA-03 Taskbook and this plan. **No file under `WorldView/src` or `WorldView/tests` changed after the approved review HEAD.**
+- The synchronized branch was ahead 47 / behind 0 against master before PR merge.
+
+### Exact synchronized-HEAD verification
+
+- Exact PR HEAD: `855ce4d10015c92d1836214cda5de2c5899d9975`.
+- GitHub Actions PR workflow: [47612846877](https://github.com/luqizheng/worldview/actions/runs/47612846877) — completed success.
+- Windows Debug: Restore PASS, Build PASS, **1,767 passed / 0 failed / 0 skipped**.
+- Windows Release: Restore PASS, Build PASS, **1,763 passed / 0 failed / 0 skipped**.
+- Both jobs and their build/test steps were queried; the run is attached to the exact synchronized PR HEAD. The earlier CI and review evidence at `9f930e25...` is not being substituted for this post-sync run.
+
+### Integration result
+
+- PR #102 was merged using the GitHub **merge** method (not squash or rebase), with expected head SHA `855ce4d1...`.
+- Merge commit: `7e7673afe6aa8d28b1b341fc0407b94f8cd4176a`.
+- GitHub reports PR #102 `closed`, `merged=true`; merge result confirmed.
+- **G1 Predicate Sub-gate remains APPROVED; all five P2 findings remain PASS/CLOSED** on the accepted review basis. The merge integrates that approved implementation without changing its source or tests.
+- The integration condition for the Identity Adapter to consume the approved predicate is now satisfied. This does not itself authorize unrelated G2–G5 work; any next work package must follow its own scope and gate authorization.
+
+This entry supersedes the pre-integration statement in §10.62 that PR #102 still required a separate merge. It does not change G0's `APPROVED_WITH_FOLLOW_UP` status or the three non-blocking P3/information notes.
