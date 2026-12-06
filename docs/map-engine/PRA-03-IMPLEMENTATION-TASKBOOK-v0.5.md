@@ -479,3 +479,16 @@ Repair commit `e9bd07c347526476b9ee8b9c476a5c1348dae52d` (same branch/PR, base u
 Evidence: Domain focused 198 passed (+16); full Windows Debug 1,767 / Release 1,763, 0 failed, 0 skipped; exact-head CI run `47602787056` at `e9bd07c3` (dispatched via `workflow_dispatch --ref` because the `pull_request` synchronize event did not fire for this push).
 
 **PR #102 is marked READY FOR INDEPENDENT REVIEW.** The prior PASS results at `e747837b` do not transfer across SHAs; a fresh independent fresh-clone review of `e9bd07c3` must re-close each of the five P2 findings separately. All five findings remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; **G1 remains NO-GO**; the identity adapter remains blocked; G2–G5 remain unstarted.
+
+
+### Product-owner acceptance — G1 Predicate Sub-gate FIX1 independent review (2026-12-06)
+
+Reviewer report: `docs/map-engine/PRA-03-G1-FIX1-INDEPENDENT-REVIEW.md` (originally delivered by Draft PR #106; preserved byte-for-byte in the review-acceptance documentation change).
+
+Exact reviewed implementation: PR #102 @ `9f930e25cb06e9c6aa6c8627f9a893aae09e88a9`; base `02574fd5bf176fc25eb8ac5b1b09917726decf91`; repair commit `e9bd07c347526476b9ee8b9c476a5c1348dae52d`.
+
+The product owner accepts the independent report's **APPROVED** recommendation. The reviewer independently re-verified all five findings as PASS: R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01. All five are **CLOSED** in the G1 finding ledger for this exact reviewed SHA. Windows Debug 1,767/1,767 and Release 1,763/1,763 passed locally; exact-head CI run `47603195655` matched the target SHA and both jobs succeeded.
+
+Independence qualification: procedural independence is accepted; identity independence is not claimed because GitHub operations used the same `luqizheng` account as the implementation author. This limitation is disclosed in the report and does not invalidate the distinct fresh-clone review process. Three P3/information notes remain non-blocking follow-ups.
+
+**Gate result:** G1 Predicate Sub-gate = **APPROVED**. This is not approval of G2–G5 and does not by itself integrate the implementation. PR #102 must be merged separately after resolving its current base/mergeability state. The Identity Adapter may consume the predicate only after the approved implementation is integrated into master. Until then, no adapter consumption or downstream Gate work is authorized.

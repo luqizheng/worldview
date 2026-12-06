@@ -1417,6 +1417,22 @@ The two configurations were run on the same exact source HEAD. A subsequent docu
 PR #102 is marked Ready for review and remains unmerged. The five P2 findings remain OPEN until a new independent fresh-clone review of this exact implementation/test HEAD verifies each finding separately. G0 remains `APPROVED_WITH_FOLLOW_UP`; G1 remains **NO-GO**; the identity adapter remains blocked. No P2 closure is inferred from CI success.
 
 
+## 10.60.1 PRA-03 G1 implementation independent review task prepared — 2026-12-06
+
+A dedicated independent-review task has been prepared at:
+`docs/map-engine/PRA-03-G1-IMPLEMENTATION-INDEPENDENT-REVIEW-TASK.md`.
+
+Fixed review target:
+- PR #102: https://github.com/luqizheng/worldview/pull/102
+- Exact implementation/test HEAD: `e747837b9878e8c445656a2219a497a1d299ae31`
+- Base master: `02574fd5bf176fc25eb8ac5b1b09917726decf91`
+- Exact-head Windows Debug/Release workflow: `47560220620`, success; Debug 1,751 passed / Release 1,747 passed.
+
+The task requires a genuinely independent reviewer, a new clean clone, fixed-SHA checkout, read-first `plan.md`, complete CLOSURE-01/V0.5 re-derivation, source/call-graph review, focused and full Debug/Release test execution, exact-head CI re-query, and separate PASS/FAIL/BLOCKED decisions for R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01. It explicitly prohibits self-review, PR #102 merge, P2 closure by CI inference, and identity-adapter consumption before the gate decision.
+
+This is a review-task preparation only. No independent review has been executed or commissioned by this commit; no finding is closed. PR #102 remains open/unmerged; all five P2 findings remain OPEN; G1 remains **NO-GO**.
+
+
 ## 10.61 PRA-03 G1 review-repair FIX1 (review F-1/F-4/F-5) — pushed, READY FOR INDEPENDENT REVIEW — 2026-12-06
 
 ### Review basis and repair HEAD
@@ -1445,3 +1461,39 @@ PR #102 is marked Ready for review and remains unmerged. The five P2 findings re
 
 - PR #102 is marked **READY FOR INDEPENDENT REVIEW** and remains unmerged. The repair commit is a new SHA: the prior fresh-clone review PASS results (R1-P2-01/R2-P2-01/R2-P2-02 at `e747837b`) do **not** transfer; a new fresh-clone independent review of `e9bd07c3` must re-close every finding separately.
 - All five P2 findings remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; **G1 remains NO-GO**; the identity adapter remains blocked; G2–G5 remain unstarted; no historical finding is closed by this repair.
+
+
+## 10.62 PRA-03 G1 Predicate Sub-gate FIX1 independent review accepted — 2026-12-06
+
+### Reviewer report and exact reviewed object
+
+- Reviewer-authored report: `docs/map-engine/PRA-03-G1-FIX1-INDEPENDENT-REVIEW.md`, originally delivered in Draft PR #106; report source commit `94d6af0e6f78bfd1c5d62bf4695c14d57d86bd3a`. The report is preserved byte-for-byte in this documentation integration.
+- Review target: PR #102, exact HEAD `9f930e25cb06e9c6aa6c8627f9a893aae09e88a9`; repair commit `e9bd07c347526476b9ee8b9c476a5c1348dae52d`; base `02574fd5bf176fc25eb8ac5b1b09917726decf91`.
+- Reviewer used a new temporary directory, fresh clone, detached checkout at the exact target SHA and verified clean worktree. Normative documents were read before source inspection; Windows Debug/Release suites were independently rebuilt and rerun.
+- Exact-head CI run `47603195655` was re-queried; head SHA matched `9f930e25...`, both Windows jobs succeeded, Debug 1,767 passed and Release 1,763 passed.
+- Identity disclosure: review execution was a distinct WorkBuddy AI review pass with procedural independence. GitHub push/PR operations used `luqizheng`, the same GitHub account as implementation author; identity independence is explicitly NOT claimed.
+
+### Product-owner acceptance and finding closure
+
+On 2026-12-06 the product owner accepted the report's **APPROVED** recommendation. The five G1 blocking findings are independently re-verified as PASS at the exact reviewed HEAD and are hereby closed in the G1 finding ledger:
+
+| Finding | Accepted verdict | Closure basis |
+|---|---|---|
+| R1-P2-01 | PASS / CLOSED | Branch A A1–A10, explicit Project/Map binding, no inferred-ProjectId overload or bypass |
+| R1-P2-02 | PASS / CLOSED | Normative B1–B17 order, genuine B10 catch-all, fatal-exception exclusion, deterministic rejection and direct branch-exclusivity tests |
+| R2-P2-01 | PASS / CLOSED | Canonicalize-then-hash, real SQLite adoption, raw persisted vs authoritative read byte identity and digest proof |
+| R2-P2-02 | PASS / CLOSED | All seven B12 profile/provenance bindings and decimalPlaces token/lexical/range contract |
+| R3-P2-01 | PASS / CLOSED | B14–B17 structural contract; B16 total rejection of empty, whitespace, invalid and non-canonical decimal text |
+
+The report records three P3/information notes: focused-filter tooling limitation on the review runner, NB fixture-label drift, and internal test-seam exposure. They are non-blocking and remain recorded as follow-ups/information; they do not reopen the five P2 findings.
+
+### Gate disposition and next authorization boundary
+
+- G1 Predicate Sub-gate: **APPROVED**. The five P2 findings above are closed on the basis of the accepted exact-SHA independent review, not merely CI success.
+- G0 remains `APPROVED_WITH_FOLLOW_UP`; this decision does not rewrite G0 status.
+- PR #102 remains the implementation/integration vehicle and is not merged by this documentation-only record. Its code must be integrated separately after mergeability/base reconciliation and exact-head checks.
+- The Identity Adapter may consume the approved predicate only after PR #102's implementation is integrated into master and the integrated source is verified. Do not start adapter work before that integration boundary.
+- G2–G5 remain blocked. No later gate is authorized by this sub-gate acceptance.
+- PR #106 is a reviewer-report carrier whose branch also contains implementation changes inherited from PR #102. It MUST NOT be merged as-is. This accepted report is copied unchanged to the documentation-only acceptance branch so the review evidence can be integrated without accidentally merging implementation code.
+
+This entry supersedes the earlier §10.61/§10.62-era statements that the five P2 findings remain OPEN and G1 Predicate Sub-gate remains NO-GO, but only for the exact reviewed implementation SHA and the five findings listed above. It does not authorize merging PR #106 or starting G2–G5.
