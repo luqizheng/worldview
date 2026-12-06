@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using WorldView.Application.Abstractions;
 using WorldView.Desktop.Rendering;
@@ -12,6 +13,9 @@ namespace WorldView.Desktop.Tests.Rendering;
 /// PRA-03 G2：ViewportQueryRegion 保守视口查询区域测试（四角逆变换 AABB、
 /// AA guard、pan/zoom/resize/DPI、视口边缘无 false negative、数值 fail-open、
 /// 精确快照身份校验）。
+/// FIX-01：索引缺失 / 不匹配（含同 SCID 不同实例）时 Fail-Open 到当前 Snapshot
+/// 的全部合格候选——不丢失合法候选、不引用旧 Snapshot 对象、维持 ItemId ordinal
+/// 排序、排除不合格内容；底层索引身份校验保持严格（见 SnapshotSpatialIndexTests）。
 /// </summary>
 public sealed class ViewportQueryRegionTests
 {
@@ -23,6 +27,12 @@ public sealed class ViewportQueryRegionTests
         => ContentSnapshot(Guid.NewGuid(), items);
 
     private static SceneSnapshot ContentSnapshot(Guid mapId, params SceneItem[] items)
+        => ContentSnapshotLayers(mapId, new SceneLayer(SceneLayerIds.MapGeometry, 1, items));
+
+    private static SceneSnapshot ContentSnapshotWithLayers(params SceneLayer[] layers)
+        => ContentSnapshotLayers(Guid.NewGuid(), layers);
+
+    private static SceneSnapshot ContentSnapshotLayers(Guid mapId, params SceneLayer[] layers)
     {
         var projectId = ProjectId;
         var initialState = MapInitialStateContentIdentity.FromAuthoritativeRead(
@@ -39,19 +49,19 @@ public sealed class ViewportQueryRegionTests
                     HistoricalTime = WorldView.Domain.Time.HistoricalTime.Epoch,
                 },
                 viewportGeneration: 1));
-        return BuildSnapshot(context, initialState, spatialReference, items);
+        return BuildSnapshot(context, initialState, spatialReference, layers);
     }
 
     private static SceneSnapshot BuildSnapshot(
         PresentationContext context,
         MapInitialStateContentIdentity initialState,
         SpatialReferenceDefinitionIdentity spatialReference,
-        params SceneItem[] items)
+        IEnumerable<SceneLayer> layers)
     {
         var identity = SceneContentIdentity.Compute(context, initialState, spatialReference);
         return new SceneSnapshot(
             context, snapshotVersion: 1,
-            new[] { new SceneLayer(SceneLayerIds.MapGeometry, 1, items) },
+            layers,
             identity, initialState, spatialReference);
     }
 
@@ -71,6 +81,13 @@ public sealed class ViewportQueryRegionTests
             new SceneItemSource(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), RevisionId, "point_of_interest"),
             new ScenePoint(x, y),
             new SceneStyle(fillColor: new SceneColor(200, 10, 10, 255), strokeColor: null, strokeWidth: 0, markerRadius: 1e-9));
+
+    /// <summary>stroke-only polyline：RenderBounds = 几何范围 + 半个描边宽。</summary>
+    private static SceneLineItem BareLine(double minX, double minY, double maxX, double maxY)
+        => new(
+            new SceneItemSource(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), RevisionId, "river"),
+            new[] { new ScenePolyline(new[] { new ScenePoint(minX, minY), new ScenePoint(maxX, maxY) }) },
+            new SceneStyle(fillColor: null, strokeColor: new SceneColor(0, 90, 200, 255), strokeWidth: 2, markerRadius: 0));
 
     private static ViewportFrameInput Frame(SceneSnapshot? snapshot,
         double width = 100, double height = 100, double scaling = 1.0,
@@ -201,21 +218,45 @@ public sealed class ViewportQueryRegionTests
     }
 
     [Fact]
-    public void SelectVisibleCandidates_NullIndexOrNullSnapshot_ReturnsEmpty()
+    public void SelectVisibleCandidates_NullSnapshot_ReturnsEmpty()
     {
         var snapshot = ContentSnapshot(BarePoint(0, 0));
         var index = new SnapshotSpatialIndex(snapshot);
 
-        Assert.Empty(ViewportQueryRegion.SelectVisibleCandidates(null, Frame(snapshot)));
+        // 当前 Frame 没有 Snapshot：没有可服务的内容，返回空集合。
         Assert.Empty(ViewportQueryRegion.SelectVisibleCandidates(index, Frame(null)));
+        Assert.Empty(ViewportQueryRegion.SelectVisibleCandidates(null, Frame(null)));
     }
 
-    // ---------- 精确快照身份 ----------
+    [Fact]
+    public void SelectVisibleCandidates_NullIndex_FailsOpenToCurrentSnapshotCandidates()
+    {
+        var point = BarePoint(0, 0);
+        var polygon = BarePolygon(-100, -100, 100, 100);
+        var snapshot = ContentSnapshot(point, polygon);
+
+        // Snapshot 有效但索引缺失 → 当前 Snapshot 的全部合格候选（独立预期：由测试直接列举）。
+        var candidates = ViewportQueryRegion.SelectVisibleCandidates(null, Frame(snapshot));
+        Assert.Equal(2, candidates.Count);
+        Assert.All(candidates, e => Assert.True(ReferenceEquals(e.Item, point) || ReferenceEquals(e.Item, polygon)));
+        Assert.Contains(candidates, e => ReferenceEquals(e.Item, point));
+        Assert.Contains(candidates, e => ReferenceEquals(e.Item, polygon));
+
+        // 可见区域无法安全计算 + 索引缺失 → 仍是同一 Fail-Open 全量候选路径。
+        var unsafeFrame = Frame(snapshot, width: double.NaN);
+        Assert.False(ViewportQueryRegion.TryComputeVisibleMapBounds(unsafeFrame, out _));
+        var failOpen = ViewportQueryRegion.SelectVisibleCandidates(null, unsafeFrame);
+        Assert.Equal(2, failOpen.Count);
+        Assert.Contains(failOpen, e => ReferenceEquals(e.Item, point));
+        Assert.Contains(failOpen, e => ReferenceEquals(e.Item, polygon));
+    }
+
+    // ---------- 精确快照身份：不匹配 → Fail-Open 到当前 Snapshot ----------
 
     [Fact]
-    public void SelectVisibleCandidates_RejectsSameScidDifferentSnapshotReference()
+    public void SelectVisibleCandidates_SameScidDifferentSnapshotInstance_FailsOpenToCurrentSnapshot()
     {
-        var item = BarePoint(0, 0);
+        // 相同 context/identity + 相同内容（不同实例）→ 相同 SCID 的两个不同快照对象。
         var projectId = ProjectId;
         var mapId = Guid.NewGuid();
         var initialState = MapInitialStateContentIdentity.FromAuthoritativeRead(projectId, mapId, RevisionId);
@@ -231,15 +272,108 @@ public sealed class ViewportQueryRegionTests
                     HistoricalTime = WorldView.Domain.Time.HistoricalTime.Epoch,
                 },
                 viewportGeneration: 1));
-        // 相同 context/identity + 相同项 → 相同 SCID 的两个不同快照对象。
-        var snapshotA = BuildSnapshot(context, initialState, spatialReference, item);
-        var snapshotB = BuildSnapshot(context, initialState, spatialReference, item);
-        Assert.NotSame(snapshotA, snapshotB);
-        Assert.Equal(snapshotA.ContentIdentity, snapshotB.ContentIdentity);
 
-        var index = new SnapshotSpatialIndex(snapshotA);
-        Assert.Throws<InvalidOperationException>(
-            () => ViewportQueryRegion.SelectVisibleCandidates(index, Frame(snapshotB)));
+        // 内容相等但实例不同的两个 item（同 source → 同 ItemId；独立构造 → 不同引用）。
+        var source = new SceneItemSource(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), RevisionId, "landmass");
+        var style = new SceneStyle(fillColor: new SceneColor(10, 20, 30, 255), strokeColor: null, strokeWidth: 0, markerRadius: 0);
+        ScenePolygonRings Rings() => new(new[] { new SceneRing(new[]
+        {
+            new ScenePoint(0, 0), new ScenePoint(10, 0), new ScenePoint(10, 10), new ScenePoint(0, 10),
+        }) });
+        var itemInOldSnapshot = new ScenePolygonItem(source, new[] { Rings() }, style);
+        var itemInCurrentSnapshot = new ScenePolygonItem(source, new[] { Rings() }, style);
+        Assert.Equal(itemInOldSnapshot.ItemId, itemInCurrentSnapshot.ItemId);
+        Assert.NotSame(itemInOldSnapshot, itemInCurrentSnapshot);
+
+        var snapshotOld = BuildSnapshot(context, initialState, spatialReference,
+            new[] { new SceneLayer(SceneLayerIds.MapGeometry, 1, new SceneItem[] { itemInOldSnapshot }) });
+        var snapshotCurrent = BuildSnapshot(context, initialState, spatialReference,
+            new[] { new SceneLayer(SceneLayerIds.MapGeometry, 1, new SceneItem[] { itemInCurrentSnapshot }) });
+        Assert.NotSame(snapshotOld, snapshotCurrent);
+        Assert.Equal(snapshotOld.ContentIdentity, snapshotCurrent.ContentIdentity);
+
+        // 索引绑定旧快照；当前 Frame 携带新快照 → Fail-Open，返回**当前**快照的候选。
+        var index = new SnapshotSpatialIndex(snapshotOld);
+        var candidates = ViewportQueryRegion.SelectVisibleCandidates(index, Frame(snapshotCurrent));
+
+        var entry = Assert.Single(candidates);
+        Assert.Equal(itemInCurrentSnapshot.ItemId, entry.ItemId);
+        // 关键：结果必须引用当前 Snapshot 的对象实例，绝不引用旧 Snapshot 的对象。
+        Assert.Same(itemInCurrentSnapshot, entry.Item);
+        Assert.NotSame(itemInOldSnapshot, entry.Item);
+    }
+
+    [Fact]
+    public void SelectVisibleCandidates_MismatchedIndex_FailsOpenToCurrentSnapshotCandidates()
+    {
+        // 两个完全不同的快照（不同 SCID）：索引属于 snapshotOld，当前 Frame 携带 snapshotCurrent。
+        var itemOld = BarePolygon(0, 0, 10, 10);
+        var pointCurrent = BarePoint(0, 0);
+        var polygonCurrent = BarePolygon(-80, -80, 80, 80);
+        var snapshotOld = ContentSnapshot(itemOld);
+        var snapshotCurrent = ContentSnapshot(pointCurrent, polygonCurrent);
+        Assert.NotEqual(snapshotOld.ContentIdentity, snapshotCurrent.ContentIdentity);
+
+        var index = new SnapshotSpatialIndex(snapshotOld);
+        var candidates = ViewportQueryRegion.SelectVisibleCandidates(index, Frame(snapshotCurrent));
+
+        // 独立预期：恰好当前 Snapshot 的两个合格候选，且全部引用当前 Snapshot 的对象。
+        Assert.Equal(2, candidates.Count);
+        Assert.Contains(candidates, e => ReferenceEquals(e.Item, pointCurrent));
+        Assert.Contains(candidates, e => ReferenceEquals(e.Item, polygonCurrent));
+        Assert.DoesNotContain(candidates, e => ReferenceEquals(e.Item, itemOld));
+        Assert.All(candidates, e => Assert.True(ReferenceEquals(e.Item, pointCurrent) || ReferenceEquals(e.Item, polygonCurrent)));
+
+        // 索引不匹配 + 可见区域无法安全计算 → 仍返回当前 Snapshot 全部合格候选（不抛异常）。
+        var unsafeFrame = Frame(snapshotCurrent, zoom: double.NaN);
+        Assert.False(ViewportQueryRegion.TryComputeVisibleMapBounds(unsafeFrame, out _));
+        var failOpen = ViewportQueryRegion.SelectVisibleCandidates(index, unsafeFrame);
+        Assert.Equal(2, failOpen.Count);
+        Assert.Contains(failOpen, e => ReferenceEquals(e.Item, pointCurrent));
+        Assert.Contains(failOpen, e => ReferenceEquals(e.Item, polygonCurrent));
+    }
+
+    [Fact]
+    public void SelectVisibleCandidates_FailOpen_MaintainsItemIdOrdinalOrder()
+    {
+        // 故意以非 ordinal 顺序创建 point / polygon / line；
+        // kind 前缀的 ordinal 序为 line < point < polygon。
+        var point = BarePoint(0, 0);
+        var polygon = BarePolygon(-5, -5, 5, 5);
+        var line = BareLine(-10, -1, 10, 1);
+        var snapshot = ContentSnapshot(point, polygon, line);
+
+        // 独立预期（测试侧 oracle）：按 ItemId ordinal 排序，不调用生产候选提取逻辑。
+        var expectedOrder = new[] { point.ItemId, polygon.ItemId, line.ItemId }
+            .OrderBy(id => id, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(
+            expectedOrder,
+            ViewportQueryRegion.SelectVisibleCandidates(null, Frame(snapshot))
+                .Select(e => e.ItemId).ToArray());
+    }
+
+    [Fact]
+    public void SelectVisibleCandidates_FailOpen_ExcludesIneligibleContent()
+    {
+        // 不合格内容：MapGeometry 层的 presentation-only 项、Background 层的正式内容项。
+        var eligiblePoint = BarePoint(0, 0);
+        var backgroundContent = BarePolygon(-80, -80, 80, 80);
+        var blankBackground = new BlankBackgroundItem(
+            SceneItemIds.BlankBackground, NeutralBackgroundTokens.BuiltinNeutralV1);
+        var snapshot = ContentSnapshotWithLayers(
+            new SceneLayer(SceneLayerIds.MapGeometry, 1,
+                new SceneItem[] { eligiblePoint, blankBackground }),
+            new SceneLayer(SceneLayerIds.Background, 0,
+                new SceneItem[] { backgroundContent }));
+
+        // 独立预期：只有 MapGeometry 层的正式内容项合格。
+        var candidates = ViewportQueryRegion.SelectVisibleCandidates(null, Frame(snapshot));
+        var entry = Assert.Single(candidates);
+        Assert.Same(eligiblePoint, entry.Item);
+        Assert.DoesNotContain(candidates, e => ReferenceEquals(e.Item, backgroundContent));
+        Assert.DoesNotContain(candidates, e => e.ItemId == SceneItemIds.BlankBackground);
     }
 
     // ---------- 数值安全：fail-open 返回全部候选 ----------

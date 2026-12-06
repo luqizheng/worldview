@@ -65,8 +65,31 @@ public sealed class SnapshotSpatialIndex
             throw new ArgumentException("Source snapshot must carry a valid SceneContentIdentity.", nameof(sourceSnapshot));
         ContentIdentity = SourceSnapshot.ContentIdentity;
 
+        _entries = BuildEligibleEntries(SourceSnapshot);
+    }
+
+    /// <summary>索引绑定的唯一源快照对象引用（精确身份的一部分）。</summary>
+    public SceneSnapshot SourceSnapshot { get; }
+
+    /// <summary>
+    /// PRA-03 G2 FIX-01：Fail-Open 候选提取。
+    /// 当索引缺失或不与当前快照绑定时，从**当前快照自身**返回全部索引资格候选
+    /// （资格规则与索引构建完全一致：MapGeometry 正式内容、非空 RenderBounds、
+    /// 稳定 ItemId ordinal 排序）。结果只引用该快照自身的对象，绝不引用其他快照。
+    /// 不做任何索引绑定身份校验——身份校验仍由 <see cref="Query"/> / <see cref="QueryAll"/>
+    /// 严格执行，此处只是索引不可用时的保守全量候选路径。
+    /// </summary>
+    public static IReadOnlyList<SnapshotSpatialIndexEntry> GetEligibleEntries(SceneSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return BuildEligibleEntries(snapshot);
+    }
+
+    /// <summary>索引资格候选构建（索引与 Fail-Open 路径共用的单一规则权威）。</summary>
+    private static ImmutableArray<SnapshotSpatialIndexEntry> BuildEligibleEntries(SceneSnapshot snapshot)
+    {
         var builder = ImmutableArray.CreateBuilder<SnapshotSpatialIndexEntry>();
-        foreach (var layer in SourceSnapshot.Layers)
+        foreach (var layer in snapshot.Layers)
         {
             if (!string.Equals(layer.LayerId, SceneLayerIds.MapGeometry, StringComparison.Ordinal))
                 continue;
@@ -83,11 +106,8 @@ public sealed class SnapshotSpatialIndex
 
         // 稳定 ItemId ordinal 排序：查询结果顺序只由该排序决定，与插入顺序无关。
         builder.Sort(static (left, right) => string.CompareOrdinal(left.ItemId, right.ItemId));
-        _entries = builder.ToImmutable();
+        return builder.ToImmutable();
     }
-
-    /// <summary>索引绑定的唯一源快照对象引用（精确身份的一部分）。</summary>
-    public SceneSnapshot SourceSnapshot { get; }
 
     /// <summary>源快照的内容身份（构造期拷贝）。</summary>
     public SceneContentIdentity ContentIdentity { get; }
