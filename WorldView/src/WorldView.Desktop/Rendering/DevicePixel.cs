@@ -18,5 +18,32 @@ internal readonly record struct DevicePixel(float X, float Y)
         return new DevicePixel(x, y);
     }
 
+    /// <summary>
+    /// Converts a map-space length through zoom and DPI scaling, narrowing only after the
+    /// complete device-pixel value has been checked for finite float representability.
+    /// </summary>
+    internal static float FromMapLength(double mapLength, double zoom, double renderScaling)
+    {
+        if (!double.IsFinite(mapLength) || mapLength < 0)
+            throw new ArgumentOutOfRangeException(nameof(mapLength), "Map length must be finite and non-negative.");
+        if (!double.IsFinite(zoom) || zoom <= 0)
+            throw new ArgumentOutOfRangeException(nameof(zoom), "Zoom must be finite and positive.");
+        if (!double.IsFinite(renderScaling) || renderScaling <= 0)
+            throw new ArgumentOutOfRangeException(nameof(renderScaling), "Render scaling must be finite and positive.");
+
+        var logicalLength = mapLength * zoom;
+        if (!double.IsFinite(logicalLength))
+            throw new ArgumentOutOfRangeException(nameof(mapLength), "Map-length zoom conversion overflowed.");
+
+        var deviceLength = logicalLength * renderScaling;
+        if (!double.IsFinite(deviceLength) || deviceLength > float.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(mapLength), "Map-length conversion exceeded finite device-pixel range.");
+
+        var narrowed = (float)deviceLength;
+        if (!float.IsFinite(narrowed))
+            throw new ArgumentOutOfRangeException(nameof(mapLength), "Map-length conversion exceeded finite device-pixel range.");
+        return narrowed;
+    }
+
     internal SKPoint ToSkPoint() => new(X, Y);
 }
