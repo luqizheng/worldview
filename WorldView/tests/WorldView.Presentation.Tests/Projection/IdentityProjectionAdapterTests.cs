@@ -142,4 +142,36 @@ public sealed class IdentityProjectionAdapterTests
         Assert.Null(result.DomainCoordinate);
         Assert.Contains("Decimal", result.Failure, StringComparison.Ordinal);
     }
+    [Fact]
+    public void Inverse_RejectsBinary64ValuesThatWouldBeRoundedByDomainDecimal()
+    {
+        var source = Source();
+        var coordinate = new ScenePoint(1.0000000000000001e-28, -1.0000000000000001e-28);
+
+        var result = IdentityProjectionAdapter.Inverse(source, coordinate);
+
+        Assert.False(result.IsValid);
+        Assert.Null(result.DomainCoordinate);
+        Assert.Contains("precision loss", result.Failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Inverse_AcceptsExactlyRepresentableMinimumDecimalScale()
+    {
+        var source = Source();
+        var coordinate = new ScenePoint(1e-28, -1e-28);
+
+        var result = IdentityProjectionAdapter.Inverse(source, coordinate);
+
+        Assert.True(result.IsValid, result.Failure);
+        Assert.Equal(1e-28m, result.DomainCoordinate!.Value.X);
+        Assert.Equal(-1e-28m, result.DomainCoordinate!.Value.Y);
+        var forward = IdentityProjectionAdapter.Forward(source, result.DomainCoordinate.Value);
+        Assert.True(forward.IsValid, forward.Failure);
+        Assert.Equal(BitConverter.DoubleToInt64Bits(coordinate.X),
+            BitConverter.DoubleToInt64Bits(forward.MapCoordinate!.Value.X));
+        Assert.Equal(BitConverter.DoubleToInt64Bits(coordinate.Y),
+            BitConverter.DoubleToInt64Bits(forward.MapCoordinate!.Value.Y));
+    }
+
 }
