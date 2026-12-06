@@ -111,7 +111,7 @@ internal sealed class MapViewportControl : Control
 
         var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
         _binding.SetCamera(transform.ZoomAt(
-            new Point(Bounds.Width / 2, Bounds.Height / 2), factor));
+            new ViewportLogicalPixel(Bounds.Width / 2, Bounds.Height / 2), factor));
         InvalidateVisual();
         CameraChanged?.Invoke();
     }
@@ -235,7 +235,9 @@ internal sealed class MapViewportControl : Control
         if (_binding is { IsClosed: false } bindingForReading && Bounds.Width > 0 && Bounds.Height > 0)
         {
             var readTransform = new ViewportTransform(bindingForReading.Camera, Bounds.Width, Bounds.Height);
-            PointerWorldPositionChanged?.Invoke(readTransform.ScreenToWorld(e.GetPosition(this)));
+            var pointer = e.GetPosition(this);
+            var world = readTransform.ScreenToWorld(new ViewportLogicalPixel(pointer.X, pointer.Y));
+            PointerWorldPositionChanged?.Invoke(new Point(world.X, world.Y));
         }
         else
         {
@@ -283,7 +285,7 @@ internal sealed class MapViewportControl : Control
         }
 
         var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
-        _binding.SetCamera(transform.Pan(new Point(delta.X, delta.Y)));
+        _binding.SetCamera(transform.Pan(new ViewportLogicalDelta(delta.X, delta.Y)));
         InvalidateVisual();
         CameraChanged?.Invoke();
         e.Handled = true;
@@ -340,7 +342,7 @@ internal sealed class MapViewportControl : Control
 
         var factor = Math.Pow(1.2, e.Delta.Y);
         var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
-        _binding.SetCamera(transform.ZoomAt(e.GetPosition(this), factor));
+        _binding.SetCamera(transform.ZoomAt(new ViewportLogicalPixel(e.GetPosition(this).X, e.GetPosition(this).Y), factor));
         InvalidateVisual();
         CameraChanged?.Invoke();
         e.Handled = true;
