@@ -225,7 +225,9 @@ internal class MapSceneRenderer : IDisposable
             || !double.IsFinite(translateX) || Math.Abs(translateX) > float.MaxValue
             || !double.IsFinite(translateY) || Math.Abs(translateY) > float.MaxValue
             || !float.IsFinite(zoomFloat) || zoomFloat <= 0
-            || !float.IsFinite(scalingFloat) || scalingFloat <= 0)
+            || !float.IsFinite(scalingFloat) || scalingFloat <= 0
+            || !DevicePixel.TryFromMapLength(1.0, zoom, renderScaling, out var deviceScale)
+            || deviceScale <= 0)
         {
             canvas.Clear(new SKColor(0xD8, 0xE7, 0xED));
             return;
