@@ -72,6 +72,51 @@ public sealed class ViewportTransformTests
         Assert.Equal(world.Y, actual.Y, 6);
     }
 
+
+    [Theory]
+    [InlineData(800, 600)]
+    [InlineData(1536, 864)]
+    [InlineData(1920, 1080)]
+    public void ViewportResize_PreservesCameraCenterAndRoundTrip(double width, double height)
+    {
+        var camera = new ViewportCamera(12345.5, -9876.25, 1.75);
+        var transform = new ViewportTransform(camera, width, height);
+
+        var center = transform.WorldToScreen(new ScenePoint(camera.CenterX, camera.CenterY));
+        var actual = transform.ScreenToWorld(center);
+
+        Assert.Equal(width / 2, center.X);
+        Assert.Equal(height / 2, center.Y);
+        Assert.Equal(camera.CenterX, actual.X);
+        Assert.Equal(camera.CenterY, actual.Y);
+    }
+
+    [Theory]
+    [InlineData(1.0, 200.0, 100.0)]
+    [InlineData(1.25, 250.0, 125.0)]
+    [InlineData(2.0, 400.0, 200.0)]
+    public void DevicePixel_NarrowsOnlyAfterLogicalPixelScaling(
+        double scaling, float expectedX, float expectedY)
+    {
+        var logical = new ViewportLogicalPixel(200, 100);
+
+        var device = DevicePixel.FromLogical(logical, scaling);
+
+        Assert.Equal(expectedX, device.X);
+        Assert.Equal(expectedY, device.Y);
+    }
+
+    [Fact]
+    public void DevicePixel_RejectsInvalidScalingAndFloatOverflow()
+    {
+        var logical = new ViewportLogicalPixel(1, 1);
+
+        Assert.Throws<System.ArgumentOutOfRangeException>(() => DevicePixel.FromLogical(logical, 0));
+        Assert.Throws<System.ArgumentOutOfRangeException>(() => DevicePixel.FromLogical(logical, double.NaN));
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => DevicePixel.FromLogical(new ViewportLogicalPixel(double.MaxValue, 0), 2));
+    }
+
     [Fact]
     public void WorldToScreen_RejectsOverflowAtLogicalPixelBoundary()
     {
