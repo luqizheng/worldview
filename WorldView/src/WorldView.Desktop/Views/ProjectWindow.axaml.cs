@@ -9,6 +9,7 @@ using WorldView.Application.Abstractions;
 using WorldView.Application.Sessions;
 using WorldView.Desktop.Rendering;
 using WorldView.Desktop.ViewModels;
+using WorldView.Presentation.Scene;
 
 namespace WorldView.Desktop.Views;
 
@@ -273,7 +274,7 @@ public partial class ProjectWindow : Window
     private void OnViewportCameraChanged() => UpdateZoomReadout();
 
     /// <summary>指针世界坐标（状态栏读数；离开视口/无相机时显示 —）。UI 线程专用。</summary>
-    private void OnPointerWorldPositionChanged(Point? world)
+    private void OnPointerWorldPositionChanged(ScenePoint? world)
         => PointerPositionText.Text = world is { } w
             ? $"X {w.X.ToString("F1", CultureInfo.InvariantCulture)}  Y {w.Y.ToString("F1", CultureInfo.InvariantCulture)}"
             : "X —  Y —";

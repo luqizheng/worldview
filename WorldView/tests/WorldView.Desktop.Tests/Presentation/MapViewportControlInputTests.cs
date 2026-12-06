@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using WorldView.Application.Sessions;
 using WorldView.Desktop.Rendering;
+using WorldView.Presentation.Scene;
 using Xunit;
 
 namespace WorldView.Desktop.Tests.Presentation;
@@ -320,7 +321,7 @@ public class MapViewportControlInputTests
 
         // 新尺寸下往返一致（Resize 不破坏 WorldToScreen/ScreenToWorld 恒等性）。
         var transform = new ViewportTransform(host.Binding.Camera, frame.Width, frame.Height);
-        var world = new Point(-12.5, 87.25);
+        var world = new ScenePoint(-12.5, 87.25);
         var roundTrip = transform.ScreenToWorld(transform.WorldToScreen(world));
         Assert.Equal(world.X, roundTrip.X, _precision);
         Assert.Equal(world.Y, roundTrip.Y, _precision);
@@ -507,8 +508,9 @@ public class MapViewportControlInputTests
     private static Task RunOnHeadlessUiThread(Action testBody) =>
         _session.Value.Dispatch(testBody, CancellationToken.None);
 
-    private static Point ScreenToWorld(ViewportCamera camera, Point screen, double width, double height)
-        => new ViewportTransform(camera, width, height).ScreenToWorld(screen);
+    private static ScenePoint ScreenToWorld(ViewportCamera camera, Point screen, double width, double height)
+        => new ViewportTransform(camera, width, height)
+            .ScreenToWorld(new ViewportLogicalPixel(screen.X, screen.Y));
 
     /// <summary>
     /// 输入级验收宿主窗口：视口控件铺满 + 右下角独立可聚焦按钮（焦点切换靶子）。

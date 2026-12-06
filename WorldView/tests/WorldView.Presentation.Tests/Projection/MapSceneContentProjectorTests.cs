@@ -19,7 +19,7 @@ public sealed class MapSceneContentProjectorTests
     private static readonly Guid MapId = TestContexts.MapA;
     private static readonly Guid RevisionId = new("30313233-3435-3637-3839-3a3b3c3d3e3f");
     private static readonly Guid MapSpaceId = new("50515253-5455-5657-5859-5a5b5c5d5e5f");
-    private const string SpatialReferenceId = "local-cartesian-2d-world-unit-test";
+    private static readonly string SpatialReferenceId = $"local-cartesian-2d-world-unit-{MapId:N}";
     private const string DefinitionFingerprint = "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899";
 
     private static PresentationContext Context()
@@ -39,6 +39,7 @@ public sealed class MapSceneContentProjectorTests
             "{}", "None", null, null, "{}", "{}", "{}", DefinitionFingerprint, 0);
         return new MapSceneProjectionSourceSnapshot(
             ProjectId, MapId, MapSpaceId.ToString("D"), 0, mapIdentity, spatialIdentity,
+            SpatialReferenceAdmissionBranch.BranchA,
             spatial, null, members ?? Array.Empty<MapSceneProjectionMemberSnapshot>());
     }
 
@@ -269,6 +270,7 @@ public sealed class MapSceneContentProjectorTests
             MapInitialStateContentIdentity.FromAuthoritativeRead(ProjectId, MapId, RevisionId),
             SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
                 ProjectId, definition.SpatialReferenceId, definition.DefinitionVersion, definition.DefinitionFingerprint),
+            SpatialReferenceAdmissionBranch.BranchB,
             snapshot, null, members);
     }
 

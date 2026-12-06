@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using WorldView.Domain.Maps;
 
 namespace WorldView.Application.Abstractions;
 
@@ -251,16 +252,22 @@ public sealed record MapSceneProjectionSourceSnapshot
         Guid projectId, Guid mapId, string mapSpaceId, long cursorVersion,
         MapInitialStateContentIdentity mapInitialStateIdentity,
         SpatialReferenceDefinitionIdentity spatialReferenceIdentity,
+        SpatialReferenceAdmissionBranch admissionBranch,
         MapSceneSpatialReferenceSnapshot spatialReference,
         MapSceneExtentSnapshot? declaredExtent,
         IReadOnlyList<MapSceneProjectionMemberSnapshot> members)
     {
+        if (admissionBranch is not SpatialReferenceAdmissionBranch.BranchA
+            and not SpatialReferenceAdmissionBranch.BranchB)
+            throw new ArgumentOutOfRangeException(nameof(admissionBranch));
+
         ProjectId = projectId;
         MapId = mapId;
         MapSpaceId = mapSpaceId;
         CursorVersion = cursorVersion;
         MapInitialStateIdentity = mapInitialStateIdentity;
         SpatialReferenceIdentity = spatialReferenceIdentity;
+        AdmissionBranch = admissionBranch;
         SpatialReference = spatialReference;
         DeclaredExtent = declaredExtent;
         Members = Array.AsReadOnly(new List<MapSceneProjectionMemberSnapshot>(members).ToArray());
@@ -272,6 +279,13 @@ public sealed record MapSceneProjectionSourceSnapshot
     public long CursorVersion { get; }
     public MapInitialStateContentIdentity MapInitialStateIdentity { get; }
     public SpatialReferenceDefinitionIdentity SpatialReferenceIdentity { get; }
+
+    /// <summary>
+    /// Branch accepted by the Domain predicate during the authoritative Map-bound read.
+    /// This is evidence carried from Application; Presentation must never reimplement the predicate.
+    /// </summary>
+    public SpatialReferenceAdmissionBranch AdmissionBranch { get; }
+
     public MapSceneSpatialReferenceSnapshot SpatialReference { get; }
     public MapSceneExtentSnapshot? DeclaredExtent { get; }
     public IReadOnlyList<MapSceneProjectionMemberSnapshot> Members { get; }

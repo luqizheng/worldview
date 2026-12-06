@@ -50,7 +50,10 @@ public static class ReadMapSceneProjectionSourceUseCase
 
         // One dual-branch Domain predicate is the only admission authority. It consumes the
         // definition resolved from this authoritative Map binding and fails closed otherwise.
-        SpatialReferenceAdmissionPredicate.Require(map, spatialReference);
+        var admission = SpatialReferenceAdmissionPredicate.Evaluate(map, spatialReference);
+        if (!admission.Accepted || admission.Branch is null)
+            throw new CoreDomainConflictException(
+                $"PRA-03 identity admission rejected at {admission.FailedCheck}: {admission.Detail}");
 
         var mapInitialStateIdentity = MapInitialStateContentIdentity.FromAuthoritativeRead(
             projectId, mapId, state.Snapshot.Revision.RevisionId);
@@ -164,6 +167,7 @@ public static class ReadMapSceneProjectionSourceUseCase
             state.Cursor.CursorVersion,
             mapInitialStateIdentity,
             spatialReferenceIdentity,
+            admission.Branch.Value,
             ToSnapshot(spatialReference),
             extent is null ? null : new MapSceneExtentSnapshot(extent.MinX, extent.MinY, extent.MaxX, extent.MaxY),
             members);

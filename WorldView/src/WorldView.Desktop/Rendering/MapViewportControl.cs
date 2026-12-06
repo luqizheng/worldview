@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using WorldView.Presentation.Scene;
 
 namespace WorldView.Desktop.Rendering;
 
@@ -57,7 +58,7 @@ internal sealed class MapViewportControl : Control
     /// 指针世界坐标通知（WP-30C-UI-LAYOUT-03 状态栏读数）。参数为指针处的世界坐标；
     /// null 表示指针已离开视口或无存活相机。仅 UI 线程触发。
     /// </summary>
-    internal event Action<Point?>? PointerWorldPositionChanged;
+    internal event Action<ScenePoint?>? PointerWorldPositionChanged;
 
     public MapViewportControl()
     {
@@ -111,7 +112,7 @@ internal sealed class MapViewportControl : Control
 
         var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
         _binding.SetCamera(transform.ZoomAt(
-            new Point(Bounds.Width / 2, Bounds.Height / 2), factor));
+            new ViewportLogicalPixel(Bounds.Width / 2, Bounds.Height / 2), factor));
         InvalidateVisual();
         CameraChanged?.Invoke();
     }
@@ -235,7 +236,9 @@ internal sealed class MapViewportControl : Control
         if (_binding is { IsClosed: false } bindingForReading && Bounds.Width > 0 && Bounds.Height > 0)
         {
             var readTransform = new ViewportTransform(bindingForReading.Camera, Bounds.Width, Bounds.Height);
-            PointerWorldPositionChanged?.Invoke(readTransform.ScreenToWorld(e.GetPosition(this)));
+            var pointer = e.GetPosition(this);
+            var world = readTransform.ScreenToWorld(new ViewportLogicalPixel(pointer.X, pointer.Y));
+            PointerWorldPositionChanged?.Invoke(world);
         }
         else
         {
@@ -283,7 +286,7 @@ internal sealed class MapViewportControl : Control
         }
 
         var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
-        _binding.SetCamera(transform.Pan(new Point(delta.X, delta.Y)));
+        _binding.SetCamera(transform.Pan(new ViewportLogicalDelta(delta.X, delta.Y)));
         InvalidateVisual();
         CameraChanged?.Invoke();
         e.Handled = true;
@@ -340,7 +343,7 @@ internal sealed class MapViewportControl : Control
 
         var factor = Math.Pow(1.2, e.Delta.Y);
         var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
-        _binding.SetCamera(transform.ZoomAt(e.GetPosition(this), factor));
+        _binding.SetCamera(transform.ZoomAt(new ViewportLogicalPixel(e.GetPosition(this).X, e.GetPosition(this).Y), factor));
         InvalidateVisual();
         CameraChanged?.Invoke();
         e.Handled = true;

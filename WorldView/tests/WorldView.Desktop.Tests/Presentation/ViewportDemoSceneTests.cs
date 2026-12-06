@@ -1,6 +1,6 @@
 using System.Linq;
-using Avalonia;
 using WorldView.Desktop.Rendering;
+using WorldView.Presentation.Scene;
 using Xunit;
 
 namespace WorldView.Desktop.Tests.Presentation;
@@ -30,8 +30,8 @@ public sealed class ViewportDemoSceneTests
         var camera = scene.FitCamera(800, 300);
         var transform = new ViewportTransform(camera, 800, 300);
 
-        var topLeft = transform.WorldToScreen(new Point(ViewportDemoScene.MinX, ViewportDemoScene.MinY));
-        var bottomRight = transform.WorldToScreen(new Point(ViewportDemoScene.MaxX, ViewportDemoScene.MaxY));
+        var topLeft = transform.WorldToScreen(new ScenePoint(ViewportDemoScene.MinX, ViewportDemoScene.MinY));
+        var bottomRight = transform.WorldToScreen(new ScenePoint(ViewportDemoScene.MaxX, ViewportDemoScene.MaxY));
 
         Assert.InRange(topLeft.X, 0, 800);
         Assert.InRange(topLeft.Y, 0, 300);

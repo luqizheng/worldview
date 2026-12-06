@@ -1,5 +1,5 @@
-using Avalonia;
 using WorldView.Desktop.Rendering;
+using WorldView.Presentation.Scene;
 using Xunit;
 
 namespace WorldView.Desktop.Tests.Presentation;
@@ -10,7 +10,7 @@ public sealed class ViewportTransformTests
     public void WorldAndScreenCoordinates_RoundTrip()
     {
         var transform = new ViewportTransform(new ViewportCamera(120, -45, 2.5), 800, 600);
-        var world = new Point(-12.5, 87.25);
+        var world = new ScenePoint(-12.5, 87.25);
 
         var actual = transform.ScreenToWorld(transform.WorldToScreen(world));
 
@@ -23,7 +23,7 @@ public sealed class ViewportTransformTests
     {
         var transform = new ViewportTransform(new ViewportCamera(10, 20, 2), 800, 600);
 
-        var camera = transform.Pan(new Point(40, -20));
+        var camera = transform.Pan(new ViewportLogicalDelta(40, -20));
 
         Assert.Equal(-10, camera.CenterX);
         Assert.Equal(30, camera.CenterY);
@@ -34,7 +34,7 @@ public sealed class ViewportTransformTests
     public void ZoomAt_KeepsWorldPointUnderPointerStationary()
     {
         var transform = new ViewportTransform(new ViewportCamera(10, 20, 2), 800, 600);
-        var anchor = new Point(175, 410);
+        var anchor = new ViewportLogicalPixel(175, 410);
         var worldBefore = transform.ScreenToWorld(anchor);
 
         var cameraAfter = transform.ZoomAt(anchor, 3.5);
@@ -51,12 +51,79 @@ public sealed class ViewportTransformTests
         var transform = new ViewportTransform(new ViewportCamera(0, 0, 1), 100, 100);
 
         Assert.Throws<System.ArgumentOutOfRangeException>(
-            () => transform.Pan(new Point(double.NaN, 0)));
+            () => transform.Pan(new ViewportLogicalDelta(double.NaN, 0)));
 
         var nearLimit = new ViewportTransform(
             new ViewportCamera(double.MaxValue, 0, 1), 100, 100);
         Assert.Throws<System.ArgumentOutOfRangeException>(
-            () => nearLimit.Pan(new Point(-double.MaxValue, 0)));
+            () => nearLimit.Pan(new ViewportLogicalDelta(-double.MaxValue, 0)));
+    }
+
+
+    [Fact]
+    public void LargeCoordinatesAndSmallDeltas_RoundTripWithinBinary64Precision()
+    {
+        var transform = new ViewportTransform(new ViewportCamera(1e12, -1e12, 0.125), 1920, 1080);
+        var world = new ScenePoint(1e12 + 0.125, -1e12 - 0.25);
+
+        var actual = transform.ScreenToWorld(transform.WorldToScreen(world));
+
+        Assert.Equal(world.X, actual.X, 6);
+        Assert.Equal(world.Y, actual.Y, 6);
+    }
+
+
+    [Theory]
+    [InlineData(800, 600)]
+    [InlineData(1536, 864)]
+    [InlineData(1920, 1080)]
+    public void ViewportResize_PreservesCameraCenterAndRoundTrip(double width, double height)
+    {
+        var camera = new ViewportCamera(12345.5, -9876.25, 1.75);
+        var transform = new ViewportTransform(camera, width, height);
+
+        var center = transform.WorldToScreen(new ScenePoint(camera.CenterX, camera.CenterY));
+        var actual = transform.ScreenToWorld(center);
+
+        Assert.Equal(width / 2, center.X);
+        Assert.Equal(height / 2, center.Y);
+        Assert.Equal(camera.CenterX, actual.X);
+        Assert.Equal(camera.CenterY, actual.Y);
+    }
+
+    [Theory]
+    [InlineData(1.0, 200.0, 100.0)]
+    [InlineData(1.25, 250.0, 125.0)]
+    [InlineData(2.0, 400.0, 200.0)]
+    public void DevicePixel_NarrowsOnlyAfterLogicalPixelScaling(
+        double scaling, float expectedX, float expectedY)
+    {
+        var logical = new ViewportLogicalPixel(200, 100);
+
+        var device = DevicePixel.FromLogical(logical, scaling);
+
+        Assert.Equal(expectedX, device.X);
+        Assert.Equal(expectedY, device.Y);
+    }
+
+    [Fact]
+    public void DevicePixel_RejectsInvalidScalingAndFloatOverflow()
+    {
+        var logical = new ViewportLogicalPixel(1, 1);
+
+        Assert.Throws<System.ArgumentOutOfRangeException>(() => DevicePixel.FromLogical(logical, 0));
+        Assert.Throws<System.ArgumentOutOfRangeException>(() => DevicePixel.FromLogical(logical, double.NaN));
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => DevicePixel.FromLogical(new ViewportLogicalPixel(double.MaxValue, 0), 2));
+    }
+
+    [Fact]
+    public void WorldToScreen_RejectsOverflowAtLogicalPixelBoundary()
+    {
+        var transform = new ViewportTransform(new ViewportCamera(-double.MaxValue, 0, double.MaxValue), 100, 100);
+
+        Assert.Throws<System.ArgumentOutOfRangeException>(
+            () => transform.WorldToScreen(new ScenePoint(double.MaxValue, 0)));
     }
 
     [Fact]
@@ -65,7 +132,7 @@ public sealed class ViewportTransformTests
         var transform = new ViewportTransform(new ViewportCamera(0, 0, 1), 100, 100);
 
         Assert.Throws<System.ArgumentOutOfRangeException>(
-            () => transform.ScreenToWorld(new Point(0, double.PositiveInfinity)));
+            () => transform.ScreenToWorld(new ViewportLogicalPixel(0, double.PositiveInfinity)));
     }
 
     [Theory]

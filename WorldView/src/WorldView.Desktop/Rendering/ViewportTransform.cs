@@ -1,7 +1,14 @@
 using System;
-using Avalonia;
+
+using WorldView.Presentation.Scene;
 
 namespace WorldView.Desktop.Rendering;
+
+/// <summary>Viewport-relative logical pixel position (DIP), never a Map coordinate.</summary>
+internal readonly record struct ViewportLogicalPixel(double X, double Y);
+
+/// <summary>Delta measured in viewport-relative logical pixels (DIP).</summary>
+internal readonly record struct ViewportLogicalDelta(double X, double Y);
 
 /// <summary>
 /// Immutable viewport camera in world units. CenterX/CenterY identify the world point
@@ -39,20 +46,20 @@ internal readonly struct ViewportTransform
         _height = height;
     }
 
-    public Point WorldToScreen(Point world)
+    public ViewportLogicalPixel WorldToScreen(ScenePoint world)
     {
         EnsureFinite(world, nameof(world));
-        var screen = new Point(
+        var screen = new ViewportLogicalPixel(
             (_width / 2) + (world.X - _camera.CenterX) * _camera.Zoom,
             (_height / 2) + (world.Y - _camera.CenterY) * _camera.Zoom);
         EnsureFinite(screen, nameof(world));
         return screen;
     }
 
-    public Point ScreenToWorld(Point screen)
+    public ScenePoint ScreenToWorld(ViewportLogicalPixel screen)
     {
         EnsureFinite(screen, nameof(screen));
-        var world = new Point(
+        var world = new ScenePoint(
             _camera.CenterX + (screen.X - _width / 2) / _camera.Zoom,
             _camera.CenterY + (screen.Y - _height / 2) / _camera.Zoom);
         EnsureFinite(world, nameof(screen));
@@ -60,7 +67,7 @@ internal readonly struct ViewportTransform
     }
 
     /// <summary>Move the camera by a pointer delta expressed in logical pixels.</summary>
-    public ViewportCamera Pan(Point screenDelta)
+    public ViewportCamera Pan(ViewportLogicalDelta screenDelta)
     {
         EnsureFinite(screenDelta, nameof(screenDelta));
         var camera = _camera with
@@ -73,7 +80,7 @@ internal readonly struct ViewportTransform
     }
 
     /// <summary>Change zoom while keeping the world point under the pointer stationary.</summary>
-    public ViewportCamera ZoomAt(Point screenAnchor, double zoomFactor)
+    public ViewportCamera ZoomAt(ViewportLogicalPixel screenAnchor, double zoomFactor)
     {
         if (!double.IsFinite(zoomFactor) || zoomFactor <= 0)
             throw new ArgumentOutOfRangeException(nameof(zoomFactor));
@@ -91,7 +98,23 @@ internal readonly struct ViewportTransform
         return camera;
     }
 
-    private static void EnsureFinite(Point point, string parameterName)
+    private static void EnsureFinite(ScenePoint point, string parameterName)
+    {
+        if (!double.IsFinite(point.X) || !double.IsFinite(point.Y))
+        {
+            throw new ArgumentOutOfRangeException(parameterName, "Map coordinates must be finite.");
+        }
+    }
+
+    private static void EnsureFinite(ViewportLogicalPixel point, string parameterName)
+    {
+        if (!double.IsFinite(point.X) || !double.IsFinite(point.Y))
+        {
+            throw new ArgumentOutOfRangeException(parameterName, "Coordinates must be finite.");
+        }
+    }
+
+    private static void EnsureFinite(ViewportLogicalDelta point, string parameterName)
     {
         if (!double.IsFinite(point.X) || !double.IsFinite(point.Y))
         {

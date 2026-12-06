@@ -304,30 +304,30 @@ public static class MapSceneContentProjector
         {
             PoiType when descriptor.GeometryRole == "location" && descriptor.GeometryFamily == "point"
                 && asset.ValidatedGeometry.Geometry is ExactPointGeometryPayload point
-                => new ScenePointItem(provenance, ConvertPoint(point.Position), BuiltinNeutralSceneStyles.PoiPoint),
+                => new ScenePointItem(provenance, ConvertPoint(point.Position, source), BuiltinNeutralSceneStyles.PoiPoint),
 
             RiverType when descriptor.GeometryRole == "centerline"
                 && asset.ValidatedGeometry.Geometry is ExactLineStringGeometryPayload line
                     && descriptor.GeometryFamily == "line_string"
-                => new SceneLineItem(provenance, new[] { new ScenePolyline(line.Points.Select(ConvertPoint)) },
+                => new SceneLineItem(provenance, new[] { new ScenePolyline(line.Points.Select(point => ConvertPoint(point, source))) },
                     BuiltinNeutralSceneStyles.RiverLine),
             RiverType when descriptor.GeometryRole == "centerline"
                 && asset.ValidatedGeometry.Geometry is ExactMultiLineStringGeometryPayload multiLine
                     && descriptor.GeometryFamily == "multi_line_string"
                 => new SceneLineItem(provenance,
-                    multiLine.Lines.Select(static part => new ScenePolyline(part.Select(ConvertPoint))),
+                    multiLine.Lines.Select(part => new ScenePolyline(part.Select(point => ConvertPoint(point, source)))),
                     BuiltinNeutralSceneStyles.RiverLine),
 
             LandmassType when descriptor.GeometryRole == "extent"
                 && asset.ValidatedGeometry.Geometry is ExactPolygonGeometryPayload polygon
                     && descriptor.GeometryFamily == "polygon"
-                => new ScenePolygonItem(provenance, new[] { ConvertPolygon(polygon.Rings) },
+                => new ScenePolygonItem(provenance, new[] { ConvertPolygon(polygon.Rings, source) },
                     BuiltinNeutralSceneStyles.LandmassPolygon),
             LandmassType when descriptor.GeometryRole == "extent"
                 && asset.ValidatedGeometry.Geometry is ExactMultiPolygonGeometryPayload multiPolygon
                     && descriptor.GeometryFamily == "multi_polygon"
                 => new ScenePolygonItem(provenance,
-                    multiPolygon.Polygons.Select(static rings => ConvertPolygon(rings)),
+                    multiPolygon.Polygons.Select(rings => ConvertPolygon(rings, source)),
                     BuiltinNeutralSceneStyles.LandmassPolygon),
 
             _ => throw new InvalidOperationException(
@@ -335,25 +335,26 @@ public static class MapSceneContentProjector
         };
     }
 
-    private static ScenePolygonRings ConvertPolygon(IReadOnlyList<IReadOnlyList<ExactGeometryPoint>> rings)
-        => new(rings.Select(ConvertRing));
+    private static ScenePolygonRings ConvertPolygon(
+        IReadOnlyList<IReadOnlyList<ExactGeometryPoint>> rings,
+        MapSceneProjectionSourceSnapshot source)
+        => new(rings.Select(ring => ConvertRing(ring, source)));
 
-    private static SceneRing ConvertRing(IReadOnlyList<ExactGeometryPoint> closedRing)
+    private static SceneRing ConvertRing(IReadOnlyList<ExactGeometryPoint> closedRing, MapSceneProjectionSourceSnapshot source)
     {
         if (closedRing.Count < 4 || closedRing[0] != closedRing[^1])
             throw new InvalidOperationException("Validated polygon ring must have explicit exact closure and at least four coordinates.");
         // Domain envelope validation owns closure. Presentation's ring contract stores it implicitly.
-        return new SceneRing(closedRing.Take(closedRing.Count - 1).Select(ConvertPoint));
+        return new SceneRing(closedRing.Take(closedRing.Count - 1).Select(point => ConvertPoint(point, source)));
     }
 
-    private static ScenePoint ConvertPoint(ExactGeometryPoint point)
+    private static ScenePoint ConvertPoint(ExactGeometryPoint point, MapSceneProjectionSourceSnapshot source)
     {
-        // Decimal→text→binary64 parsing follows the contract's correctly-rounded canonical
-        // decimal parse; no snapping, quantization, axis swap or binary32 intermediate occurs.
-        var x = double.Parse(ExactDecimalText.Format(point.X), NumberStyles.Float, CultureInfo.InvariantCulture);
-        var y = double.Parse(ExactDecimalText.Format(point.Y), NumberStyles.Float, CultureInfo.InvariantCulture);
-        if (!double.IsFinite(x) || !double.IsFinite(y))
-            throw new InvalidOperationException("Exact Decimal coordinate is outside finite binary64 range.");
-        return new ScenePoint(x, y);
+        var result = IdentityProjectionAdapter.Forward(
+            source,
+            new DomainCoordinate(point.X, point.Y, source.SpatialReferenceIdentity.SpatialReferenceId));
+        if (!result.IsValid || result.MapCoordinate is not { } mapCoordinate)
+            throw new InvalidOperationException(result.Failure ?? "Identity projection rejected the Domain coordinate.");
+        return mapCoordinate;
     }
 }
