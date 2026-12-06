@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using WorldView.Application.Abstractions;
+using WorldView.Domain.Maps;
 using WorldView.Presentation.Projection;
 using WorldView.Presentation.Scene;
 using Xunit;
@@ -13,7 +14,7 @@ public sealed class IdentityProjectionAdapterTests
     private static readonly Guid ProjectId = new("20212223-2425-2627-2829-2a2b2c2d2e2f");
     private static readonly Guid MapId = new("10111213-1415-1617-1819-1a1b1c1d1e1f");
     private static readonly Guid RevisionId = new("30313233-3435-3637-3839-3a3b3c3d3e3f");
-    private const string SpatialReferenceId = "local-cartesian-2d-world-unit-test";
+    private static readonly string SpatialReferenceId = $"adopted-profile-{MapId:N}-v2-0123456789abcdef";
     private const string Fingerprint = "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899";
 
     private static MapSceneProjectionSourceSnapshot Source(
@@ -28,16 +29,17 @@ public sealed class IdentityProjectionAdapterTests
     {
         var mapIdentity = MapInitialStateContentIdentity.FromAuthoritativeRead(ProjectId, MapId, RevisionId);
         var spatialIdentity = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
-            ProjectId, SpatialReferenceId, 1, Fingerprint);
+            ProjectId, SpatialReferenceId, 2, Fingerprint);
         var profile = new MapScenePrecisionProfileSnapshot(
             "profile-test", 2, profileUnit, profileAxis, "decimal-fixed/6",
             0.000001m, "ToEven", 0.000001m, 0.001m);
         var spatial = new MapSceneSpatialReferenceSnapshot(
-            ProjectId, SpatialReferenceId, 1, kind, unit, axisOrder, dimension,
+            ProjectId, SpatialReferenceId, 2, kind, unit, axisOrder, dimension,
             "{}", wrap, verticalReferenceId, profile,
             "{\"origin\":\"map-local\"}", "{}", "{}", Fingerprint, 0);
         return new MapSceneProjectionSourceSnapshot(
             ProjectId, MapId, "40414243-4445-4647-4849-4a4b4c4d4e4f", 0, mapIdentity, spatialIdentity,
+            SpatialReferenceAdmissionBranch.BranchB,
             spatial, null, Array.Empty<MapSceneProjectionMemberSnapshot>());
     }
 
