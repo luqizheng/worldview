@@ -1566,3 +1566,36 @@ This entry supersedes the pre-integration statement in §10.62 that PR #102 stil
 - Overall G1: **pending independent fresh-clone review and product-owner acceptance of the adapter implementation**; do not mark G1 passed solely from CI.
 - G2–G5 remain **BLOCKED / NOT AUTHORIZED**. The next work must remain within G1 review/follow-up until that gate is independently accepted.
 - G0 remains `APPROVED_WITH_FOLLOW_UP`; this implementation does not alter its status or the existing non-blocking G0 follow-ups.
+
+
+## 10.66 PRA-03 G1 Identity Adapter FIX1 — exact-head CI passed; independent review task prepared — 2026-12-06
+
+### Implementation and CI evidence
+
+- Implementation PR: [#111](https://github.com/luqizheng/worldview/pull/111), branch `fix/pra-03-g1-identity-adapter-fix1`.
+- Exact implementation/test HEAD: `b4a1fd4ae11e27550da255e0eba12bb1d8bb4f97`.
+- Base: `c6a161c476be3aec41f80e1953b28fece1d23667`.
+- Exact-head Windows workflow: [47620601431](https://github.com/luqizheng/worldview/actions/runs/47620601431), both jobs completed successfully and were queried against this exact PR HEAD.
+- Windows Debug: Restore PASS, Build PASS, **1,796 passed / 0 failed / 0 skipped**.
+- Windows Release: Restore PASS, Build PASS, **1,792 passed / 0 failed / 0 skipped**.
+- Regression coverage includes Decimal inverse round-trip rejection/acceptance and checked map-length conversion.
+
+### Independent review task
+
+The fresh-clone review instructions are recorded at:
+`docs/map-engine/PRA-03-G1-IDENTITY-ADAPTER-FIX1-INDEPENDENT-REVIEW-TASK.md`.
+
+The task fixes the exact SHA and requires:
+- a new temporary directory and fresh clone;
+- reading `plan.md` and normative PRA-03 contracts before source inspection;
+- complete diff/call-graph review, including alternate inverse and device-narrowing paths;
+- focused and full Debug/Release test execution;
+- separate F1/F2 verdicts and explicit independence disclosure;
+- a reviewer-authored report on a separate branch, without changing the implementation PR.
+
+### Gate disposition
+
+- F1 and F2 remain **OPEN** until independently reviewed; CI success is evidence, not finding closure.
+- PR #111 remains unmerged. Its exact implementation HEAD must not be changed without a new exact-head CI run and review target.
+- Overall G1 remains **PENDING independent fresh-clone review and product-owner acceptance**.
+- G2–G5 remain **BLOCKED / NOT AUTHORIZED**.
