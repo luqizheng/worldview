@@ -92,49 +92,38 @@ Do not use `SnapshotVersion` as a content version. It may be included in diagnos
 
 ### 4.4 Viewport query
 
-Derive the visible map-space rectangle from the captured `ViewportFrameInput` and its camera transform, not from mutable ViewModel state. Transform all four viewport corners through the inverse camera transform and form their conservative map-space AABB. The current camera is axis-aligned with pan and uniform zoom; it has no rotation or non-uniform scale. Four-corner derivation avoids baking a two-corner assumption into the query helper.
+Derive the visible map-space rectangle from the captured `ViewportFrameInput` and its camera transform, not from mutable ViewModel state. Transform all four viewport corners through the inverse camera transform and form their conservative map-space AABB. The current `ViewportTransform` is axis-aligned with pan and uniform zoom and exposes no rotation input; do not add a synthetic rotation parameter or runtime rotation assertion. Four-corner derivation is a conservative helper shape that remains suitable if rotation is introduced in a separately reviewed future change.
 
 RenderBounds already includes the current marker/stroke footprint. Add a small conservative antialiasing guard in device-pixel space, converted through the captured zoom and render scaling, and pin the guard with edge-pixel tests. If the guard cannot be represented safely, fall back to all candidates.
 
-### 4.5 Index algorithm selection
+### 4.5 Index algorithm and measurement
 
-Do not preselect an R-tree or BVH by preference. Implement the deterministic linear oracle first, then compare:
-1. a sorted-X interval index (simple, low implementation cost);
-2. a deterministic immutable packed BVH (only if the sorted-X candidate is insufficient).
+G2 implements a deterministic linear scan over immutable entries. This is the production G2 query implementation and the correctness oracle; it is not merely a temporary placeholder for a tree.
 
 Measure build time, query latency, candidate count and allocated memory at 1k, 10k and 100k items. Include uniform, clustered/dense and long-extent distributions, plus a deterministic dense fixture built from the production Point/Line/Polygon scene-item types. Keep the existing real-content Desktop E2E fixture as a correctness integration control; it is not a representative dense workload.
 
-Select the simplest structure that gives a material measured benefit for repeated viewport queries. If no candidate clearly beats the linear oracle after build cost and memory are included, keep the linear implementation for this gate and record that evidence rather than adding complexity. Do not add a third-party package.
+Do not implement Sorted-X, BVH, R-tree or another spatial structure in G2. If measurements later show that the linear implementation misses a justified frame/query budget, propose the simplest alternative in a separately reviewed follow-up, including build cost and memory. If no material problem is demonstrated, retain linear scanning. Do not add a third-party package.
 
 Performance measurements are diagnostic evidence, not brittle timing-based CI pass/fail tests.
 
-### 4.6 Bounded build lifecycle
+### 4.6 Minimal snapshot ownership and query lifecycle
 
-The index is map-space and snapshot-scoped; camera/DPI changes do not require rebuilding it.
+The index is immutable, map-space and bound to one exact `SceneSnapshot` object plus its `ContentIdentity`. It owns no native resources; its lifetime is ordinary managed-object reachability. A caller must verify `ReferenceEquals(frame.Snapshot, index.SourceSnapshot)` and matching ContentIdentity at the query/draw entry point. `SnapshotVersion` and `ViewportGeneration` are not index identity fields and are not copied into query results.
 
-Recommended lifecycle for G2/G5 integration:
-- The per-viewport Binding owns the current derived index and at most one in-flight build.
-- A newly published snapshot supersedes and cancels the previous build.
-- Build from the immutable published snapshot outside the coordinator's publication gate. Do not extend the coordinator lock around index construction.
-- If measurement shows build time can exceed the UI budget, run this one bounded build as a cancellable background task; do not create a custom scheduler, queue or worker-pool service.
-- Install the completed index only if the Binding is not closed and `ReferenceEquals(Publisher.Current, sourceSnapshot)` still holds, with matching ContentIdentity.
-- Close cancels the in-flight build. Temporary Detach does not cancel it because the Binding/runtime remains alive.
-- Until the exact-snapshot index is ready, use the linear/full-content path. Index build failure or cancellation must never hide content.
-- Index query itself is synchronous over immutable data. Query results carry ContentIdentity and the captured ViewportGeneration; consumers reject results if either the exact snapshot or viewport generation has changed.
+G2 builds the index synchronously from the already-published immutable snapshot, outside any coordinator publication gate. It introduces no background task, cancellation token, in-flight-build state, install race, scheduler or extra cache framework. A viewport may hold one reference to the index for its current snapshot; replacing that reference naturally releases the previous derived index when no longer referenced. A missing or mismatched index uses the single fail-open path: return all content candidates. Close drops the Binding's reference; Detach does not require special index behavior.
 
-This is a single per-viewport lifecycle mechanism, not a generalized concurrency system.
+If later measurements demonstrate that synchronous construction exceeds a justified UI budget, asynchronous construction may be proposed as a separate, evidence-backed follow-up before renderer integration. Cancellation/supersession/close-install tests are deferred with that proposal.
 
 ## 5. G2 implementation sequence
 
 1. Reconfirm exact master HEAD and the source facts above at implementation start.
-2. Add deterministic linear rectangle query and its test oracle.
-3. Add the simplest measured index candidate; retain the linear implementation for comparison.
-4. Add exact-snapshot binding and deterministic candidate ordering.
-5. Add viewport-to-map conservative query region, numeric fail-open behavior and antialias guard.
-6. Add the bounded per-viewport build/install/cancel lifecycle without placing build work under the coordinator publication lock.
-7. Add correctness, freshness, close, cancellation, empty-scene and numeric-boundary tests.
-8. Run the 1k/10k/100k measurement matrix and record the algorithm decision.
-9. Run full Windows Debug/Release Restore, Build and Test on the exact implementation HEAD; obtain independent technical review before integration.
+2. Add one immutable snapshot-scoped index in the existing Presentation project, with deterministic linear inclusive-AABB query over RenderBounds.
+3. Add an independent test-side linear oracle and deterministic candidate ordering checks.
+4. Add exact-snapshot reference + ContentIdentity validation; do not use SnapshotVersion or ViewportGeneration as index/query identity.
+5. Add viewport-to-map conservative query region, numeric fail-open behavior and the single device-pixel antialias guard.
+6. Add empty-scene, empty-bounds, edge-touch, identity-mismatch and numeric-boundary tests. No async build/cancel/install lifecycle tests in G2.
+7. Run the 1k/10k/100k measurement matrix (diagnostic only) and record that G2 retains linear scanning; any alternative requires a separate evidence-backed review.
+8. Run full Windows Debug/Release Restore, Build and Test on the exact implementation HEAD; obtain independent technical review before integration.
 
 ## 6. Required tests and acceptance
 
@@ -146,10 +135,11 @@ This is a single per-viewport lifecycle mechanism, not a generalized concurrency
 - Exact snapshot reference mismatch is rejected even if SCID is equal; SnapshotVersion is not treated as content identity.
 - Viewport pan/zoom/resize/DPI, all four inverse-transformed corners, antialias margin and invalid numeric inputs.
 - No false negatives at viewport edges; unsafe query construction falls back to all candidates.
-- New snapshot cancels/replaces old build; old build cannot install after a newer publication; close cancels; Detach preserves the Binding-owned build.
-- Build/query/memory measurements at 1k/10k/100k plus dense/clustered and long-extent distributions.
+- Query rejects a different snapshot object even when ContentIdentity is equal; SnapshotVersion and ViewportGeneration do not participate in index identity.
+- Unsafe viewport derivation returns all candidates through one fail-open path; no numeric edge case may cause a false negative.
+- Build/query/memory measurements at 1k/10k/100k plus dense/clustered and long-extent distributions; measurements do not impose timing-based CI thresholds.
 
-**G2 exit:** immutable exact-snapshot index/query is correct, deterministic, conservative, lifecycle-safe and independently reviewed. The production renderer remains uncullled.
+**G2 exit:** immutable exact-snapshot linear index/query is correct, deterministic, conservative and independently reviewed. The production renderer remains uncullled. No async build lifecycle or alternative tree structure is required for G2.
 
 **G5 exit:** production renderer consumes the G2 query while preserving layer and Polygon → Line → Point order, and indexed output is pixel-identical to the uncullled reference path.
 
