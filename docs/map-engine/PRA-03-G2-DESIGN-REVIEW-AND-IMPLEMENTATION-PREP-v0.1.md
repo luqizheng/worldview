@@ -72,7 +72,7 @@ This is the baseline verification only. It is not G2 implementation evidence. ma
 - Index only formal `SceneContentItem` entries in `SceneLayerIds.MapGeometry`. Do not index the background or unrelated presentation-only layers.
 - Each entry retains the original immutable item reference, stable ItemId, ContentFingerprint and RenderBounds.
 - The index is derived, immutable and disposable by dropping references. It owns no native resources and does not require an IDisposable lifecycle.
-- Do not add a global cache. The owning viewport may retain at most the index for its current published snapshot.
+- Do not add a global cache or cross-snapshot cache framework. G2 exposes an immutable index bound to its source snapshot; any later owner integration remains a G5 concern.
 
 ### 4.2 Exact snapshot binding
 
@@ -86,7 +86,7 @@ Do not use `SnapshotVersion` as a content version. It may be included in diagnos
 - Use inclusive overlap comparisons so edge-touching bounds are retained.
 - Return each candidate once.
 - Query results must have deterministic ordering independent of dictionary/hash/tree traversal. Use stable ItemId ordinal ordering for the query result; production rendering must separately preserve its existing layer/type draw ordering.
-- A simple linear query remains the correctness oracle and fallback.
+- The deterministic linear query is the G2 implementation and is compared against an independent test-side oracle.
 - A query against an empty scene or empty rectangle returns no candidates.
 - If the viewport rectangle cannot be safely derived (invalid dimensions, camera, zoom, scaling or numeric overflow), fail open by returning all indexed content candidates; never turn a numeric edge case into a false negative.
 
@@ -153,12 +153,16 @@ If later measurements demonstrate that synchronous construction exceeds a justif
 - macOS work before V1.0.
 - Generalized scheduler, event bus, worker pool, distributed coordination or multi-user locking.
 
-## 8. Open clarification before implementation
+## 8. Independent review disposition and remaining gate
 
-Taskbook V0.5 G2 currently combines candidate-set correctness with renderer pixel equivalence, while G5 separately gates production renderer integration and pixel equivalence. The implementation taskbook should be amended in a reviewed documentation-only revision so:
-- G2 acceptance is index/query correctness against the linear oracle, conservative viewport candidate completeness, exact-snapshot binding and lifecycle correctness;
-- G5 acceptance is production renderer integration plus indexed-versus-unculled pixel equivalence.
+The independent fresh-clone review returned **APPROVED_WITH_FOLLOW_UP**. Its follow-ups have been incorporated into this revision and Taskbook V0.5:
+- G2 owns linear rectangle/viewport query correctness, deterministic ordering, conservative candidate completeness and exact-snapshot binding.
+- G5 owns production renderer integration, preservation of existing draw order and indexed-versus-unculled pixel equivalence.
+- G2 uses synchronous construction and a single fail-open path. Async build/cancellation/install lifecycle, ViewportGeneration query-result checks, Sorted-X and BVH are excluded unless a later measurement-backed review admits them.
+- The current transform exposes no rotation input; no runtime rotation assertion or synthetic rotation input is added.
 
-This keeps G2 and G5 serial and avoids introducing a test-only renderer integration into G2.
+The baseline note that no open PRs were returned refers only to the audit instant before PR #118 was opened.
+
+**Remaining gate:** this is still design and implementation preparation only. It does not authorize production source changes, G3–G5, or merge of an implementation. A separate explicit product-owner authorization is required before G2 production implementation begins.
 
 **Current authorization boundary:** this document is design and implementation preparation only. It does not authorize production source changes, G3–G5, or merge of an implementation. A separate explicit authorization is required before G2 production implementation begins.
