@@ -1,7 +1,7 @@
 # PRA-03 — Projection, Spatial Index and Geometry Interaction Implementation Taskbook V0.5
 
 - Date: 2026-12-04; **revised 2026-12-06** (G1 Predicate Sub-gate approval/integration and G1 Identity Adapter implementation integration record — see §5)
-- Status: **G1 PREDICATE SUB-GATE APPROVED + INTEGRATED; G1 IDENTITY ADAPTER IMPLEMENTED + WINDOWS DEBUG/RELEASE CI PASS; ADAPTER INDEPENDENT REVIEW PENDING; G2–G5 BLOCKED**
+- Status: **G1 PREDICATE SUB-GATE APPROVED + INTEGRATED; G1 IDENTITY ADAPTER FIX1 IMPLEMENTED; EXACT-HEAD CI + INDEPENDENT REVIEW PENDING; G2–G5 BLOCKED**
 - Supersedes: V0.4, V0.3, V0.2 and V0.1
 - Review basis:
   - R1 findings F1–F8 were reverified and closed by independent R2 review of V0.2 at exact HEAD `f255a4ab21a9f9216d5bf9da80f90d7b06abe0e1`; report: `docs/map-engine/PRA-03-INDEPENDENT-TASKBOOK-REVIEW-R2.md` on branch `review/pra-03-taskbook-r2`, report commit `62d461f2aa2cab6012667ca52934d7f6c6409b51`. R2 verdict: `APPROVED_WITH_FOLLOW_UP`, no P0/P1/P2; five P3 wording/documentation follow-ups N1–N5 were dispositioned in V0.3.
@@ -175,6 +175,8 @@ Requirements:
   4. all of the above must pass Windows Debug/Release CI and independent re-verification **before** the identity adapter consumes the predicate. This sub-gate is the closure vehicle for review findings R1-P2-01, R1-P2-02 and the R2 corrections; until its independent re-verification, G1 is not passed and G1 identity mapping remains blocked.
 - Implement identity mapping only when the authoritative Spatial Reference satisfies the complete dual-branch canonical predicate in §2.1 (Branch A bare canonical default or Branch B machine-authentic Profile Adoption descendant), verified through the Domain rules, Local Cartesian, XY axis order, `world-unit`, and `WrapBehavior.None`. This adapter does not change `ProjectionDefinition.NotConfigured` and does not create a Configured identity. All other, custom/non-canonical or unresolved definitions fail closed.
 - Preserve exact binary64 values through map-to-logical conversion; narrow only at the renderer/device boundary.
+- Inverse conversion to Domain Decimal MUST prove lossless representability: after Decimal parsing, the candidate Domain coordinate MUST pass through the same approved Forward adapter and reproduce both original Map-coordinate binary64 bit patterns. If either axis differs, reject; successful `decimal.TryParse` alone is not proof of exact representability.
+- Renderer map-space lengths (stroke widths and marker radii) MUST validate finite/non-negative length, finite positive zoom and render scaling, intermediate multiplication overflow, and finite `float` range before device-boundary narrowing. Never pass NaN or Infinity to Skia.
 - Reject non-finite values, invalid domains and overflow deterministically.
 - Round-trip tests must include large coordinates, small deltas, negative coordinates, viewport resize, non-unit render scaling and boundary values.
 
