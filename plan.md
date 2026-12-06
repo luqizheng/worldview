@@ -1704,3 +1704,14 @@ The product owner explicitly authorized G2 production implementation on 2026-12-
 - Acceptance: focused and full Windows Debug/Release tests on the exact implementation HEAD, source review and independent fresh-clone review. CI success alone does not close G2.
 - Platform: Windows only for this phase; macOS remains deferred until after V1.0.
 - Gate: **G2 IMPLEMENTATION AUTHORIZED / IN PROGRESS**. G3–G5 remain **BLOCKED / NOT AUTHORIZED**.
+
+## 10.73 PRA-03 G2 production implementation delivered — awaiting independent review — 2026-12-06
+
+G2 implemented on `feat/pra-03-g2-spatial-index` strictly within the authorized minimal design (§10.72). The implementation record, test inventory and diagnostics live in `docs/map-engine/PRA-03-IMPLEMENTATION-TASKBOOK-v0.5.md` §"G2 implementation record".
+
+- **Delivered:** immutable snapshot-scoped linear index `SnapshotSpatialIndex` (Presentation), inclusive `SceneBounds.Overlaps`, Desktop `ViewportQueryRegion` (four-corner inverse transform + single device-pixel AA guard + single numeric fail-open to all candidates), 33 new tests with an independent test-side linear oracle, and a reproducible 1k/10k/100k diagnostic matrix (fixed seed; no timing thresholds).
+- **Identity:** every query validates exact source-snapshot reference + ContentIdentity; equal-SCID/different-reference rejected; SnapshotVersion/ViewportGeneration excluded from index identity and results.
+- **Verification:** full Windows Debug 1832/1832 and Release 1828/1828 passed on the exact implementation HEAD.
+- **Scope discipline:** diff touches only `SceneContentModel.cs` (Overlaps) plus new files; MapSceneRenderer, MapViewportBinding, Publisher/Coordinator unchanged. No new project/package, no async build lifecycle, no Sorted-X/BVH/R-tree.
+- **Diagnostics conclusion:** linear scan retained; at 100k items a query can approach the 16 ms frame budget, so any alternative structure requires a separately reviewed, measured follow-up.
+- **Gate:** G2 IMPLEMENTATION COMPLETE / READY FOR INDEPENDENT REVIEW. G2 is not APPROVED; G3–G5 remain BLOCKED / NOT AUTHORIZED.

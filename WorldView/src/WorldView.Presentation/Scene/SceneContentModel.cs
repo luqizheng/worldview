@@ -82,6 +82,22 @@ public readonly record struct SceneBounds
         return FromCorners(minX, minY, maxX, maxY);
     }
 
+    /// <summary>
+    /// Inclusive map-space rectangle overlap test（PRA-03 G2 契约）。
+    /// 边界相接（touch）算命中；任一方为 Empty 时恒为 false。
+    /// 这是空间索引候选查询的唯一重叠语义入口；false negative 不可接受，
+    /// 因此比较采用闭区间语义（≤ / ≥）。
+    /// </summary>
+    public bool Overlaps(SceneBounds other)
+    {
+        if (IsEmpty || other.IsEmpty)
+            return false;
+        return MinX <= other.MaxX
+            && other.MinX <= MaxX
+            && MinY <= other.MaxY
+            && other.MinY <= MaxY;
+    }
+
     public static SceneBounds Union(SceneBounds left, SceneBounds right)
     {
         if (left.IsEmpty) return right;
