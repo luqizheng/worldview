@@ -166,6 +166,19 @@ public sealed class ViewportTransformTests
     }
 
     [Fact]
+    public void DevicePixel_TryFromMapLengthReportsInvalidValuesWithoutThrowing()
+    {
+        Assert.True(DevicePixel.TryFromMapLength(2, 1.5, 2, out var valid));
+        Assert.Equal(6f, valid);
+
+        Assert.False(DevicePixel.TryFromMapLength(double.NaN, 1, 1, out var invalidLength));
+        Assert.Equal(0f, invalidLength);
+        Assert.False(DevicePixel.TryFromMapLength(1, 0, 1, out _));
+        Assert.False(DevicePixel.TryFromMapLength((double)float.MaxValue, 2, 1, out _));
+        Assert.False(DevicePixel.TryFromMapLength(double.MaxValue, 2, 1, out _));
+    }
+
+    [Fact]
     public void DevicePixel_FromMapLengthRejectsNonFiniteInvalidAndOverflowingInputs()
     {
         Assert.Throws<System.ArgumentOutOfRangeException>(

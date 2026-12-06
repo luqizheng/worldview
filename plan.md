@@ -1646,3 +1646,19 @@ The task fixes the exact SHA and requires:
 - The accepted review is not a blanket approval of all PRA-03 work and does not authorize G2–G5.
 - G2–G5 remain **BLOCKED / NOT AUTHORIZED** pending their own explicit task scope, prerequisites, and gate decisions.
 - This acceptance does not change G0's existing `APPROVED_WITH_FOLLOW_UP` disposition.
+
+
+
+## 10.69 PRA-03 G1 renderer P3 follow-ups — bounded implementation delivered for CI — 2026-12-06
+
+Implementation branch: `fix/pra-03-g1-renderer-p3-followups`.
+
+This work addresses only the two actionable non-blocking P3 notes accepted in §10.68. It does not reopen FIX1 F1/F2, change the G1 gate, or authorize G2–G5.
+
+- **A-2 — Renderer exception boundary:** `MapSceneRenderer.Draw` now contains `ArgumentOutOfRangeException` from invalid frame coordinate/camera conversion, clears the partially rendered frame to its normal background, and returns control to Avalonia's render callback. Invalid map-space marker/stroke lengths are handled non-throwingly at the per-item boundary: an invalid marker is skipped; invalid strokes are omitted. Other exception types are not swallowed.
+- **A-3 — Demo rendering path:** the active transient demo path now validates frame transform values before narrowing to float, validates demo coordinates before conversion, and routes point-of-interest radii through the shared checked `DevicePixel.TryFromMapLength` probe. Invalid demo points are skipped. The demo remains transient and is not removed.
+- **Additional source-review hardening:** the demo path also rejects a non-finite, overflowing, or underflowed combined `zoom × renderScaling` device scale before applying the two Skia transforms; checking each factor independently was insufficient.
+- **Tests:** `ViewportTransformTests` adds coverage for valid, invalid, and overflowing non-throwing `TryFromMapLength` outcomes. Existing throwing `FromMapLength` contract remains unchanged.
+- **Verification status at this ledger revision:** implementation is committed on the branch; implementation source review is complete, while exact-head CI is pending. No separate independent fresh-clone review is claimed. Do not mark A-2/A-3 closed until exact-head CI and the agreed review evidence are available.
+- **Unchanged:** A-1 signed negative zero remains accepted as the explicit strict bitwise precision behavior; no code change is made.
+- **Gate boundary:** G1 remains `APPROVED_WITH_FOLLOW_UP` pending closure of its P3 follow-ups; G2–G5 remain **BLOCKED / NOT AUTHORIZED**.

@@ -582,3 +582,18 @@ Three P3 follow-ups remain non-blocking:
 3. Demo-only rendering path does not use the checked map-length helper; clean up if it remains active, without expanding the production G1 scope.
 
 **Gate decision:** G1 Identity Adapter = **APPROVED_WITH_FOLLOW_UP**; F1/F2 are closed. This does not complete or authorize G2–G5, which remain **BLOCKED / NOT AUTHORIZED**. G0 status is unchanged. See `plan.md §10.68` for the consolidated acceptance ledger.
+
+
+### G1 renderer P3 follow-ups — bounded implementation (2026-12-06)
+
+Implementation branch: `fix/pra-03-g1-renderer-p3-followups`.
+
+This implementation is limited to the two actionable P3 notes accepted in `plan.md §10.68`:
+
+- **A-2 — Renderer exception boundary:** `MapSceneRenderer.Draw` catches only `ArgumentOutOfRangeException` from invalid frame coordinate/camera conversion, clears the frame background after a partial draw, and does not let that expected invalid-input exception escape the Avalonia draw callback. Invalid map marker/stroke lengths are handled without throwing and the affected primitive is skipped/omitted. Other exception types are not caught.
+- **A-3 — Demo path:** the active transient demo renderer checks finite/range-safe frame transforms and coordinate narrowing; point-of-interest radius conversion uses `DevicePixel.TryFromMapLength`. Invalid demo points are skipped rather than narrowed to invalid float values.
+- A follow-up source-review pass additionally checks the combined `zoom × renderScaling` device scale (including underflow to zero) before applying the separate Skia transforms; individual finite-float checks alone did not bound their product.
+- **Tests added:** non-throwing map-length conversion accepts a valid combination and rejects NaN, invalid zoom and float/double overflow. The existing strict throwing conversion remains covered.
+- **Status:** code committed on the implementation branch; implementation source review is complete and exact-head CI is pending. No separate independent fresh-clone review is claimed. These follow-ups are not yet marked PASS/CLOSED.
+- **A-1:** signed negative zero remains unchanged as the accepted strict bitwise precision contract.
+- **Authorization:** no G2–G5 work is included or authorized.
