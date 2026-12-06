@@ -16,15 +16,25 @@ internal class MapSceneRenderer : IDisposable
     public virtual void Draw(SKCanvas canvas, ViewportFrameInput frame)
     {
         ArgumentNullException.ThrowIfNull(canvas);
-        if (frame.DemoScene is { } demoScene)
+        var background = ResolveBackground(frame.Snapshot);
+        try
         {
-            DrawDemoScene(canvas, frame, demoScene);
-            return;
-        }
+            if (frame.DemoScene is { } demoScene)
+            {
+                DrawDemoScene(canvas, frame, demoScene);
+                return;
+            }
 
-        canvas.Clear(ResolveBackground(frame.Snapshot));
-        if (frame.Snapshot is { } snapshot)
-            DrawSnapshotContent(canvas, frame, snapshot);
+            canvas.Clear(background);
+            if (frame.Snapshot is { } snapshot)
+                DrawSnapshotContent(canvas, frame, snapshot);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Invalid coordinates/camera values are frame data, not a renderer failure.
+            // Clear any partially drawn content and let the next invalidation render again.
+            canvas.Clear(background);
+        }
     }
 
     /// <summary>
@@ -95,10 +105,11 @@ internal class MapSceneRenderer : IDisposable
                 canvas.DrawPath(path, fill);
             }
 
-            if (style.StrokeColor is { } strokeColor)
+            if (style.StrokeColor is { } strokeColor
+                && TryCreateStrokePaint(strokeColor, style.StrokeWidth, zoom, scaling, out var stroke))
             {
-                using var stroke = CreateStrokePaint(strokeColor, style.StrokeWidth, zoom, scaling);
-                canvas.DrawPath(path, stroke);
+                using (stroke)
+                    canvas.DrawPath(path, stroke);
             }
         }
     }
@@ -114,7 +125,10 @@ internal class MapSceneRenderer : IDisposable
         if (style.StrokeColor is not { } strokeColor)
             return;
 
-        using var stroke = CreateStrokePaint(strokeColor, style.StrokeWidth, zoom, scaling);
+        if (!TryCreateStrokePaint(strokeColor, style.StrokeWidth, zoom, scaling, out var stroke))
+            return;
+
+        using (stroke)
         foreach (var part in item.Parts)
         {
             if (part.Vertices.Count < 2)
@@ -134,8 +148,10 @@ internal class MapSceneRenderer : IDisposable
         double zoom,
         ScenePointItem item)
     {
+        if (!TryToDeviceLength(item.Style.MarkerRadius, zoom, scaling, out var radius))
+            return;
+
         var center = TransformToDevice(transform, item.Position, scaling).ToSkPoint();
-        var radius = ToDeviceLength(item.Style.MarkerRadius, zoom, scaling);
         if (item.Style.FillColor is { } fillColor)
         {
             using var fill = new SKPaint
@@ -147,23 +163,38 @@ internal class MapSceneRenderer : IDisposable
             canvas.DrawCircle(center, radius, fill);
         }
 
-        if (item.Style.StrokeColor is { } strokeColor)
+        if (item.Style.StrokeColor is { } strokeColor
+            && TryCreateStrokePaint(strokeColor, item.Style.StrokeWidth, zoom, scaling, out var stroke))
         {
-            using var stroke = CreateStrokePaint(strokeColor, item.Style.StrokeWidth, zoom, scaling);
-            canvas.DrawCircle(center, radius, stroke);
+            using (stroke)
+                canvas.DrawCircle(center, radius, stroke);
         }
     }
 
-    private static SKPaint CreateStrokePaint(SceneColor color, double mapWidth, double zoom, double scaling)
-        => new()
+    private static bool TryCreateStrokePaint(
+        SceneColor color,
+        double mapWidth,
+        double zoom,
+        double scaling,
+        out SKPaint paint)
+    {
+        if (!TryToDeviceLength(mapWidth, zoom, scaling, out var strokeWidth))
+        {
+            paint = null!;
+            return false;
+        }
+
+        paint = new SKPaint
         {
             Color = ToSkColor(color),
             Style = SKPaintStyle.Stroke,
-            StrokeWidth = ToDeviceLength(mapWidth, zoom, scaling),
+            StrokeWidth = strokeWidth,
             StrokeCap = SKStrokeCap.Round,
             StrokeJoin = SKStrokeJoin.Round,
             IsAntialias = true
         };
+        return true;
+    }
 
     private static DevicePixel TransformToDevice(ViewportTransform transform, ScenePoint point, double scaling)
     {
@@ -171,8 +202,8 @@ internal class MapSceneRenderer : IDisposable
         return DevicePixel.FromLogical(logical, scaling);
     }
 
-    private static float ToDeviceLength(double mapLength, double zoom, double scaling)
-        => DevicePixel.FromMapLength(mapLength, zoom, scaling);
+    private static bool TryToDeviceLength(double mapLength, double zoom, double scaling, out float deviceLength)
+        => DevicePixel.TryFromMapLength(mapLength, zoom, scaling, out deviceLength);
 
     private static SKColor ToSkColor(SceneColor color)
         => new(color.R, color.G, color.B, color.A);
@@ -180,29 +211,38 @@ internal class MapSceneRenderer : IDisposable
     private static void DrawDemoScene(SKCanvas canvas, ViewportFrameInput frame, ViewportDemoScene scene)
     {
         var renderScaling = double.IsFinite(frame.RenderScaling) && frame.RenderScaling > 0
-            ? (float)frame.RenderScaling
-            : 1f;
-        var zoom = (float)frame.Zoom;
-        if (!float.IsFinite(zoom) || zoom <= 0)
+            ? frame.RenderScaling
+            : 1.0;
+        var zoom = frame.Zoom;
+        var translateX = frame.Width / 2 - frame.CameraX * zoom;
+        var translateY = frame.Height / 2 - frame.CameraY * zoom;
+        var zoomFloat = (float)zoom;
+        var scalingFloat = (float)renderScaling;
+        if (!double.IsFinite(frame.Width) || frame.Width <= 0
+            || !double.IsFinite(frame.Height) || frame.Height <= 0
+            || !double.IsFinite(frame.CameraX) || !double.IsFinite(frame.CameraY)
+            || !double.IsFinite(zoom) || zoom <= 0
+            || !double.IsFinite(translateX) || Math.Abs(translateX) > float.MaxValue
+            || !double.IsFinite(translateY) || Math.Abs(translateY) > float.MaxValue
+            || !float.IsFinite(zoomFloat) || zoomFloat <= 0
+            || !float.IsFinite(scalingFloat) || scalingFloat <= 0)
         {
             canvas.Clear(new SKColor(0xD8, 0xE7, 0xED));
             return;
         }
 
         var rootSave = canvas.Save();
-        canvas.Scale(renderScaling);
+        canvas.Scale(scalingFloat);
         canvas.Clear(new SKColor(0xD8, 0xE7, 0xED));
 
         var worldSave = canvas.Save();
-        canvas.Translate(
-            (float)(frame.Width / 2 - frame.CameraX * frame.Zoom),
-            (float)(frame.Height / 2 - frame.CameraY * frame.Zoom));
-        canvas.Scale(zoom);
+        canvas.Translate((float)translateX, (float)translateY);
+        canvas.Scale(zoomFloat);
 
         DrawGrid(canvas);
         DrawLandmasses(canvas, scene);
         DrawRivers(canvas, scene);
-        DrawPointsOfInterest(canvas, scene);
+        DrawPointsOfInterest(canvas, scene, zoom, renderScaling);
         DrawWorldAxes(canvas);
 
         canvas.RestoreToCount(worldSave);
@@ -280,7 +320,11 @@ internal class MapSceneRenderer : IDisposable
         }
     }
 
-    private static void DrawPointsOfInterest(SKCanvas canvas, ViewportDemoScene scene)
+    private static void DrawPointsOfInterest(
+        SKCanvas canvas,
+        ViewportDemoScene scene,
+        double zoom,
+        double renderScaling)
     {
         using var marker = new SKPaint { Color = new SKColor(0xD7, 0x9A, 0x42), Style = SKPaintStyle.Fill, IsAntialias = true };
         using var ring = new SKPaint { Color = new SKColor(0x5D, 0x4A, 0x35), Style = SKPaintStyle.Stroke, StrokeWidth = 5, IsAntialias = true };
@@ -288,13 +332,48 @@ internal class MapSceneRenderer : IDisposable
 
         foreach (var point in scene.PointsOfInterest)
         {
-            var x = (float)point.Position.X;
-            var y = (float)point.Position.Y;
-            var radius = (float)point.Radius;
+            if (!TryToDemoMapLength(point.Radius, zoom, renderScaling, out var radius)
+                || !TryToDemoCoordinate(point.Position.X, out var x)
+                || !TryToDemoCoordinate(point.Position.Y, out var y))
+                continue;
+
             canvas.DrawCircle(x, y, radius, marker);
             canvas.DrawCircle(x, y, radius, ring);
             canvas.DrawText(point.Name, x + radius + 12, y - radius - 8, label);
         }
+    }
+
+    private static bool TryToDemoMapLength(
+        double mapLength,
+        double zoom,
+        double renderScaling,
+        out float mapSpaceLength)
+    {
+        mapSpaceLength = 0;
+        if (!DevicePixel.TryFromMapLength(mapLength, zoom, renderScaling, out _)
+            || mapLength > float.MaxValue)
+            return false;
+
+        var narrowed = (float)mapLength;
+        if (!float.IsFinite(narrowed))
+            return false;
+
+        mapSpaceLength = narrowed;
+        return true;
+    }
+
+    private static bool TryToDemoCoordinate(double coordinate, out float narrowed)
+    {
+        narrowed = 0;
+        if (!double.IsFinite(coordinate) || Math.Abs(coordinate) > float.MaxValue)
+            return false;
+
+        var value = (float)coordinate;
+        if (!float.IsFinite(value))
+            return false;
+
+        narrowed = value;
+        return true;
     }
 
     private static void DrawWorldAxes(SKCanvas canvas)
