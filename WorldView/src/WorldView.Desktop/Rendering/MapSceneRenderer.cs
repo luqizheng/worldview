@@ -11,6 +11,12 @@ namespace WorldView.Desktop.Rendering;
 /// approved STYLE-01 palette and the captured binary64 camera transform. An explicitly
 /// requested transient demo fixture remains a separate Desktop-only acceptance path.
 /// </summary>
+/// <summary>Physical device-pixel coordinate, created only at the Skia boundary.</summary>
+internal readonly record struct DevicePixel(float X, float Y)
+{
+    internal SKPoint ToSkPoint() => new(X, Y);
+}
+
 internal class MapSceneRenderer : IDisposable
 {
     public virtual void Draw(SKCanvas canvas, ViewportFrameInput frame)
@@ -77,10 +83,10 @@ internal class MapSceneRenderer : IDisposable
             {
                 if (ring.Vertices.Count < 3)
                     continue;
-                var first = TransformToDevice(transform, ring.Vertices[0], scaling);
+                var first = TransformToDevice(transform, ring.Vertices[0], scaling).ToSkPoint();
                 path.MoveTo(first);
                 for (var index = 1; index < ring.Vertices.Count; index++)
-                    path.LineTo(TransformToDevice(transform, ring.Vertices[index], scaling));
+                    path.LineTo(TransformToDevice(transform, ring.Vertices[index], scaling).ToSkPoint());
                 path.Close();
             }
 
@@ -120,9 +126,9 @@ internal class MapSceneRenderer : IDisposable
             if (part.Vertices.Count < 2)
                 continue;
             using var path = new SKPath();
-            path.MoveTo(TransformToDevice(transform, part.Vertices[0], scaling));
+            path.MoveTo(TransformToDevice(transform, part.Vertices[0], scaling).ToSkPoint());
             for (var index = 1; index < part.Vertices.Count; index++)
-                path.LineTo(TransformToDevice(transform, part.Vertices[index], scaling));
+                path.LineTo(TransformToDevice(transform, part.Vertices[index], scaling).ToSkPoint());
             canvas.DrawPath(path, stroke);
         }
     }
@@ -134,7 +140,7 @@ internal class MapSceneRenderer : IDisposable
         double zoom,
         ScenePointItem item)
     {
-        var center = TransformToDevice(transform, item.Position, scaling);
+        var center = TransformToDevice(transform, item.Position, scaling).ToSkPoint();
         var radius = ToDeviceLength(item.Style.MarkerRadius, zoom, scaling);
         if (item.Style.FillColor is { } fillColor)
         {
@@ -165,10 +171,14 @@ internal class MapSceneRenderer : IDisposable
             IsAntialias = true
         };
 
-    private static SKPoint TransformToDevice(ViewportTransform transform, ScenePoint point, double scaling)
+    private static DevicePixel TransformToDevice(ViewportTransform transform, ScenePoint point, double scaling)
     {
-        var logical = transform.WorldToScreen(new Point(point.X, point.Y));
-        return new SKPoint((float)(logical.X * scaling), (float)(logical.Y * scaling));
+        var logical = transform.WorldToScreen(point);
+        var deviceX = (float)(logical.X * scaling);
+        var deviceY = (float)(logical.Y * scaling);
+        if (!float.IsFinite(deviceX) || !float.IsFinite(deviceY))
+            throw new InvalidOperationException("Viewport-to-device conversion exceeded finite device-pixel range.");
+        return new DevicePixel(deviceX, deviceY);
     }
 
     private static float ToDeviceLength(double mapLength, double zoom, double scaling)
