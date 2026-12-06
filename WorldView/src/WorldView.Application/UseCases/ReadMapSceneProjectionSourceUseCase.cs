@@ -48,6 +48,10 @@ public static class ReadMapSceneProjectionSourceUseCase
             || !string.Equals(spatialReference.SpatialReferenceId, spatialReferenceId, StringComparison.Ordinal))
             throw new CoreDomainDataException("Active Spatial Reference definition is not bound to the requested Project/Map.");
 
+        // One dual-branch Domain predicate is the only admission authority. It consumes the
+        // definition resolved from this authoritative Map binding and fails closed otherwise.
+        SpatialReferenceAdmissionPredicate.Require(map, spatialReference);
+
         var mapInitialStateIdentity = MapInitialStateContentIdentity.FromAuthoritativeRead(
             projectId, mapId, state.Snapshot.Revision.RevisionId);
         var spatialReferenceIdentity = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(

@@ -1,5 +1,6 @@
 using System;
 using WorldView.Domain.Maps;
+using WorldView.Domain.Persistence;
 using Xunit;
 
 namespace WorldView.Domain.Tests.Maps;
@@ -222,4 +223,191 @@ public sealed class SpatialReferenceRulesTests
 
         Assert.Equal(3, definition.Dimension);
     }
+    private static SpatialReferenceDefinitionRecord RemintDefault(SpatialReferenceDefinitionRecord value) =>
+        SpatialReferenceRules.Create(value with { DefinitionFingerprint = string.Empty });
+
+    [Fact]
+    public void ValidateDefaultLocalCartesian_RejectsA10WhenDefinitionIsNotTheMapBinding()
+    {
+        var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var mapId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var otherMapId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+        var map = new MapRecord
+        {
+            ProjectId = projectId,
+            MapId = mapId,
+            MapSpaceId = Guid.NewGuid().ToString("D"),
+            SpatialReferenceId = $"local-cartesian-2d-world-unit-{otherMapId:N}",
+            MapName = "fixture",
+            LifecycleStatus = MapLifecycle.ActiveStatus,
+            CreatedAtUtcMs = 1,
+            UpdatedAtUtcMs = 1,
+        };
+        var definition = SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 100);
+
+        var ex = Assert.Throws<CoreDomainConflictException>(() =>
+            SpatialReferenceRules.ValidateDefaultLocalCartesian(definition, map));
+        Assert.Contains("A10", ex.Message);
+    }
+
+    [Fact]
+    public void ValidateDefaultLocalCartesian_AcceptsCanonicalFactoryAndTimestampVariance()
+    {
+        var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var mapId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var canonical = SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 100);
+        var later = SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 999);
+
+        Assert.Equal(canonical.DefinitionFingerprint, later.DefinitionFingerprint);
+        Assert.Equal(canonical,
+            SpatialReferenceRules.ValidateDefaultLocalCartesian(canonical, projectId, mapId));
+        Assert.Equal(later,
+            SpatialReferenceRules.ValidateDefaultLocalCartesian(later, projectId, mapId));
+    }
+
+    [Fact]
+    public void ValidateDefaultLocalCartesian_AcceptsSemanticallyCanonicalWhitespaceVariants()
+    {
+        var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var mapId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var canonical = SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 100);
+        var variant = RemintDefault(canonical with
+        {
+            MeasurementCapabilitiesJson = " { } ",
+            ProvenanceJson = "{ \"name\" : \"WorldView default\", \"kind\" : \"builtin\" }",
+        });
+
+        Assert.Equal(canonical.DefinitionFingerprint, variant.DefinitionFingerprint);
+        Assert.Equal(canonical,
+            SpatialReferenceRules.ValidateDefaultLocalCartesian(variant, projectId, mapId));
+    }
+
+    [Fact]
+    public void ValidateDefaultLocalCartesian_RejectsNA01NonCanonicalVersion()
+    {
+        var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var mapId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var candidate = RemintDefault(SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 100)
+            with { DefinitionVersion = 7 });
+
+        var ex = Assert.Throws<CoreDomainConflictException>(() =>
+            SpatialReferenceRules.ValidateDefaultLocalCartesian(candidate, projectId, mapId));
+        Assert.Contains("A5", ex.Message);
+    }
+
+    [Fact]
+    public void ValidateDefaultLocalCartesian_RejectsNA02NonCanonicalCapabilities()
+    {
+        var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var mapId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var candidate = RemintDefault(SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 100)
+            with { MeasurementCapabilitiesJson = "{\"area\":true,\"length\":true}" });
+
+        var ex = Assert.Throws<CoreDomainConflictException>(() =>
+            SpatialReferenceRules.ValidateDefaultLocalCartesian(candidate, projectId, mapId));
+        Assert.Contains("A7", ex.Message);
+    }
+
+    [Fact]
+    public void ValidateDefaultLocalCartesian_RejectsNA03NonCanonicalProvenance()
+    {
+        var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var mapId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var candidate = RemintDefault(SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 100)
+            with { ProvenanceJson = "{\"kind\":\"custom\",\"name\":\"fixture\"}" });
+
+        var ex = Assert.Throws<CoreDomainConflictException>(() =>
+            SpatialReferenceRules.ValidateDefaultLocalCartesian(candidate, projectId, mapId));
+        Assert.Contains("A8", ex.Message);
+    }
+
+    [Fact]
+    public void ValidateDefaultLocalCartesian_RejectsNA04CombinedCounterexample()
+    {
+        var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var mapId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var candidate = RemintDefault(SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 100)
+            with
+            {
+                DefinitionVersion = 999,
+                MeasurementCapabilitiesJson = "{\"area\":true}",
+                ProvenanceJson = "{\"kind\":\"custom\"}",
+            });
+
+        var ex = Assert.Throws<CoreDomainConflictException>(() =>
+            SpatialReferenceRules.ValidateDefaultLocalCartesian(candidate, projectId, mapId));
+        Assert.Contains("A5", ex.Message);
+    }
+
+    [Fact]
+    public void ValidateDefaultLocalCartesian_RejectsNA05BrokenSelfFingerprint()
+    {
+        var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var mapId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var candidate = SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 100)
+            with { DefinitionFingerprint = new string('0', 64) };
+
+        var ex = Assert.Throws<CoreDomainConflictException>(() =>
+            SpatialReferenceRules.ValidateDefaultLocalCartesian(candidate, projectId, mapId));
+        Assert.Contains("A2", ex.Message);
+    }
+
+    [Fact]
+    public void ValidateDefaultLocalCartesian_RejectsNA06ProjectContextMismatch()
+    {
+        var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var otherProjectId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+        var mapId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var candidate = SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 100);
+
+        var ex = Assert.Throws<CoreDomainConflictException>(() =>
+            SpatialReferenceRules.ValidateDefaultLocalCartesian(candidate, otherProjectId, mapId));
+        Assert.Contains("A1", ex.Message);
+    }
+
+    [Fact]
+    public void ValidateDefaultLocalCartesian_RejectsNA07MapIdentityMismatch()
+    {
+        var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var mapId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var otherMapId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+        var candidate = SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, otherMapId, 100);
+
+        var ex = Assert.Throws<CoreDomainConflictException>(() =>
+            SpatialReferenceRules.ValidateDefaultLocalCartesian(candidate, projectId, mapId));
+        Assert.Contains("A4", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("kind")]
+    [InlineData("unit")]
+    [InlineData("axis")]
+    [InlineData("dimension")]
+    [InlineData("wrap")]
+    [InlineData("vertical")]
+    [InlineData("domain")]
+    [InlineData("parameters")]
+    public void ValidateDefaultLocalCartesian_RejectsNA08EachNonCanonicalFrameField(string field)
+    {
+        var projectId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var mapId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var canonical = SpatialReferenceRules.CreateDefaultLocalCartesian(projectId, mapId, 100);
+        var changed = field switch
+        {
+            "kind" => canonical with { Kind = SpatialReferenceKind.Projected },
+            "unit" => canonical with { CoordinateUnit = "meter" },
+            "axis" => canonical with { AxisOrder = SpatialAxisOrder.YX },
+            "dimension" => canonical with { Dimension = 3 },
+            "wrap" => canonical with { WrapBehavior = SpatialWrapBehavior.WrapX },
+            "vertical" => canonical with { VerticalReferenceId = "fixture:vertical" },
+            "domain" => canonical with { ValidDomainJson = "{\"max\":1}" },
+            _ => canonical with { DefinitionParametersJson = "{\"origin\":\"global\"}" },
+        };
+        var candidate = RemintDefault(changed);
+
+        var ex = Assert.Throws<CoreDomainConflictException>(() =>
+            SpatialReferenceRules.ValidateDefaultLocalCartesian(candidate, projectId, mapId));
+        Assert.Contains("A3", ex.Message);
+    }
+
 }

@@ -4,9 +4,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using WorldView.Application.Abstractions;
 using WorldView.Application.Bootstrap;
+using WorldView.Application.UseCases;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
+using WorldView.Domain.Fields;
 using WorldView.Domain.Persistence;
 using WorldView.Domain.Projects;
 using WorldView.Infrastructure.Persistence;
@@ -128,6 +130,27 @@ public sealed class ProfileAdoptionPersistenceTests : IDisposable
         Assert.NotEqual(mapBefore.SpatialReferenceId, bound.SpatialReferenceId);
         var adopted = DefinitionOf(core, projectId, bound.SpatialReferenceId!);
         Assert.NotNull(adopted.PrecisionProfile);
+        var rawProvenance = Access().Execute(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT provenance_json FROM core_spatial_reference WHERE project_id = '"
+                + projectId.ToString("D") + "' AND spatial_reference_id = '" + adopted.SpatialReferenceId + "';";
+            return (string)command.ExecuteScalar()!;
+        });
+        // Raw port read (no normalization) matches the persisted SQLite text.
+        Assert.Equal(rawProvenance, adopted.ProvenanceJson);
+        Assert.Equal(FieldManifestCanonicalizer.Canonicalize(rawProvenance), rawProvenance);
+        Assert.Equal(CanonicalJson.Sha256Hex(rawProvenance)[..16], adopted.SpatialReferenceId.Split('-')[^1]);
+        var authoritativeMap = core.FindMap(projectId, mapId)!;
+        var authoritativeDefinition = SpatialReferenceService.FindDefinition(core, projectId, adopted.SpatialReferenceId)!;
+        // IB-01 直接断言：权威服务读（FindDefinition → Validate 规范化后返回的记录）与
+        // 数据库 raw persisted provenance TEXT 列逐字节一致（对 ASCII 文本即 UTF-8 字节一致）。
+        Assert.Equal(rawProvenance, authoritativeDefinition.ProvenanceJson);
+        var admission = SpatialReferenceAdmissionPredicate.Evaluate(authoritativeMap, authoritativeDefinition);
+        Assert.True(admission.Accepted, $"{admission.FailedCheck}: {admission.Detail}");
+        Assert.Equal(SpatialReferenceAdmissionBranch.BranchB, admission.Branch);
+        var sceneSource = ReadMapSceneProjectionSourceUseCase.Execute(core, projectId, mapId);
+        Assert.Equal(adopted.SpatialReferenceId, sceneSource.SpatialReferenceIdentity.SpatialReferenceId);
         Assert.Equal(2, adopted.DefinitionVersion);
         // 指纹可由重算验证（read 路径 Validate 已校验指纹一致）。
         Assert.Equal(adopted.DefinitionFingerprint,
@@ -155,6 +178,11 @@ public sealed class ProfileAdoptionPersistenceTests : IDisposable
 
         var second = Adopt(projectId, mapId, s: 0.5m);
         var v2 = DefinitionOf(core, projectId, second.SpatialReferenceId!);
+        var authoritativeMap = core.FindMap(projectId, mapId)!;
+        var authoritativeV2 = SpatialReferenceService.FindDefinition(core, projectId, v2.SpatialReferenceId)!;
+        var admission = SpatialReferenceAdmissionPredicate.Evaluate(authoritativeMap, authoritativeV2);
+        Assert.True(admission.Accepted, $"{admission.FailedCheck}: {admission.Detail}");
+        Assert.Equal(SpatialReferenceAdmissionBranch.BranchB, admission.Branch);
 
         Assert.Equal(2, v1.DefinitionVersion);
         Assert.Equal(3, v2.DefinitionVersion);

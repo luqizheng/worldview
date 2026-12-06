@@ -1354,7 +1354,70 @@ Execution MUST follow Taskbook V0.5 §5 G1 predicate sub-gate and §6, with no r
 **Authorization boundary:** this is authorization to START the G1 predicate sub-gate, not a declaration that any P2 finding is closed or that G1 has passed. All five P2 findings remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; G1 remains **NO-GO** until implementation, all required tests, exact-head CI and independent per-finding re-verification succeed. The identity adapter MUST NOT consume the predicate before that gate passes. G2–G5 remain out of scope until the preceding gates pass. No schema/persistence redesign, macOS expansion, generalized concurrency work, or unrelated map-engine work is authorized by this record.
 
 
-## 10.61 PRA-03 G1 implementation independent review task prepared — 2026-12-06
+## 10.58 PRA-03 G1 dual-branch predicate implementation in progress — 2026-12-06
+
+### Implementation branch and scope
+
+- Integrated baseline: `02574fd5bf176fc25eb8ac5b1b09917726decf91` (PR #101 merge).
+- Implementation branch: `feat/pra-03-g1-predicate-subgate`.
+- Implementation PR: #102 — [dual-branch identity admission predicate](https://github.com/luqizheng/worldview/pull/102).
+- Current implementation HEAD at this ledger update: `30b4aa820ef382debfcf6aece99399bd78b3aea0`.
+- Scope follows §10.57 authorization and Taskbook V0.5 §5 G1 predicate sub-gate only.
+
+### Implemented in the current PR
+
+- Branch A A1–A10: explicit Project context; fingerprint/self-integrity; canonical frame; map-scoped ID; version 1; profile absence; canonical capabilities/provenance; timestamp-independent canonical factory fingerprint; and A10 against the authoritative Map binding.
+- The authoritative scene-source read resolves the definition through the Map's stored binding and applies the dual-branch Domain predicate before constructing the scene source snapshot.
+- Profile Adoption now canonicalizes provenance with the same RFC 8785 `FieldManifestCanonicalizer` used by persistence and hashes that exact canonical text.
+- Branch B predicate implements B1–B17 in the normative order, including B8 before B14, B14 before field-level checks, B13 before B7, and fail-closed rejection.
+- Tests cover NA-01…NA-08, NB-01…NB-28 first-failure attribution, genuine one-hop/two-hop Branch B controls, and real SQLite adoption/read-chain controls proving persisted provenance byte identity and digest equality.
+
+### Verification and gate status
+
+- Exact-head Windows Debug/Release CI for HEAD `30b4aa820ef382debfcf6aece99399bd78b3aea0` is running: workflow run `47558165722`.
+- Build and test conclusions have not yet been accepted as final evidence at this ledger update.
+- PR #102 remains Draft and unmerged.
+- No independent fresh-clone review of this implementation HEAD has been completed.
+- **No P2 finding is declared closed.** R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01 remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; G1 remains **NO-GO**. The identity adapter remains blocked until exact-head CI and independent per-finding review succeed.
+
+
+## 10.59 PRA-03 G1 predicate first exact-head CI pass — 2026-12-06
+
+The implementation/test HEAD `30b4aa820ef382debfcf6aece99399bd78b3aea0` passed the required Windows CI:
+
+| Configuration | Build | Tests | Result |
+|---|---:|---:|---|
+| Windows Debug | PASS | 1,743 passed, 0 failed, 0 skipped | PASS |
+| Windows Release | PASS | 1,739 passed, 0 failed, 0 skipped | PASS |
+
+Exact workflow run: [47558165722](https://github.com/luqizheng/worldview/actions/runs/47558165722). Workflow commands from `.github/workflows/dotnet-ci.yml`:
+- `dotnet restore WorldView.sln`
+- `dotnet build WorldView.sln --configuration Debug --no-restore`
+- `dotnet test WorldView.sln --configuration Debug --no-build --no-restore -- --show-slowest-tests 20`
+- Corresponding Release build/test commands with `--configuration Release`.
+
+The two configurations were run on the same exact source HEAD. A subsequent documentation-only update added this ledger entry and the taskbook progress note; current PR #102 HEAD is `6e072ab3280e0ce34acddf8c1690406eea167239`, with exact-head workflow run `47558460042` pending. Therefore the earlier code HEAD has passed full CI, but the current PR HEAD is not yet claimed CI-green.
+
+**Gate remains open:** PR #102 remains Draft/unmerged; no independent fresh-clone implementation review has been completed; all five P2 findings remain OPEN; G1 remains **NO-GO** and the identity adapter remains blocked.
+
+
+## 10.60 PRA-03 G1 dual-branch predicate exact-head CI verified — 2026-12-06
+
+### Final implementation/test HEAD and CI
+
+- PR #102 implementation HEAD: `e9c6262a87fabf9d274739bac365fb9cd5b27474`.
+- Exact-head workflow: [47559359777](https://github.com/luqizheng/worldview/actions/runs/47559359777) — completed **success**.
+- Windows Debug: Build PASS; **1,751 passed, 0 failed, 0 skipped**.
+- Windows Release: Build PASS; **1,747 passed, 0 failed, 0 skipped**.
+- Commands are those in `.github/workflows/dotnet-ci.yml`: restore `WorldView.sln`; build with `--configuration Debug|Release --no-restore`; test with `--configuration Debug|Release --no-build --no-restore -- --show-slowest-tests 20`.
+- The final source HEAD also removes the old helper overload that inferred ProjectId from the definition. Every remaining caller must supply explicit ProjectId + MapId or an authoritative MapRecord; the fake Map writer was updated accordingly.
+
+### Current gate
+
+PR #102 is marked Ready for review and remains unmerged. The five P2 findings remain OPEN until a new independent fresh-clone review of this exact implementation/test HEAD verifies each finding separately. G0 remains `APPROVED_WITH_FOLLOW_UP`; G1 remains **NO-GO**; the identity adapter remains blocked. No P2 closure is inferred from CI success.
+
+
+## 10.60.1 PRA-03 G1 implementation independent review task prepared — 2026-12-06
 
 A dedicated independent-review task has been prepared at:
 `docs/map-engine/PRA-03-G1-IMPLEMENTATION-INDEPENDENT-REVIEW-TASK.md`.
@@ -1368,6 +1431,36 @@ Fixed review target:
 The task requires a genuinely independent reviewer, a new clean clone, fixed-SHA checkout, read-first `plan.md`, complete CLOSURE-01/V0.5 re-derivation, source/call-graph review, focused and full Debug/Release test execution, exact-head CI re-query, and separate PASS/FAIL/BLOCKED decisions for R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01. It explicitly prohibits self-review, PR #102 merge, P2 closure by CI inference, and identity-adapter consumption before the gate decision.
 
 This is a review-task preparation only. No independent review has been executed or commissioned by this commit; no finding is closed. PR #102 remains open/unmerged; all five P2 findings remain OPEN; G1 remains **NO-GO**.
+
+
+## 10.61 PRA-03 G1 review-repair FIX1 (review F-1/F-4/F-5) — pushed, READY FOR INDEPENDENT REVIEW — 2026-12-06
+
+### Review basis and repair HEAD
+
+- The independent fresh-clone review of PR #102 at fixed HEAD `e747837b9878e8c445656a2219a497a1d299ae31` (report `docs/map-engine/PRA-03-G1-IMPLEMENTATION-INDEPENDENT-REVIEW.md`, Draft PR #105) returned **CHANGES_REQUIRED**: R1-P2-02 **FAIL** (B10 fail-closed catch-all absent; no direct branch-exclusivity assertion) and R3-P2-01 **FAIL** (B16 not total — empty/whitespace decimal Strings escape as `ArgumentException`); R1-P2-01/R2-P2-01/R2-P2-02 **PASS** at that SHA. Both FAILs trace to the single defect F-1; F-4 (IB-01 byte-identity assertion strength) and F-5 (dead code, duplicate summary, NB-28 null/object substitutions) are informational.
+- Repair commit: `e9bd07c347526476b9ee8b9c476a5c1348dae52d` on `feat/pra-03-g1-predicate-subgate` (PR #102). Base unchanged: `02574fd5bf176fc25eb8ac5b1b09917726decf91`.
+
+### Code changes in the repair commit
+
+- **B16 total (R3-P2-01/F-1):** `IsCanonicalDecimalString` now catches the full `ExactDecimalText.Parse` exception contract — `FormatException` plus `ArgumentException` (empty or all-whitespace String tokens; `ArgumentNullException` is unreachable because a JSON String token never yields null). Empty, whitespace, illegal and non-canonical decimal text all return a deterministic `Reject("B16", …)`. B16 semantics, token-kind constraints and canonicalization rules are unchanged.
+- **B10 implemented (R1-P2-02/F-1):** the normative final fail-closed catch-all is a top-level `try/catch` around the whole dual-branch evaluation; any unexpected exception becomes a deterministic `Reject("B10", …)` whose detail carries only the exception type's full name (no message, random value, timestamp or unstable `ToString()`). The filter excludes `OutOfMemoryException`, `StackOverflowException` and `AccessViolationException`. Specific rejections are returns (not throws), so B1–B17 first-failure attribution and the normative evaluation order are unchanged, and B16-identifiable inputs still reject at B16 before any B10 generalization.
+- **Test seam:** a minimal internal `Evaluate` overload accepts an optional `branchBFault` action (invoked after Branch A declines, inside the B10-protected region). No public API, no production-configurable fault switch; production callers are unchanged.
+- **Branch exclusivity (direct):** a Branch A record admitted by A is handed directly to `EvaluateBranchB` and rejected at B2; a Branch B record admitted by B throws `CoreDomainConflictException` from `ValidateDefaultLocalCartesian`. `EvaluateBranchB` is `internal` for this direct assertion; `Evaluate` remains the only production entry point.
+- **IB-01 strengthened (F-4):** the real-SQLite integration test now directly asserts the authoritative service read (`SpatialReferenceService.FindDefinition`, post-`Validate`) is byte-identical to the raw persisted `provenance_json` TEXT column.
+- **F-5 cleanups:** `FindCheck` dead code removed; the duplicate `<summary>` on `ValidateDefaultLocalCartesian(definition, map)` merged; NB-28 gains null/object substitutions for String members (schema→B8, `gateM.m`→B16, `ruleId`→B17) completing the Boolean/null/object/array substitution matrix.
+- New B16 regression fixtures cover empty (`""`), whitespace (`" "`, `"\\t"`), illegal (`"abc"`) and exponent (`"1e2"`) decimal Strings on `gateM.m` and `source.extent.maxX`, all attributed to B16.
+
+### Verification evidence
+
+- Focused tests (direct `dotnet exec`): predicate/rules/validator classes **198 passed, 0 failed** (was 182; +16 new cases); `ProfileAdoptionPersistenceTests` **16 passed, 0 failed**.
+- Full suite, Windows Debug: Domain 784 + Infrastructure 422 + Application 200 + Presentation 161 + Desktop 200 = **1,767 passed, 0 failed, 0 skipped**.
+- Full suite, Windows Release: Domain 784 + Infrastructure 422 + Application 200 + Presentation 161 + Desktop 196 = **1,763 passed, 0 failed, 0 skipped** (the 4 Debug-only fault-injection tests are excluded by design).
+- Exact-head CI for `e9bd07c347526476b9ee8b9c476a5c1348dae52d`: workflow run [47602787056](https://github.com/luqizheng/worldview/actions/runs/47602787056), dispatched via `workflow_dispatch --ref feat/pra-03-g1-predicate-subgate` because the `pull_request` synchronize event did not fire for this push (recorded honestly; no result is claimed from the prior runs at earlier SHAs).
+
+### Gate status — READY FOR INDEPENDENT REVIEW, nothing closed
+
+- PR #102 is marked **READY FOR INDEPENDENT REVIEW** and remains unmerged. The repair commit is a new SHA: the prior fresh-clone review PASS results (R1-P2-01/R2-P2-01/R2-P2-02 at `e747837b`) do **not** transfer; a new fresh-clone independent review of `e9bd07c3` must re-close every finding separately.
+- All five P2 findings remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; **G1 remains NO-GO**; the identity adapter remains blocked; G2–G5 remain unstarted; no historical finding is closed by this repair.
 
 
 ## 10.62 PRA-03 G1 Predicate Sub-gate FIX1 independent review accepted — 2026-12-06

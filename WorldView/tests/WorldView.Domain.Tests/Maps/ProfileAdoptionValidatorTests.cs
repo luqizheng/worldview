@@ -4,6 +4,8 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
 using WorldView.Domain.Maps;
+using WorldView.Domain.Fields;
+using WorldView.Domain.Objects;
 using Xunit;
 
 namespace WorldView.Domain.Tests.Maps;
@@ -79,19 +81,19 @@ public sealed class ProfileAdoptionValidatorTests
         using var document = JsonDocument.Parse(candidate.ProvenanceJson);
         var root = document.RootElement;
         Assert.Equal(
-            new[] { "schema", "source", "derivation", "gateM" },
+            new[] { "derivation", "gateM", "schema", "source" },
             PropertyNames(root));
         Assert.Equal(
-            new[] { "mapId", "extentRevisionId", "extent", "s" },
+            new[] { "extent", "extentRevisionId", "mapId", "s" },
             PropertyNames(root.GetProperty("source")));
         Assert.Equal(
-            new[] { "minX", "minY", "maxX", "maxY" },
+            new[] { "maxX", "maxY", "minX", "minY" },
             PropertyNames(root.GetProperty("source").GetProperty("extent")));
         Assert.Equal(
-            new[] { "ruleId", "t", "maximumAbsoluteQuantizationError", "roundingMode", "decimalPlaces", "numericRepresentation" },
+            new[] { "decimalPlaces", "maximumAbsoluteQuantizationError", "numericRepresentation", "roundingMode", "ruleId", "t" },
             PropertyNames(root.GetProperty("derivation")));
         Assert.Equal(
-            new[] { "m", "uNumerator", "uDenominator", "multiplier", "comparison", "result" },
+            new[] { "comparison", "m", "multiplier", "result", "uDenominator", "uNumerator" },
             PropertyNames(root.GetProperty("gateM")));
 
         var gate = root.GetProperty("gateM");
@@ -105,6 +107,18 @@ public sealed class ProfileAdoptionValidatorTests
         var recheck = ProfileAdoptionValidator.ValidateProvenance(candidate.ProvenanceJson, Facts());
         Assert.True(recheck.Accepted, $"{recheck.Rejection}: {recheck.RejectionDetail}");
         Assert.Equal(candidate.ProvenanceJson, recheck.Candidate!.ProvenanceJson);
+    }
+
+    [Fact]
+    public void Validate_MintsIdentityFromCanonicalPersistedProvenanceBytes()
+    {
+        var candidate = Accepted();
+        var canonical = FieldManifestCanonicalizer.Canonicalize(candidate.ProvenanceJson);
+
+        Assert.Equal(canonical, candidate.ProvenanceJson);
+        Assert.Equal(
+            CanonicalJson.Sha256Hex(canonical)[..16],
+            candidate.SpatialReferenceId.Split('-')[^1]);
     }
 
     private static string[] PropertyNames(JsonElement element)
@@ -286,7 +300,7 @@ public sealed class ProfileAdoptionValidatorTests
     }
 
     [Theory]
-    [InlineData("missing-key", "{\"schema\":\"profile-adoption/v1\",", ProfileAdoptionRejection.ProvenanceMissingKey)]
+    [InlineData("missing-key", "\"schema\":\"profile-adoption/v1\",", ProfileAdoptionRejection.ProvenanceMissingKey)]
     [InlineData("duplicate-key", "\"schema\":\"profile-adoption/v1\",", ProfileAdoptionRejection.ProvenanceDuplicateKey)]
     [InlineData("unknown-key", "\"gateM\":{", ProfileAdoptionRejection.ProvenanceUnknownKey)]
     [InlineData("null", "\"source\":\"user_input\"", ProfileAdoptionRejection.ProvenanceNull)]
@@ -299,7 +313,7 @@ public sealed class ProfileAdoptionValidatorTests
         var json = Accepted().ProvenanceJson;
         var mutated = mutation switch
         {
-            "missing-key" => json.Replace(token, "{", StringComparison.Ordinal),
+            "missing-key" => json.Replace(token, string.Empty, StringComparison.Ordinal),
             "duplicate-key" => json.Replace(token, token + token, StringComparison.Ordinal),
             "unknown-key" => json.Replace(token, "\"extra\":1," + token, StringComparison.Ordinal),
             "null" => json.Replace(token, "\"source\":null", StringComparison.Ordinal),
