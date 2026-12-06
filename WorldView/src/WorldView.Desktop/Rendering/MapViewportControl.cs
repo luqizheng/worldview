@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using WorldView.Presentation.Scene;
 
 namespace WorldView.Desktop.Rendering;
 
@@ -57,7 +58,7 @@ internal sealed class MapViewportControl : Control
     /// 指针世界坐标通知（WP-30C-UI-LAYOUT-03 状态栏读数）。参数为指针处的世界坐标；
     /// null 表示指针已离开视口或无存活相机。仅 UI 线程触发。
     /// </summary>
-    internal event Action<Point?>? PointerWorldPositionChanged;
+    internal event Action<ScenePoint?>? PointerWorldPositionChanged;
 
     public MapViewportControl()
     {
@@ -237,7 +238,7 @@ internal sealed class MapViewportControl : Control
             var readTransform = new ViewportTransform(bindingForReading.Camera, Bounds.Width, Bounds.Height);
             var pointer = e.GetPosition(this);
             var world = readTransform.ScreenToWorld(new ViewportLogicalPixel(pointer.X, pointer.Y));
-            PointerWorldPositionChanged?.Invoke(new Point(world.X, world.Y));
+            PointerWorldPositionChanged?.Invoke(world);
         }
         else
         {
