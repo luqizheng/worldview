@@ -1,7 +1,7 @@
 # PRA-03 — Projection, Spatial Index and Geometry Interaction Implementation Taskbook V0.5
 
 - Date: 2026-12-04; **revised 2026-12-06** (G1 Predicate Sub-gate approval/integration and G1 Identity Adapter implementation integration record — see §5)
-- Status: **G1 PREDICATE SUB-GATE APPROVED + INTEGRATED; G1 IDENTITY ADAPTER FIX1 EXACT-HEAD WINDOWS DEBUG/RELEASE CI PASS; F1/F2 INDEPENDENT REVIEW + PRODUCT-OWNER ACCEPTANCE PENDING; G2–G5 BLOCKED**
+- Status: **G1 APPROVED_WITH_FOLLOW_UP; G2 PRODUCTION IMPLEMENTATION EXPLICITLY AUTHORIZED / IN PROGRESS; G3–G5 BLOCKED / NOT AUTHORIZED**
 - Supersedes: V0.4, V0.3, V0.2 and V0.1
 - Review basis:
   - R1 findings F1–F8 were reverified and closed by independent R2 review of V0.2 at exact HEAD `f255a4ab21a9f9216d5bf9da80f90d7b06abe0e1`; report: `docs/map-engine/PRA-03-INDEPENDENT-TASKBOOK-REVIEW-R2.md` on branch `review/pra-03-taskbook-r2`, report commit `62d461f2aa2cab6012667ca52934d7f6c6409b51`. R2 verdict: `APPROVED_WITH_FOLLOW_UP`, no P0/P1/P2; five P3 wording/documentation follow-ups N1–N5 were dispositioned in V0.3.
@@ -597,3 +597,14 @@ This implementation is limited to the two actionable P3 notes accepted in `plan.
 - **Tests added:** non-throwing map-length conversion accepts a valid combination and rejects NaN, invalid zoom and float/double overflow. The existing strict throwing conversion remains covered.
 - **Verification and status:** final PR HEAD `bc096077ef6423d379f91305499e7b35fa55142c` passed exact-head Windows Debug and Release CI in workflow run [47634028159](https://github.com/luqizheng/worldview/actions/runs/47634028159); both Build and Test jobs succeeded. A-2 and A-3 are **PASS / CLOSED** after source review and exact-head CI. No separate independent fresh-clone review is claimed.
 - **A-1:** signed negative zero remains unchanged as the accepted strict bitwise precision contract.
+
+
+### G2 production implementation authorization — 2026-12-06
+
+The product owner explicitly authorizes PRA-03 G2 production implementation, strictly within the independently reviewed and reduced design recorded in `PRA-03-G2-DESIGN-REVIEW-AND-IMPLEMENTATION-PREP-v0.1.md` and Taskbook §7. G3–G5 remain unauthorized.
+
+Implementation branch: `feat/pra-03-g2-spatial-index`, based on master `57736812060fffbeddf49f5c953bbe3f9ab43df0`. The exact master baseline CI run `47646199498` completed successfully.
+
+The implementation must remain a single immutable linear index over Map Geometry RenderBounds in the existing Presentation project, with inclusive overlap, stable ItemId ordering, exact snapshot reference + ContentIdentity validation, conservative viewport query, one minimal device-pixel antialias guard, numeric fail-open, independent linear test oracle, and diagnostic measurements. G2 must not integrate the production Renderer or alter Binding/Coordinator behavior. No async build/cancellation/install-race machinery, alternate tree structure, new project/package, persistence/schema work, or G3–G5 implementation is in scope.
+
+G2 exit requires exact-head Windows Debug and Release Restore/Build/Test, implementation source review and independent fresh-clone review. macOS remains deferred until after V1.0.
