@@ -11,12 +11,6 @@ namespace WorldView.Desktop.Rendering;
 /// approved STYLE-01 palette and the captured binary64 camera transform. An explicitly
 /// requested transient demo fixture remains a separate Desktop-only acceptance path.
 /// </summary>
-/// <summary>Physical device-pixel coordinate, created only at the Skia boundary.</summary>
-internal readonly record struct DevicePixel(float X, float Y)
-{
-    internal SKPoint ToSkPoint() => new(X, Y);
-}
-
 internal class MapSceneRenderer : IDisposable
 {
     public virtual void Draw(SKCanvas canvas, ViewportFrameInput frame)
@@ -174,11 +168,7 @@ internal class MapSceneRenderer : IDisposable
     private static DevicePixel TransformToDevice(ViewportTransform transform, ScenePoint point, double scaling)
     {
         var logical = transform.WorldToScreen(point);
-        var deviceX = (float)(logical.X * scaling);
-        var deviceY = (float)(logical.Y * scaling);
-        if (!float.IsFinite(deviceX) || !float.IsFinite(deviceY))
-            throw new InvalidOperationException("Viewport-to-device conversion exceeded finite device-pixel range.");
-        return new DevicePixel(deviceX, deviceY);
+        return DevicePixel.FromLogical(logical, scaling);
     }
 
     private static float ToDeviceLength(double mapLength, double zoom, double scaling)
