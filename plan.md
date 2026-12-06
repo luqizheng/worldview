@@ -1610,3 +1610,37 @@ The task fixes the exact SHA and requires:
 - F1 (lossless inverse Decimal round-trip) and F2 (checked map-length/device-float conversion) are implemented and integrated. CI does not close findings: F1/F2 remain **OPEN** pending independent fresh-clone review.
 - Review task: `docs/map-engine/PRA-03-G1-IDENTITY-ADAPTER-FIX1-INDEPENDENT-REVIEW-TASK.md`, retargeted to exact implementation/test HEAD `d59167d1586d9f828a7b8ce143f7edce4430ff2e` and integrated master commit `e59848269d107eff25e5fd7ab93f5ccf69b33ff9`.
 - Overall G1 remains **PENDING independent review and product-owner acceptance**. G2–G5 remain **BLOCKED / NOT AUTHORIZED**.
+
+
+## 10.68 PRA-03 G1 Identity Adapter FIX1 — independent review accepted by product owner — 2026-12-06
+
+### Review basis and accepted disposition
+
+- Reviewed implementation/test HEAD: `d59167d1586d9f828a7b8ce143f7edce4430ff2e` (PR [#113](https://github.com/luqizheng/worldview/pull/113)); integrated into master by `e59848269d107eff25e5fd7ab93f5ccf69b33ff9`.
+- The independent fresh-clone review report was presented to the product owner in this review session. The product owner explicitly accepts its `APPROVED_WITH_FOLLOW_UP` recommendation on 2026-12-06.
+- F1 — inverse Domain Decimal representability / bitwise round-trip: **PASS / CLOSED**.
+- F2 — checked map-length conversion and finite device-float boundary: **PASS / CLOSED**.
+- The review reported no new P0/P1/P2 findings. Three P3 follow-ups remain non-blocking (see below).
+- Reviewer independence is recorded accurately: fresh-clone/procedural independence was performed; identity independence from the implementation author is not claimed (same LLM product family was disclosed). This does not upgrade the evidence to a different human reviewer.
+
+### Verification evidence and limitations
+
+- Fresh clone and detached checkout were reported at exact HEAD `d59167d1586d9f828a7b8ce143f7edce4430ff2e`.
+- Reported full Windows test results: Debug **1,796 passed / 0 failed**; Release **1,792 passed / 0 failed**.
+- The report's executive summary contains a Release total inconsistent with its detailed test result (1783 vs 1792). The detailed result is recorded here as reported, but the discrepancy remains an evidence-quality note and must not be silently represented as independently reconciled.
+- macOS build/test was not executed.
+- The review session did not re-query the exact-head CI run; the previously recorded PR #113 exact-head CI evidence remains [Run 47624653816](https://github.com/luqizheng/worldview/actions/runs/47624653816), tied to the exact target HEAD, with Debug 1,796 and Release 1,792 passing.
+- The independent review report itself was delivered to the product owner in the review session; this ledger entry records acceptance and does not rewrite or impersonate the reviewer-authored report.
+
+### Non-blocking P3 follow-ups
+
+1. **Signed negative zero:** the bitwise inverse round-trip contract rejects `-0.0`. Keep this as the current explicit precision contract; no code change is authorized by this acceptance.
+2. **Renderer exception boundary:** extreme invalid render lengths may surface an exception through the Avalonia render path. Track a bounded follow-up to ensure invalid render input does not destabilize the rendering lifecycle; do not broaden into renderer redesign.
+3. **Demo rendering path:** a demo-only path was noted as not using the checked map-length helper. Track for cleanup if that path remains in active use; it does not block the production G1 adapter acceptance.
+
+### Product-owner gate decision
+
+- **G1 Identity Adapter implementation: APPROVED_WITH_FOLLOW_UP.** F1 and F2 are closed for the exact reviewed implementation HEAD above.
+- The accepted review is not a blanket approval of all PRA-03 work and does not authorize G2–G5.
+- G2–G5 remain **BLOCKED / NOT AUTHORIZED** pending their own explicit task scope, prerequisites, and gate decisions.
+- This acceptance does not change G0's existing `APPROVED_WITH_FOLLOW_UP` disposition.
