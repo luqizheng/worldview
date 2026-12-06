@@ -45,5 +45,34 @@ internal readonly record struct DevicePixel(float X, float Y)
         return narrowed;
     }
 
+    /// <summary>
+    /// Non-throwing rendering probe for map-space lengths. Invalid or unrepresentable
+    /// values are reported to the renderer so one malformed style cannot escape the
+    /// Avalonia render callback.
+    /// </summary>
+    internal static bool TryFromMapLength(double mapLength, double zoom, double renderScaling, out float deviceLength)
+    {
+        deviceLength = 0;
+        if (!double.IsFinite(mapLength) || mapLength < 0
+            || !double.IsFinite(zoom) || zoom <= 0
+            || !double.IsFinite(renderScaling) || renderScaling <= 0)
+            return false;
+
+        var logicalLength = mapLength * zoom;
+        if (!double.IsFinite(logicalLength))
+            return false;
+
+        var scaledLength = logicalLength * renderScaling;
+        if (!double.IsFinite(scaledLength) || scaledLength > float.MaxValue)
+            return false;
+
+        var narrowed = (float)scaledLength;
+        if (!float.IsFinite(narrowed))
+            return false;
+
+        deviceLength = narrowed;
+        return true;
+    }
+
     internal SKPoint ToSkPoint() => new(X, Y);
 }
