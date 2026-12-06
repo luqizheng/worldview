@@ -1663,7 +1663,7 @@ This work addresses only the two actionable non-blocking P3 notes accepted in §
 - **Unchanged:** A-1 signed negative zero remains accepted as the explicit strict bitwise precision behavior; no code change is made.
 - **Closure:** A-2 and A-3 are **PASS / CLOSED** after final exact-head Windows Debug/Release CI success and source review. A-1 signed negative zero remains accepted as the explicit strict bitwise precision behavior. Overall G1 remains `APPROVED_WITH_FOLLOW_UP` for A-1; G2–G5 remain **BLOCKED / NOT AUTHORIZED**.
 
-## 10.69 PRA-03 G2 design review and implementation preparation (2026-12-06)
+## 10.70 PRA-03 G2 design review and implementation preparation (2026-12-06)
 
 Product-owner authorization is limited to G2 design review and implementation preparation. The source-backed review is recorded in `docs/map-engine/PRA-03-G2-DESIGN-REVIEW-AND-IMPLEMENTATION-PREP-v0.1.md`.
 
@@ -1672,11 +1672,11 @@ Product-owner authorization is limited to G2 design review and implementation pr
 - No open PRs were returned at the baseline audit.
 - Source review confirms immutable `SceneSnapshot` / `SceneLayer` / `SceneContentItem`, stable ItemId + ContentFingerprint + RenderBounds, SCID/2 content identity, and no separate content-version field. `SnapshotVersion` remains a publisher-lifecycle counter and must not be used as content identity.
 - No spatial index or viewport culling exists in the production source tree.
-- G2 design preparation recommends a concrete immutable index in the existing Presentation project, exact source-snapshot binding, deterministic inclusive RenderBounds queries, a linear oracle, measured algorithm selection and one bounded per-viewport build lifecycle. No new assembly, package, database/schema, persistence or generalized concurrency infrastructure.
+- G2 design preparation recommends a concrete immutable index in the existing Presentation project, exact source-snapshot binding, deterministic inclusive RenderBounds queries, a linear oracle and diagnostic measurement. At this stage, production implementation is not authorized. No new assembly, package, database/schema, persistence or generalized concurrency infrastructure.
 - G2 remains separate from G5 production renderer integration. A documentation clarification is required because V0.5 currently mentions pixel equivalence in both G2 and G5: G2 should prove candidate/query correctness; G5 should prove production indexed-vs-unculled pixel equivalence.
 - **Status:** G2 design review and implementation preparation are recorded; **G2 production implementation has not been authorized or started**. G3–G5 remain blocked and unauthorized. Do not infer implementation approval from this preparation record.
 
-## 10.70 PRA-03 G2 independent design review and scope reduction — 2026-12-06
+## 10.71 PRA-03 G2 independent design review and scope reduction — 2026-12-06
 
 The independent fresh-clone design review of PR [#118](https://github.com/luqizheng/worldview/pull/118), against master baseline `9f540ed7a8df7704eb5ed2e7f044841c442d5b48` and preparation HEAD `75500b02778af4e57868511e1a54fc54e1f17e80`, returned **APPROVED_WITH_FOLLOW_UP**. The reviewer verified the cited Scene/Presentation/Publication/Desktop Rendering source facts and reported no P0 finding.
 
