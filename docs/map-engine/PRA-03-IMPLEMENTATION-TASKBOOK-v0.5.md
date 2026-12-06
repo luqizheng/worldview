@@ -552,3 +552,14 @@ Exact-head Windows CI Run [47620601431](https://github.com/luqizheng/worldview/a
 The independent fresh-clone review task is `docs/map-engine/PRA-03-G1-IDENTITY-ADAPTER-FIX1-INDEPENDENT-REVIEW-TASK.md`. It requires exact-SHA checkout, read-first normative review, call-graph and alternate-path inspection, focused/full Debug+Release execution, separate F1/F2 verdicts, and independence disclosure. The implementation PR is not changed by preparing this task.
 
 **Gate status:** F1/F2 remain OPEN pending independent review; overall G1 remains pending independent review and product-owner acceptance; G2–G5 remain BLOCKED / NOT AUTHORIZED.
+
+
+### G1 Identity Adapter FIX1 synchronized implementation merged — independent review pending (2026-12-06)
+
+- PR #111 was closed unmerged after its base became stale; the FIX1 source/test changes were carried unchanged onto current master in PR [#113](https://github.com/luqizheng/worldview/pull/113).
+- Exact implementation/test HEAD: `d59167d1586d9f828a7b8ce143f7edce4430ff2e`; base: `792423c558dd95106b7fdff2a2655c84b5867844`; squash merge commit: `e59848269d107eff25e5fd7ab93f5ccf69b33ff9`.
+- PR #113 changed exactly the five intended implementation/test files; no scope expansion.
+- Exact-head Windows CI [47624653816](https://github.com/luqizheng/worldview/actions/runs/47624653816): Debug **1,796 passed / 0 failed / 0 skipped**; Release **1,792 passed / 0 failed / 0 skipped**. Restore, Build and Test passed in both configurations.
+- F1 (lossless inverse Decimal round-trip) and F2 (checked map-length/device-float conversion) are implemented and integrated. CI is verification evidence only; both findings remain **OPEN** pending independent fresh-clone review.
+- Review instructions are retargeted in `docs/map-engine/PRA-03-G1-IDENTITY-ADAPTER-FIX1-INDEPENDENT-REVIEW-TASK.md` to exact HEAD `d59167d1586d9f828a7b8ce143f7edce4430ff2e`, with the integrated master commit recorded.
+- Overall G1 remains **PENDING independent review and product-owner acceptance**. G2–G5 remain **BLOCKED / NOT AUTHORIZED**.
