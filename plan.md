@@ -1715,3 +1715,18 @@ G2 implemented on `feat/pra-03-g2-spatial-index` strictly within the authorized 
 - **Scope discipline:** diff touches only `SceneContentModel.cs` (Overlaps) plus new files; MapSceneRenderer, MapViewportBinding, Publisher/Coordinator unchanged. No new project/package, no async build lifecycle, no Sorted-X/BVH/R-tree.
 - **Diagnostics conclusion:** linear scan retained; at 100k items a query can approach the 16 ms frame budget, so any alternative structure requires a separately reviewed, measured follow-up.
 - **Gate:** G2 IMPLEMENTATION COMPLETE / READY FOR INDEPENDENT REVIEW. G2 is not APPROVED; G3–G5 remain BLOCKED / NOT AUTHORIZED.
+
+
+## 10.74 PRA-03 G2-FIX-01 current-snapshot fail-open correction — 2026-12-07
+
+G2-FIX-01 repairs a candidate-loss defect in the G2 viewport selection helper when the spatial index is absent or is bound to a different `SceneSnapshot` object.
+
+- **Exact implementation HEAD:** `6a607e3e9a13613b305e864bf703169a263f86b9`, PR [#119](https://github.com/luqizheng/worldview/pull/119), branch `feat/pra-03-g2-spatial-index`.
+- **Corrected behavior:** a null frame Snapshot returns no candidates. When the index exists and `ReferenceEquals(index.SourceSnapshot, currentSnapshot)` is true, the normal indexed query is used; if viewport bounds cannot be safely computed, `QueryAll(currentSnapshot)` returns all entries from that correctly bound index. When the index is absent or bound to another Snapshot instance (including equal ContentIdentity / SCID but different object reference), candidates are rebuilt directly from the current frame Snapshot through `SnapshotSpatialIndex.GetEligibleEntries(currentSnapshot)`.
+- **Shared eligibility rule:** index construction and current-snapshot fallback both use the same `BuildEligibleEntries` rule: MapGeometry formal SceneContentItems, non-empty RenderBounds, stable ItemId ordinal ordering. Fallback entries retain references to items from the current Snapshot; tests assert reference identity rather than only value equality.
+- **Identity boundary preserved:** `Query`, `QueryAll` and `ValidateBinding` were not weakened. Exact source-object reference and ContentIdentity checks remain enforced for actual index queries.
+- **Tests and verification reported:** added regression cases cover missing index, mismatched index, equal-SCID/different-Snapshot instances and current-item reference identity. Exact-HEAD CI run [47672202694](https://github.com/luqizheng/worldview/actions/runs/47672202694) passed Windows Debug/Release. Reported local Windows counts: Domain 784/784; Presentation 416/422 (six pre-existing FieldPackageValidationException failures); Application 190/200 (ten pre-existing FieldPackageValidationException failures); Desktop 199/199; Desktop Debug 231/231 and Release 227/227. The Infrastructure/Application failures were compared against baseline `bdc8773` and reported as pre-existing. macOS was not run and remains deferred under §10.36.
+- **Scope:** this is a correctness fallback, not an index-lifecycle or renderer integration change. G3–G5 remain outside this authorization.
+- **Review limitation:** source-level review found no obvious defect, but the review environment could not resolve `github.com`; no independent fresh-clone execution is claimed. CI success and source inspection do not close G2.
+
+**Gate:** G2-FIX-01 implementation and exact-HEAD Windows CI are recorded; independent fresh-clone review and product-owner acceptance remain pending. PR #119 remains Draft and unmerged. G2 is **NOT APPROVED**; G3–G5 remain **BLOCKED / NOT AUTHORIZED**.
