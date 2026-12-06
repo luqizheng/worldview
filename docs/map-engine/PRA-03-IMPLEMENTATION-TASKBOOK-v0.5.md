@@ -538,3 +538,17 @@ This entry supersedes the preceding acceptance text's statement that PR #102 sti
 - G1 Identity Adapter implementation is **integrated and CI-passing**. Overall G1 remains **pending independent fresh-clone review and product-owner acceptance**; CI alone does not close the gate.
 - G2–G5 remain **BLOCKED / NOT AUTHORIZED**. No index, hit-test, snap, culling, schema or database work is included in PR #109.
 - G0 remains `APPROVED_WITH_FOLLOW_UP`; the existing non-blocking follow-ups and their timing are unchanged.
+
+### G1 Identity Adapter FIX1 implementation progress — 2026-12-06
+
+A static source review of the integrated G1 Identity Adapter (PR #109, merge commit `7bf976f83a9200d792672e22425b42f07325b994`) identified two correctness defects requiring a focused repair before overall G1 acceptance:
+
+1. **Inverse Decimal precision loss:** `IdentityProjectionAdapter.Inverse` previously treated successful `decimal.TryParse` as proof of representability. Decimal parsing may round a finite binary64 value to the Decimal scale/precision and still succeed. FIX1 now constructs the Domain coordinate, forwards it through the same approved adapter, and compares both X/Y using `BitConverter.DoubleToInt64Bits`. Any mismatch is deterministically rejected; no lossy Domain coordinate is returned.
+2. **Renderer device-length overflow:** `MapSceneRenderer.ToDeviceLength` previously multiplied map length × zoom × render scaling and cast directly to `float`. FIX1 routes this conversion through `DevicePixel.FromMapLength`, which validates finite/non-negative map length, finite positive zoom/scaling, intermediate overflow, and the final finite `float` range before narrowing.
+
+Regression coverage added:
+- Adapter inverse rejects values that Decimal would round (positive and negative) and accepts the exactly representable minimum Decimal scale with exact binary64 forward round-trip assertions.
+- Device-length conversion tests ordinary zoom/DPI combinations, invalid/non-finite inputs, float-range overflow and double intermediate overflow.
+
+Implementation branch: `fix/pra-03-g1-identity-adapter-fix1`, based on master `c6a161c476be3aec41f80e1953b28fece1d23667`. Code and tests have been pushed; exact-head Windows Debug/Release CI and independent fresh-clone review are still pending. This progress record does not close either review finding and does not approve overall G1. G2–G5 remain BLOCKED / NOT AUTHORIZED.
+
