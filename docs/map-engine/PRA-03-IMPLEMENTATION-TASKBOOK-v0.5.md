@@ -492,3 +492,18 @@ The product owner accepts the independent report's **APPROVED** recommendation. 
 Independence qualification: procedural independence is accepted; identity independence is not claimed because GitHub operations used the same `luqizheng` account as the implementation author. This limitation is disclosed in the report and does not invalidate the distinct fresh-clone review process. Three P3/information notes remain non-blocking follow-ups.
 
 **Gate result:** G1 Predicate Sub-gate = **APPROVED**. This is not approval of G2–G5 and does not by itself integrate the implementation. PR #102 must be merged separately after resolving its current base/mergeability state. The Identity Adapter may consume the predicate only after the approved implementation is integrated into master. Until then, no adapter consumption or downstream Gate work is authorized.
+
+### G1 predicate implementation integration — PR #102 merged (2026-12-06)
+
+The approved G1 predicate implementation is now integrated into master.
+
+- Reviewed implementation HEAD: `9f930e25cb06e9c6aa6c8627f9a893aae09e88a9`.
+- Synchronized PR HEAD: `855ce4d10015c92d1836214cda5de2c5899d9975`.
+- Master synchronization commit on the implementation branch: `855ce4d1`, with parents `9f930e25` and `7cffb7ef`; no rebase or force-push was used.
+- The six-commit delta from the reviewed HEAD contains only four documentation files. `WorldView/src` and `WorldView/tests` are unchanged from the exact independently reviewed implementation.
+- Exact synchronized-HEAD CI: [47612846877](https://github.com/luqizheng/worldview/actions/runs/47612846877), Windows Debug **1,767 passed**, Windows Release **1,763 passed**; both builds and test jobs succeeded, with zero failures and zero skips.
+- PR #102 merged with merge commit `7e7673afe6aa8d28b1b341fc0407b94f8cd4176a` using the merge method; GitHub confirms `merged=true`.
+
+**Integration gate: PASS.** G1 remains **APPROVED**; R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01 remain **PASS/CLOSED**. The Identity Adapter's prerequisite to consume the approved predicate is now satisfied. This does not authorize unrelated G2–G5 work or waive their own design/review gates.
+
+This entry supersedes the preceding acceptance text's statement that PR #102 still needed to be merged. The historical review findings and three non-blocking P3/information notes are unchanged.
