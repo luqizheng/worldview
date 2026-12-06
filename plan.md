@@ -1566,3 +1566,32 @@ This entry supersedes the pre-integration statement in §10.62 that PR #102 stil
 - Overall G1: **pending independent fresh-clone review and product-owner acceptance of the adapter implementation**; do not mark G1 passed solely from CI.
 - G2–G5 remain **BLOCKED / NOT AUTHORIZED**. The next work must remain within G1 review/follow-up until that gate is independently accepted.
 - G0 remains `APPROVED_WITH_FOLLOW_UP`; this implementation does not alter its status or the existing non-blocking G0 follow-ups.
+
+## 10.65 PRA-03 G1 Identity Adapter FIX1 — implementation pushed, verification pending — 2026-12-06
+
+### Review findings being repaired
+
+A first-pass static source review of the merged G1 Identity Adapter (PR #109; merge commit `7bf976f83a9200d792672e22425b42f07325b994`) found two defects:
+
+- **F1 — inverse conversion could silently round:** `IdentityProjectionAdapter.Inverse` considered `decimal.TryParse` success sufficient. A binary64 decimal spelling can be rounded to the representable Decimal scale while parsing still succeeds. FIX1 now constructs the candidate `DomainCoordinate`, calls the same approved adapter's Forward operation, and compares the resulting X/Y binary64 bit patterns to the original input. Any mismatch is rejected with an explicit precision-loss failure.
+- **F2 — device length narrowing lacked range checks:** `MapSceneRenderer.ToDeviceLength` directly cast `mapLength * zoom * scaling` to float. FIX1 adds `DevicePixel.FromMapLength`, validates each input and intermediate result, and rejects values outside finite float range before narrowing. Renderer stroke widths and marker radii use this checked boundary.
+
+### Implementation
+
+- Branch: `fix/pra-03-g1-identity-adapter-fix1`.
+- Base: master `c6a161c476be3aec41f80e1953b28fece1d23667`.
+- Changed source:
+  - `WorldView/src/WorldView.Presentation/Projection/IdentityProjectionAdapter.cs`
+  - `WorldView/src/WorldView.Desktop/Rendering/DevicePixel.cs`
+  - `WorldView/src/WorldView.Desktop/Rendering/MapSceneRenderer.cs`
+- Regression tests:
+  - `WorldView/tests/WorldView.Presentation.Tests/Projection/IdentityProjectionAdapterTests.cs`
+  - `WorldView/tests/WorldView.Desktop.Tests/Presentation/ViewportTransformTests.cs`
+- Taskbook progress is recorded in `docs/map-engine/PRA-03-IMPLEMENTATION-TASKBOOK-v0.5.md`.
+
+### Verification and gate disposition
+
+The code and regression tests have been pushed to the FIX1 branch. Exact-head Windows Debug/Release CI has not yet completed, and no fresh-clone independent review has yet been performed. Therefore F1/F2 remain OPEN, overall G1 remains pending, and this implementation must not be treated as accepted from source edits alone.
+
+G1 Predicate Sub-gate remains APPROVED with its five P2 findings PASS/CLOSED. G2–G5 remain BLOCKED / NOT AUTHORIZED. No database/schema, persistence, concurrency, or downstream gate work is included.
+
