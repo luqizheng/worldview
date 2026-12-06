@@ -1662,3 +1662,16 @@ This work addresses only the two actionable non-blocking P3 notes accepted in §
 - **Verification:** final PR HEAD `bc096077ef6423d379f91305499e7b35fa55142c` passed exact-head Windows Debug and Release CI in workflow run [47634028159](https://github.com/luqizheng/worldview/actions/runs/47634028159); both Build and Test jobs succeeded. The earlier run on code-only HEAD `ff0bfcf7f2a2393a1db1b6d76c6cdac91f742d73` also succeeded, but closure relies on the final exact-head run.
 - **Unchanged:** A-1 signed negative zero remains accepted as the explicit strict bitwise precision behavior; no code change is made.
 - **Closure:** A-2 and A-3 are **PASS / CLOSED** after final exact-head Windows Debug/Release CI success and source review. A-1 signed negative zero remains accepted as the explicit strict bitwise precision behavior. Overall G1 remains `APPROVED_WITH_FOLLOW_UP` for A-1; G2–G5 remain **BLOCKED / NOT AUTHORIZED**.
+
+## 10.69 PRA-03 G2 design review and implementation preparation (2026-12-06)
+
+Product-owner authorization is limited to G2 design review and implementation preparation. The source-backed review is recorded in `docs/map-engine/PRA-03-G2-DESIGN-REVIEW-AND-IMPLEMENTATION-PREP-v0.1.md`.
+
+- Exact master baseline: `9f540ed7a8df7704eb5ed2e7f044841c442d5b48`.
+- Baseline Windows Debug and Release CI: workflow run [47638569679](https://github.com/luqizheng/worldview/actions/runs/47638569679), both jobs successful.
+- No open PRs were returned at the baseline audit.
+- Source review confirms immutable `SceneSnapshot` / `SceneLayer` / `SceneContentItem`, stable ItemId + ContentFingerprint + RenderBounds, SCID/2 content identity, and no separate content-version field. `SnapshotVersion` remains a publisher-lifecycle counter and must not be used as content identity.
+- No spatial index or viewport culling exists in the production source tree.
+- G2 design preparation recommends a concrete immutable index in the existing Presentation project, exact source-snapshot binding, deterministic inclusive RenderBounds queries, a linear oracle, measured algorithm selection and one bounded per-viewport build lifecycle. No new assembly, package, database/schema, persistence or generalized concurrency infrastructure.
+- G2 remains separate from G5 production renderer integration. A documentation clarification is required because V0.5 currently mentions pixel equivalence in both G2 and G5: G2 should prove candidate/query correctness; G5 should prove production indexed-vs-unculled pixel equivalence.
+- **Status:** G2 design review and implementation preparation are recorded; **G2 production implementation has not been authorized or started**. G3–G5 remain blocked and unauthorized. Do not infer implementation approval from this preparation record.
