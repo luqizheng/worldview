@@ -2,7 +2,7 @@
 
 - Date: 2026-12-06
 - Review type: independent, read-only source and test review; fresh clone required
-- Implementation PR: [#111](https://github.com/luqizheng/worldview/pull/113)
+- Implementation PR: [#113](https://github.com/luqizheng/worldview/pull/113) — merged by `e59848269d107eff25e5fd7ab93f5ccf69b33ff9`.
 - Exact implementation/test HEAD: `d59167d1586d9f828a7b8ce143f7edce4430ff2e`
 - Base: `792423c558dd95106b7fdff2a2655c84b5867844`
 - Exact-head Windows CI: [Run 47624653816](https://github.com/luqizheng/worldview/actions/runs/47624653816) — PR #113 HEAD `d59167d1586d9f828a7b8ce143f7edce4430ff2e`; Debug **1,796 passed / 0 failed / 0 skipped**, Release **1,792 passed / 0 failed / 0 skipped**.
