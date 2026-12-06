@@ -1527,3 +1527,42 @@ This entry supersedes the earlier §10.61/§10.62-era statements that the five P
 - The integration condition for the Identity Adapter to consume the approved predicate is now satisfied. This does not itself authorize unrelated G2–G5 work; any next work package must follow its own scope and gate authorization.
 
 This entry supersedes the pre-integration statement in §10.62 that PR #102 still required a separate merge. It does not change G0's `APPROVED_WITH_FOLLOW_UP` status or the three non-blocking P3/information notes.
+
+## 10.64 PRA-03 G1 Identity Adapter implementation integrated — PR #109 — 2026-12-06
+
+### Authorization and scope
+
+- The product owner authorized implementation of the PRA-03 G1 Identity Adapter after the G1 Predicate Sub-gate was approved and integrated.
+- Implementation PR: [#109](https://github.com/luqizheng/worldview/pull/109).
+- Branch: `feat/pra-03-g1-identity-adapter`.
+- Exact reviewed-by-CI PR HEAD: `ceca0781edc6b375b6d7c68e9103a6218036cf4b`.
+- Master base before merge: `db934e0d18a5e2b97ea20164e39a7affc46083bd`.
+- Squash merge commit: `7bf976f83a9200d792672e22425b42f07325b994`; PR #109 is CLOSED with `merged=true`.
+
+### Implemented G1 boundary
+
+- The authoritative Application read now carries the accepted `SpatialReferenceAdmissionBranch` from the Domain dual-branch predicate in `MapSceneProjectionSourceSnapshot`. The Domain predicate remains the only admission authority; Presentation does not reproduce Branch A/B validation.
+- Added a typed `DomainCoordinate` paired with its Spatial Reference identity and one `IdentityProjectionAdapter` providing forward and inverse conversion, explicit validity/result semantics, units and deterministic rejection.
+- All exact Domain geometry → `ScenePoint` conversion in `MapSceneContentProjector` now passes through the adapter.
+- Compile-time coordinate boundaries now distinguish map/presentation `ScenePoint`, viewport logical pixel position, viewport logical pixel delta and Skia device pixel.
+- Existing `ViewportTransform` camera pan/zoom/inverse math is reused; camera transform remains separate from Domain→Map identity projection.
+- Binary64 values remain intact through Map→logical-pixel conversion. Float narrowing occurs only at the explicit `DevicePixel`/Skia boundary.
+- `ProjectionDefinition.NotConfigured` remains unchanged. No `Configured` projection identity is created.
+- No database/schema changes; no G2–G5 work is included.
+
+### Exact-head verification
+
+- GitHub Actions run: [47618205842](https://github.com/luqizheng/worldview/actions/runs/47618205842), exact head `ceca0781...`, completed success.
+- Windows Debug: Restore PASS, Build PASS, **1,790 passed / 0 failed / 0 skipped**.
+  - Domain 784; Infrastructure 422; Application 200; Presentation 175; Desktop 209.
+- Windows Release: Restore PASS, Build PASS, **1,786 passed / 0 failed / 0 skipped**.
+  - Domain 784; Infrastructure 422; Application 200; Presentation 175; Desktop 205.
+- The CI result is tied to the exact PR HEAD before squash merge; no earlier-SHA result is substituted.
+
+### Gate disposition
+
+- G1 Predicate Sub-gate: **APPROVED**, five P2 findings PASS/CLOSED, as recorded in §§10.62–10.63.
+- G1 Identity Adapter implementation: **implemented, merged and Windows Debug/Release CI PASS**.
+- Overall G1: **pending independent fresh-clone review and product-owner acceptance of the adapter implementation**; do not mark G1 passed solely from CI.
+- G2–G5 remain **BLOCKED / NOT AUTHORIZED**. The next work must remain within G1 review/follow-up until that gate is independently accepted.
+- G0 remains `APPROVED_WITH_FOLLOW_UP`; this implementation does not alter its status or the existing non-blocking G0 follow-ups.
