@@ -115,6 +115,24 @@ internal static class IdentityProjectionAdapter
         if (!string.Equals(coordinateSpatialReferenceId, identity.SpatialReferenceId, StringComparison.Ordinal))
             return "Domain coordinate Spatial Reference does not match the authoritative Map binding.";
 
+        if (source.AdmissionBranch == SpatialReferenceAdmissionBranch.BranchA)
+        {
+            if (spatial.DefinitionVersion != 1 || spatial.PrecisionProfile is not null)
+                return "Branch A admission evidence is inconsistent with a bare canonical default.";
+        }
+        else if (source.AdmissionBranch == SpatialReferenceAdmissionBranch.BranchB)
+        {
+            if (spatial.DefinitionVersion < 2 || spatial.PrecisionProfile is not { } branchBProfile
+                || branchBProfile.Version != spatial.DefinitionVersion
+                || !string.Equals(branchBProfile.ProfileId,
+                    $"profile-{source.MapId:N}-v{spatial.DefinitionVersion}", StringComparison.Ordinal))
+                return "Branch B admission evidence is inconsistent with a Profile Adoption descendant.";
+        }
+        else
+        {
+            return "Unknown Spatial Reference admission branch; identity projection is rejected.";
+        }
+
         if (spatial.PrecisionProfile is { } profile
             && (!string.Equals(profile.AxisOrder, "XY", StringComparison.Ordinal)
                 || !string.Equals(profile.CoordinateUnit, "world-unit", StringComparison.Ordinal)))
