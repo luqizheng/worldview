@@ -118,30 +118,9 @@ internal static class IdentityProjectionAdapter
         if (!string.Equals(coordinateSpatialReferenceId, identity.SpatialReferenceId, StringComparison.Ordinal))
             return "Domain coordinate Spatial Reference does not match the authoritative Map binding.";
 
-        if (source.AdmissionBranch == SpatialReferenceAdmissionBranch.BranchA)
-        {
-            var expectedId = $"local-cartesian-2d-world-unit-{source.MapId:N}";
-            if (spatial.DefinitionVersion != 1 || spatial.PrecisionProfile is not null
-                || !string.Equals(identity.SpatialReferenceId, expectedId, StringComparison.Ordinal))
-                return "Branch A admission evidence is inconsistent with a bare canonical default.";
-        }
-        else if (source.AdmissionBranch == SpatialReferenceAdmissionBranch.BranchB)
-        {
-            var prefix = $"adopted-profile-{source.MapId:N}-v{spatial.DefinitionVersion}-";
-            var digest = identity.SpatialReferenceId.StartsWith(prefix, StringComparison.Ordinal)
-                ? identity.SpatialReferenceId[prefix.Length..]
-                : string.Empty;
-            if (spatial.DefinitionVersion < 2 || spatial.PrecisionProfile is not { } branchBProfile
-                || branchBProfile.Version != spatial.DefinitionVersion
-                || !string.Equals(branchBProfile.ProfileId,
-                    $"profile-{source.MapId:N}-v{spatial.DefinitionVersion}", StringComparison.Ordinal)
-                || digest.Length != 16 || !IsLowerHex(digest))
-                return "Branch B admission evidence is inconsistent with a Profile Adoption descendant.";
-        }
-        else
-        {
+        if (source.AdmissionBranch is not SpatialReferenceAdmissionBranch.BranchA
+            and not SpatialReferenceAdmissionBranch.BranchB)
             return "Unknown Spatial Reference admission branch; identity projection is rejected.";
-        }
 
         if (spatial.PrecisionProfile is { } profile
             && (!string.Equals(profile.AxisOrder, "XY", StringComparison.Ordinal)
@@ -149,14 +128,6 @@ internal static class IdentityProjectionAdapter
             return "Precision Profile coordinate frame does not match the admitted identity projection.";
 
         return null;
-    }
-
-    private static bool IsLowerHex(string value)
-    {
-        foreach (var character in value)
-            if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f')))
-                return false;
-        return true;
     }
 
     private static IdentityProjectionResult Rejected(MapSceneProjectionSourceSnapshot? source, string failure)
