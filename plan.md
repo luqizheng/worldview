@@ -1673,7 +1673,7 @@ Product-owner authorization is limited to G2 design review and implementation pr
 - Source review confirms immutable `SceneSnapshot` / `SceneLayer` / `SceneContentItem`, stable ItemId + ContentFingerprint + RenderBounds, SCID/2 content identity, and no separate content-version field. `SnapshotVersion` remains a publisher-lifecycle counter and must not be used as content identity.
 - No spatial index or viewport culling exists in the production source tree.
 - G2 design preparation recommends a concrete immutable index in the existing Presentation project, exact source-snapshot binding, deterministic inclusive RenderBounds queries, a linear oracle and diagnostic measurement. At this stage, production implementation is not authorized. No new assembly, package, database/schema, persistence or generalized concurrency infrastructure.
-- G2 remains separate from G5 production renderer integration. A documentation clarification is required because V0.5 currently mentions pixel equivalence in both G2 and G5: G2 should prove candidate/query correctness; G5 should prove production indexed-vs-unculled pixel equivalence.
+- G2 remains separate from G5 production renderer integration. The V0.5 wording overlap has been clarified on this preparation branch: G2 proves candidate/query correctness; G5 proves production indexed-vs-unculled pixel equivalence.
 - **Status:** G2 design review and implementation preparation are recorded; **G2 production implementation has not been authorized or started**. G3–G5 remain blocked and unauthorized. Do not infer implementation approval from this preparation record.
 
 ## 10.71 PRA-03 G2 independent design review and scope reduction — 2026-12-06
