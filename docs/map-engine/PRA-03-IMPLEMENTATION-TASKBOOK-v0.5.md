@@ -191,18 +191,17 @@ Build a derived index from immutable `SceneSnapshot` content:
 
 Algorithm choice:
 - First implement a simple deterministic baseline and measure representative datasets.
-- Compare a linear-scan oracle with candidate index options using 1k, 10k and 100k synthetic items plus authored dense-map fixtures.
-- Choose the simplest structure that meets measured query/build/memory targets. A packed immutable R-tree or sorted interval structure may be evaluated; do not choose one merely because it is familiar.
+- Implement the deterministic linear scan as the G2 query implementation and correctness oracle. Measure 1k, 10k and 100k synthetic items plus authored dense-map fixtures.
+- Do not add Sorted-X, BVH, R-tree or another spatial structure in G2. Reconsider an alternative only in a separately reviewed follow-up if measurements show the linear implementation misses a justified frame/query budget after build cost and memory are included.
 - Avoid adding third-party packages unless measurements demonstrate a material benefit and the dependency is reviewed.
 
 Viewport query:
-- G0 must record the actual camera capability from `ViewportTransform`. The current source baseline supports pan + uniform zoom with an axis-aligned transform; it has no non-uniform scale or rotation. If the current transform still lacks rotation, explicitly assert/reject any non-zero rotation input rather than pretending an axis-aligned inverse is rotation-safe. If rotation is added in a future reviewed change, derive the conservative map-space query from all inverse-transformed viewport corners (and expand for render margin); never use only two opposite corners under rotation.
-- derive the visible map-space region from the captured camera/viewport transform;
+- The current `ViewportTransform` has pan + uniform zoom and exposes no rotation input; do not add a synthetic rotation parameter or runtime rotation assertion. Derive the visible map-space region from the captured frame by inverse-transforming all four viewport corners (a conservative form that remains valid if rotation is added later);
 - include render margins and conservative numeric expansion;
 - return every item whose RenderBounds can affect the viewport;
 - preserve the existing draw-layer and geometry ordering after filtering.
 
-Gate: indexed candidate sets are a superset of the exact visible/hit set; renderer pixels match the uncullled reference renderer for identical frames.
+**G2 Gate:** rectangle and viewport candidate queries match an independent linear oracle, are deterministic and conservative (no false negatives), and are bound to the exact source snapshot. G2 does not change or invoke the production renderer. **G5 Gate:** production renderer integration preserves existing draw order and indexed output is pixel-identical to the uncullled reference renderer for identical frames.
 
 ### G3 — Narrow-phase hit testing
 
@@ -270,8 +269,10 @@ Gate: CPU pixel output of indexed and uncullled reference paths is identical acr
 | Viewport culling | camera pan/zoom/resize/DPI; viewport edge and antialiasing margin cases |
 | Hit testing | Point/Line/Polygon, holes, vertices, overlapping geometry, logical-pixel tolerance at several zooms |
 | Snapping | nearest point/segment, tie-break, tolerance boundary, no-candidate, stale snapshot |
-| Freshness | snapshot/content identity change; viewport generation change; close/cancel behavior |
-| Rendering | indexed vs uncullled pixel equivalence and unchanged draw order |
+| G2 identity/freshness | exact source-snapshot reference + ContentIdentity binding; same-SCID/different-reference rejection; SnapshotVersion excluded from content identity |
+| G2 lifecycle | immutable index is snapshot-scoped; no asynchronous build/cancellation lifecycle in G2 |
+| G5 freshness | captured frame uses its exact snapshot; interaction-result generation rules remain owned by G3/G4 where applicable |
+| G5 rendering | production renderer integration, unchanged draw order, indexed vs uncullled pixel equivalence |
 | Performance | index build/query/memory at 1k/10k/100k plus authored dense fixture; record hardware/runtime/configuration |
 
 Tests must use deterministic gates and fixtures; do not use timing sleeps. Performance tests are measurements, not brittle pass/fail microbenchmarks unless a stable budget is justified by evidence.
@@ -284,7 +285,7 @@ Tests must use deterministic gates and fixtures; do not use timing sleeps. Perfo
 - **Identity predicate over-claim (V0.4):** Branch B establishes structural self-authentication only, not derivation legitimacy; do not present the predicate as re-validating adoption inputs, and do not create a second adoption authority. The exact generated provenance shape (items 13–16: member sets, GUID/decimal spellings, fixed tokens) is part of the binding — omitting it recreates the R3-P2-01 gap (extra/altered provenance members passing as "generated shape").
 - **Digest representation drift (V0.4 R2 revision):** generation must hash exactly the text persistence stores (`FieldManifestCanonicalizer.Canonicalize` first, then hash); verification must hash as-delivered text only after the predicate-input canonicality check passes. Hashing any other representation (pre-canonicalization text, re-canonicalized delivery, separate fetch) rejects genuine records or silently weakens the binding; IB-01/IB-02 exist to catch it. (P3-02) Conversely, the read boundary's normalization must not be presented as a storage-integrity control: JCS-equivalent storage-form differences are normalized and admitted by design; only content-changing tampering is rejected at the boundary.
 - **Single-branch regression (V0.4):** any reintroduction of a canonical-fingerprint-only admission test silently breaks every geometry-bearing map; the mutual-exclusion and NB negative tests exist to catch it.
-- **Index premature optimization:** benchmark before selecting a complex structure; maintain a linear oracle.
+- **Index premature optimization:** G2 ships the linear query implementation. Alternative structures are not admitted without measured evidence and a separately reviewed scope change.
 - **Render/hit bound mismatch:** use RenderBounds for broad phase and exact geometry/style footprints for narrow phase.
 - **Coordinate precision loss:** preserve binary64 until device conversion; test large-coordinate/small-delta cases.
 - **Stale interaction:** bind results to exact snapshot/content identity and viewport generation.
