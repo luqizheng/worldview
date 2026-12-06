@@ -1415,3 +1415,33 @@ The two configurations were run on the same exact source HEAD. A subsequent docu
 ### Current gate
 
 PR #102 is marked Ready for review and remains unmerged. The five P2 findings remain OPEN until a new independent fresh-clone review of this exact implementation/test HEAD verifies each finding separately. G0 remains `APPROVED_WITH_FOLLOW_UP`; G1 remains **NO-GO**; the identity adapter remains blocked. No P2 closure is inferred from CI success.
+
+
+## 10.61 PRA-03 G1 review-repair FIX1 (review F-1/F-4/F-5) — pushed, READY FOR INDEPENDENT REVIEW — 2026-12-06
+
+### Review basis and repair HEAD
+
+- The independent fresh-clone review of PR #102 at fixed HEAD `e747837b9878e8c445656a2219a497a1d299ae31` (report `docs/map-engine/PRA-03-G1-IMPLEMENTATION-INDEPENDENT-REVIEW.md`, Draft PR #105) returned **CHANGES_REQUIRED**: R1-P2-02 **FAIL** (B10 fail-closed catch-all absent; no direct branch-exclusivity assertion) and R3-P2-01 **FAIL** (B16 not total — empty/whitespace decimal Strings escape as `ArgumentException`); R1-P2-01/R2-P2-01/R2-P2-02 **PASS** at that SHA. Both FAILs trace to the single defect F-1; F-4 (IB-01 byte-identity assertion strength) and F-5 (dead code, duplicate summary, NB-28 null/object substitutions) are informational.
+- Repair commit: `e9bd07c347526476b9ee8b9c476a5c1348dae52d` on `feat/pra-03-g1-predicate-subgate` (PR #102). Base unchanged: `02574fd5bf176fc25eb8ac5b1b09917726decf91`.
+
+### Code changes in the repair commit
+
+- **B16 total (R3-P2-01/F-1):** `IsCanonicalDecimalString` now catches the full `ExactDecimalText.Parse` exception contract — `FormatException` plus `ArgumentException` (empty or all-whitespace String tokens; `ArgumentNullException` is unreachable because a JSON String token never yields null). Empty, whitespace, illegal and non-canonical decimal text all return a deterministic `Reject("B16", …)`. B16 semantics, token-kind constraints and canonicalization rules are unchanged.
+- **B10 implemented (R1-P2-02/F-1):** the normative final fail-closed catch-all is a top-level `try/catch` around the whole dual-branch evaluation; any unexpected exception becomes a deterministic `Reject("B10", …)` whose detail carries only the exception type's full name (no message, random value, timestamp or unstable `ToString()`). The filter excludes `OutOfMemoryException`, `StackOverflowException` and `AccessViolationException`. Specific rejections are returns (not throws), so B1–B17 first-failure attribution and the normative evaluation order are unchanged, and B16-identifiable inputs still reject at B16 before any B10 generalization.
+- **Test seam:** a minimal internal `Evaluate` overload accepts an optional `branchBFault` action (invoked after Branch A declines, inside the B10-protected region). No public API, no production-configurable fault switch; production callers are unchanged.
+- **Branch exclusivity (direct):** a Branch A record admitted by A is handed directly to `EvaluateBranchB` and rejected at B2; a Branch B record admitted by B throws `CoreDomainConflictException` from `ValidateDefaultLocalCartesian`. `EvaluateBranchB` is `internal` for this direct assertion; `Evaluate` remains the only production entry point.
+- **IB-01 strengthened (F-4):** the real-SQLite integration test now directly asserts the authoritative service read (`SpatialReferenceService.FindDefinition`, post-`Validate`) is byte-identical to the raw persisted `provenance_json` TEXT column.
+- **F-5 cleanups:** `FindCheck` dead code removed; the duplicate `<summary>` on `ValidateDefaultLocalCartesian(definition, map)` merged; NB-28 gains null/object substitutions for String members (schema→B8, `gateM.m`→B16, `ruleId`→B17) completing the Boolean/null/object/array substitution matrix.
+- New B16 regression fixtures cover empty (`""`), whitespace (`" "`, `"\\t"`), illegal (`"abc"`) and exponent (`"1e2"`) decimal Strings on `gateM.m` and `source.extent.maxX`, all attributed to B16.
+
+### Verification evidence
+
+- Focused tests (direct `dotnet exec`): predicate/rules/validator classes **198 passed, 0 failed** (was 182; +16 new cases); `ProfileAdoptionPersistenceTests` **16 passed, 0 failed**.
+- Full suite, Windows Debug: Domain 784 + Infrastructure 422 + Application 200 + Presentation 161 + Desktop 200 = **1,767 passed, 0 failed, 0 skipped**.
+- Full suite, Windows Release: Domain 784 + Infrastructure 422 + Application 200 + Presentation 161 + Desktop 196 = **1,763 passed, 0 failed, 0 skipped** (the 4 Debug-only fault-injection tests are excluded by design).
+- Exact-head CI for `e9bd07c347526476b9ee8b9c476a5c1348dae52d`: workflow run [47602787056](https://github.com/luqizheng/worldview/actions/runs/47602787056), dispatched via `workflow_dispatch --ref feat/pra-03-g1-predicate-subgate` because the `pull_request` synchronize event did not fire for this push (recorded honestly; no result is claimed from the prior runs at earlier SHAs).
+
+### Gate status — READY FOR INDEPENDENT REVIEW, nothing closed
+
+- PR #102 is marked **READY FOR INDEPENDENT REVIEW** and remains unmerged. The repair commit is a new SHA: the prior fresh-clone review PASS results (R1-P2-01/R2-P2-01/R2-P2-02 at `e747837b`) do **not** transfer; a new fresh-clone independent review of `e9bd07c3` must re-close every finding separately.
+- All five P2 findings remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; **G1 remains NO-GO**; the identity adapter remains blocked; G2–G5 remain unstarted; no historical finding is closed by this repair.

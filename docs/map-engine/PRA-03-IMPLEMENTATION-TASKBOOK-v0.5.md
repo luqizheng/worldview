@@ -462,3 +462,20 @@ The workflow uses `dotnet restore WorldView.sln`, `dotnet build WorldView.sln --
 The obsolete two-argument `ValidateDefaultLocalCartesian(definition, mapId)` overload has been removed rather than retained as a compatibility path that infers ProjectId from the definition. All callers now supply explicit ProjectId + MapId or an authoritative MapRecord; the fake map writer was updated to pass explicit ProjectId.
 
 **Independent review remains mandatory.** PR #102 is marked Ready for review and remains unmerged; the five P2 findings remain OPEN; G1 remains NO-GO; no identity adapter may consume the predicate until a fresh independent reviewer has separately verified R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01.
+
+
+### G1 review-repair FIX1 — review PR #105 findings closed in code — 2026-12-06
+
+The independent fresh-clone review of PR #102 at fixed HEAD `e747837b` (report `docs/map-engine/PRA-03-G1-IMPLEMENTATION-INDEPENDENT-REVIEW.md`, Draft PR #105) returned **CHANGES_REQUIRED**: R1-P2-02 FAIL (no B10 fail-closed catch-all, no direct branch-exclusivity assertion) and R3-P2-01 FAIL (B16 not total — empty/whitespace decimal Strings escaped as `ArgumentException`), both traced to the single defect F-1, with F-4/F-5 informational follow-ups.
+
+Repair commit `e9bd07c347526476b9ee8b9c476a5c1348dae52d` (same branch/PR, base unchanged `02574fd5`):
+
+- B16 is total: `IsCanonicalDecimalString` catches the full `ExactDecimalText.Parse` contract (`FormatException` + `ArgumentException` for empty/all-whitespace text); every unparseable or non-canonical decimal String returns `Reject("B16", …)`.
+- B10 is implemented as the normative final fail-closed catch-all: any unexpected exception in the dual-branch evaluation becomes a deterministic `Reject("B10", …)` (exception type full name only); the filter excludes `OutOfMemoryException`/`StackOverflowException`/`AccessViolationException`; specific B1–B17 rejections are returns and are never overridden; the normative order is unchanged.
+- Genuine B10 fixtures use a minimal internal test seam (internal `Evaluate` overload with an optional `branchBFault` action — no public API, no production-configurable switch), including a fatal-exception pass-through case; direct branch-exclusivity assertions cover both directions (Branch A record rejected by `EvaluateBranchB` at B2; Branch B record throws from `ValidateDefaultLocalCartesian`).
+- IB-01 now directly asserts the authoritative service read (`SpatialReferenceService.FindDefinition`) is byte-identical to the raw persisted `provenance_json` TEXT column (F-4).
+- F-5 cleanups: `FindCheck` dead code removed, duplicate `<summary>` merged, NB-28 null/object substitutions added; new B16 fixtures cover empty/whitespace/illegal/exponent decimal Strings.
+
+Evidence: Domain focused 198 passed (+16); full Windows Debug 1,767 / Release 1,763, 0 failed, 0 skipped; exact-head CI run `47602787056` at `e9bd07c3` (dispatched via `workflow_dispatch --ref` because the `pull_request` synchronize event did not fire for this push).
+
+**PR #102 is marked READY FOR INDEPENDENT REVIEW.** The prior PASS results at `e747837b` do not transfer across SHAs; a fresh independent fresh-clone review of `e9bd07c3` must re-close each of the five P2 findings separately. All five findings remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; **G1 remains NO-GO**; the identity adapter remains blocked; G2–G5 remain unstarted.
