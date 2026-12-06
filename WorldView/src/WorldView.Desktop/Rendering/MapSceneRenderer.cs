@@ -172,7 +172,7 @@ internal class MapSceneRenderer : IDisposable
     }
 
     private static float ToDeviceLength(double mapLength, double zoom, double scaling)
-        => (float)(mapLength * zoom * scaling);
+        => DevicePixel.FromMapLength(mapLength, zoom, scaling);
 
     private static SKColor ToSkColor(SceneColor color)
         => new(color.R, color.G, color.B, color.A);
