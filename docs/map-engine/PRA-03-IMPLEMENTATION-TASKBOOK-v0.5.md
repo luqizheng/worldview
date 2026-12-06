@@ -199,7 +199,7 @@ Viewport query:
 - The current `ViewportTransform` has pan + uniform zoom and exposes no rotation input; do not add a synthetic rotation parameter or runtime rotation assertion. Derive the visible map-space region from the captured frame by inverse-transforming all four viewport corners (a conservative form that remains valid if rotation is added later);
 - include render margins and conservative numeric expansion;
 - return every item whose RenderBounds can affect the viewport;
-- preserve the existing draw-layer and geometry ordering after filtering.
+- G2 query results use stable ItemId ordering; G5 must preserve the existing renderer layer/type draw ordering when it filters the traversal.
 
 **G2 Gate:** rectangle and viewport candidate queries match an independent linear oracle, are deterministic and conservative (no false negatives), and are bound to the exact source snapshot. G2 does not change or invoke the production renderer. **G5 Gate:** production renderer integration preserves existing draw order and indexed output is pixel-identical to the uncullled reference renderer for identical frames.
 
@@ -597,4 +597,3 @@ This implementation is limited to the two actionable P3 notes accepted in `plan.
 - **Tests added:** non-throwing map-length conversion accepts a valid combination and rejects NaN, invalid zoom and float/double overflow. The existing strict throwing conversion remains covered.
 - **Verification and status:** final PR HEAD `bc096077ef6423d379f91305499e7b35fa55142c` passed exact-head Windows Debug and Release CI in workflow run [47634028159](https://github.com/luqizheng/worldview/actions/runs/47634028159); both Build and Test jobs succeeded. A-2 and A-3 are **PASS / CLOSED** after source review and exact-head CI. No separate independent fresh-clone review is claimed.
 - **A-1:** signed negative zero remains unchanged as the accepted strict bitwise precision contract.
-- **Authorization:** no G2–G5 work is included or authorized.
