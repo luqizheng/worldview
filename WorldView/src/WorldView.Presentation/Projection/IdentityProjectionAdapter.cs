@@ -74,10 +74,21 @@ internal static class IdentityProjectionAdapter
                 NumberStyles.Float, CultureInfo.InvariantCulture, out var y))
             return Rejected(source, "Map coordinate cannot be represented by the Domain Decimal coordinate contract.");
 
+        var domainCoordinate = new DomainCoordinate(
+            x, y, source.SpatialReferenceIdentity.SpatialReferenceId);
+        var roundTrip = Forward(source, domainCoordinate);
+        if (!roundTrip.IsValid
+            || BitConverter.DoubleToInt64Bits(roundTrip.MapCoordinate!.Value.X)
+                != BitConverter.DoubleToInt64Bits(coordinate.X)
+            || BitConverter.DoubleToInt64Bits(roundTrip.MapCoordinate!.Value.Y)
+                != BitConverter.DoubleToInt64Bits(coordinate.Y))
+            return Rejected(source,
+                "Map coordinate cannot be represented by the Domain Decimal coordinate contract without binary64 precision loss.");
+
         return new IdentityProjectionResult(
             IdentityProjectionValidity.Valid,
             null,
-            new DomainCoordinate(x, y, source.SpatialReferenceIdentity.SpatialReferenceId),
+            domainCoordinate,
             source.SpatialReference.CoordinateUnit,
             null);
     }
