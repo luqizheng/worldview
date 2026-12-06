@@ -39,6 +39,7 @@ public sealed class MapSceneContentProjectorTests
             "{}", "None", null, null, "{}", "{}", "{}", DefinitionFingerprint, 0);
         return new MapSceneProjectionSourceSnapshot(
             ProjectId, MapId, MapSpaceId.ToString("D"), 0, mapIdentity, spatialIdentity,
+            SpatialReferenceAdmissionBranch.BranchA,
             spatial, null, members ?? Array.Empty<MapSceneProjectionMemberSnapshot>());
     }
 
