@@ -1,7 +1,7 @@
 # PRA-03 — Projection, Spatial Index and Geometry Interaction Implementation Taskbook V0.5
 
 - Date: 2026-12-04; **revised 2026-12-06** (G1 Predicate Sub-gate approval/integration and G1 Identity Adapter implementation integration record — see §5)
-- Status: **G1 PREDICATE SUB-GATE APPROVED + INTEGRATED; G1 IDENTITY ADAPTER IMPLEMENTED + WINDOWS DEBUG/RELEASE CI PASS; ADAPTER INDEPENDENT REVIEW PENDING; G2–G5 BLOCKED**
+- Status: **G1 PREDICATE SUB-GATE APPROVED + INTEGRATED; G1 IDENTITY ADAPTER FIX1 EXACT-HEAD WINDOWS DEBUG/RELEASE CI PASS; F1/F2 INDEPENDENT REVIEW + PRODUCT-OWNER ACCEPTANCE PENDING; G2–G5 BLOCKED**
 - Supersedes: V0.4, V0.3, V0.2 and V0.1
 - Review basis:
   - R1 findings F1–F8 were reverified and closed by independent R2 review of V0.2 at exact HEAD `f255a4ab21a9f9216d5bf9da80f90d7b06abe0e1`; report: `docs/map-engine/PRA-03-INDEPENDENT-TASKBOOK-REVIEW-R2.md` on branch `review/pra-03-taskbook-r2`, report commit `62d461f2aa2cab6012667ca52934d7f6c6409b51`. R2 verdict: `APPROVED_WITH_FOLLOW_UP`, no P0/P1/P2; five P3 wording/documentation follow-ups N1–N5 were dispositioned in V0.3.
@@ -538,3 +538,17 @@ This entry supersedes the preceding acceptance text's statement that PR #102 sti
 - G1 Identity Adapter implementation is **integrated and CI-passing**. Overall G1 remains **pending independent fresh-clone review and product-owner acceptance**; CI alone does not close the gate.
 - G2–G5 remain **BLOCKED / NOT AUTHORIZED**. No index, hit-test, snap, culling, schema or database work is included in PR #109.
 - G0 remains `APPROVED_WITH_FOLLOW_UP`; the existing non-blocking follow-ups and their timing are unchanged.
+
+
+### G1 Identity Adapter FIX1 — exact-head CI passed; independent review task prepared (2026-12-06)
+
+Implementation PR #111 remains open and unmerged at exact HEAD `b4a1fd4ae11e27550da255e0eba12bb1d8bb4f97`, based on `c6a161c476be3aec41f80e1953b28fece1d23667`.
+
+Exact-head Windows CI Run [47620601431](https://github.com/luqizheng/worldview/actions/runs/47620601431) completed successfully:
+- Debug: **1,796 passed / 0 failed / 0 skipped**.
+- Release: **1,792 passed / 0 failed / 0 skipped**.
+- Restore, Build and Test steps passed in both configurations.
+
+The independent fresh-clone review task is `docs/map-engine/PRA-03-G1-IDENTITY-ADAPTER-FIX1-INDEPENDENT-REVIEW-TASK.md`. It requires exact-SHA checkout, read-first normative review, call-graph and alternate-path inspection, focused/full Debug+Release execution, separate F1/F2 verdicts, and independence disclosure. The implementation PR is not changed by preparing this task.
+
+**Gate status:** F1/F2 remain OPEN pending independent review; overall G1 remains pending independent review and product-owner acceptance; G2–G5 remain BLOCKED / NOT AUTHORIZED.
