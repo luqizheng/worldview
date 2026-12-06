@@ -423,3 +423,16 @@ This authorization is limited to the ordered work in §5 G1 predicate sub-gate a
 - Run focused tests and full Windows Debug/Release CI, then request a fresh independent review of the exact implementation/test HEAD.
 
 This is authorization to begin the sub-gate, **not** a finding-closure decision. R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01 all remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; G1 remains **NO-GO** until all five findings are independently re-verified as closed. The identity adapter must not consume the predicate before that gate passes. No G2–G5 work, schema/persistence redesign, macOS expansion, or generalized concurrency work is authorized here.
+
+
+### Product-owner acceptance — G1 Predicate Sub-gate FIX1 independent review (2026-12-06)
+
+Reviewer report: `docs/map-engine/PRA-03-G1-FIX1-INDEPENDENT-REVIEW.md` (originally delivered by Draft PR #106; preserved byte-for-byte in the review-acceptance documentation change).
+
+Exact reviewed implementation: PR #102 @ `9f930e25cb06e9c6aa6c8627f9a893aae09e88a9`; base `02574fd5bf176fc25eb8ac5b1b09917726decf91`; repair commit `e9bd07c347526476b9ee8b9c476a5c1348dae52d`.
+
+The product owner accepts the independent report's **APPROVED** recommendation. The reviewer independently re-verified all five findings as PASS: R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01. All five are **CLOSED** in the G1 finding ledger for this exact reviewed SHA. Windows Debug 1,767/1,767 and Release 1,763/1,763 passed locally; exact-head CI run `47603195655` matched the target SHA and both jobs succeeded.
+
+Independence qualification: procedural independence is accepted; identity independence is not claimed because GitHub operations used the same `luqizheng` account as the implementation author. This limitation is disclosed in the report and does not invalidate the distinct fresh-clone review process. Three P3/information notes remain non-blocking follow-ups.
+
+**Gate result:** G1 Predicate Sub-gate = **APPROVED**. This is not approval of G2–G5 and does not by itself integrate the implementation. PR #102 must be merged separately after resolving its current base/mergeability state. The Identity Adapter may consume the predicate only after the approved implementation is integrated into master. Until then, no adapter consumption or downstream Gate work is authorized.
