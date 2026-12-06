@@ -1691,3 +1691,16 @@ The follow-ups are incorporated into the preparation documents and Taskbook V0.5
 The preparation document's baseline statement that no open PRs were returned describes the audit instant before PR #118 was opened; it is not a current repository-status claim.
 
 **Gate status:** independent design review is **APPROVED_WITH_FOLLOW_UP** and the documentation follow-ups are incorporated in the current preparation branch. This record does not authorize G2 production implementation. G2 implementation still requires separate explicit product-owner authorization. G3–G5 remain **BLOCKED / NOT AUTHORIZED**.
+
+
+## 10.72 PRA-03 G2 production implementation explicitly authorized — 2026-12-06
+
+The product owner explicitly authorized G2 production implementation on 2026-12-06, with the instruction: “严格按已审查收敛后的最小设计执行，G3–G5 仍不授权。” This supersedes only the G2 implementation-authorization statements in §§10.70–10.71; it does not alter the independent design review verdict or expand the approved design.
+
+- Implementation branch: `feat/pra-03-g2-spatial-index`, created from master commit `57736812060fffbeddf49f5c953bbe3f9ab43df0`.
+- Baseline merge CI: workflow run [47646199498](https://github.com/luqizheng/worldview/actions/runs/47646199498), completed successfully on the exact baseline commit.
+- Scope: immutable snapshot-scoped linear AABB index in the existing Presentation project; inclusive RenderBounds overlap; deterministic ItemId ordering; exact source-snapshot reference plus ContentIdentity validation; conservative four-corner viewport query; one device-pixel antialias guard; numeric fail-open to all candidates; independent test-side linear oracle and diagnostic 1k/10k/100k measurements.
+- Explicit exclusions: no production Renderer integration, no Binding/Coordinator behavior changes, no async build/cancellation/install-race framework, no Sorted-X/BVH/R-tree, no new project/package, no persistence/schema changes, and no G3/G4/G5 work.
+- Acceptance: focused and full Windows Debug/Release tests on the exact implementation HEAD, source review and independent fresh-clone review. CI success alone does not close G2.
+- Platform: Windows only for this phase; macOS remains deferred until after V1.0.
+- Gate: **G2 IMPLEMENTATION AUTHORIZED / IN PROGRESS**. G3–G5 remain **BLOCKED / NOT AUTHORIZED**.
