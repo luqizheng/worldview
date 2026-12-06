@@ -164,5 +164,3 @@ The independent fresh-clone review returned **APPROVED_WITH_FOLLOW_UP**. Its fol
 The baseline note that no open PRs were returned refers only to the audit instant before PR #118 was opened.
 
 **Remaining gate:** this is still design and implementation preparation only. It does not authorize production source changes, G3–G5, or merge of an implementation. A separate explicit product-owner authorization is required before G2 production implementation begins.
-
-**Current authorization boundary:** this document is design and implementation preparation only. It does not authorize production source changes, G3–G5, or merge of an implementation. A separate explicit authorization is required before G2 production implementation begins.
