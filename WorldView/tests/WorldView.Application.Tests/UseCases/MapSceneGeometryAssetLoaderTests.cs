@@ -265,6 +265,7 @@ public sealed class MapSceneGeometryAssetLoaderTests
             MapInitialStateContentIdentity.FromAuthoritativeRead(projectId, mapId, Guid.NewGuid()),
             SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
                 projectId, definition.SpatialReferenceId, definition.DefinitionVersion, definition.DefinitionFingerprint),
+            SpatialReferenceAdmissionBranch.BranchB,
             sr,
             null,
             new[]
