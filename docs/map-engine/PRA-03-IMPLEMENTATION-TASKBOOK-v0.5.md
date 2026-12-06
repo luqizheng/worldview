@@ -1,7 +1,7 @@
 # PRA-03 — Projection, Spatial Index and Geometry Interaction Implementation Taskbook V0.5
 
-- Date: 2026-12-04; **revised 2026-12-05** (R2/R3, R4-P3, V0.5 independent-review F-1/F-2/F-3 follow-up, and token-follow-up P3-01/P3-02 closure — see the revision/disposition sections)
-- Status: **TASKBOOK FOLLOW-UP REVISION — G1 PREDICATE SUB-GATE (F-1/F-2/F-3 AND P3-01/P3-02 CORRECTED) — AWAITING TARGETED INDEPENDENT REVIEW**
+- Date: 2026-12-04; **revised 2026-12-06** (G1 Predicate Sub-gate approval/integration and G1 Identity Adapter implementation integration record — see §5)
+- Status: **G1 PREDICATE SUB-GATE APPROVED + INTEGRATED; G1 IDENTITY ADAPTER IMPLEMENTED + WINDOWS DEBUG/RELEASE CI PASS; ADAPTER INDEPENDENT REVIEW PENDING; G2–G5 BLOCKED**
 - Supersedes: V0.4, V0.3, V0.2 and V0.1
 - Review basis:
   - R1 findings F1–F8 were reverified and closed by independent R2 review of V0.2 at exact HEAD `f255a4ab21a9f9216d5bf9da80f90d7b06abe0e1`; report: `docs/map-engine/PRA-03-INDEPENDENT-TASKBOOK-REVIEW-R2.md` on branch `review/pra-03-taskbook-r2`, report commit `62d461f2aa2cab6012667ca52934d7f6c6409b51`. R2 verdict: `APPROVED_WITH_FOLLOW_UP`, no P0/P1/P2; five P3 wording/documentation follow-ups N1–N5 were dispositioned in V0.3.
@@ -507,3 +507,34 @@ The approved G1 predicate implementation is now integrated into master.
 **Integration gate: PASS.** G1 remains **APPROVED**; R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01 remain **PASS/CLOSED**. The Identity Adapter's prerequisite to consume the approved predicate is now satisfied. This does not authorize unrelated G2–G5 work or waive their own design/review gates.
 
 This entry supersedes the preceding acceptance text's statement that PR #102 still needed to be merged. The historical review findings and three non-blocking P3/information notes are unchanged.
+
+### G1 Identity Adapter implementation integration — PR #109 merged (2026-12-06)
+
+**Product-owner authorization:** the G1 Identity Adapter implementation was explicitly authorized after the G1 Predicate Sub-gate was approved and PR #102 was integrated.
+
+**Implementation delivery:**
+- PR: [#109](https://github.com/luqizheng/worldview/pull/109), branch `feat/pra-03-g1-identity-adapter`.
+- Exact PR HEAD: `ceca0781edc6b375b6d7c68e9103a6218036cf4b`.
+- Master base: `db934e0d18a5e2b97ea20164e39a7affc46083bd`.
+- Squash merge commit: `7bf976f83a9200d792672e22425b42f07325b994`.
+- CI: [workflow run 47618205842](https://github.com/luqizheng/worldview/actions/runs/47618205842), exact PR HEAD, completed success.
+
+**Implemented contract:**
+1. `ReadMapSceneProjectionSourceUseCase` evaluates the existing Domain dual-branch predicate against the definition resolved from the authoritative Map binding, then carries the accepted Branch A/B enum into the immutable Application source snapshot. Presentation consumes this evidence; it does not duplicate the predicate.
+2. `DomainCoordinate` retains exact Decimal X/Y and the declared Spatial Reference identity. `IdentityProjectionAdapter` is the single forward/inverse Domain↔Map conversion path, with explicit validity, unit and failure result.
+3. `MapSceneContentProjector` delegates all exact geometry coordinate conversion to the adapter.
+4. Compile-time coordinate types distinguish Domain coordinates, Map/presentation `ScenePoint`, viewport logical pixel position, viewport logical pixel delta and device pixels.
+5. Existing `ViewportTransform` remains the sole pan/zoom camera transform. Camera math is not folded into projection math.
+6. Map→logical conversion retains binary64. Device float narrowing occurs only through `DevicePixel.FromLogical` at the Skia boundary.
+7. `ProjectionDefinition.NotConfigured` remains unchanged; no configured projection identity is synthesized.
+
+**Exact-head verification:**
+- Windows Debug: Restore/Build/Test PASS — Domain 784, Infrastructure 422, Application 200, Presentation 175, Desktop 209; **1,790 passed / 0 failed / 0 skipped**.
+- Windows Release: Restore/Build/Test PASS — Domain 784, Infrastructure 422, Application 200, Presentation 175, Desktop 205; **1,786 passed / 0 failed / 0 skipped**.
+- Added/updated tests cover adapter forward/inverse semantics, Spatial Reference mismatch and unsupported frames, binary64 inverse→forward round-trip, large/negative coordinates, viewport resize, non-unit render scaling, non-finite values and overflow.
+
+**Gate status:**
+- G1 Predicate Sub-gate remains **APPROVED** and integrated; all five P2 findings remain PASS/CLOSED.
+- G1 Identity Adapter implementation is **integrated and CI-passing**. Overall G1 remains **pending independent fresh-clone review and product-owner acceptance**; CI alone does not close the gate.
+- G2–G5 remain **BLOCKED / NOT AUTHORIZED**. No index, hit-test, snap, culling, schema or database work is included in PR #109.
+- G0 remains `APPROVED_WITH_FOLLOW_UP`; the existing non-blocking follow-ups and their timing are unchanged.
