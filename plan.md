@@ -1352,3 +1352,19 @@ Execution MUST follow Taskbook V0.5 §5 G1 predicate sub-gate and §6, with no r
 7. Obtain a new independent fresh-clone review of the exact implementation/test HEAD. The reviewer must verify R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01 separately.
 
 **Authorization boundary:** this is authorization to START the G1 predicate sub-gate, not a declaration that any P2 finding is closed or that G1 has passed. All five P2 findings remain OPEN; G0 remains `APPROVED_WITH_FOLLOW_UP`; G1 remains **NO-GO** until implementation, all required tests, exact-head CI and independent per-finding re-verification succeed. The identity adapter MUST NOT consume the predicate before that gate passes. G2–G5 remain out of scope until the preceding gates pass. No schema/persistence redesign, macOS expansion, generalized concurrency work, or unrelated map-engine work is authorized by this record.
+
+
+## 10.61 PRA-03 G1 implementation independent review task prepared — 2026-12-06
+
+A dedicated independent-review task has been prepared at:
+`docs/map-engine/PRA-03-G1-IMPLEMENTATION-INDEPENDENT-REVIEW-TASK.md`.
+
+Fixed review target:
+- PR #102: https://github.com/luqizheng/worldview/pull/102
+- Exact implementation/test HEAD: `e747837b9878e8c445656a2219a497a1d299ae31`
+- Base master: `02574fd5bf176fc25eb8ac5b1b09917726decf91`
+- Exact-head Windows Debug/Release workflow: `47560220620`, success; Debug 1,751 passed / Release 1,747 passed.
+
+The task requires a genuinely independent reviewer, a new clean clone, fixed-SHA checkout, read-first `plan.md`, complete CLOSURE-01/V0.5 re-derivation, source/call-graph review, focused and full Debug/Release test execution, exact-head CI re-query, and separate PASS/FAIL/BLOCKED decisions for R1-P2-01, R1-P2-02, R2-P2-01, R2-P2-02 and R3-P2-01. It explicitly prohibits self-review, PR #102 merge, P2 closure by CI inference, and identity-adapter consumption before the gate decision.
+
+This is a review-task preparation only. No independent review has been executed or commissioned by this commit; no finding is closed. PR #102 remains open/unmerged; all five P2 findings remain OPEN; G1 remains **NO-GO**.
