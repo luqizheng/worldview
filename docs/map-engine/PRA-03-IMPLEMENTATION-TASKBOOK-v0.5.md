@@ -554,7 +554,7 @@ The independent fresh-clone review task is `docs/map-engine/PRA-03-G1-IDENTITY-A
 **Historical gate status at that time:** F1/F2 remained OPEN pending independent review; overall G1 remained pending independent review and product-owner acceptance; G2–G5 remained BLOCKED / NOT AUTHORIZED.
 
 
-### G1 Identity Adapter FIX1 synchronized implementation merged — independent review pending (2026-12-06)
+### G1 Identity Adapter FIX1 synchronized implementation merged — historical pre-acceptance status (superseded by the following product-owner acceptance) — 2026-12-06
 
 - PR #111 was closed unmerged after its base became stale; the FIX1 source/test changes were carried unchanged onto current master in PR [#113](https://github.com/luqizheng/worldview/pull/113).
 - Exact implementation/test HEAD: `d59167d1586d9f828a7b8ce143f7edce4430ff2e`; base: `792423c558dd95106b7fdff2a2655c84b5867844`; squash merge commit: `e59848269d107eff25e5fd7ab93f5ccf69b33ff9`.
@@ -562,4 +562,23 @@ The independent fresh-clone review task is `docs/map-engine/PRA-03-G1-IDENTITY-A
 - Exact-head Windows CI [47624653816](https://github.com/luqizheng/worldview/actions/runs/47624653816): Debug **1,796 passed / 0 failed / 0 skipped**; Release **1,792 passed / 0 failed / 0 skipped**. Restore, Build and Test passed in both configurations.
 - F1 (lossless inverse Decimal round-trip) and F2 (checked map-length/device-float conversion) are implemented and integrated. CI is verification evidence only; both findings remain **OPEN** pending independent fresh-clone review.
 - Review instructions are retargeted in `docs/map-engine/PRA-03-G1-IDENTITY-ADAPTER-FIX1-INDEPENDENT-REVIEW-TASK.md` to exact HEAD `d59167d1586d9f828a7b8ce143f7edce4430ff2e`, with the integrated master commit recorded.
-- Overall G1 remains **PENDING independent review and product-owner acceptance**. G2–G5 remain **BLOCKED / NOT AUTHORIZED**.
+- Historical status at the time of this entry: F1/F2 were OPEN pending independent review and G1 remained pending product-owner acceptance. This is superseded by the following product-owner acceptance entry. G2–G5 remain **BLOCKED / NOT AUTHORIZED**.
+
+
+### Product-owner acceptance — G1 Identity Adapter FIX1 independent review (2026-12-06)
+
+The product owner explicitly accepts the independent fresh-clone review recommendation **APPROVED_WITH_FOLLOW_UP** for implementation/test HEAD `d59167d1586d9f828a7b8ce143f7edce4430ff2e` (PR #113; integrated master commit `e59848269d107eff25e5fd7ab93f5ccf69b33ff9`).
+
+- F1 (inverse Decimal exact representability / bitwise round-trip): **PASS / CLOSED**.
+- F2 (checked map-length conversion / device-float overflow boundary): **PASS / CLOSED**.
+- No new P0/P1/P2 finding was reported.
+- Reported fresh-clone Windows tests: Debug **1,796 passed / 0 failed**; Release **1,792 passed / 0 failed**. The report's executive summary has a conflicting Release count (1783); the detailed count is retained here with the discrepancy disclosed rather than silently reconciled.
+- macOS build/test was not run. Exact-head CI run [47624653816](https://github.com/luqizheng/worldview/actions/runs/47624653816) remains the previously recorded PR #113 evidence; the review session did not re-query it.
+- Independence: procedural/fresh-clone independence is claimed; identity independence from the implementation author is not claimed (same LLM product family disclosed).
+
+Three P3 follow-ups remain non-blocking:
+1. Signed negative zero is rejected by the strict bitwise contract; accepted as current behavior, no immediate code change.
+2. Extreme render-length failure may propagate through Avalonia's render path; track a small bounded lifecycle-safety follow-up.
+3. Demo-only rendering path does not use the checked map-length helper; clean up if it remains active, without expanding the production G1 scope.
+
+**Gate decision:** G1 Identity Adapter = **APPROVED_WITH_FOLLOW_UP**; F1/F2 are closed. This does not complete or authorize G2–G5, which remain **BLOCKED / NOT AUTHORIZED**. G0 status is unchanged. See `plan.md §10.68` for the consolidated acceptance ledger.
