@@ -33,11 +33,11 @@ public sealed class IdentityProjectionAdapterTests
             "profile-test", 2, profileUnit, profileAxis, "decimal-fixed/6",
             0.000001m, "ToEven", 0.000001m, 0.001m);
         var spatial = new MapSceneSpatialReferenceSnapshot(
-            ProjectId, SpatialReferenceId, 2, kind, unit, axisOrder, dimension,
+            ProjectId, SpatialReferenceId, 1, kind, unit, axisOrder, dimension,
             "{}", wrap, verticalReferenceId, profile,
             "{\"origin\":\"map-local\"}", "{}", "{}", Fingerprint, 0);
         return new MapSceneProjectionSourceSnapshot(
-            ProjectId, MapId, Guid.NewGuid().ToString("D"), 0, mapIdentity, spatialIdentity,
+            ProjectId, MapId, "40414243-4445-4647-4849-4a4b4c4d4e4f", 0, mapIdentity, spatialIdentity,
             spatial, null, Array.Empty<MapSceneProjectionMemberSnapshot>());
     }
 
