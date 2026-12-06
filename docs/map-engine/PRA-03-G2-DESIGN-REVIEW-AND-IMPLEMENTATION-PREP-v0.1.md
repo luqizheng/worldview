@@ -11,7 +11,7 @@
 
 ## 1. Decision summary
 
-G2 is technically ready for a bounded implementation package after the G2 taskbook wording is clarified and the implementation package is separately authorized.
+The independent-review follow-ups and Taskbook V0.5 clarification are now incorporated. G2 is ready for a separately authorized bounded implementation package.
 
 The implementation should add one concrete, immutable, snapshot-scoped spatial index in the existing Presentation project. It should use existing `SceneContentItem.RenderBounds`, preserve exact snapshot identity, provide deterministic rectangle queries and a conservative viewport query, and retain a linear-scan oracle.
 
@@ -110,7 +110,7 @@ Performance measurements are diagnostic evidence, not brittle timing-based CI pa
 
 The index is immutable, map-space and bound to one exact `SceneSnapshot` object plus its `ContentIdentity`. It owns no native resources; its lifetime is ordinary managed-object reachability. A caller must verify `ReferenceEquals(frame.Snapshot, index.SourceSnapshot)` and matching ContentIdentity at the query/draw entry point. `SnapshotVersion` and `ViewportGeneration` are not index identity fields and are not copied into query results.
 
-G2 builds the index synchronously from the already-published immutable snapshot, outside any coordinator publication gate. It introduces no background task, cancellation token, in-flight-build state, install race, scheduler or extra cache framework. A viewport may hold one reference to the index for its current snapshot; replacing that reference naturally releases the previous derived index when no longer referenced. A missing or mismatched index uses the single fail-open path: return all content candidates. Close drops the Binding's reference; Detach does not require special index behavior.
+G2 builds the index synchronously from the already-published immutable snapshot, outside any coordinator publication gate. It introduces no background task, cancellation token, in-flight-build state, install race, scheduler or extra cache framework. G2 does not specify a Binding cache or installation point. A future G5 integration may let the existing viewport owner retain one reference to the index for its current snapshot; replacing that reference naturally releases the previous derived index. A missing or mismatched index uses the single fail-open path: return all content candidates.
 
 If later measurements demonstrate that synchronous construction exceeds a justified UI budget, asynchronous construction may be proposed as a separate, evidence-backed follow-up before renderer integration. Cancellation/supersession/close-install tests are deferred with that proposal.
 
@@ -135,8 +135,6 @@ If later measurements demonstrate that synchronous construction exceeds a justif
 - Exact snapshot reference mismatch is rejected even if SCID is equal; SnapshotVersion is not treated as content identity.
 - Viewport pan/zoom/resize/DPI, all four inverse-transformed corners, antialias margin and invalid numeric inputs.
 - No false negatives at viewport edges; unsafe query construction falls back to all candidates.
-- Query rejects a different snapshot object even when ContentIdentity is equal; SnapshotVersion and ViewportGeneration do not participate in index identity.
-- Unsafe viewport derivation returns all candidates through one fail-open path; no numeric edge case may cause a false negative.
 - Build/query/memory measurements at 1k/10k/100k plus dense/clustered and long-extent distributions; measurements do not impose timing-based CI thresholds.
 
 **G2 exit:** immutable exact-snapshot linear index/query is correct, deterministic, conservative and independently reviewed. The production renderer remains uncullled. No async build lifecycle or alternative tree structure is required for G2.
