@@ -257,6 +257,10 @@ public sealed record MapSceneProjectionSourceSnapshot
         MapSceneExtentSnapshot? declaredExtent,
         IReadOnlyList<MapSceneProjectionMemberSnapshot> members)
     {
+        if (admissionBranch is not SpatialReferenceAdmissionBranch.BranchA
+            and not SpatialReferenceAdmissionBranch.BranchB)
+            throw new ArgumentOutOfRangeException(nameof(admissionBranch));
+
         ProjectId = projectId;
         MapId = mapId;
         MapSpaceId = mapSpaceId;
