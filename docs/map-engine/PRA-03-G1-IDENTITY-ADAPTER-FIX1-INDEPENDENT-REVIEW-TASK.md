@@ -2,10 +2,10 @@
 
 - Date: 2026-12-06
 - Review type: independent, read-only source and test review; fresh clone required
-- Implementation PR: [#111](https://github.com/luqizheng/worldview/pull/111)
-- Exact implementation/test HEAD: `b4a1fd4ae11e27550da255e0eba12bb1d8bb4f97`
-- Base: `c6a161c476be3aec41f80e1953b28fece1d23667`
-- Exact-head Windows CI: [Run 47620601431](https://github.com/luqizheng/worldview/actions/runs/47620601431)
+- Implementation PR: [#111](https://github.com/luqizheng/worldview/pull/113)
+- Exact implementation/test HEAD: `d59167d1586d9f828a7b8ce143f7edce4430ff2e`
+- Base: `792423c558dd95106b7fdff2a2655c84b5867844`
+- Exact-head Windows CI: [Run 47624653816](https://github.com/luqizheng/worldview/actions/runs/47624653816) — PR #113 HEAD `d59167d1586d9f828a7b8ce143f7edce4430ff2e`; Debug **1,796 passed / 0 failed / 0 skipped**, Release **1,792 passed / 0 failed / 0 skipped**.
 - Scope: G1 Identity Adapter FIX1 only. Do not start or infer authorization for G2–G5.
 
 ## 1. Independence and evidence rules
@@ -14,8 +14,8 @@
 2. Fetch and read root `plan.md` first, then the PRA-03 V0.5 Taskbook and applicable G1 predicate / identity-adapter contract material before inspecting implementation code.
 3. Check out the exact target SHA in detached-HEAD mode and verify the worktree is clean. Record `git rev-parse HEAD`, base relationship, OS, SDK/runtime versions and commands.
 4. Review the complete PR diff and the integrated call graph around each changed method. Do not limit review to the changed lines; search for alternate conversion/narrowing paths and all call sites.
-5. Run focused regression tests and the full Windows Debug and Release test suites from the fresh clone. Re-query exact-head CI Run 47620601431 and verify that its commit SHA is exactly the target SHA. Do not transfer evidence from any other SHA.
-6. Do not modify production source, tests, the target branch or PR #111. Deliver the report as a new file on a separate review branch/PR. State any unavailable execution capability explicitly; never describe static inspection as a fresh-clone review or claim tests that were not run.
+5. Run focused regression tests and the full Windows Debug and Release test suites from the fresh clone. Re-query exact-head CI Run 47624653816 and verify that its commit SHA is exactly the target SHA. Do not transfer evidence from any other SHA.
+6. Do not modify production source, tests, the target branch or PR #113 (now merged). Deliver the report as a new file on a separate review branch/PR. State any unavailable execution capability explicitly; never describe static inspection as a fresh-clone review or claim tests that were not run.
 7. Disclose the reviewer identity and whether identity independence from the implementation author is established. Procedural independence and identity independence must not be conflated.
 
 ## 2. Findings to re-verify separately
