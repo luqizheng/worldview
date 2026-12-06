@@ -355,6 +355,28 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
         AssertFails(ChangeProvenance(d, json), "B16");
     }
 
+    /// <summary>
+    /// Review F-1 regression: empty, whitespace and otherwise unparseable decimal String tokens
+    /// must fail closed at B16 (ExactDecimalText.Parse raises ArgumentException for empty or
+    /// all-whitespace text and FormatException for any non-canonical text) — never an escaping
+    /// exception and never a B10 generalization. Predicate-level constructed records; the stale
+    /// identity digest is irrelevant because B16 precedes B13/B7.
+    /// </summary>
+    [Theory]
+    [InlineData("\"m\":\"1\"", "\"m\":\"\"")]
+    [InlineData("\"m\":\"1\"", "\"m\":\" \"")]
+    [InlineData("\"m\":\"1\"", "\"m\":\"\\t\"")]
+    [InlineData("\"m\":\"1\"", "\"m\":\"abc\"")]
+    [InlineData("\"maxX\":\"1\"", "\"maxX\":\"\"")]
+    [InlineData("\"maxX\":\"1\"", "\"maxX\":\" \"")]
+    [InlineData("\"maxX\":\"1\"", "\"maxX\":\"1e2\"")]
+    public void NB23_NB24_EmptyWhitespaceOrIllegalDecimalString_FailsB16(string oldToken, string newToken)
+    {
+        var d = Genuine();
+        var json = d.ProvenanceJson.Replace(oldToken, newToken, StringComparison.Ordinal);
+        AssertFails(d with { ProvenanceJson = json }, "B16");
+    }
+
     [Fact]
     public void NB25_ChangedSourceToken_FailsB17()
     {
@@ -458,5 +480,21 @@ public sealed class SpatialReferenceAdmissionPredicateMatrixTests
         var d = Genuine();
         var json = d.ProvenanceJson.Replace("\"maxX\":\"1\"", "\"maxX\":1", StringComparison.Ordinal);
         AssertFails(d with { ProvenanceJson = json }, "B16");
+    }
+
+    /// <summary>Review F-5: representative null and object substitutions for String members,
+    /// completing NB-28's Boolean/null/object/array substitution coverage.</summary>
+    [Theory]
+    [InlineData("\"schema\":\"profile-adoption/v1\"", "\"schema\":null", "B8")]
+    [InlineData("\"schema\":\"profile-adoption/v1\"", "\"schema\":{}", "B8")]
+    [InlineData("\"m\":\"1\"", "\"m\":null", "B16")]
+    [InlineData("\"m\":\"1\"", "\"m\":{\"v\":1}", "B16")]
+    [InlineData("\"ruleId\":\"local-cartesian-l0/v1\"", "\"ruleId\":null", "B17")]
+    public void NB28_NullAndObjectSubstitutionsForStringMembers_FailAtOwningCheck(
+        string oldToken, string newToken, string check)
+    {
+        var d = Genuine();
+        var json = d.ProvenanceJson.Replace(oldToken, newToken, StringComparison.Ordinal);
+        AssertFails(d with { ProvenanceJson = json }, check);
     }
 }

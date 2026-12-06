@@ -2,6 +2,7 @@ using System;
 using System.Text.Json;
 using WorldView.Domain.Maps;
 using WorldView.Domain.Objects;
+using WorldView.Domain.Persistence;
 using Xunit;
 
 namespace WorldView.Domain.Tests.Maps;
@@ -235,5 +236,72 @@ public sealed class SpatialReferenceAdmissionPredicateTests
         var result = SpatialReferenceAdmissionPredicate.Evaluate(MapFor(changed), changed);
         Assert.False(result.Accepted);
         Assert.Equal("B2", result.FailedCheck);
+    }
+
+    // ---- Branch exclusivity (direct assertions; CLOSURE-01 §3.4 positive controls) ----
+
+    [Fact]
+    public void BranchExclusivity_BranchARecordAdmittedByA_IsRejectedByB()
+    {
+        var definition = SpatialReferenceRules.CreateDefaultLocalCartesian(ProjectId, MapId, 10);
+        var map = MapFor(definition);
+        var admission = SpatialReferenceAdmissionPredicate.Evaluate(map, definition);
+        Assert.True(admission.Accepted, admission.Detail);
+        Assert.Equal(SpatialReferenceAdmissionBranch.BranchA, admission.Branch);
+
+        // The same Branch A record handed directly to Branch B must be rejected by a specific
+        // ordered check (B2: no precision profile), never admitted and never invented a mapping.
+        var branchB = SpatialReferenceAdmissionPredicate.EvaluateBranchB(map, definition);
+        Assert.False(branchB.Accepted);
+        Assert.Equal("B2", branchB.FailedCheck);
+        Assert.Null(branchB.Branch);
+    }
+
+    [Fact]
+    public void BranchExclusivity_BranchBRecordAdmittedByB_IsRejectedByA()
+    {
+        var definition = Materialize(Candidate());
+        var map = MapFor(definition);
+        var admission = SpatialReferenceAdmissionPredicate.Evaluate(map, definition);
+        Assert.True(admission.Accepted, $"{admission.FailedCheck}: {admission.Detail}");
+        Assert.Equal(SpatialReferenceAdmissionBranch.BranchB, admission.Branch);
+
+        // The same Branch B record handed directly to Branch A's canonical-default validator
+        // must fail (the adoption ID is not the map-scoped canonical default identity).
+        Assert.Throws<CoreDomainConflictException>(
+            () => SpatialReferenceRules.ValidateDefaultLocalCartesian(definition, map));
+    }
+
+    // ---- B10 fail-closed catch-all ----
+
+    [Fact]
+    public void B10_UnexpectedExceptionInsideEvaluation_IsConvertedToDeterministicReject()
+    {
+        var definition = Materialize(Candidate());
+        var map = MapFor(definition);
+
+        // Control: the same record without the fault is admitted by Branch B (the seam does not
+        // alter normal evaluation and specific rejections/admissions are never overridden).
+        var clean = SpatialReferenceAdmissionPredicate.Evaluate(map, definition);
+        Assert.True(clean.Accepted, $"{clean.FailedCheck}: {clean.Detail}");
+
+        var faulted = SpatialReferenceAdmissionPredicate.Evaluate(
+            map, definition, branchBFault: () => throw new InvalidOperationException("injected unexpected failure"));
+        Assert.False(faulted.Accepted);
+        Assert.Equal("B10", faulted.FailedCheck);
+        // Deterministic output: the detail names only the exception type — no message,
+        // random value, timestamp or unstable ToString().
+        Assert.Contains("InvalidOperationException", faulted.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("injected unexpected failure", faulted.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void B10_ProcessFatalExceptionsAreNotSwallowed()
+    {
+        var definition = Materialize(Candidate());
+        var map = MapFor(definition);
+        Assert.Throws<AccessViolationException>(
+            () => SpatialReferenceAdmissionPredicate.Evaluate(
+                map, definition, branchBFault: () => throw new AccessViolationException("managed fatal probe")));
     }
 }

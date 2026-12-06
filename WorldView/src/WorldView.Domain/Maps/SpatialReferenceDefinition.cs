@@ -106,16 +106,11 @@ public static class SpatialReferenceRules
     }
 
     /// <summary>
-    /// Validates the complete canonical built-in default identity (PRA-03 G1 Branch A).
-    /// Fingerprint self-integrity is necessary but is not proof that a self-consistent record
-    /// is the canonical default for this Project/Map. The caller must pass the definition
-    /// resolved from the authoritative Map binding; this method verifies its Project and
-    /// map-scoped identity as well as every canonical factory invariant.
-    /// </summary>
-    /// <summary>
-    /// Validates Branch A against the authoritative Map row. The Map must be the result of
-    /// the caller's authoritative read; matching only a caller-supplied MapId is insufficient
-    /// to establish A10's binding relation.
+    /// Validates Branch A (the canonical built-in default) against the authoritative Map row
+    /// (PRA-03 G1). Fingerprint self-integrity is necessary but is not proof that a
+    /// self-consistent record is the canonical default for this Project/Map: the definition must
+    /// be the one resolved from the authoritative Map binding, and this method verifies the
+    /// Project/map-scoped identity (A1/A4/A10) as well as every canonical factory invariant.
     /// </summary>
     public static SpatialReferenceDefinitionRecord ValidateDefaultLocalCartesian(
         SpatialReferenceDefinitionRecord definition,

@@ -137,12 +137,15 @@ public sealed class ProfileAdoptionPersistenceTests : IDisposable
                 + projectId.ToString("D") + "' AND spatial_reference_id = '" + adopted.SpatialReferenceId + "';";
             return (string)command.ExecuteScalar()!;
         });
-        // The authoritative read result is byte-identical to the persisted SQLite text.
+        // Raw port read (no normalization) matches the persisted SQLite text.
         Assert.Equal(rawProvenance, adopted.ProvenanceJson);
         Assert.Equal(FieldManifestCanonicalizer.Canonicalize(rawProvenance), rawProvenance);
         Assert.Equal(CanonicalJson.Sha256Hex(rawProvenance)[..16], adopted.SpatialReferenceId.Split('-')[^1]);
         var authoritativeMap = core.FindMap(projectId, mapId)!;
         var authoritativeDefinition = SpatialReferenceService.FindDefinition(core, projectId, adopted.SpatialReferenceId)!;
+        // IB-01 直接断言：权威服务读（FindDefinition → Validate 规范化后返回的记录）与
+        // 数据库 raw persisted provenance TEXT 列逐字节一致（对 ASCII 文本即 UTF-8 字节一致）。
+        Assert.Equal(rawProvenance, authoritativeDefinition.ProvenanceJson);
         var admission = SpatialReferenceAdmissionPredicate.Evaluate(authoritativeMap, authoritativeDefinition);
         Assert.True(admission.Accepted, $"{admission.FailedCheck}: {admission.Detail}");
         Assert.Equal(SpatialReferenceAdmissionBranch.BranchB, admission.Branch);

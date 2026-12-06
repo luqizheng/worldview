@@ -63,32 +63,64 @@ public static class SpatialReferenceAdmissionPredicate
     public static SpatialReferenceAdmissionResult Evaluate(
         MapRecord map,
         SpatialReferenceDefinitionRecord definition)
+        => Evaluate(map, definition, branchBFault: null);
+
+    /// <summary>
+    /// Internal test seam overload: <paramref name="branchBFault"/> injects one unexpected
+    /// exception after Branch A declines and immediately before Branch B evaluation begins —
+    /// inside the B10-protected region — to prove the fail-closed catch-all. Production
+    /// callers always use the two-argument overload; nothing sets this parameter outside tests.
+    /// </summary>
+    internal static SpatialReferenceAdmissionResult Evaluate(
+        MapRecord map,
+        SpatialReferenceDefinitionRecord definition,
+        Action? branchBFault)
     {
         if (map is null || definition is null)
             return SpatialReferenceAdmissionResult.Reject("B1", "Map and definition are required.");
 
-        // Evaluate Branch A first, but do not let a failed A candidate short-circuit Branch B.
-        // This is what makes the two branches mutually exclusive while preserving B2's first
-        // failure for an adoption-shaped record with no profile.
         try
         {
-            _ = SpatialReferenceRules.ValidateDefaultLocalCartesian(definition, map);
-            return SpatialReferenceAdmissionResult.Admit(SpatialReferenceAdmissionBranch.BranchA);
-        }
-        catch (CoreDomainConflictException)
-        {
-            // Continue to Branch B; its ordered checks determine the authoritative failure.
-        }
-        catch (ArgumentException)
-        {
-            // Continue to Branch B; its ordered checks determine the authoritative failure.
-        }
-        catch (CoreDomainDataException)
-        {
-            // Continue to Branch B; the authoritative read boundary normally rejects this first.
-        }
+            // Evaluate Branch A first, but do not let a failed A candidate short-circuit Branch B.
+            // This is what makes the two branches mutually exclusive while preserving B2's first
+            // failure for an adoption-shaped record with no profile.
+            try
+            {
+                _ = SpatialReferenceRules.ValidateDefaultLocalCartesian(definition, map);
+                return SpatialReferenceAdmissionResult.Admit(SpatialReferenceAdmissionBranch.BranchA);
+            }
+            catch (CoreDomainConflictException)
+            {
+                // Continue to Branch B; its ordered checks determine the authoritative failure.
+            }
+            catch (ArgumentException)
+            {
+                // Continue to Branch B; its ordered checks determine the authoritative failure.
+            }
+            catch (CoreDomainDataException)
+            {
+                // Continue to Branch B; the authoritative read boundary normally rejects this first.
+            }
 
-        return EvaluateBranchB(map, definition);
+            branchBFault?.Invoke();
+            return EvaluateBranchB(map, definition);
+        }
+        // B10 — final fail-closed catch-all (normative last evaluation stage). Any unexpected
+        // exception inside the evaluation becomes a deterministic Reject("B10", …); it never
+        // escapes to the caller and never overrides a specific Reject already returned by an
+        // earlier check (specific rejections are returns, not throws). Process-fatal exceptions
+        // are deliberately excluded from the filter and are not swallowed.
+        catch (Exception ex)
+            when (ex is not OutOfMemoryException
+                and not StackOverflowException
+                and not AccessViolationException)
+        {
+            // Deterministic detail: only the exception type's full name — no message, no
+            // random values, no timestamps, no unstable ToString().
+            return SpatialReferenceAdmissionResult.Reject(
+                "B10",
+                $"Unexpected evaluation failure ({ex.GetType().FullName}); fail-closed, no identity mapping.");
+        }
     }
 
     public static void Require(MapRecord map, SpatialReferenceDefinitionRecord definition)
@@ -99,7 +131,10 @@ public static class SpatialReferenceAdmissionPredicate
                 $"PRA-03 identity admission rejected at {result.FailedCheck}: {result.Detail}");
     }
 
-    private static SpatialReferenceAdmissionResult EvaluateBranchB(
+    /// <summary>Branch B evaluation only; internal so the branch-exclusivity tests can call it
+    /// directly on records that Branch A admits. The public <c>Evaluate</c> is the only entry
+    /// point production code may use.</summary>
+    internal static SpatialReferenceAdmissionResult EvaluateBranchB(
         MapRecord map,
         SpatialReferenceDefinitionRecord definition)
     {
@@ -280,8 +315,12 @@ public static class SpatialReferenceAdmissionPredicate
     private static bool IsCanonicalDecimalString(JsonElement value)
     {
         if (!IsString(value, out var text)) return false;
+        // ExactDecimalText.Parse's full contract: ArgumentNullException (null text — unreachable
+        // here because a JSON String token never yields null), ArgumentException (empty or
+        // all-whitespace text) and FormatException (any non-canonical text). Every failure of
+        // that contract is a B16 rejection, never an escaping exception.
         try { return string.Equals(ExactDecimalText.Format(ExactDecimalText.Parse(text)), text, StringComparison.Ordinal); }
-        catch (FormatException) { return false; }
+        catch (Exception ex) when (ex is FormatException or ArgumentException) { return false; }
     }
 
     private static bool IsCanonicalJson(string json, string expected)
@@ -299,12 +338,4 @@ public static class SpatialReferenceAdmissionPredicate
 
     private static SpatialReferenceAdmissionResult Reject(string check, string detail) =>
         SpatialReferenceAdmissionResult.Reject(check, detail);
-
-    private static string? FindCheck(string message, string prefix)
-    {
-        for (var number = 1; number <= 10; number++)
-            if (message.Contains($" {prefix}{number}:", StringComparison.Ordinal))
-                return $"{prefix}{number}";
-        return null;
-    }
 }
