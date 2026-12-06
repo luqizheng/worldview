@@ -31,7 +31,7 @@ public sealed class IdentityProjectionAdapterTests
         var spatialIdentity = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
             ProjectId, SpatialReferenceId, 2, Fingerprint);
         var profile = new MapScenePrecisionProfileSnapshot(
-            "profile-test", 2, profileUnit, profileAxis, "decimal-fixed/6",
+             $"profile-{MapId:N}-v2", 2, profileUnit, profileAxis, "decimal-fixed/6",
             0.000001m, "ToEven", 0.000001m, 0.001m);
         var spatial = new MapSceneSpatialReferenceSnapshot(
             ProjectId, SpatialReferenceId, 2, kind, unit, axisOrder, dimension,
