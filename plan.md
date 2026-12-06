@@ -1568,7 +1568,7 @@ This entry supersedes the pre-integration statement in §10.62 that PR #102 stil
 - G0 remains `APPROVED_WITH_FOLLOW_UP`; this implementation does not alter its status or the existing non-blocking G0 follow-ups.
 
 
-## 10.66 PRA-03 G1 Identity Adapter FIX1 — exact-head CI passed; independent review task prepared — 2026-12-06
+## 10.66 PRA-03 G1 Identity Adapter FIX1 — historical pre-sync status (superseded by §10.67) — 2026-12-06
 
 ### Implementation and CI evidence
 
@@ -1596,7 +1596,7 @@ The task fixes the exact SHA and requires:
 ### Gate disposition
 
 - F1 and F2 remain **OPEN** until independently reviewed; CI success is evidence, not finding closure.
-- PR #111 remains unmerged. Its exact implementation HEAD must not be changed without a new exact-head CI run and review target.
+- Historical disposition only: PR #111 was subsequently closed unmerged when its base became stale. The FIX1 changes were carried unchanged to current master by PR #113; see §10.67 for the authoritative integrated status and exact review target.
 - Overall G1 remains **PENDING independent fresh-clone review and product-owner acceptance**.
 - G2–G5 remain **BLOCKED / NOT AUTHORIZED**.
 
