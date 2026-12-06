@@ -72,6 +72,24 @@ public sealed class IdentityProjectionAdapterTests
         Assert.Null(result.MapCoordinate);
     }
 
+
+    [Fact]
+    public void ForwardAndInverse_PreserveEveryFiniteBinary64RoundTripValue()
+    {
+        var source = Source();
+        var original = new ScenePoint(1234567890123.125, -0.00000000000012345678);
+
+        var inverse = IdentityProjectionAdapter.Inverse(source, original);
+        Assert.True(inverse.IsValid, inverse.Failure);
+
+        var forward = IdentityProjectionAdapter.Forward(source, inverse.DomainCoordinate!.Value);
+        Assert.True(forward.IsValid, forward.Failure);
+        Assert.Equal(BitConverter.DoubleToInt64Bits(original.X),
+            BitConverter.DoubleToInt64Bits(forward.MapCoordinate!.Value.X));
+        Assert.Equal(BitConverter.DoubleToInt64Bits(original.Y),
+            BitConverter.DoubleToInt64Bits(forward.MapCoordinate!.Value.Y));
+    }
+
     [Fact]
     public void Forward_RejectsCoordinateFromDifferentSpatialReference()
     {
