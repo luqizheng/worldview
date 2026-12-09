@@ -1776,3 +1776,19 @@ Four P3 informational follow-ups remain non-blocking and do not reopen G2:
 G3 (hit testing), G4 (snap proposals) and G5 (production renderer integration) remain **BLOCKED / NOT AUTHORIZED**. G2 acceptance and integration do not authorize any of them. In particular, production renderer integration and pixel-equivalence work remain G5-only and require a separate explicit authorization.
 
 This entry supersedes the historical pending/not-approved/unmerged G2 status statements in §§10.73–10.75 for the exact reviewed and integrated G2 candidate only. Those sections remain as historical delivery snapshots. It also supersedes the earlier G2 acceptance draft entry previously numbered §10.72; the authoritative acceptance record is this §10.76.
+
+## 10.77 PRA-03 G3–G5 route and dependency review — 2026-12-09
+
+G2 is APPROVED, ACCEPTED AND INTEGRATED per §10.76. A serial route review is recorded in `docs/map-engine/PRA-03-G3-G5-ROUTE-REVIEW-v0.1.md`.
+
+The route is:
+
+1. Post-G2 source and documentation baseline: refresh exact master SHA; verify actual renderer fill/stroke semantics, scene geometry accessors, immutable frame capture and G2 API ownership; correct the stale `ScenePolygonRings` source comment if still present; reconcile the non-blocking G2 P3 documentation issues without reopening G2.
+2. G3 design closure: define typed exact-hit/near-hit outcomes, Point/Line/Polygon narrow-phase semantics, EvenOdd Polygon fill, separately evaluated boundary stroke, logical-pixel tolerance, deterministic ranking, snapshot identity and independent analytic test oracles.
+3. G3 implementation and independent review, only after its own explicit authorization.
+4. G4 design and implementation: proposal-only Point/Line snapping baseline; Polygon vertex/boundary eligibility remains an explicit product interaction decision; no geometry/topology mutation or persistence.
+5. G5 design and implementation: production Renderer culling, preserving Polygon → Line → Point order and style semantics, with indexed-vs-uncullled CPU pixel equivalence.
+
+All work remains serial. Windows Debug/Release are mandatory; macOS is deferred until after V1.0. No new infrastructure, GIS dependency, schema/persistence work, generalized concurrency or broad UI implementation is admitted by this route.
+
+**Authorization:** this route review admits planning and source/documentation reconciliation only. G3, G4 and G5 implementation remain NOT AUTHORIZED. Each implementation gate requires separate explicit product-owner authorization. G2 acceptance does not authorize production Renderer integration.
