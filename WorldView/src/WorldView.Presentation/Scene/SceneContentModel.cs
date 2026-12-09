@@ -171,7 +171,13 @@ public sealed class SceneRing
     internal SceneBounds Bounds => SceneBounds.FromPoints(_vertices);
 }
 
-/// <summary>One polygon: ring zero is exterior and remaining rings are holes.</summary>
+/// <summary>
+/// One polygon: an ordered ring set. The renderer draws all rings of one polygon into a
+/// single path filled with EvenOdd parity (Desktop MapSceneRenderer.DrawPolygonItem), so
+/// nested rings alternate filled/unfilled by nesting depth — ring order carries no fixed
+/// "exterior/holes" meaning. (The former "ring zero is exterior and remaining rings are
+/// holes" wording was stale; corrected per PRA-03 G0 finding N3 — documentation-only change.)
+/// </summary>
 public sealed class ScenePolygonRings
 {
     private readonly ImmutableArray<SceneRing> _rings;
