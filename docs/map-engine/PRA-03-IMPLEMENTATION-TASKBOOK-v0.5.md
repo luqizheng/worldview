@@ -653,3 +653,20 @@ Implementation completed on `feat/pra-03-g2-spatial-index` per the authorized mi
 **Review/gate:** source inspection did not identify an obvious defect, but an independent fresh-clone execution has not been completed because the review environment could not resolve `github.com`. Do not describe this as a fresh-clone review or claim G2 approval. PR #119 remains Draft/unmerged; independent fresh-clone review and product-owner acceptance are still required. G3–G5 remain **BLOCKED / NOT AUTHORIZED**.
 
 **Review status supplement (follow-up 2026-12-07):** the sentence above reflects the status at delivery time and is retained as historical record. The independent fresh-clone review has since been completed at exact SHA `6a607e3e9a13613b305e864bf703169a263f86b9` with verdict **APPROVED_WITH_FOLLOW_UP** (`PRA-03-G2-FIX-01-INDEPENDENT-REVIEW.md`, branch `review/pra-03-g2-fix01-independent-review`). The two P3 follow-ups (F-1 direct Presentation tests for `GetEligibleEntries`; F-2 this environment-qualification correction) are addressed on branch `fix/pra-03-g2-review-followups`. G2 gate approval still requires product-owner acceptance; PR #119 remains unmerged and G3–G5 remain **BLOCKED / NOT AUTHORIZED**.
+
+
+### Product-owner acceptance and integration — PRA-03 G2 overall (2026-12-09)
+
+**G2 overall = APPROVED, ACCEPTED AND INTEGRATED** for the final independently reviewed candidate `66f5e1919d63798e9ae6f80b15f31711c61c4beb`.
+
+- Independent review report: `docs/map-engine/PRA-03-G2-INDEPENDENT-REVIEW.md`, report commit `04ad03be8320bbc34936b40f39b735b1f3425cb5`; product-owner acceptance recorded 2026-12-09.
+- Review evidence: 17/17 design-contract checks PASS; 49 tests reviewed; fresh Windows clone Debug 1,846/1,846 and Release 1,842/1,842 passed; no P0/P1/P2 findings.
+- Exact-head Windows CI: #119 base HEAD `85ec6240`, run [47672992961](https://github.com/luqizheng/worldview/actions/runs/47672992961); final combined HEAD `66f5e191`, run [47718924354](https://github.com/luqizheng/worldview/actions/runs/47718924354); both Debug and Release jobs succeeded. macOS was not tested and remains deferred.
+- PR #119 merged with merge commit `0aff7e62d840f8de71761cc59b64ed127bde92ad`.
+- PR #120 was retargeted to master after #119; its post-retarget diff contained only the accepted test/documentation follow-up, then merged with merge commit `97ef1689bb825d4573fb9be1d94456b460fba04a`.
+
+Four P3 informational follow-ups remain non-blocking: (1) public Entry construction surface for consideration in G5 ownership design; (2) Taskbook test-count transcription; (3) pre-existing plan §10.74 label transcription; (4) diagnostic timing environment variance, to be re-sampled only if needed for G5 performance decisions.
+
+G3, G4 and G5 remain **BLOCKED / NOT AUTHORIZED**. No production renderer integration, hit-testing, or snapping work is authorized by this G2 acceptance.
+
+See `plan.md §10.76` for the authoritative consolidated acceptance and integration ledger. Earlier pending gate statements in the historical Taskbook sections are delivery-time snapshots, not current status.

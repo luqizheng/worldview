@@ -1744,3 +1744,35 @@ The independent fresh-clone review (`docs/map-engine/PRA-03-G2-FIX-01-INDEPENDEN
 - **CI (exact code HEAD `51993ced`):** run [47718502585](https://github.com/luqizheng/worldview/actions/runs/47718502585) — windows-latest Debug ✓ and Release ✓ (workflow_dispatch; the CI `pull_request` branch filter does not include this stacked base branch). CI succeeded on both configurations, independently confirming the 16 local failures do not occur in a clean CI environment.
 - **Independent re-review needed:** yes — per the review-first discipline, the follow-up delivery awaits independent follow-up review of PR #120 before G2 closure moves forward.
 - **Gate:** G2-FIX-01 technical verdict remains APPROVED_WITH_FOLLOW_UP with both P3 follow-ups now delivered and awaiting follow-up review and product-owner acceptance. PR #119 remains Draft/unmerged; PR #120 is a stacked Draft PR. G2 is **NOT APPROVED**; G3–G5 remain **BLOCKED / NOT AUTHORIZED**.
+
+
+## 10.76 PRA-03 G2 overall implementation — accepted and integrated — 2026-12-09
+
+### Accepted review basis
+
+- Final independently reviewed candidate: **`66f5e1919d63798e9ae6f80b15f31711c61c4beb`**, comprising the G2 implementation from PR #119 and the accepted follow-up from PR #120.
+- Independent Fresh-Clone report: `docs/map-engine/PRA-03-G2-INDEPENDENT-REVIEW.md`, review branch `review/pra-03-g2-independent-review`, report commit `04ad03be8320bbc34936b40f39b735b1f3425cb5`.
+- Product owner accepted the report's **APPROVED** recommendation on 2026-12-09.
+- Review evidence: 17/17 design-contract checks PASS; 49 G2 tests reviewed; fresh Windows clone Debug **1,846 passed / 0 failed**, Release **1,842 passed / 0 failed**; no P0/P1/P2 findings.
+- Exact-head Windows CI: PR #119 implementation HEAD `85ec62407964815db4dd2e403a5a03628a2e64e7`, run [47672992961](https://github.com/luqizheng/worldview/actions/runs/47672992961), Debug and Release jobs successful; final candidate HEAD `66f5e1919d63798e9ae6f80b15f31711c61c4beb`, run [47718924354](https://github.com/luqizheng/worldview/actions/runs/47718924354), Debug and Release jobs successful. The final-candidate run was dispatched with `workflow_dispatch`; the review report independently checked its exact head SHA and both jobs.
+- Platform scope: Windows verified. macOS was not run and remains deferred under the project's platform plan; no macOS compatibility claim is made.
+
+### Integration result
+
+- PR [#119](https://github.com/luqizheng/worldview/pull/119), implementation HEAD `85ec62407964815db4dd2e403a5a03628a2e64e7`, merged into `master` using the **merge** method; merge commit `0aff7e62d840f8de71761cc59b64ed127bde92ad`.
+- PR [#120](https://github.com/luqizheng/worldview/pull/120), follow-up HEAD `66f5e1919d63798e9ae6f80b15f31711c61c4beb`, was retargeted to `master` after #119 integration. The post-retarget diff was verified to contain only the accepted direct Presentation tests and documentation follow-up. It was merged using the **merge** method; merge commit `97ef1689bb825d4573fb9be1d94456b460fba04a`.
+- The merge sequence preserves the implementation/follow-up ancestry and integrates the exact reviewed final candidate without duplicate implementation changes.
+
+### Product-owner gate decision
+
+**PRA-03 G2 overall: APPROVED, ACCEPTED AND INTEGRATED.** The G2 correctness/review gate is closed for final candidate `66f5e1919d63798e9ae6f80b15f31711c61c4beb`, now integrated into `master` through the two merge commits above.
+
+Four P3 informational follow-ups remain non-blocking and do not reopen G2:
+1. Public construction surface of index Entry: consider ownership/invariant tightening as part of G5 design, without assuming a change is required.
+2. Taskbook test-count transcription: correct during the next documentation cleanup.
+3. Existing `plan.md §10.74` label transcription: correct during the next documentation cleanup.
+4. Diagnostic timing environment variance: re-sample in a fixed reference environment if/when G5 performance decisions require it.
+
+G3 (hit testing), G4 (snap proposals) and G5 (production renderer integration) remain **BLOCKED / NOT AUTHORIZED**. G2 acceptance and integration do not authorize any of them. In particular, production renderer integration and pixel-equivalence work remain G5-only and require a separate explicit authorization.
+
+This entry supersedes the historical pending/not-approved/unmerged G2 status statements in §§10.73–10.75 for the exact reviewed and integrated G2 candidate only. Those sections remain as historical delivery snapshots. It also supersedes the earlier G2 acceptance draft entry previously numbered §10.72; the authoritative acceptance record is this §10.76.
