@@ -1691,3 +1691,36 @@ The follow-ups are incorporated into the preparation documents and Taskbook V0.5
 The preparation document's baseline statement that no open PRs were returned describes the audit instant before PR #118 was opened; it is not a current repository-status claim.
 
 **Gate status:** independent design review is **APPROVED_WITH_FOLLOW_UP** and the documentation follow-ups are incorporated in the current preparation branch. This record does not authorize G2 production implementation. G2 implementation still requires separate explicit product-owner authorization. G3–G5 remain **BLOCKED / NOT AUTHORIZED**.
+
+
+## 10.72 PRA-03 G2 overall implementation — independent review and product-owner acceptance — 2026-12-09
+
+### Exact review basis
+
+- G2 implementation PR: [#119](https://github.com/luqizheng/worldview/pull/119), exact implementation HEAD `85ec62407964815db4dd2e403a5a03628a2e64e7`.
+- G2-FIX-01 follow-up PR: [#120](https://github.com/luqizheng/worldview/pull/120), exact follow-up HEAD `66f5e1919d63798e9ae6f80b15f31711c61c4beb`, based on the PR #119 implementation HEAD.
+- Final G2 candidate reviewed: **`66f5e1919d63798e9ae6f80b15f31711c61c4beb`**; review base: `57736812060fffbeddf49f5c953bbe3f9ab43df0`.
+- Independent Fresh-Clone report: `docs/map-engine/PRA-03-G2-INDEPENDENT-REVIEW.md`, review branch `review/pra-03-g2-independent-review`, report commit `04ad03be8320bbc34936b40f39b735b1f3425cb5`.
+- The report was fetched and checked at its exact commit. It contains only the reviewer-authored report; the review commit is based directly on the final reviewed candidate HEAD.
+
+### Independent review result
+
+- Verdict: **APPROVED**.
+- Design-contract checks: **17/17 PASS**.
+- G2 tests reviewed: **49**; the ten direct `GetEligibleEntries` tests are covered in Debug and Release, with individual XML Pass evidence.
+- Fresh Windows clone: Debug **1,846 passed / 0 failed**; Release **1,842 passed / 0 failed**.
+- P0/P1/P2 findings: **0**. Four P3 informational findings remain non-blocking: public Entry construction surface (candidate follow-up for G5 ownership design), Taskbook test-count transcription, pre-existing `plan.md §10.74` label transcription, and environment variance in diagnostic timings (re-sample in a fixed reference environment when G5 performance decisions are made).
+- Review scope included source/call-path inspection, exact snapshot identity, deterministic conservative query behavior, numeric/fail-open paths, independent oracle/test quality, diagnostic review and nine-commit scope inspection. No G3/G4/G5 work or production renderer integration was included.
+- Independence disclosure: Fresh-Clone and procedural independence were performed; identity independence from the implementation author is not claimed. This is not represented as a separate human expert review.
+
+### Product-owner decision
+
+On 2026-12-09, the product owner explicitly accepted the overall G2 independent review's **APPROVED** recommendation.
+
+**G2 overall implementation gate: APPROVED** for the exact candidate HEAD `66f5e1919d63798e9ae6f80b15f31711c61c4beb`.
+
+This acceptance closes the G2 correctness/review gate on that exact candidate. It does **not** mean the implementation is integrated into master: PR #119 and PR #120 remain separate, open, draft and unmerged. Their merge sequence, current-head/base reconciliation and exact-head CI checks must be handled as a separate integration action. Do not treat this acceptance as merge authorization.
+
+G3, G4 and G5 remain **BLOCKED / NOT AUTHORIZED**. G2 acceptance does not authorize production renderer integration (G5), hit testing (G3), or snapping (G4); each retains its own scope and explicit authorization boundary. The four P3 notes above remain non-blocking follow-ups and do not reopen G2.
+
+This entry supersedes the historical pre-implementation gate statements in §§10.70–10.71 only for the exact G2 candidate and review decision recorded here. Those sections remain as historical records.
