@@ -1,7 +1,7 @@
 # PRA-03 — Projection, Spatial Index and Geometry Interaction Implementation Taskbook V0.5
 
 - Date: 2026-12-04; **revised 2026-12-06** (G1 Predicate Sub-gate approval/integration and G1 Identity Adapter implementation integration record — see §5)
-- Status: **G1 PREDICATE SUB-GATE APPROVED + INTEGRATED; G1 IDENTITY ADAPTER FIX1 EXACT-HEAD WINDOWS DEBUG/RELEASE CI PASS; F1/F2 INDEPENDENT REVIEW + PRODUCT-OWNER ACCEPTANCE PENDING; G2–G5 BLOCKED**
+- Status: **G1 APPROVED_WITH_FOLLOW_UP; G2 PRODUCTION IMPLEMENTATION EXPLICITLY AUTHORIZED / IN PROGRESS; G3–G5 BLOCKED / NOT AUTHORIZED**
 - Supersedes: V0.4, V0.3, V0.2 and V0.1
 - Review basis:
   - R1 findings F1–F8 were reverified and closed by independent R2 review of V0.2 at exact HEAD `f255a4ab21a9f9216d5bf9da80f90d7b06abe0e1`; report: `docs/map-engine/PRA-03-INDEPENDENT-TASKBOOK-REVIEW-R2.md` on branch `review/pra-03-taskbook-r2`, report commit `62d461f2aa2cab6012667ca52934d7f6c6409b51`. R2 verdict: `APPROVED_WITH_FOLLOW_UP`, no P0/P1/P2; five P3 wording/documentation follow-ups N1–N5 were dispositioned in V0.3.
@@ -597,3 +597,55 @@ This implementation is limited to the two actionable P3 notes accepted in `plan.
 - **Tests added:** non-throwing map-length conversion accepts a valid combination and rejects NaN, invalid zoom and float/double overflow. The existing strict throwing conversion remains covered.
 - **Verification and status:** final PR HEAD `bc096077ef6423d379f91305499e7b35fa55142c` passed exact-head Windows Debug and Release CI in workflow run [47634028159](https://github.com/luqizheng/worldview/actions/runs/47634028159); both Build and Test jobs succeeded. A-2 and A-3 are **PASS / CLOSED** after source review and exact-head CI. No separate independent fresh-clone review is claimed.
 - **A-1:** signed negative zero remains unchanged as the accepted strict bitwise precision contract.
+
+
+### G2 production implementation authorization — 2026-12-06
+
+The product owner explicitly authorizes PRA-03 G2 production implementation, strictly within the independently reviewed and reduced design recorded in `PRA-03-G2-DESIGN-REVIEW-AND-IMPLEMENTATION-PREP-v0.1.md` and Taskbook §7. G3–G5 remain unauthorized.
+
+Implementation branch: `feat/pra-03-g2-spatial-index`, based on master `57736812060fffbeddf49f5c953bbe3f9ab43df0`. The exact master baseline CI run `47646199498` completed successfully.
+
+The implementation must remain a single immutable linear index over Map Geometry RenderBounds in the existing Presentation project, with inclusive overlap, stable ItemId ordering, exact snapshot reference + ContentIdentity validation, conservative viewport query, one minimal device-pixel antialias guard, numeric fail-open, independent linear test oracle, and diagnostic measurements. G2 must not integrate the production Renderer or alter Binding/Coordinator behavior. No async build/cancellation/install-race machinery, alternate tree structure, new project/package, persistence/schema work, or G3–G5 implementation is in scope.
+
+G2 exit requires exact-head Windows Debug and Release Restore/Build/Test, implementation source review and independent fresh-clone review. macOS remains deferred until after V1.0.
+
+### G2 implementation record — linear snapshot spatial index delivered for review — 2026-12-06
+
+Implementation completed on `feat/pra-03-g2-spatial-index` per the authorized minimal design. Scope: index + bounds overlap + viewport helper + tests + diagnostics only. `MapSceneRenderer`, `MapViewportBinding`, Publisher/Coordinator behavior are untouched (verified by diff inspection: no changes outside `SceneContentModel.cs` plus new files).
+
+**Implementation:**
+- `WorldView/src/WorldView.Presentation/Scene/SnapshotSpatialIndex.cs` (new): immutable snapshot-scoped linear index. Indexes only `SceneLayerIds.MapGeometry` formal `SceneContentItem`s with non-empty `RenderBounds`; each entry retains the original item reference, ItemId, ContentFingerprint and RenderBounds; entries sorted by ItemId ordinal at build; queries are inclusive AABB linear scans returning stable ItemId order; binding validated at every query via `ReferenceEquals(requestSnapshot, SourceSnapshot)` + ContentIdentity equality (reference mismatch rejected even with equal SCID); `SnapshotVersion`/`ViewportGeneration` are not part of index identity or results; There are two distinct conservative fallback cases: unsafe viewport-bound derivation with a correctly bound index uses `QueryAll(currentSnapshot)`; a missing or Snapshot-mismatched index uses `GetEligibleEntries(currentSnapshot)` to extract candidates from the current Snapshot. Neither path may weaken `Query` / `QueryAll` exact-snapshot binding validation.
+- `SceneContentModel.cs`: added `SceneBounds.Overlaps(SceneBounds)` — inclusive (edge touch = hit), false when either side is Empty. This is the only overlap-semantics entry point.
+- `WorldView/src/WorldView.Desktop/Rendering/ViewportQueryRegion.cs` (new, internal): `TryComputeVisibleMapBounds(ViewportFrameInput, out SceneBounds)` inverse-transforms all four viewport corners through `ViewportTransform.ScreenToWorld` from the captured frame (no ViewModel reads, no synthetic rotation) and expands by the single AA guard `ε = 1/(Zoom × RenderScaling)`. All inputs (Width/Height, CameraX/Y, Zoom, RenderScaling, product, corner results, expansion) are validated; any unsafe value returns false. `SelectVisibleCandidates(index, frame)` returns the inclusive query on success, or `QueryAll` (all candidates) as the single fail-open path.
+
+**Tests (33 new, no new projects/packages):** `SceneBoundsOverlapsTests` (6), `SnapshotSpatialIndexTests` (13, incl. fixed-seed randomized oracle-equivalence with a test-side independent linear oracle scanning `RenderBounds` directly, deterministic ordering across rebuilds/insertion orders, SCID-equal/different-reference rejection, SnapshotVersion exclusion), `ViewportQueryRegionTests` (13, incl. four-corner AABB, pan/zoom/resize, AA guard at multiple RenderScaling, viewport-edge no-false-negative, NaN/Infinity/zoom=0/scaling overflow/underflow/corner-transform overflow fail-open, identity rejection), `SnapshotSpatialIndexDiagnosticsTests` (1 diagnostic measurement, no timing thresholds).
+
+**Full Windows verification (exact HEAD):** Debug restore/build/test 1832/1832 passed; Release build/test 1828/1828 passed.
+
+**Diagnostics (fixed seed 20261206, diagnostic only):** linear scan is O(n) per query. Representative local Windows measurements: 1k items ≈ 0.06–0.07 ms/query, 10k ≈ 0.26–0.68 ms, 100k ≈ 4.3–13.7 ms/query depending on distribution; build ≈ 0.7–5 ms (1k), 5–12 ms (10k), 100–256 ms (100k); index allocation ≈ 105 bytes/entry (~10.9 MB at 100k). At 100k items a single viewport query can consume most of a 16 ms frame budget; per the authorization, linear scanning is retained and any alternative (Sorted-X/BVH/R-tree) requires a separate measured, reviewed follow-up. No renderer integration evidence exists in G2.
+
+**Limitations:** linear query cost at large item counts; index is not owned/installed anywhere (G5 concern); diagnostics run on developer hardware and are not CI thresholds.
+
+**Gate:** G2 IMPLEMENTATION COMPLETE — awaiting independent fresh-clone review. CI success alone does not approve G2. G3–G5 remain BLOCKED / NOT AUTHORIZED.
+
+
+### G2-FIX-01 — current-Snapshot fail-open correction — 2026-12-07
+
+**Implementation PR:** [#119](https://github.com/luqizheng/worldview/pull/119)  
+**Branch:** `feat/pra-03-g2-spatial-index`  
+**Exact implementation HEAD:** `6a607e3e9a13613b305e864bf703169a263f86b9`
+
+**Defect corrected:** the original viewport selection path could lose eligible candidates when the index was missing or did not belong to the current frame Snapshot. A mismatched index must never serve entries from its own older/different Snapshot, but the absence of a usable index must not make valid current-Snapshot content disappear.
+
+**Corrected selection contract:**
+1. A null frame Snapshot returns an empty candidate set.
+2. If an index exists and `ReferenceEquals(index.SourceSnapshot, currentSnapshot)`, use the normal indexed query when viewport bounds are safe; if bounds cannot be safely derived, use `QueryAll(currentSnapshot)`.
+3. If the index is null or its source Snapshot is not the current Snapshot object (including equal ContentIdentity / SCID on a different object instance), use `SnapshotSpatialIndex.GetEligibleEntries(currentSnapshot)`.
+4. `GetEligibleEntries` and index construction share one eligibility implementation: MapGeometry formal SceneContentItems, non-empty RenderBounds and ItemId ordinal ordering. Fallback entries reference the current Snapshot's own items.
+5. `Query`, `QueryAll` and `ValidateBinding` retain strict exact-object-reference plus ContentIdentity validation. The fallback does not relax index binding.
+
+**Regression evidence:** tests cover missing/mismatched index, same-SCID but different Snapshot instances, and `Assert.Same` / `Assert.NotSame` checks proving returned entries reference the current Snapshot rather than the stale index Snapshot.
+
+**Verification reported for exact HEAD:** CI run [47672202694](https://github.com/luqizheng/worldview/actions/runs/47672202694) passed Windows Debug and Release. Reported local Windows tests: Domain 784/784; Infrastructure 416/422 and Application 190/200, with 6 and 10 `FieldPackageValidationException` failures respectively reported as pre-existing and reproduced against baseline `bdc8773`; Presentation 199/199; Desktop Debug 231/231 and Release 227/227. macOS was not run (deferred by `plan.md §10.36`).
+
+**Review/gate:** source inspection did not identify an obvious defect, but an independent fresh-clone execution has not been completed because the review environment could not resolve `github.com`. Do not describe this as a fresh-clone review or claim G2 approval. PR #119 remains Draft/unmerged; independent fresh-clone review and product-owner acceptance are still required. G3–G5 remain **BLOCKED / NOT AUTHORIZED**.
