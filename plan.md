@@ -1804,3 +1804,32 @@ Task `WP-PRA03-G3-DESIGN` (route review §3 step 2) delivered the G3 narrow-phas
 - **Product-owner decisions required before implementation (design contract §13):** D-1 default hit tolerance (recommended 6 logical px; explicit required parameter until decided); D-2 overlap selection priority (recommended exact-first then visual stack; alternative distance-first); D-3 acceptance of the capture-at-event approximation of "hit what the user sees" (the presented-frame alternative is not implementable without new Binding/Control machinery and is not claimed to exist).
 - **Gate status:** G3 design **DELIVERED / READY FOR DESIGN REVIEW**. G3 implementation, G4 and G5 remain **BLOCKED / NOT AUTHORIZED**. Next step: independent design review of the contract against current source, plus product-owner decisions D-1/D-2/D-3; G3 implementation requires separate explicit authorization after review.
 - **Change boundary:** `docs/map-engine/PRA-03-G3-HIT-TESTING-DESIGN-v0.1.md` (new), `docs/map-engine/PRA-03-IMPLEMENTATION-TASKBOOK-v0.7.md` (new), this §10.78. No code, no tests, no CI impact expected (docs-only diff).
+
+
+## 10.79 PRA-03 G3 design review corrections delivered — READY FOR SECOND DESIGN REVIEW — 2026-12-12
+
+The first independent review of G3 design V0.1 (reviewed HEAD `995427f8f4b5c839bfa195b7080d15b5e4385fd0`) returned **CHANGES REQUIRED**. The product owner approved all three recommended interaction decisions on 2026-12-12: D-1 default tolerance **6 logical px**; D-2 **Exact-first + Visual Stack**; D-3 accept the A′ event-time latest-frame approximation.
+
+The review-fix delivery is documentation-only on `design/pra-03-g3-hit-testing-contract`:
+
+- `docs/map-engine/PRA-03-G3-HIT-TESTING-DESIGN-v0.2.md`: normative correction layer over V0.1. V0.1 remains unchanged as historical review evidence.
+- `docs/map-engine/PRA-03-IMPLEMENTATION-TASKBOOK-v0.8.md`: updated gate ledger, product decisions, review-finding disposition and second-review checklist.
+- This entry records the delivery and its gate; no production or test source was changed.
+
+### Review-finding disposition
+
+- **P1-01 Polygon Near distance:** Near distance is measured from the actual stroke-extended footprint. For stroked polygon boundaries, outside-footprint distance is `max(0, d_ring - w/2)`; fill-only uses `d_ring`.
+- **P1-02 Candidate granularity:** exactly one candidate per `SceneContentItem`; all matching polygon elements/line parts are retained as evidence; representative evidence is selected deterministically; cross-item ranking is a strict total order.
+- **P1-03 Numerical stability:** direct overflow-prone dot products/intersection arithmetic are no longer normative. The implementation must use scale-normalized distance and predicate evaluation, detect ambiguous/unrepresentable operations, and fail closed as Indeterminate. No third-party numerical dependency is added.
+- **P1-04 Frame timing:** event-time capture uses one latest complete immutable frame consistently. It does **not** guarantee compositor presentation, a maximum temporal difference, or a “one render tick” bound.
+- **P2-01 Point Near distance:** distance is measured from the true outer radius (`r+w/2` when stroked, otherwise `r`).
+- **P2-02 Indeterminate propagation:** any potentially relevant candidate evaluation failure makes the entire query Indeterminate; a successful candidate cannot mask it and partial selectable results are forbidden.
+- **P2-03 AA guard / float narrowing:** antialias coverage, coordinate narrowing, stroke-width narrowing and hairline raster behavior are separate obligations. The one-device-pixel guard is not claimed as a universal bound.
+
+### Product-owner decisions
+
+D-1/D-2/D-3 are **APPROVED** as product policy. Approval does not authorize G3 implementation.
+
+### Gate status
+
+**G3 design V0.2: DELIVERED / READY FOR SECOND DESIGN REVIEW.** G3 implementation remains **NOT AUTHORIZED** pending independent review acceptance and separate explicit product-owner authorization. G4 and G5 remain **NOT AUTHORIZED**. No code, tests, dependencies, Renderer/Binding/Coordinator changes, persistence or schema changes were made.
