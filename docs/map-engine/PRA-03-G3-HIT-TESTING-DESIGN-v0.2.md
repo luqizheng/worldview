@@ -107,7 +107,7 @@ The result contains no duplicate candidate for the same Item reference/ItemId. T
 
 The element/part index is **not** a cross-item ranking key. It only selects the representative evidence within one item (§2.4). This removes the V0.1 ambiguity where two element candidates from the same item shared ItemId and could tie without a total order.
 
-D-2 is approved as **Exact-first + Visual Stack**, with the complete deterministic ordering above. The interaction result is a ranked list; cycling/chooser UI remains out of scope.
+D-2's recommended policy is **Exact-first + Visual Stack**, with the complete deterministic ordering above (decision state: pending product-owner confirmation, §8). The interaction result is a ranked list; cycling/chooser UI remains out of scope.
 
 ## 4. Numerical safety and Indeterminate propagation
 
@@ -165,7 +165,7 @@ No arbitrary epsilon may be added to widen hit regions or force a predicate resu
 
 ## 5. Frame acquisition: capture-at-event, without presentation-time guarantees
 
-D-3 is approved with the following exact scope:
+D-3's recommended policy (decision state: pending product-owner confirmation, §8) carries the following exact scope:
 
 - At pointer-event handling time, capture one latest complete immutable `ViewportFrameInput` using the existing capture boundary.
 - Use that same captured frame for pointer-to-world conversion, broad-phase candidate acquisition, narrow-phase evaluation, ranking and result identity.
@@ -213,17 +213,17 @@ Retain V0.1's independent parity, segment-distance, circle-footprint, enumeratio
 
 Acceptance is not met merely by passing ordinary geometry fixtures. Every failure path above must have an explicit expected status and diagnostic.
 
-## 8. Approved product decisions
+## 8. Product decisions — pending product-owner confirmation
 
-The product owner approved all three recommendations on 2026-12-12 in the project conversation. These decisions are binding for the G3 design revision:
+**Decision state (normative): D-1/D-2/D-3 are carried as recommendations pending explicit product-owner confirmation.** The current review-fix instruction requires that recommendations must not be presented as approved decisions in this contract. For the record: an earlier delivery on this branch (commit `8f94fa09`, 2026-12-12) recorded D-1/D-2/D-3 as approved "in the project conversation"; that claim is retained here as historical context only and does not make the decisions binding — the product owner must confirm (or correct) the record before or during the second design review. Safe behavior while unconfirmed is unchanged and defined per row:
 
-| ID | Approved decision | Contract effect |
+| ID | Recommended decision (pending confirmation) | Contract effect |
 |---|---|---|
-| D-1 | Default hit tolerance = **6 logical pixels (DIP)** | Query may expose an override later, but the V1 default is 6 logical px. It is not multiplied by RenderScaling. |
-| D-2 | **Exact-first + Visual Stack** | Exact candidates precede Near; then topmost family/draw-order rules in §3. |
-| D-3 | **Accept A′ event-time latest-frame approximation** | Capture the latest complete immutable frame at pointer-event time; use it consistently; reject stale identity. No presented-frame or one-render-tick guarantee. |
+| D-1 | Default hit tolerance = **6 logical pixels (DIP)** | Query may expose an override later, but the V1 default is 6 logical px. It is not multiplied by RenderScaling. Until confirmed, tolerance remains an explicit required query parameter with no implicit default. |
+| D-2 | **Exact-first + Visual Stack** | Exact candidates precede Near; then topmost family/draw-order rules in §3. Safe while unconfirmed: Exact-first (deterministic; matches screen stacking). |
+| D-3 | **Accept A′ event-time latest-frame approximation** | Capture the latest complete immutable frame at pointer-event time; use it consistently; reject stale identity. No presented-frame or one-render-tick guarantee. Safe while unconfirmed: A′ — the only source-supported well-defined binding. |
 
-Approval scope is limited to these product interaction policies. It does not authorize implementation, alter G4/G5, or waive independent design review.
+The recommendation scope is limited to these product interaction policies. Neither approval nor rejection authorizes implementation, alters G4/G5, or waives independent design review.
 
 ## 9. Implementation gate and remaining decisions
 
@@ -232,9 +232,69 @@ G3 implementation remains **NOT AUTHORIZED** until:
 2. all blocking review findings are closed;
 3. the product owner separately authorizes G3 implementation.
 
-No further product-owner decision is required for D-1/D-2/D-3. The exact numerical algorithm details and ambiguity policy remain engineering obligations to be resolved in implementation design/code review, not product choices.
+D-1/D-2/D-3 remain pending product-owner confirmation (§8) and must be confirmed (or corrected) alongside the second design review; no other product-owner decision is required for the design itself. The exact numerical algorithm details and ambiguity policy remain engineering obligations to be resolved in implementation design/code review, not product choices.
 
 G4 and G5 remain **NOT AUTHORIZED**. No production or test code is part of this review-fix task.
+
+## 10. Review-fix enrichment: paintability mirroring, concrete numeric instantiation, ranking proof, quantified AA bounds and extreme-value vectors
+
+Appended by the review-fix continuation session (2026-12-12) to satisfy the review-fix acceptance requirements ("provide concrete extreme-value test inputs and expected results", "prove the candidate ranking is a deterministic total order") and to close one whole-frame failure mode that §§4/6 do not yet cover. Sections 1–9 above remain authoritative; this section extends them without contradicting them.
+
+### 10.1 Whole-frame paintability mirroring (extends §4.3 propagation rules)
+
+Source fact (verified at `fdb4d6bc`, `MapSceneRenderer.cs:16–38`): the renderer's `Draw` catches `ArgumentOutOfRangeException` at the whole-frame boundary and **clears the entire background** — one untransformable vertex anywhere in the snapshot blanks the whole frame. A query that evaluated only its own candidates could then return `NoHit` (or candidates) against a blank frame. Rule added:
+
+- `WorldToScreen(v)` raises AOORE iff `|(v.x − cam.x)·Zoom + W/2| > double.MaxValue` (y analogue symmetric; formula verified `ViewportTransform.cs:49–57, 103–110`). Since `W/2 ≤ MaxValue/4` for any representable control size, any vertex with `|v.x − cam.x| > MaxValue/(2·Zoom)` forces overflow, and every vertex inside `cam ± MaxValue/(2·Zoom)` per axis transforms safely.
+- Define the **transformable world window** `cam ± MaxValue/(2·Zoom)` per axis. Before the narrow phase, for every eligible item (the renderer draws all of them; there is no culling), check whether `RenderBounds` lies inside the window (four box-corner comparisons — vertices lie inside `RenderBounds`, so a box inside the window implies all vertices transform safely; a box escaping it is a conservative fail-closed superset).
+- If any eligible item's `RenderBounds` escapes the window ⇒ the whole query is `Indeterminate` with a new failure category **`RendererTransformFailure`** and a diagnostic naming the first offending item — regardless of whether the narrow phase would have found candidates (a blank frame must never surface as a misleading `NoHit`). This is the whole-frame analogue of §4.3 rule 5's per-item skip mirroring: *per-item* renderer skips mirror as "no candidate"; *whole-frame* renderer failures mirror as query `Indeterminate`.
+- The guard is O(eligible items) box comparisons per distinct frame-value tuple; caching the verdict keyed by the exact frame tuple is permitted and must not weaken completeness.
+
+### 10.2 Concrete recommended numeric instantiation (satisfies §4.2's "documented, testable scale-normalized strategy")
+
+§4.2 mandates the strategy class; this subsection specifies one concrete instantiation normatively so the implementation task has no degrees of freedom left on the load-bearing parts, while §4.2's ambiguity→`Indeterminate` stance remains the failure semantics (the instantiation makes ambiguity unreachable for V1 families):
+
+1. **Power-of-two pre-scaling.** Per fact evaluation, let `M = max(|x|, |y|)` over the query point and all item vertices involved; `e = Ilogb(M) + 1` (`M = 0 ⇒ e = 0`); every coordinate enters the math as `v·2^(−e)` ∈ `[−1, 1]` — a power-of-two multiplication, exact unless underflowing (absolute error ≤ `M·2^−1074`, a ≤ 2^−1074 relative error against M).
+2. **Bounded intermediates.** Scaled differences ≤ 2, products ≤ 4, sums ≤ 8, hypots ≤ 2√2, unit directions ≤ 1, clamped projections ∈ [0, L′], final distances ≤ 6. No overflow, ±∞ or NaN is possible for any finite input; division occurs only by `L′ > 0` (explicit `L′ == 0` degenerate branch: distance to the endpoint; collapse error bounded by the true segment length).
+3. **Rescale, then compare.** Distances rescale via exact `d′·2^e`; **all threshold comparisons happen in original map units** — thresholds are never scaled (a tiny tolerance next to huge coordinates would underflow a scaled threshold to 0 and flip classifications). Rescale overflow to +∞ means the true distance exceeds `double.MaxValue` ≥ every finite tolerance ⇒ "no fact" is provably correct (never a failure, never Indeterminate).
+4. **Tolerance conversion semantics.** `T_px` must be finite and ≥ 0 (else `ArgumentException`). `T_px/Zoom` overflowing to +∞ ⇒ `Indeterminate` (`ToleranceNotRepresentable`; never clamped — an infinite tolerance would classify everything Near). Underflow to 0 ⇒ legal exact-only query (`T_map = 0`); the Near class is simply unreachable for that query.
+5. **Exact orientation fallback for polygon parity.** The §4.2 scale-normalized crossing comparison is instantiated as a **filtered exact predicate**: binary64 fast path with the certified bound `|det| > 2^−47·(|p₁| + |p₂|)` (each of ≤ 8 roundings contributes ≤ 2^−53 relative error ⇒ `|fl(det) − det| ≤ 2^−50·(|p₁|+|p₂|)`; the constant carries a ≥ 8× margin; the zero-safe product rule `a·b ↦ 0` when either factor is exactly 0 is justified because an exactly-zero factor makes the true product exactly zero even against a rounded ±∞); whenever the filter is inconclusive or any NaN/∞ appeared, recompute the sign **exactly** via `System.Numerics.BigInteger` on the exact rational values of the coordinate doubles (BCL — no third-party dependency). Parity thereby has **no numeric ambiguity and no defined-failure path for any finite input** — parity flips are categorical, so no rounding policy may absorb them. The crossing rule itself: count edge (V[i]→V[i+1]) iff `(V[i].Y > P.Y) ≠ (V[i+1].Y > P.Y)` **and** `sign(cross) == sign(V[i+1].Y − V[i].Y)` where `cross = (V[i+1].X − V[i].X)·(P.Y − V[i].Y) − (V[i+1].Y − V[i].Y)·(P.X − V[i].X)` (derivation: `x* > P.X ⇔ sign(cross) = sign(Δy)`; `cross = 0` ⇒ not counted — the strict `P.X < x*` convention). Verified: A=(0,0), B=(10,10), P=(3,5) ⇒ cross=20, Δy=10, same sign ⇒ counted (x*=5 > 3 ✓); P=(7,5) ⇒ cross=−20 ⇒ not counted ✓.
+
+### 10.3 Proof: the §3 ranking is a strict total order (and the §2.4 representative rule is strict)
+
+**Claim.** On the candidate set of any one query result, the §3 key relation (Exact-before-Near, family priority, reverse draw order, footprint distance, ItemId ordinal — lexicographic) is a strict total order.
+
+**Proof.** (1) Each component is totally ordered: the class rank ∈ {0,1}; family priority ∈ {0,1,2}; reverse draw order = lexicographic ℤ² read from the frame's layers (finite by construction); footprint distance ∈ [0, +∞) finite — §10.2 guarantees candidates never carry NaN/±∞ (a rescale overflow produces *no fact*, not a fact with infinite distance); ItemId ordinal is the byte-wise string order (culture-invariant). (2) The lexicographic composition of total orders is a total order (standard; transitivity follows from the first differing component). (3) **Strictness:** take two distinct candidates; by §2.4 one `SceneContentItem` yields at most one candidate, so distinct candidates have distinct Item references and hence distinct ItemIds (ItemId embeds the MapId/ObjectIdentityId/GeometryComponentId identity triple; the projector emits one item per geometry component) — the final key differs, so exactly one of c₁ ≺ c₂, c₂ ≺ c₁ holds; irreflexivity is immediate. ∎ This is precisely where §2.4's granularity repair does the work: V0.1's per-element candidates could share ItemId and tie on all keys, so V0.1's key chain was a total preorder but not a strict order.
+
+**Representative rule (§2.4) strictness.** The selection key (class rank, footprint distance, region ordinal, element index) is a lexicographic composition of total orders whose final component (element index) is unique across the item's evidence records ⇒ the representative exists and is unique; it is a pure function of (evidence values, indexes), never of evaluation order — reordering *evaluation* changes nothing; reordering *elements* changes indexes and is a content change covered by the ContentFingerprint.
+
+### 10.4 Quantified AA-guard bounds (the "provable upper bounds" branch of the FIX-06 obligation)
+
+§6 separates the obligations; this subsection states the bounds where proof is available:
+
+1. **Antialias coverage:** blended pixels lie within the half-diagonal **√2/2 ≈ 0.707 device px** of the analytic boundary (a pixel square can only partially intersect the shape within that distance) — proved from the coverage model, conservative for coverage and analytic AA.
+2. **Coordinate narrowing:** the renderer's vertex path is ≤ 4 correctly-rounded steps (`(v−cam)·Zoom`, `+W/2`, `×RenderScaling`), each ≤ u = 2^−53 relative ⇒ deviation ≤ ~4u·|device coordinate|. For device coordinates < 2^40 (≈ 10^12 px — beyond any physical display) the bound is ≤ **2^−11 ≈ 0.0005 device px**. Between 2^40 and MaxValue the bound degrades — outside the claimed domain (recorded limitation, not silently assumed).
+3. **Stroke-width narrowing:** one binary32 narrowing ⇒ band-edge deviation ≤ 2^−24 relative ≤ **2^−13 device px** in the same domain. The underflow-to-zero hairline case is item 4.
+4. **Hairline:** **not proved** — the raster footprint of a zero-width Skia stroke is fixture-pinned (§6 item 4); the 0.5/(Zoom×RenderScaling) model constant is an approximation verified by the mandatory pixel test.
+
+Within the stated domain, effects 1–3 total **< 0.71 device px < 1 device px**: the existing ε_AA = 1/(Zoom×RenderScaling) guard is *proved* sufficient for broad-phase candidate completeness against effects 1–3, with hairline explicitly outside the proof. No universal claim beyond this domain is made (consistent with §6).
+
+### 10.5 Extreme-value vectors N1–N9 (normative minimum; concrete inputs and expected results)
+
+All vectors use `RenderScaling = 1`, `Width = Height = 800`, pointer at screen center unless stated (so `P_world = camera center` at Zoom 1 with camera (0,0)), and `T_px = 6` (`T_map = 6` at Zoom 1) unless stated. N1–N3 and N9 assume the §10.2 instantiation; N5/N8 assume §10.1 mirroring. Distances asserted as exact binary64 values.
+
+| # | Input | Expected result |
+|---|---|---|
+| **N1** | Polygon ring `[(-1.5e308, -1.0e308), (1.5e308, -1.0e308), (0, 1.0e308)]`, fill-only; `P_world = (0, 0)` | `Exact` fill, `FootprintDistance = 0` — parity decided by the §10.2 exact predicate at near-MaxValue coordinates; the huge ring distance is computed harmlessly (fill facts need no small distance). Not Indeterminate, not a silent NoHit. |
+| **N2** | Line part `[(-1.5e308, 0), (1.5e308, 0)]`, `w = 4`; `P_world = (0, 5)`; `T_map = 10` | `Near`, `FootprintDistance = 5 − 2 = 3`, boundary distance 5 — the coordinate difference `B.X − A.X = 3e308` overflows to +∞ in raw binary64, and V0.1's squared-length math would compute `t = dot/Inf = 0`, `d ≈ 1.5e308` ⇒ **silent false NoHit**; the §10.2 core decides correctly. This vector is the FIX-03 regression pin. |
+| **N3** | Line part `[(5, 5), (5 + 2^−1070, 5)]`, `w = 0.5`; `P_world = (5, 6)`; `T_map = 2` | `Near`, `FootprintDistance = 1 − 0.25 = 0.75` — the segment collapses in scaled space (`L′ == 0` branch); true closest point is `(5, 5)`; collapse error bounded by the segment length (§10.2 item 2). |
+| **N4** | `Zoom = 1e20`, `T_px = 1e-320` ⇒ `T_map` underflows to 0; unstroked marker `r = 1.25` at camera center; `P_world = (1e-10, 0)` | `NoHit` — exact-only query (`T_map = 0` is legal, §10.2 item 4); `d = 1e-10 > r`. Companion probe at exactly the camera center ⇒ `Exact`. |
+| **N5** | `Zoom = 1e300`; point item A at `(0, 0)`; point item B at `(1e9, 0)`; pointer at center | `Indeterminate` (`RendererTransformFailure`), diagnostic names item B — B's RenderBounds escapes the transformable window `± MaxValue/(2·Zoom) ≈ ±9e5` (§10.1), so the renderer's Draw would AOORE and blank the frame. Item A's own fact exists but is **never returned** (§4.3 rule 2: no partial results). |
+| **N6** | `T_px = 1e308`, `Zoom = 1e-100` ⇒ `T_map = 1e408 → +∞` | `Indeterminate` (`ToleranceNotRepresentable`) — never clamped, never treated as "everything is Near" (§10.2 item 4). |
+| **N7** | `CameraX = double.MaxValue`, `Zoom = 1`; pointer at center ⇒ `P_world = (double.MaxValue, 0)` | `Indeterminate` (unrepresentable query bounds) — `P.X + lx` overflows to +∞ and `SceneBounds.FromCorners` throws (verified: `SceneContentModel.cs:36–45, 71–86`). `ScreenToWorld` itself succeeds (its output `MaxValue` is finite), isolating the region path. |
+| **N8** | Same frame as N5 but pointer at `(0, 5e8)` — no broad-phase candidates at all | `Indeterminate` (`RendererTransformFailure`) — the §10.1 guard is frame-level over eligible items, so it fires even when the narrow phase would have produced nothing; a blank frame can never yield a misleading `NoHit`. |
+| **N9** | Point marker `C = (1.7e308, 0)`, `r = 1.25`, stroked `w = 0.3`; `P_world = (-1.7e308, 0)` | `NoHit` — the scaled core computes `d′ = 0.94`; the rescale `d = d′·2^e` overflows to +∞, which provably means "beyond every finite threshold" (§10.2 item 3) — correct NoHit, **not** Indeterminate. Companion probe `P_world = (1.7e308 − 1e300, 0)` ⇒ `d = 1e300` finite ⇒ `NoHit` with no failure (near-extreme coordinates evaluate normally). |
+
+Additional required properties across N1–N9: no `SceneHitCandidate` field may carry NaN/±∞; every `Indeterminate` carries its diagnostic collection; N2/N5/N8 fail loudly under any regression toward unscaled or candidates-only mirroring.
 
 ---
 

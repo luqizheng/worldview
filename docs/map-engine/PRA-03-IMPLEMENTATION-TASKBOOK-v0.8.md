@@ -55,17 +55,17 @@ See V0.6 §§3–4 and V0.1 design §3 for the detailed source audit.
 
 ## 4. G3 design V0.2 delivery and review-fix closure
 
-### 4.1 Product decisions — approved
+### 4.1 Product decisions — pending product-owner confirmation (corrected)
 
-The product owner approved all three recommendations on 2026-12-12:
+**Correction (review-fix continuation, 2026-12-12):** the review-fix instruction requires the contract to carry D-1/D-2/D-3 as **recommendations pending explicit product-owner confirmation**, not as approved decisions. An earlier delivery on this branch (commit `8f94fa09`) recorded them as approved on 2026-12-12; that claim is retained as historical context only. The recommended values and their safe-while-unconfirmed behaviors:
 
-| ID | Decision | Approved contract |
+| ID | Decision | Recommended contract (pending confirmation) |
 |---|---|---|
-| D-1 | Default tolerance | **6 logical pixels (DIP)**; RenderScaling does not multiply it |
-| D-2 | Overlap policy | **Exact-first + Visual Stack**, followed by deterministic draw-order/distance/ItemId tie-breaks |
-| D-3 | Frame policy | **A′ event-time latest complete frame approximation**; stale identity is rejected; no presented-frame guarantee |
+| D-1 | Default tolerance | **6 logical pixels (DIP)**; RenderScaling does not multiply it; explicit required query parameter until confirmed |
+| D-2 | Overlap policy | **Exact-first + Visual Stack**, followed by deterministic draw-order/distance/ItemId tie-breaks; safe while unconfirmed (deterministic; matches screen stacking) |
+| D-3 | Frame policy | **A′ event-time latest complete frame approximation**; stale identity is rejected; no presented-frame guarantee; safe while unconfirmed (only source-supported well-defined binding) |
 
-These decisions are approved product policy, not implementation authorization.
+These decisions remain recommendations pending confirmation; neither approval nor rejection authorizes implementation.
 
 ### 4.2 Review findings and dispositions
 
@@ -87,6 +87,7 @@ These decisions are approved product policy, not implementation authorization.
 - One SceneHitCandidate per SceneContentItem. Candidate retains all matching element/part evidence and chooses one deterministic representative.
 - Cross-item ranking is Exact → family visual stack (Point > Line > Polygon) → reverse draw order within family → footprint distance → ItemId ordinal.
 - Any unsafe/ambiguous candidate evaluation makes the complete query Indeterminate. No failed candidate may be silently dropped.
+- Whole-frame paintability mirroring (V0.2 §10.1): if any eligible item's RenderBounds escapes the transformable world window `cam ± MaxValue/(2·Zoom)`, the whole query is Indeterminate (`RendererTransformFailure`) — a renderer blank frame (whole-Draw AOORE catch, verified `MapSceneRenderer.cs:16–38`) can never surface as a misleading NoHit.
 - Capture one latest complete immutable frame at pointer-event time. This is not a presented-frame guarantee and has no fixed temporal upper bound.
 - The one-device-pixel AA guard is not a universal bound for float coordinate/stroke narrowing or hairline rasterization.
 
@@ -103,9 +104,10 @@ The second reviewer must verify:
 5. Candidate-level failure cannot be hidden by a successful candidate and cannot produce partial selectable results.
 6. Event-time frame semantics contain no compositor-presented or one-render-tick promise.
 7. AA coverage, coordinate narrowing, stroke narrowing and hairline behavior are distinct proof obligations.
-8. D-1/D-2/D-3 are recorded as approved product decisions without implying implementation authorization.
+8. D-1/D-2/D-3 are recorded with the corrected decision state of §4.1 (pending product-owner confirmation; historical approval claim retained as context) without implying implementation authorization.
 9. V0.1, V0.6 and V0.7 are unchanged; diff contains documentation only.
 10. No G3 implementation, G4 or G5 work has begun.
+11. The enrichment section (V0.2 §10) is consistent with §§1–9: the whole-frame paintability mirroring (§10.1), the concrete numeric instantiation (§10.2), the strict-total-order proof (§10.3), the quantified AA bounds (§10.4) and the extreme-value vectors N1–N9 (§10.5) hold against the actual renderer source and are executable as written.
 
 The review must inspect the actual current source baseline and V0.2 text, not rely only on this summary.
 
