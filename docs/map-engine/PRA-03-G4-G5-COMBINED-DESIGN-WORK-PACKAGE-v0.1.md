@@ -1,7 +1,7 @@
 # PRA-03 G4 + G5 Combined Design Work Package V0.1
 
 - Date: 2026-12-16
-- Status: **AUTHORIZED DESIGN WORK PACKAGE; DESIGN DRAFT / SOURCE VALIDATION IN PROGRESS; NO IMPLEMENTATION AUTHORIZED**
+- Status: **DESIGN PACKAGE COMPLETE / ACCEPTED; G4 AND G5 IMPLEMENTATION NOT AUTHORIZED**
 - Baseline: G3 merge commit `c37f5cbedf9c8160a3b24f707519de1a163ba810`; latest verified documentation-ledger head at authorization `c372b81696b4aa52e6d17b2bb1c4d7b2ba9b2173`
 - Planning authority: repository-root `plan.md`; PRA-03 G3–G5 Route and Dependency Review V0.1; ME-06 Shared Interaction & Tool Contracts V0.3
 - Scope: one combined design package with two independently owned contracts. G4 and G5 remain separate runtime capabilities and separate implementation gates.
