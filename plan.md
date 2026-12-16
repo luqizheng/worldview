@@ -2112,3 +2112,15 @@ Under the authorized combined design-only package, G5 source inspection and the 
 - **Polygon snapping remains a product-owner decision**: exclude both, include vertices only, include boundaries only, or include both. No option has been assumed or implemented in the contract.
 - G5 contract V0.3 is design-ready; joint G4/G5 boundary review is pending until Polygon scope is decided.
 - G4/G5 implementation remains **NOT AUTHORIZED**. Documentation-only; no production source or tests changed or ran.
+
+
+## 10.95 G4/G5 joint design acceptance — 2026-12-16
+
+- Product decision: **G4 V1 supports Point and Line snap targets only; Polygon vertices and Polygon boundaries are excluded.** Polygon remains fully rendered and included in G5 culling.
+- G4 contract V0.4: `docs/map-engine/PRA-03-G4-SNAP-POLICY-PROPOSAL-CONTRACT-v0.4.md`, current commit `346e933273ccc320675203f1b89ca206c45d75d3`. This supersedes V0.3; the corrected contract explicitly specifies the pointer-centered broad-phase AABB, `toleranceLogicalPixels / frame.Zoom` conversion (RenderScaling excluded), conservative outward rounding/all-eligible fallback, deterministic binary64 logical-pixel ranking, tie rules, independent high-precision oracle requirements and the frozen Point/Line-only scope. V0.3 did not fully contain the prior review amendments and remains historical.
+- G4 review resolution V0.2: `PRA-03-G4-DESIGN-REVIEW-RESOLUTION-v0.2.md`, commit `57c6411116a2ba3d053bcbe81d7eabb79e84de6f`. G4-REV-01/02 are resolved in V0.4; G4-REV-03 canonical identity is recorded.
+- G5 contract V0.3: `docs/map-engine/PRA-03-G5-RENDERER-CULLING-CONTRACT-v0.3.md`, current commit `23260c6d2c454d8505f9aab8b8ebce4564f705f1`.
+- G5 review resolution V0.2: `PRA-03-G5-DESIGN-REVIEW-RESOLUTION-v0.2.md`, commit `e97ee04fcf6411b3aafd199e93869a44ea27759b`. Snapshot-owned eager index is the selected design; empirical construction duration, retained memory/allocation and publication latency remain mandatory implementation acceptance evidence, as does exact full-surface CPU pixel equivalence and fail-open verification.
+- Joint boundary review: `PRA-03-G4-G5-JOINT-BOUNDARY-REVIEW-v0.1.md`, commit `79bd3a6b94b570320bf3f9fc0d62f8232783d516` — **PASS**. G4 and G5 share only immutable snapshot identity and the snapshot-owned G2 index. Their query regions, candidate filters, result types, tolerances, ranking/failure semantics and consumers remain independent. No G4 proposal is consumed by G5; no G5 culling output is consumed by G4.
+- Combined G4/G5 design package: **COMPLETE / ACCEPTED**. G4 and G5 are accepted at design level.
+- Implementation gates remain separate: **G4 implementation NOT AUTHORIZED; G5 implementation NOT AUTHORIZED**. Serial implementation order remains G4 implementation/review before G5 implementation. No production source or tests changed or ran in this design-acceptance sequence.
