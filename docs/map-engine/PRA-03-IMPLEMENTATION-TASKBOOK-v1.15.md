@@ -2,7 +2,7 @@
 
 - Date: 2026-12-16
 - Status: **G1/G2 APPROVED AND INTEGRATED; G3 DESIGN V0.3 ACCEPTED AND INTEGRATED; G3 IMPLEMENTATION INTEGRATED / COMPLETE (INDEPENDENT REVIEW PASS-with-notes; exact PR-head Windows Debug/Release CI success; PR #128 merged); FINAL IMPLEMENTATION TREE `14c73543` — LOCAL FULL SUITES DEBUG 2235/2235, RELEASE 2231/2231, EXIT 0; G4 DESIGN V0.4 ACCEPTED / POINT+LINE ONLY; G5 DESIGN V0.3 ACCEPTED / JOINT REVIEW PASS; IMPLEMENTATION NOT AUTHORIZED**
-- Supersedes: V1.12 for the current G4/G5 joint design acceptance state; earlier Taskbook revisions remain unchanged as historical records.
+- Supersedes: V1.14 for the final G5 contract metadata reference correction; V1.14 and earlier remain unchanged as historical records.
 - Planning authority: repository-root `plan.md` §10.95 (current G4/G5 joint design acceptance); this Taskbook owns PRA-03 work-package detail.
 - Implementation record: `docs/map-engine/PRA-03-G3-IMPLEMENTATION-REPORT-v0.1.md` (final closure state in report §10/§10.1/§11)
 - Independent review: `docs/map-engine/PRA-03-G3-IMPLEMENTATION-INDEPENDENT-REVIEW-v0.1.md` (PASS-with-notes; 13/13 acceptance criteria satisfied; no P1/P2 blocking findings) — review evidence bound to its original head `dc220fd411e0418130ac2c2b7c04bf97524bb7b9`
