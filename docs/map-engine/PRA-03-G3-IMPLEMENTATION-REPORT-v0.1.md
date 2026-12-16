@@ -114,9 +114,11 @@ line cap disc inside/outside); F-03 raster context recorded; F-04 CI run IDs bac
 addendum); F-05/F-06/F-08 recorded below. Post-fix suite state: Presentation.Tests HitTesting 109/109,
 Desktop.Tests pixel class 263/263.
 
-## 8a. CI addendum (backfilled after push)
+## 8a. CI addendum (post-push record)
 
-*(filled after the branch CI run completes — see §11 item 10 for the pointer.)*
+The branch `impl/pra-03-g3-hit-testing-v0.1` was pushed (2026-12-16). The workspace's GitHub token cannot create pull requests or dispatch workflows (HTTP 403 on `createPullRequest` and `workflow dispatch` — same restricted token recorded in prior sessions), and the CI workflow's push-trigger list does not include this branch name, so **no implementation-HEAD CI run ID exists yet**. Local evidence on the exact HEAD is complete and was independently reproduced by the fresh-eyes reviewer (Debug 2232/2232, Release 2228/2228, both exit 0).
+
+**Product-owner actions required (access-gated):** (1) open the PR from the pushed branch (GitHub offers "Compare & pull request"); (2) trigger `dotnet-ci.yml` via `workflow_dispatch` on this branch, or merge the PR (which runs CI on the integration). The run ID should then be appended here. This is a record-completeness gap only — correctness evidence is unaffected.
 
 ## 11. Recorded limitations, errata dispositions and deviations (for the product owner / reviewer)
 
