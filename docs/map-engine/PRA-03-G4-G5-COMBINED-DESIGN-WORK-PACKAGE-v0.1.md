@@ -243,3 +243,18 @@ The earlier execution update in §9 incorrectly stated that this repository was 
 
 ---
 *End of combined design package G4 review update.*
+
+
+## 15. G4/G5 joint design acceptance — 2026-12-16
+
+- Product owner selected **A**: G4 V1 supports Point and Line only; Polygon vertices and boundaries are excluded. Polygon remains fully rendered and culled by G5.
+- G4 accepted contract: `PRA-03-G4-SNAP-POLICY-PROPOSAL-CONTRACT-v0.4.md`; resolution: `PRA-03-G4-DESIGN-REVIEW-RESOLUTION-v0.2.md`.
+- G4 V0.4 explicitly corrects the incomplete V0.3 body: pointer-centered broad phase, captured-zoom tolerance conversion excluding RenderScaling, conservative outward rounding and fallback, binary64 ranking/tie semantics and independent oracle requirements.
+- G5 accepted contract: `PRA-03-G5-RENDERER-CULLING-CONTRACT-v0.3.md`; resolution: `PRA-03-G5-DESIGN-REVIEW-RESOLUTION-v0.2.md`.
+- Joint review: `PRA-03-G4-G5-JOINT-BOUNDARY-REVIEW-v0.1.md` — **PASS**. The capabilities share immutable snapshot identity and the snapshot-owned G2 index only; no runtime coupling, shared tolerance/ranking/result type, or cross-consumption exists.
+- Combined design package: **COMPLETE / ACCEPTED**.
+- G4 implementation and G5 implementation remain separately gated and **NOT AUTHORIZED**. G4 implementation/review precedes G5 implementation.
+- No production source or tests changed or ran in this design-only acceptance sequence.
+
+---
+*End of combined design package joint acceptance update.*
