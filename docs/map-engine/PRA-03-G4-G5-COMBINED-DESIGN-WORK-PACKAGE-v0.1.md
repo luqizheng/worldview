@@ -1,0 +1,168 @@
+# PRA-03 G4 + G5 Combined Design Work Package V0.1
+
+- Date: 2026-12-16
+- Status: **AUTHORIZED DESIGN WORK PACKAGE; DESIGN DRAFT / SOURCE VALIDATION IN PROGRESS; NO IMPLEMENTATION AUTHORIZED**
+- Baseline: G3 merge commit `c37f5cbedf9c8160a3b24f707519de1a163ba810`; latest verified documentation-ledger head at authorization `c372b81696b4aa52e6d17b2bb1c4d7b2ba9b2173`
+- Planning authority: repository-root `plan.md`; PRA-03 G3–G5 Route and Dependency Review V0.1; ME-06 Shared Interaction & Tool Contracts V0.3
+- Scope: one combined design package with two independently owned contracts. G4 and G5 remain separate runtime capabilities and separate implementation gates.
+
+## 1. Authorization and boundaries
+
+The product owner authorized combining G4 and G5 **design work only** into `WP-PRA03-G4-G5-DESIGN`.
+
+Included:
+- G4 Snap Policy and Proposal Contract.
+- G5 Renderer Culling Contract.
+- Shared dependency/source audit, test-oracle planning and cross-contract review.
+- A focused product decision record for Polygon snapping eligibility.
+
+Not authorized:
+- G4 or G5 implementation.
+- UI gesture wiring, selection workflow or snapping preview integration.
+- Production renderer changes or culling activation.
+- Domain geometry/topology mutation, persistence, schema/migration or project-format changes.
+- New package/GIS dependency or generalized concurrency infrastructure.
+- Merging G4 and G5 runtime APIs or collapsing their independent acceptance gates.
+
+The package is executed serially: G4 design first, then G5 design, then joint review. No parallel work-package lanes.
+
+## 2. Shared architectural invariants
+
+1. Core Domain remains the sole authority for formal geometry, identity, topology, commands and persisted state.
+2. Map Engine spatial queries operate against immutable, exact-snapshot-bound inputs; query results must carry enough source identity to reject stale results.
+3. Renderer consumes immutable presentation snapshots and does not mutate formal map state.
+4. G4 produces transient proposals only. A proposal is not a command, mutation, topology operation or persistence record.
+5. G5 changes candidate enumeration only. For identical frame inputs, culling must preserve the uncullled renderer's pixels, draw order and style semantics.
+6. Broad-phase spatial-index results are candidates, never proof of a geometric hit or snap.
+7. Any uncertain, invalid or failed culling query must fail open to the uncullled path; it must never silently omit drawable content.
+8. The app remains local-first, single-user and single-machine. Runtime async lifecycle correctness is required where real UI/background work interleaves, but no generalized concurrency framework is introduced.
+9. V1 implementation/acceptance target remains Windows Debug and Release. macOS remains deferred until after V1.0.
+
+## 3. G4 — Snap Policy and Proposal Contract
+
+### 3.1 Bounded V1 candidate families
+
+The design baseline covers:
+- Point targets.
+- Nearest point on each supported existing Line segment, with a well-defined segment parameter and endpoint behavior.
+
+Polygon vertex and/or boundary snapping is **not assumed**. It remains a product decision and must be explicitly resolved before the G4 contract is frozen. Bézier, construction guides and other legacy snap families are excluded unless accepted current V1 geometry contracts and source prove they are required.
+
+### 3.2 Required contract decisions
+
+The G4 design must define:
+- Snap-kind vocabulary and source geometry/component/element identity.
+- Whether the query returns one winning proposal or a deterministically ranked proposal set. Recommendation to evaluate: return a ranked bounded set internally, with a separately specified UI selection policy; do not silently encode UI policy into geometry evaluation.
+- Logical-pixel tolerance and its conversion using the captured viewport transform. This tolerance is independent of G3's hit tolerance and numerical robustness guards.
+- Deterministic priority and tie-breaking across snap kind, distance and stable source identity.
+- Point equality, line projection, clamping to segment endpoints, degenerate segment and non-finite input behavior.
+- No-candidate and Indeterminate outcomes; no fallback may fabricate a snap coordinate.
+- Proposal identity and provenance: source snapshot/content identity, viewport generation, policy version, source geometry identity, target coordinate, segment parameter (where applicable), logical-pixel distance and evaluation status.
+- Staleness rules: reject proposals when source snapshot/content identity, viewport generation or policy version no longer matches; re-query before any later formal apply.
+- Ephemeral lifecycle: proposals exist only for the active interaction; cancellation, tool/context change or frame invalidation clears them.
+
+### 3.3 G4 oracle and test plan
+
+Independent analytic oracles must not call production snap evaluators. Fixtures must cover:
+- Exact Point match, just-inside/on/just-outside tolerance.
+- Line interior projection, both endpoints, before/after segment clamping and zero-length segment.
+- Competing Point/Line candidates, equal-distance ties and stable identity ordering.
+- Coordinate transforms, zoom and RenderScaling invariance in logical pixels.
+- Empty candidate set, malformed/non-finite input, numeric extremes and Indeterminate handling.
+- Snapshot/content mismatch, viewport-generation mismatch, policy-version mismatch and cancellation.
+- Repeated evaluation determinism and candidate-order independence.
+
+Polygon fixtures are included only after the product decision chooses vertex and/or boundary eligibility.
+
+## 4. G5 — Renderer Culling Contract
+
+### 4.1 Responsibility and integration boundary
+
+G5 alone owns production renderer culling. It may use the accepted G2 immutable snapshot spatial index to reduce the set of render candidates, but the index is only a conservative broad phase.
+
+The design must identify the exact production renderer entry point and exact frame inputs from source. It must not assume that G3's internal hit-test query is a renderer API or that G4 proposal types belong in the render path.
+
+### 4.2 Required correctness invariants
+
+- The indexed and uncullled paths receive identical immutable snapshot, camera, viewport dimensions, RenderScaling and relevant style/frame state.
+- Candidate enumeration may differ; final raster output must not.
+- Existing draw order is preserved (the route baseline identifies Polygon → Line → Point); source audit must confirm the current production ordering before freezing this statement.
+- Existing fill rules, ring/hole semantics, stroke widths, marker footprint, clipping, antialiasing and all style behavior remain unchanged.
+- Bounds used for culling must be conservative for the actual rendered footprint. If current RenderBounds omit stroke/marker expansion or another visible extent, the design must document the required conservative expansion or fail-open rule rather than assume the bounds are sufficient.
+- Empty viewport, extreme camera/zoom, invalid numeric values, missing index entries, stale/mismatched snapshot and query failure must fall back to uncullled rendering.
+- Culling must not reorder drawing, mutate scene/domain state, access persistence or perform I/O in draw callbacks.
+
+### 4.3 G5 oracle and test plan
+
+The primary oracle is CPU pixel equivalence between indexed and uncullled rendering using identical frame inputs.
+
+Required fixture families:
+- Empty scene and empty viewport.
+- Sparse and dense/clustered scenes.
+- Long-extent Lines crossing the viewport with endpoints outside it.
+- Polygons whose bounds overlap the viewport while geometry does not, plus holes/islands and boundary-touching cases.
+- Point markers and thick strokes near viewport edges.
+- Overlapping mixed geometry to expose draw-order changes.
+- Extreme camera/zoom, non-finite/invalid query inputs and index/query failure.
+- Snapshot mismatch and invalidation.
+
+Acceptance requires exact pixel equality unless the source renderer/test harness proves a deterministic, documented platform-specific tolerance is unavoidable. Any tolerance must be justified and fixed before implementation, not relaxed after failures.
+
+Performance sampling is secondary to correctness. Use fixed representative scenes, warm-up, repeatable measurements and compare indexed versus uncullled candidate/draw cost. Do not create benchmark infrastructure unless a concrete performance decision requires it.
+
+### 4.4 G2 Entry invariant follow-up
+
+The route review identifies a G2 P3 question about public Entry construction/invariants. G5 source audit must determine whether arbitrary Entry construction can cause false negatives or only diagnostic/encapsulation concerns. Tighten visibility or construction only if a real correctness/invariant leak is demonstrated; otherwise record it as non-blocking and do not expand scope.
+
+## 5. Joint boundary review
+
+G4 and G5 may share:
+- immutable snapshot identity concepts;
+- frame capture and viewport generation facts;
+- G2 broad-phase candidate retrieval, where its query contract is appropriate.
+
+They must not share:
+- one result/proposal type;
+- one tolerance or ranking policy;
+- a UI gesture lifecycle as a renderer dependency;
+- mutation or persistence behavior.
+
+G4 answers: “Which geometric target could this interaction propose snapping to?”
+G5 answers: “Which scene items must be submitted to the existing renderer without changing its output?”
+
+No G4 proposal is consumed by G5. G5 does not depend on snap policy. The work-package ordering is for evidence reuse and review efficiency, not a runtime dependency.
+
+## 6. Source-validation tasks before design acceptance
+
+The current route record establishes architectural intent but is not a substitute for current-source verification. Before either contract is accepted, the design review must inspect and record exact source paths/lines for:
+- G2 index API, query bounds semantics, Entry construction and snapshot identity.
+- G3 result/query ownership and confirmation that it remains separate from snap proposals.
+- Frame capture inputs, viewport generation lifecycle and coordinate conversion.
+- Production renderer draw entry, current geometry draw order, fill/stroke/marker expansion, clipping and CPU testability.
+- Whether the renderer's current RenderBounds conservatively cover painted footprints.
+- Existing ME-06 interaction lifecycle semantics relevant to proposal cancellation/staleness.
+
+If source evidence contradicts any assumption in this draft, update the contract before acceptance. Do not begin implementation to discover the answer.
+
+## 7. Exit criteria
+
+The combined design package is complete only when all are true:
+1. G4 contract has deterministic result, tolerance, ranking, staleness and ephemeral-lifecycle semantics.
+2. Polygon snap eligibility is explicitly decided by the product owner or explicitly excluded from G4 V1.
+3. G4 independent analytic oracle and complete boundary/failure matrix are specified.
+4. G5 source-backed integration point and conservative bounds behavior are verified.
+5. G5 indexed-versus-uncullled pixel oracle and representative fixture matrix are specified.
+6. G2 Entry invariant follow-up is dispositioned with source evidence.
+7. Joint review confirms there is no accidental G4/G5 runtime coupling.
+8. Independent design review reports no unresolved P0/P1/P2 findings; any P3 notes are dispositioned.
+9. Root `plan.md` and a new PRA-03 Taskbook revision record the accepted design state and preserve earlier historical revisions unchanged.
+
+## 8. Separate implementation gates
+
+- G4 implementation: **NOT AUTHORIZED**. Requires accepted G4 design and a separate explicit product-owner authorization.
+- G5 implementation: **NOT AUTHORIZED**. Requires accepted G5 design and a separate explicit product-owner authorization.
+- G4 implementation and review must complete before G5 implementation begins, consistent with the serial PRA-03 route.
+- No implementation work is implied by approval of this combined design package.
+
+---
+*End of PRA-03 G4 + G5 Combined Design Work Package V0.1.*
