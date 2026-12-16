@@ -166,3 +166,11 @@ The combined design package is complete only when all are true:
 
 ---
 *End of PRA-03 G4 + G5 Combined Design Work Package V0.1.*
+
+
+## 9. Execution update — G4 design draft created
+
+- G4 draft contract: `PRA-03-G4-SNAP-POLICY-PROPOSAL-CONTRACT-v0.1.md` (commit `57b03c3b566cf5ecde0e3d00445b4407b18a2257`).
+- G4 is **DRAFT / NOT ACCEPTED**. Polygon snapping eligibility remains a product decision; source validation is blocked because this repository is documentation-only and the live implementation source repository/path/commit has not been identified.
+- G5 design has not started; the serial package order remains G4 design → G5 design → joint review.
+- No implementation or UI wiring was performed or authorized.
