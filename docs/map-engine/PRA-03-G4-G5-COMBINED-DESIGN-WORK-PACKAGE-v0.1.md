@@ -216,3 +216,17 @@ The earlier execution update in §9 incorrectly stated that this repository was 
 
 ---
 *End of combined design package review update.*
+
+
+## 13. G5 snapshot-index ownership resolution — 2026-12-16
+
+- Source-path addendum: `PRA-03-G5-SNAPSHOT-INDEX-OWNERSHIP-ADDENDUM-v0.1.md`.
+- The production SCID/2 preparation path suspends before the coordinator's `ConfigureAwait(false)` continuation assembles and constructs the snapshot. The current synchronous blank path has no formal MapGeometry items.
+- Selected design: one eager immutable G2 index owned by each `SceneSnapshot`, created exactly once before publication and retrieved from the captured snapshot. No render-callback build, per-frame rebuild, cache or persistence.
+- Contract V0.3 records the selected owner and retains empirical construction/memory/publication measurements as mandatory implementation acceptance evidence.
+- Review resolution: `PRA-03-G5-DESIGN-REVIEW-RESOLUTION-v0.1.md`; G5-REV-01/02/03 are dispositioned at design level.
+- G5 is ready for the joint G4/G5 boundary review. G4 Polygon eligibility remains a product-owner decision; joint review is pending.
+- G4/G5 implementation remains separately gated and **NOT AUTHORIZED**.
+
+---
+*End of combined design package ownership resolution.*
