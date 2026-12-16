@@ -1960,3 +1960,21 @@ This section is the **final delivery record**. §10.84 above remains the executi
 - **Final PR CI: PENDING.** The `pull_request` workflow (base `master` is in its trigger list) runs on the PR head once the product owner creates the PR; its run ID / job results are appended to the implementation report §10 at that point. The local full suites above are the recorded correctness evidence; local verification and GitHub CI are recorded as distinct evidence classes.
 - **Integration (merge): PENDING PRODUCT-OWNER DECISION.** The implementer does not merge.
 - **G4 (snapping) and G5 (production-renderer culling): NOT AUTHORIZED** and not started. No G3 design-semantics change, unrelated refactor, new dependency or concurrency facility is introduced by this closure (records only).
+
+
+## 10.86 PRA-03 G3 implementation integrated — PR #128 merged — 2026-12-16
+
+PR #128 has been merged into `master` after exact-head Windows CI verification. This entry supersedes the pending PR/CI/integration statements in §10.85 and Taskbook V1.2; those records are retained unchanged as the accurate pre-merge delivery snapshot.
+
+- **PR:** [#128](https://github.com/luqizheng/worldview/pull/128), title `feat(map-engine): implement PRA-03 G3 hit testing`.
+- **Reviewed/CI head:** `b224db2d8e9bbe618c8f02010df883e2249d308f`.
+- **Exact-head GitHub Actions:** run [49750673519](https://github.com/luqizheng/worldview/actions/runs/49750673519); `windows-latest / Debug` **completed / success**, `windows-latest / Release` **completed / success**. Both check runs reference the exact PR head above.
+- **Merge commit:** `c37f5cbedf9c8160a3b24f707519de1a163ba810`; GitHub post-merge API confirms PR state `closed`, `merged=true`, merged at `2026-12-16T08:18:32Z`.
+- **Master post-merge CI:** workflow run [49751945250](https://github.com/luqizheng/worldview/actions/runs/49751945250) was observed in progress immediately after merge; its final result must be checked before treating the post-merge master run as green.
+- **G3 implementation:** **INTEGRATED / COMPLETE**. Final implementation tree and local evidence remain as recorded in §10.85 (Debug 2235/2235; Release 2231/2231).
+- **G4 snapping and G5 renderer culling:** **NOT AUTHORIZED**; no work on either gate is started by this merge.
+- **Open product-owner follow-up:** N4/N7 design-text errata remain recorded in the implementation report §11; they do not alter accepted V0.3 semantics or block G3 integration.
+
+### Next-work gate
+
+Before authorizing G4 or G5, perform a fresh read-only route/dependency audit against this merged master, including the PRA-03 route record (§10.77), current implementation seams, remaining renderer/interaction prerequisites, and the N4/N7 errata disposition. Recommend one next package and its exact scope; do not begin G4/G5 implementation until the product owner explicitly authorizes it.
