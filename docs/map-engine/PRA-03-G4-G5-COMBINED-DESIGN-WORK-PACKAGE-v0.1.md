@@ -204,3 +204,15 @@ The earlier execution update in §9 incorrectly stated that this repository was 
 - G4 remains DRAFT / NOT ACCEPTED pending Polygon eligibility decision and independent review.
 - Combined package remains in serial design phase; joint G4/G5 review follows. Both implementation gates remain NOT AUTHORIZED.
 - No production source, tests, UI, Domain or persistence files changed.
+
+
+## 12. G5 independent design review update — 2026-12-16
+
+- G5 review record: `PRA-03-G5-DESIGN-INDEPENDENT-REVIEW-v0.1.md` (conditional pass; no implementation authorization).
+- G5 contract V0.2: `PRA-03-G5-RENDERER-CULLING-CONTRACT-v0.2.md` incorporates explicit reference-equality membership and adversarial numeric pixel fixtures.
+- Remaining acceptance blocker: G5-REV-03, snapshot-index owner/build timing/construction cost/retained memory. Trace the actual assembly/publication path and measure representative scenes before selecting the owner.
+- The joint G4/G5 boundary review remains pending. G4 Polygon eligibility remains a product-owner decision.
+- G4/G5 implementation remains separately gated and **NOT AUTHORIZED**.
+
+---
+*End of combined design package review update.*
