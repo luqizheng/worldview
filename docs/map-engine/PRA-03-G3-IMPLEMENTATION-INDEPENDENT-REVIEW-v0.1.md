@@ -13,7 +13,7 @@
 | F-01 | P3 | `SceneHitTestPolygonTests.cs:114` | 死断言（`\|\| true` 恒真且重复评估） | **已修复**（本次提交）：死断言已删除；真实断言由后续行承担 |
 | F-02 | P3 | `MapSceneRendererHitPixelCrossCheckTests.cs` | 像素矩阵窄于 V0.1 §12.6 最小表：缺 P3 三级嵌套、P6/P12 边界 stroke 带、L4 端帽像素；coordinate-narrowing/subpixel 夹具缺 | **部分修复**（本次提交）：补三级嵌套 fill/洞/fill、多边形边界 stroke 带（洞内带内/带外对账）、line 端帽圆盘（帽内 Exact/帽外 Near）三个夹具；解析语义本已由 Presentation oracle 测试覆盖。剩余的 coordinate-narrowing 与 representative-subpixel 专项像素夹具留作后续小任务（对称配对样本已提供最低限的边界内外对账） |
 | F-03 | P3 | 实现报告 §7 | 光栅证据未记录 platform/runtime/Skia context | **已修复**（本次提交）：报告 §7 补记 SkiaSharp 3.119.4（经 Avalonia 12.1.6 依赖链）/ .NET 11 (net11.0) / Windows x64 / SKImageInfo Bgra8888 Premul CPU 软件光栅 |
-| F-04 | P3 | 实现报告 §2/§8 | 缺实现后 CI run ID（仅有实现前基线 CI 与本地运行） | **推送后回填**：分支推送触发的 Windows Debug/Release CI run ID 回填于本文件 §3 与实现报告 §8 |
+| F-04 | P3 | 实现报告 §2/§8 | 缺实现后 CI run ID（仅有实现前基线 CI 与本地运行） | **推送后回填**（实现者修正：PR/CI 创建经三条路径实测均 HTTP 403 访问受限——约束已验证属实；分支已推送至 `14c73543`，产品所有者从 compare URL 开启 PR 后 `pull_request` CI run ID 回填于实现报告 §10） |
 | F-05 | P3 | V0.1 §11.2 `SceneHitTestSnapshotStalenessTests.cs` 无对应文件 | 身份/陈旧语义已由 `ViewportHitTestFrameTests` 覆盖；G3 禁 UI 接线，§9.5 消费端拒绝无法端到端演练 | **已记录**（本次提交）：实现报告 §11 明示文件计划偏差与理由（A′ 同步捕获下 §9.5 校验按构造成立；结果携带完整身份三元组） |
 | F-06 | P3 | `ViewportHitTest.cs:80–84` | demo 帧 ⇒ `InvalidFrameFields` 是实现侧扩展（设计未提及 DemoScene）；行为正确且 fail-closed | **已记录**（本次提交）：实现报告 §11 载明，建议未来以契约备注形式补录（产品所有者权限） |
 | F-07 | P3 | `SceneHitTestNumericExtremeTests.cs:127–128` | N9 伴随探针断言界（1e-9 相对）比 ulp 分析界（~2e-8）更紧 | **已修复**（本次提交）：放宽至 1e-8·1e300 并改注为分析界（ulp(1.7e308)/2 ≈ 1e292） |
