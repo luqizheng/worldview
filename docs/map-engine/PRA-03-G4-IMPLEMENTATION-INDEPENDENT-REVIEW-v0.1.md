@@ -14,7 +14,7 @@
 
 The delivery is well-bounded structurally: 23 files are additions, with no existing files modified; the new engine is placed in Presentation with a thin Desktop frame adapter; no project/dependency, Domain, persistence, UI gesture, or G5 changes were found in the compared file set. The Point/Line-only scope and Polygon exclusion are consistently represented.
 
-However, the implementation is **not accepted** because the independent review found two P1 correctness/contract blockers and two P2 issues. In particular, the candidate-exclusion proof contains a signed-camera error that can understate its error bound, and the required high-precision-vs-binary64 disagreement behavior is neither implemented nor tested. These must be resolved before G4 integration.
+However, the implementation is **not accepted** because the independent review found two P1 correctness/contract blockers and three P2 issues. In particular, the candidate-exclusion proof contains a signed-camera error that can understate its error bound, and the required high-precision-vs-binary64 disagreement behavior is neither implemented nor tested. These must be resolved before G4 integration.
 
 ## 2. Findings
 
