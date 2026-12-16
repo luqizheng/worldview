@@ -3,7 +3,7 @@
 - Date: 2026-12-16
 - Status: **DESIGN DRAFT — SOURCE-VERIFIED; REVIEW AMENDMENTS APPLIED; POLYGON PRODUCT DECISION OPEN**
 - Work package: `WP-PRA03-G4-G5-DESIGN`
-- Planning authority: repository-root `plan.md` §10.88; combined G4/G5 design work package V0.1
+- Planning authority: repository-root `plan.md` §10.94; combined G4/G5 design work package V0.1
 - Architectural references: `PRODUCTION_RENDERER_ARCHITECTURE_v0.2.md` §§3.3, 4.4, 5.2–5.5; `PRA-03-G3-HIT-TESTING-DESIGN-v0.3.md` §§5, 6, 8; post-G3 G4 preflight V0.1.
 - Independent review: `PRA-03-G4-DESIGN-INDEPENDENT-REVIEW-v0.1.md` (conditional pass; required corrections G4-REV-01/02 incorporated; G4-REV-03 recorded as P3).
 - This is a design proposal only. It does not authorize implementation, UI wiring, Domain mutation or persistence.
@@ -172,9 +172,6 @@ Acceptance still requires an explicit Polygon snapping decision and independent 
 ---
 *End of PRA-03 G4 Snap Policy and Proposal Contract V0.3.*
 
-
----
-*V0.2 supersedes V0.1 as the current source-verified design draft. V0.1 is retained unchanged as the earlier source-validation-blocked draft.*
 
 
 ---
