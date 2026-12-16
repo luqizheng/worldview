@@ -2026,3 +2026,10 @@ Under the authorized combined design package, the G4 Snap Policy and Proposal Co
 - **Product decision pending:** Polygon snapping (exclude / vertices / boundaries / both). Recommendation is exclude Polygon snapping from G4 V1.
 - **Source validation blocked:** this repository's README describes it as the documentation baseline, and implementation source paths referenced by the G3 report are not available at the expected root paths. The draft therefore does not claim live-source verification. Exact implementation repository/path/commit must be identified before G4 design acceptance.
 - G4 design is **DRAFT / NOT ACCEPTED**. G5 design has not started; the combined package remains in serial order. G4/G5 implementation remain **NOT AUTHORIZED**.
+
+
+### 10.89 execution record — G4 draft and Taskbook V1.5
+
+- Combined work-package execution update: `PRA-03-G4-G5-COMBINED-DESIGN-WORK-PACKAGE-v0.1.md` updated, commit `af2abb43835c1b3575e9c5ce3933a7465bb6689c`.
+- Taskbook V1.5 created: `PRA-03-IMPLEMENTATION-TASKBOOK-v1.5.md`, commit `890db20a41c20b148ad9acd680b2ae6cd5b9470f`; V1.4 retained unchanged.
+- All changes are documentation-only. No implementation, tests, UI wiring, Domain or persistence changes.
