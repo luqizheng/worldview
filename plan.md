@@ -2006,3 +2006,12 @@ The product owner explicitly authorized one combined **design-only** work packag
 - **Implementation:** G4 and G5 implementation remain **NOT AUTHORIZED** and require separate explicit authorization after design acceptance. No UI wiring, Domain/persistence/schema changes, new GIS dependency or generalized concurrency infrastructure is authorized.
 - **Source validation:** the combined design document is a bounded design baseline. Exact current source paths/lines for renderer integration, painted-footprint bounds, G2 Entry invariants and ME-06 lifecycle must be recorded before design acceptance; assumptions are not treated as verified facts.
 
+
+
+### 10.88 execution record — authorization documents committed
+
+- Combined design work package: `docs/map-engine/PRA-03-G4-G5-COMBINED-DESIGN-WORK-PACKAGE-v0.1.md`, commit `631811ea09a2f437e15b303bfbc9d594418f8b7c`.
+- Taskbook V1.4 authorization update: `docs/map-engine/PRA-03-IMPLEMENTATION-TASKBOOK-v1.4.md`, commit `8dedf7e86411dfec8513f1a53f18fc0f7ba6b445`. V1.3 remains unchanged as the previous historical snapshot.
+- Root plan authorization ledger commit: `5f24d4cb9dfa4e338e0895a25cce43aade322ef2`.
+- These are documentation-only changes. No source code, tests, renderer, interaction, Domain or persistence files were changed.
+- The current design package is admitted but **not yet design-accepted**. Exact source validation and independent review remain required before closing the design package.
