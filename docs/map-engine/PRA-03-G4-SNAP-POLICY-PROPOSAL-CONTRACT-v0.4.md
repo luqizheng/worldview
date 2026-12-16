@@ -5,7 +5,8 @@
 - Work package: `WP-PRA03-G4-G5-DESIGN`
 - Planning authority: repository-root `plan.md` §10.95; combined G4/G5 design work package V0.1
 - Architectural references: `PRODUCTION_RENDERER_ARCHITECTURE_v0.2.md` §§3.3, 4.4, 5.2–5.5; `PRA-03-G3-HIT-TESTING-DESIGN-v0.3.md` §§5, 6, 8; post-G3 G4 preflight V0.1.
-- Independent review: `PRA-03-G4-DESIGN-INDEPENDENT-REVIEW-v0.1.md`; resolution V0.2 records the corrected V0.4 disposition.\n- Joint boundary review: `PRA-03-G4-G5-JOINT-BOUNDARY-REVIEW-v0.1.md` (PASS).
+- Independent review: `PRA-03-G4-DESIGN-INDEPENDENT-REVIEW-v0.1.md`; resolution V0.2 records the corrected V0.4 disposition.
+- Joint boundary review: `PRA-03-G4-G5-JOINT-BOUNDARY-REVIEW-v0.1.md` (PASS).
 - Product decision: Polygon vertices and boundaries are excluded from G4 V1 by explicit owner decision on 2026-12-16.
 - This is a design proposal only. It does not authorize implementation, UI wiring, Domain mutation or persistence.
 
@@ -187,4 +188,4 @@ Design acceptance is recorded in `PRA-03-G4-DESIGN-REVIEW-RESOLUTION-v0.2.md`. I
 
 
 ---
-*V0.4 supersedes V0.3 as the current design draft. V0.1–V0.3 are retained unchanged as prior records.*
+*V0.4 is the accepted G4 V1 design contract. V0.1–V0.3 are retained unchanged as prior records.*
