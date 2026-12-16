@@ -1,13 +1,13 @@
 # PRA-03 G5 Production Renderer Culling Contract V0.3
 
 - Date: 2026-12-16
-- Status: **DESIGN DRAFT — SOURCE-VERIFIED; REVIEW AMENDMENTS APPLIED; SNAPSHOT OWNER SELECTED; COST GATE RESERVED FOR IMPLEMENTATION**
+- Status: **DESIGN ACCEPTED — SNAPSHOT-OWNED INDEX; IMPLEMENTATION COST AND PIXEL GATES RETAINED**
 - Work package: `WP-PRA03-G4-G5-DESIGN`
-- Planning authority: repository-root `plan.md` §10.93; combined G4/G5 design work package V0.1
+- Planning authority: repository-root `plan.md` §10.95; combined G4/G5 design work package V0.1
 - Audited source baseline: `e3f6c7bcaf3481e1812dc93756f77f955a040f5f` (master; later work in this sequence is documentation-only)
-- Review record: `PRA-03-G5-DESIGN-INDEPENDENT-REVIEW-v0.1.md` (conditional pass; amendments G5-REV-01/02 incorporated).
+- Independent review: `PRA-03-G5-DESIGN-INDEPENDENT-REVIEW-v0.1.md`; resolution V0.2 records the joint design acceptance.
 - Ownership source-path addendum: `PRA-03-G5-SNAPSHOT-INDEX-OWNERSHIP-ADDENDUM-v0.1.md` (G5-REV-03 source-path resolved; empirical cost/memory evidence is an implementation acceptance gate).
-- This is a design proposal only. It does not authorize renderer implementation, UI wiring or Domain/persistence changes.
+- Joint boundary review: `PRA-03-G4-G5-JOINT-BOUNDARY-REVIEW-v0.1.md` (PASS).\n- Design acceptance: `PRA-03-G5-DESIGN-REVIEW-RESOLUTION-v0.2.md`. Implementation, UI wiring and Domain/persistence changes remain separately gated.
 
 ## 1. Responsibility and integration point
 
