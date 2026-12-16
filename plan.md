@@ -1898,3 +1898,31 @@ All PRA-03 work remains serial. Windows Debug/Release are mandatory for implemen
 ### Change boundary
 
 The follow-up preparation changes documentation only: this §10.82 plus Taskbook V1.0 and G3 Implementation Task V0.1. No production or test source is changed. The preparation branch is not merged by this ledger entry; its PR must be reviewed and integrated separately.
+
+
+## 10.83 PRA-03 G3 implementation preparation integrated — 2026-12-16
+
+PR #126 has been reviewed, marked Ready for review, and merged into `master`. This integrates the documentation-only G3 implementation preparation; it does **not** authorize implementation.
+
+- **PR:** [#126](https://github.com/luqizheng/worldview/pull/126)
+- **Reviewed head:** `cd42f95eeb4fe2e4b0f82a6ea93fc12b5b8dbf13`
+- **Merge commit:** **`ee7e04f8dd4db823c38e9a6ec532f92dea773166`**
+- **Post-merge verification:** GitHub reports PR #126 `closed`, `merged=true`, merged at `2026-12-16T05:13:52Z`.
+- **Exact-head CI:** workflow run `49722643034` on the reviewed head completed successfully; both Windows Debug and Release jobs succeeded.
+- **Diff:** 3 documentation files; 385 additions, 0 deletions. No production source, test source, dependency, project, schema or migration changes.
+
+### Integrated artifacts
+
+- `docs/map-engine/PRA-03-IMPLEMENTATION-TASKBOOK-v1.0.md` — current PRA-03 gate ledger and accepted G3 design semantics.
+- `docs/map-engine/PRA-03-G3-IMPLEMENTATION-TASK-v0.1.md` — prepared G3 implementation scope, serial phases, file boundary, numerical safeguards, test obligations, stop conditions and acceptance criteria.
+- `plan.md §10.82` — G3 V0.3 design acceptance and PR #125 merge record.
+
+This §10.83 supersedes the delivery-time statement in §10.82 that the preparation PR was still unmerged. §10.82 is retained as the accurate record of the state when it was authored.
+
+### Current authorization gate
+
+- **G3 design V0.3:** APPROVED / ACCEPTED / INTEGRATED (PR #125).
+- **G3 implementation task V0.1:** PREPARED / INTEGRATED / **NOT AUTHORIZED** (PR #126).
+- **G4 and G5:** **NOT AUTHORIZED**.
+
+The product owner must separately and explicitly authorize `PRA-03 G3 Implementation Task V0.1` before any production or test source changes. PR #126's merge only integrates the plan and task definition; it is not implementation authorization. The implementation task must first revalidate the then-current master source baseline, even though its preparation baseline is PR #125's merge SHA.
