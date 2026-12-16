@@ -158,7 +158,12 @@ Required G5 fixture matrix:
 - invalid RenderScaling, extreme camera/zoom and unrepresentable inverse viewport bounds (must fail open);
 - null/mismatched index and exact-reference mismatch, including same ContentIdentity on a different snapshot instance;
 - demo-scene bypass remains pixel-identical to current behavior;
-- randomized fixed-seed scenes compared across the full raster surface;\n- large finite positive/negative world coordinates and camera centers with small viewport extents;\n- camera/world subtraction near binary64 representational precision limits, including adjacent-ULP viewport corners;\n- cases where the one-device-pixel map-space guard is smaller than one map-coordinate ULP;\n- very small and very large finite zoom/RenderScaling combinations, including product underflow/overflow;\n- geometry just outside, exactly on, and just inside each viewport edge under those numeric conditions.
+- randomized fixed-seed scenes compared across the full raster surface;
+- large finite positive/negative world coordinates and camera centers with small viewport extents;
+- camera/world subtraction near binary64 representational precision limits, including adjacent-ULP viewport corners;
+- cases where the one-device-pixel map-space guard is smaller than one map-coordinate ULP;
+- very small and very large finite zoom/RenderScaling combinations, including product underflow/overflow;
+- geometry just outside, exactly on, and just inside each viewport edge under those numeric conditions.
 
 The uncullled baseline must be callable in tests without relying on a production feature flag that can accidentally ship enabled. The test harness may expose an internal explicit strategy parameter or internal helper; no public user setting is required.
 
