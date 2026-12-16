@@ -125,9 +125,9 @@ pixel fixtures (three-level nest fill/hole/fill, polygon boundary stroke band in
 inside/outside); F-03 raster context recorded; F-04 CI run IDs backfilled after push (see §10); F-05/F-06/F-08
 recorded below. Final full-suite evidence on the fixed tree: see §10 (run by the implementer).
 
-## 10. Post-fix full-suite verification + CI addendum (backfilled after push)
+## 10. Post-fix full-suite verification + CI addendum (backfilled after push; final closure state in §10.1)
 
-Full-solution verification re-run by the implementer on the post-fix tree (`dc220fd4` + `eb847d21` + `7feeaf46` + the post-verification corrections):
+Full-solution verification re-run by the implementer on the **final implementation tree `14c73543347e7727f95acf1c61cbfe753f7549d5`** (commit chain `dc220fd4` → `eb847d21` → `7feeaf46` → `14c73543`; `git diff --name-status 7feeaf46 14c73543` = one test file — the F-07 analytic bound in `SceneHitTestNumericExtremeTests.cs` — plus four doc files: **numeric tests and docs only, zero production code changed after P5**):
 
 | Suite | Command | Result |
 |---|---|---|
@@ -138,7 +138,15 @@ Full-solution verification re-run by the implementer on the post-fix tree (`dc22
 
 Net new tests on the branch vs the G3 baseline (1846 Debug / 1842 Release): **+389 Debug / +389 Release**.
 
-CI/PR record (implementer-verified 2026-12-16): the branch is pushed (`7feeaf46` → `14c73543` on `origin/impl/pra-03-g3-hit-testing-v0.1`). PR creation and CI triggering are **access-gated** for the workspace's fine-grained PAT — verified live by the implementer, not assumed: GraphQL `createPullRequest` → HTTP 403, REST `POST /repos/…/pulls` → HTTP 403, `workflow_dispatch` on `dotnet-ci.yml` → HTTP 403 (same restricted token as prior sessions). The CI push-trigger list does not include this branch name, so no implementation-HEAD CI run exists yet. **Product-owner action (one step):** open the PR via https://github.com/luqizheng/worldview/compare/master...impl/pra-03-g3-hit-testing-v0.1 (browser session, not the PAT) — prepared PR text at `scratch/g3-impl-pr-body.md`; the `pull_request` CI (base `master` is in the trigger list) then runs on this exact HEAD and its run ID should be appended here. This is a record-completeness gap only — correctness evidence is unaffected (local Debug/Release full suites above, independently reproduced by the reviewer on `dc220fd4`).
+CI/PR record (implementer-verified 2026-12-16): the branch is pushed (`7feeaf46` → `14c73543` on `origin/impl/pra-03-g3-hit-testing-v0.1`). PR creation and CI triggering are **access-gated** for the workspace's fine-grained PAT — verified live by the implementer, not assumed: GraphQL `createPullRequest` → HTTP 403, REST `POST /repos/…/pulls` → HTTP 403, `workflow_dispatch` on `dotnet-ci.yml` → HTTP 403 (same restricted token as prior sessions). The CI push-trigger list does not include this branch name, so no implementation-HEAD CI run exists yet. **Product-owner action (one step):** open the PR via https://github.com/luqizheng/worldview/compare/master...impl/pra-03-g3-hit-testing-v0.1 (browser session, not the PAT) — prepared PR text committed at `docs/map-engine/PRA-03-G3-PR-DESCRIPTION-v0.1.md` (earlier draft in untracked `scratch/g3-impl-pr-body.md`); the `pull_request` CI (base `master` is in the trigger list) then runs on this exact HEAD and its run ID should be appended here. This is a record-completeness gap only — correctness evidence is unaffected (local Debug/Release full suites above, independently reproduced by the reviewer on `dc220fd4`).
+
+### 10.1 Final ledger closure (Taskbook V1.2 / plan.md §10.85)
+
+- **Final implementation tree:** `14c73543347e7727f95acf1c61cbfe753f7549d5` (short `14c73543`). The branch tip at closure (`0bceff3c` plus the closure-record commits) is **docs-only** after it — the production/test code tree is byte-identical to the final tree.
+- **Final suites are local, on the final tree itself (not an older HEAD):** Windows Debug **2235/2235** and Windows Release **2231/2231**, both exit 0 (table above). The independent review's own test evidence remains bound to its original head `dc220fd4` (Debug 2232/2232, Release 2228/2228, exit 0) and is **not** substituted by the implementer's post-fix runs.
+- **Post-review fix delta re-verified:** `7feeaf46` → `14c73543` touches one numeric test file + four docs; **no production code** — the PASS-with-notes review therefore stands without a production-code re-review.
+- **Local verification vs GitHub CI:** the suites above are the recorded correctness evidence (local full-suite runs). GitHub PR CI is a distinct, still-missing evidence class — **FINAL PR CI PENDING**, access-gated until the product owner creates the PR; its run ID is appended here after creation.
+- **PR: NOT CREATED** (no PR exists for this branch — checked via the read API on 2026-12-16); integration is **PENDING PRODUCT-OWNER DECISION**. G4/G5 remain NOT AUTHORIZED.
 
 ## 11. Recorded limitations, errata dispositions and deviations (for the product owner / reviewer)
 
