@@ -1992,3 +1992,17 @@ A read-only preflight was completed against the G3-integrated source baseline. D
 - **Recommended next package:** `WP-PRA03-G4-DESIGN` — design-only Snap Policy and Proposal Contract. Bounded initial candidate set: Point targets and nearest points on existing Line segments. Polygon vertex/boundary inclusion remains an explicit product decision; Bézier and other broader legacy snap proposals are excluded unless separately proven in-scope. Define snap kinds, priority/ties, separate logical-pixel tolerance, one-winner versus ranked-set behavior, no-candidate/Indeterminate behavior, proposal identity, source snapshot/content identity, viewport generation, policy version, staleness and ephemeral-only semantics, with independent analytic oracles.
 - **Authorization:** G4 design and implementation remain **NOT AUTHORIZED** under the existing route record. G5 remains **NOT AUTHORIZED** and must not run in parallel. This audit authorizes no design authoring, implementation, UI wiring, Domain/persistence/schema change, new GIS dependency or generalized concurrency infrastructure.
 - **Product-owner decision required:** explicitly authorize the G4 design work package before design authoring begins. G4 implementation will still require a separate authorization after design acceptance.
+
+
+## 10.88 PRA-03 G4 + G5 combined design work package authorized — 2026-12-16
+
+The product owner explicitly authorized one combined **design-only** work package, `WP-PRA03-G4-G5-DESIGN`. The package definition is `docs/map-engine/PRA-03-G4-G5-COMBINED-DESIGN-WORK-PACKAGE-v0.1.md` (commit `631811ea09a2f437e15b303bfbc9d594418f8b7c`).
+
+- **Authorization:** G4 Snap Policy/Proposal design and G5 Renderer Culling design are both authorized within this single package. Work is serial: G4 design → G5 design → joint review. No concurrent work-package lanes.
+- **G4 scope:** Point targets and nearest points on existing Line segments as the bounded baseline; Polygon vertex/boundary eligibility remains an explicit product-owner decision; no Bézier/legacy snap expansion by assumption. Define independent proposal model, logical-pixel tolerance, deterministic priority/ties, stale-frame rejection, ephemeral lifecycle and analytic oracle.
+- **G5 scope:** source-verified production renderer integration point; G2 broad-phase use; conservative fail-open behavior; preservation of draw order/style/render semantics; indexed-versus-uncullled CPU pixel-equivalence oracle; representative fixtures and bounded performance method.
+- **Joint boundary:** G4 proposal types/policies are not consumed by G5. G5 culling does not depend on snap policy. Shared immutable frame/snapshot identity may be reused only where source contracts prove equivalence.
+- **Current master CI:** run `49752410948` for commit `c372b81696b4aa52e6d17b2bb1c4d7b2ba9b2173` completed with conclusion **success**.
+- **Implementation:** G4 and G5 implementation remain **NOT AUTHORIZED** and require separate explicit authorization after design acceptance. No UI wiring, Domain/persistence/schema changes, new GIS dependency or generalized concurrency infrastructure is authorized.
+- **Source validation:** the combined design document is a bounded design baseline. Exact current source paths/lines for renderer integration, painted-footprint bounds, G2 Entry invariants and ME-06 lifecycle must be recorded before design acceptance; assumptions are not treated as verified facts.
+
