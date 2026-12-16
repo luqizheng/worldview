@@ -2033,3 +2033,22 @@ Under the authorized combined design package, the G4 Snap Policy and Proposal Co
 - Combined work-package execution update: `PRA-03-G4-G5-COMBINED-DESIGN-WORK-PACKAGE-v0.1.md` updated, commit `af2abb43835c1b3575e9c5ce3933a7465bb6689c`.
 - Taskbook V1.5 created: `PRA-03-IMPLEMENTATION-TASKBOOK-v1.5.md`, commit `890db20a41c20b148ad9acd680b2ae6cd5b9470f`; V1.4 retained unchanged.
 - All changes are documentation-only. No implementation, tests, UI wiring, Domain or persistence changes.
+
+
+
+## 10.90 PRA-03 G4 live-source validation correction — 2026-12-16
+
+The source-validation blocker recorded in §10.89 is resolved. The earlier conclusion that `luqizheng/worldview` contained only documentation was incorrect: the root README describes the documentation baseline, while the C# solution and implementation source are present under the `WorldView/` subdirectory. This entry supersedes only the source-unavailable statement in §10.89; the historical draft record remains unchanged.
+
+- **Audited source baseline:** master `e3f6c7bcaf3481e1812dc93756f77f955a040f5f`.
+- **G4 source audit:** `docs/map-engine/PRA-03-G4-SOURCE-VALIDATION-ADDENDUM-v0.1.md`, commit `ea983ca9b4a7e10f055a5542f7cbee039bba5454`.
+- **G4 source-verified draft:** `docs/map-engine/PRA-03-G4-SNAP-POLICY-PROPOSAL-CONTRACT-v0.2.md`, commit `057a8efab960851ff28a4beb200d20b3984361e4`. V0.1 remains unchanged as the earlier blocked draft.
+- Verified G2 `SnapshotSpatialIndex` exact snapshot-reference binding, `ContentIdentity` validation, MapGeometry formal-content eligibility, non-empty `RenderBounds`, inclusive AABB query and current-snapshot fail-open extraction.
+- Verified actual `ScenePointItem` and `SceneLineItem` geometry representation, immutable Polyline parts, stable item identity and segment identity as part index + segment index.
+- Verified `MapViewportBinding.CaptureFrame` captures snapshot reference, logical dimensions, RenderScaling, camera and viewport generation together; `ViewportTransform` uses logical pixels and excludes DPI.
+- Current `SceneLayer` has no visibility/editability flag. G4 V1 eligibility is therefore MapGeometry formal content filtered to Point/Line; no unimplemented visibility system is assumed.
+- ME-06 V0.3 defines active tool/session identity and cancellation/freshness rules, but the current `MapViewportControl` only implements right-button pan. G4 remains an engine-level proposal query; the future interaction consumer owns the session token and cancellation lifecycle.
+- **G4 status:** source validation PASS with boundaries recorded; design remains DRAFT / NOT ACCEPTED pending Polygon snapping decision and independent review.
+- **Next serial step:** proceed to G5 renderer-culling design after G4 source validation. Joint review follows G5. G4/G5 implementation remains NOT AUTHORIZED and requires separate explicit authorization.
+- **Taskbook:** V1.6 records this correction; V1.5 and earlier snapshots remain unchanged.
+- **Scope:** documentation-only. No production source, tests, UI wiring, Domain, persistence or schema changes.
