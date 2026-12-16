@@ -111,7 +111,6 @@ public sealed class SceneHitTestPolygonTests
     {
         var item = SceneHitFixtures.PolygonItem(SceneHitFixtures.FillOnly(), SceneHitFixtures.Polygon(Square(0, 30), Square(5, 25), Square(10, 20)));
         Assert.Equal(SceneHitClass.Exact, Evaluate(item, 2, 2).Candidate!.RepresentativeEvidence.Class);
-        Assert.True(Evaluate(item, 7.5, 10).Failure is not null || Evaluate(item, 7.5, 10).NoCandidate == false || true); // 见下方精确断言
         // 深度2 洞：(7,7) 距洞环 2 → Near 距 2（fill-only：近面为 fill）。
         var hole = Evaluate(item, 7, 7);
         Assert.Equal(SceneHitClass.Near, hole.Candidate!.RepresentativeEvidence.Class);

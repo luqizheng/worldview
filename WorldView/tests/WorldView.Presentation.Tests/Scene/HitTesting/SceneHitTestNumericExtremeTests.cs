@@ -124,8 +124,9 @@ public sealed class SceneHitTestNumericExtremeTests
             SceneHitGeometry.ScaleDown(1.7e308 - 1e300, exponent) - SceneHitGeometry.ScaleDown(1.7e308, exponent), 0);
         var rescaled = SceneHitGeometry.RescaleDistance(scaled, exponent);
         Assert.True(double.IsFinite(rescaled));
-        // P.x 存储本身的舍入（ulp(1.7e308) ≈ 2e292）导致相对误差 ~4.5e-11——核心层按存储坐标精确计算。
-        Assert.True(Math.Abs(rescaled - 1e300) <= 1e-9 * 1e300, $"rescaled={rescaled}");
+        // P.x 存储本身的舍入可达 ulp(1.7e308)/2 ≈ 1e292 ⇒ 相对界 ~2e-8（分析界，非舍入运气）。
+        // 核心层按存储坐标的精确有理值计算缩放距离，重缩放恢复到该界内。
+        Assert.True(Math.Abs(rescaled - 1e300) <= 1e-8 * 1e300, $"rescaled={rescaled}");
     }
 
     // ---------- §4.4：对号减法溢出（world 差直接不可表示，缩放核心必须存活） ----------

@@ -74,8 +74,61 @@ Verification evidence added:
 
 - `tests/WorldView.Presentation.Tests/Scene/HitTesting/SceneHitTestNumericExtremeTests.cs` (17) — evaluator/core-level N1 (near-MaxValue ring Exact fill, boundary distance carried finite/null, no ±∞ fields), N2 (opposite-sign 3e308 raw-overflow line ⇒ Near 3 — the FIX-03 regression pin), N3 (collapsed subnormal segment ⇒ Near 0.75 via the L′==0 endpoint branch), N9 (rescale-overflow provable NoHit; companion core-level finite 1e300 with the N-01/N-02 safeguard failing the evaluator closed — the layering is documented), opposite-sign overflow survival, subnormal deltas, h+T overflow with finite distances, unrepresentable absolute distances, thin/near-collinear parity vs the exact oracle, full-range scale exponents, and the device-length mirror semantics matrix. N4/N5/N6/N7/N8 query-level behavior is pinned in the P4 Desktop tests.
 - `tests/WorldView.Presentation.Tests/Scene/HitTesting/SceneHitTestRandomizedTests.cs` (4) — fixed-seed corpora of 300 point / 300 line / 300 polygon cases (seeds recorded: 20261216001/2/3) with full production-vs-oracle agreement on class, region, element index and footprint distance (zero divergence), plus corpus-level repeat-run determinism.
-- `tests/WorldView.Desktop.Tests/Presentation/MapSceneRendererHitPixelCrossCheckTests.cs` (260 incl. theory matrix) — renderer pixel cross-checks through the real `MapSceneRenderer` on a Skia CPU surface: point fill/stroke band/footprint-outside pairs, stroke-only inner disk unpainted (the R2-01 pixel proof), line capsule inside/outside, polygon fill/hole/outside pairs (region-center sampling discipline, symmetric paired samples), Visual Stack pixel-and-ranking agreement on one frame, the Skia hairline fixture (zero-device-width stroke rasterizes as a ~1px ring at radius r; analytic band model asserted separately), the N-04 radius-underflow fixture (analytic Exact at the center kept separate from the recorded zero-coverage raster), the 252-case `DevicePixel.TryFromMapLength` ↔ Presentation mirror equivalence matrix (identical success flags and narrowed values across length/zoom/scaling extremes), and Oracle 4 — 40 randomized multi-item scenes queried through the real `ViewportHitTest`, compared against a broad-phase-ignoring full enumeration with an independently written §3 comparator (zero divergence after the comparator's own paint-index bug was fixed during bring-up).
+- `tests/WorldView.Desktop.Tests/Presentation/MapSceneRendererHitPixelCrossCheckTests.cs` (260 incl. theory matrix) — renderer pixel cross-checks through the real `MapSceneRenderer` on a Skia CPU surface
+(raster evidence context per V0.3 §7: SkiaSharp 3.119.4 via the Avalonia 12.1.6 dependency chain,
+.NET 11 `net11.0`, Windows x64, `SKImageInfo(Size, Size, SKColorType.Bgra8888, SKAlphaType.Premul)`
+pure-software rasterization — no GPU / platform graphics device): point fill/stroke band/footprint-outside pairs, stroke-only inner disk unpainted (the R2-01 pixel proof), line capsule inside/outside, polygon fill/hole/outside pairs (region-center sampling discipline, symmetric paired samples), Visual Stack pixel-and-ranking agreement on one frame, the Skia hairline fixture (zero-device-width stroke rasterizes as a ~1px ring at radius r; analytic band model asserted separately), the N-04 radius-underflow fixture (analytic Exact at the center kept separate from the recorded zero-coverage raster), the 252-case `DevicePixel.TryFromMapLength` ↔ Presentation mirror equivalence matrix (identical success flags and narrowed values across length/zoom/scaling extremes), and Oracle 4 — 40 randomized multi-item scenes queried through the real `ViewportHitTest`, compared against a broad-phase-ignoring full enumeration with an independently written §3 comparator (zero divergence after the comparator's own paint-index bug was fixed during bring-up).
 
 Suite state on this HEAD: Presentation.Tests **318/318**, Desktop.Tests **508/508** (Debug).
 
-## 8. P6 — final acceptance (in progress; appended below)
+## 8. P6 — Final acceptance (Windows Debug/Release suites COMPLETE; independent review appended below)
+
+Full-solution verification on the exact implementation HEAD `dc220fd411e0418130ac2c2b7c04bf97524bb7b9` (branch `impl/pra-03-g3-hit-testing-v0.1`):
+
+| Suite | Command | Result |
+|---|---|---|
+| Windows Debug build | `dotnet build WorldView.sln -c Debug` | success (0 errors) |
+| Windows Debug tests | `dotnet test WorldView.sln -c Debug --no-build` | **总计 2232 / 失败 0 / 成功 2232 / 已跳过 0** (exit 0) |
+| Windows Release build | `dotnet build WorldView.sln -c Release` | success (0 errors) |
+| Windows Release tests | `dotnet test WorldView.sln -c Release --no-build` | **总计 2228 / 失败 0 / 成功 2228 / 已跳过 0** (exit 0) |
+
+Release runs exactly the 4 Debug-only fault-injection tests fewer than Debug — same delta as the G3 baseline (1846/1842), consistent with `plan.md` §6. Net new tests on this branch: **+386 Debug / +386 Release**.
+
+Commit chain (serial phases): `32e4b08a` (P0/P1) → `4ee2f9d3` (P2/P3) → `73ea65c0` (P4) → `dc220fd4` (P5). Working tree clean on tracked files at report time.
+
+## 9. Independent implementation review — PASS-with-notes (no blocking findings)
+
+Fresh-eyes independent review (reviewer did not participate in the implementation; read-only) of head `dc220fd4`:
+**PASS-with-notes** — 13/13 acceptance criteria satisfied (criterion 13 after the record completions below),
+zero prohibited-seam changes re-verified via the diff name list, and the reviewer independently re-ran the
+full suites (Debug 2232/2232, Release 2228/2228, both exit 0) plus eleven hand verifications (crossing
+convention, bowtie edge enumeration, N1/N2/N3/N9 arithmetic, ranking key order against §3, BigInteger
+decomposition, a hairline no-false-NoHit-window pressure analysis, and a renderer-mirroring line-by-line
+audit). Full report with per-finding dispositions:
+`docs/map-engine/PRA-03-G3-IMPLEMENTATION-INDEPENDENT-REVIEW-v0.1.md`.
+
+Post-review fixes applied (no contract semantics changed): F-01 dead assertion removed; F-07 N9 companion
+tolerance widened to the ulp-supported analytic bound (1e-8·1e300) with corrected comment; F-02 three
+additional pixel fixtures (three-level nest fill/hole/fill, polygon boundary stroke band inside/outside,
+line cap disc inside/outside); F-03 raster context recorded; F-04 CI run IDs backfilled after push (see §8
+addendum); F-05/F-06/F-08 recorded below. Post-fix suite state: Presentation.Tests HitTesting 109/109,
+Desktop.Tests pixel class 263/263.
+
+## 8a. CI addendum (backfilled after push)
+
+*(filled after the branch CI run completes — see §11 item 10 for the pointer.)*
+
+## 11. Recorded limitations, errata dispositions and deviations (for the product owner / reviewer)
+
+1. **N-vector layering.** N1/N2/N3/N9 are pinned at the Presentation evaluator/core level (pure map-space semantics); at the full-query level the §10.1 transformable-window guard legitimately pre-empts them with `Indeterminate(RendererTransformFailure)` (their coordinates escape the conservative window). Both layers are tested; the composition is faithful to §10.1 + §10.5 read together.
+2. **N4 erratum (design text).** The literal inputs (d = 1e-10 < r = 1.25) classify **Exact** under V0.3 §2.1's closed-interval rule; the printed "NoHit; d = 1e-10 > r" is arithmetically false. The vector's intent (T_map underflow to 0 is a legal exact-only query) is preserved: the literal probe asserts Exact, a far probe asserts NoHit under the same T_map = 0 frame. **A versioned design errata pass is recommended (product-owner authority); the implementation did not change any contract semantics.**
+3. **N7 erratum (design text).** binary64 absorbs `MaxValue + 6` back to `MaxValue` (ulp ≈ 1e292), so the printed "P.X + lx overflows to +∞" is false for the default tolerance. The intent (unrepresentable query bounds ⇒ `Indeterminate(UnrepresentableQueryBounds)` while `ScreenToWorld` succeeds) is pinned with T_px = 1e300, which genuinely overflows. Same recommended errata pass.
+4. **Ranking keys 4/5 reachability.** Snapshot-backed distinct items always own distinct paint slots, so the footprint-distance and ItemId-ordinal keys (§3 keys 4/5) can never decide between snapshot-backed candidates; they are pinned directly on the public `SceneHitRanking.Compare` with synthetic equal keys. The implemented key ORDER is exactly §3's (paint index before distance), test-pinned.
+5. **Point style row "no fill + no stroke"** is unreachable through public constructors (`SceneContentFingerprint.ComputePoint` gate); the evaluator implements the row defensively.
+6. **Hairline analytic model** (band half-width 0.5/(Zoom·RenderScaling)) is implemented per V0.3 §2.1/§6 item 4 as the normative analytic semantic; the actual Skia raster footprint is pinned separately by the pixel fixture (one-pixel ring observation). The reviewer's pressure analysis found no false-NoHit window (ε_AA broad-phase coverage or `NumericallyUnsafe` fail-closed in every reachable branch).
+7. **Broad-phase completeness safeguard cost.** The N-01/N-02 completeness check scans every eligible item outside the broad-phase set (vertex scans for operand bounds) per query — O(eligible items × vertices), correctness-first for V1's linear index. Caching keyed by the exact frame tuple is the §10.1-sanctioned future optimization.
+8. **Fixture notes.** The stroke-only inner-hole "no candidate when 1.0 − d > T" case requires a narrowed tolerance at the design's own radii (T = 6 admits the whole inner disk as Near); the tolerance-edge 1-ULP-outside exclusions become `NarrowingMarginUnprovable` at query level by design (§4.4 uncertain cases ⇒ Indeterminate, not NoHit) and are pinned analytically at evaluator level.
+9. **Demo-frame reason choice.** Demo frames yield `Indeterminate(InvalidFrameFields)` (implementation-side extension; the renderer draws demo content instead of formal snapshot content, so a formal-content query cannot answer safely). Recorded per review note F-06; a future contract note may add a dedicated reason value (product-owner authority).
+10. **CI run IDs.** Backfilled in §8a after the branch push triggers Windows Debug/Release CI on the exact implementation HEAD.
+11. **File-plan deviation.** V0.1 §11.2's `SceneHitTestSnapshotStalenessTests.cs` has no dedicated file: snapshot-reference/ContentIdentity/ViewportGeneration staleness semantics are covered in `ViewportHitTestFrameTests.cs` (exact-reference echo, generation advancement, same-SCID/different-instance fail-open). With A′ synchronous capture, §9.5's consumer-side validation holds by construction; the result envelope carries the full identity triple for consumers. Deviation recorded per review note F-05.
+12. **Final state: PASS** — all P0–P6 exit criteria met; 13/13 acceptance criteria satisfied per the independent review; no blocking findings. G4/G5 remain NOT AUTHORIZED and were not started.

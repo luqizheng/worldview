@@ -237,6 +237,82 @@ public sealed class MapSceneRendererHitPixelCrossCheckTests
         Assert.Equal(new[] { 1, 2, 3 }, result.Candidates.Select(static c => c.Rank));
     }
 
+    // ---------- 三级嵌套（P3）：fill / 洞背景 / fill 的像素-奇偶对账 ----------
+
+    [Fact]
+    public void ThreeLevelNest_FillHoleFill_ParitiesMatchPixels()
+    {
+        // 外 [−30,30]、洞 [−15,15]、岛 [−6,6]：深度 1/2/3 → fill/背景/fill。
+        var item = new ScenePolygonItem(Source("landmass"),
+            new[] { new ScenePolygonRings(new[] { SquareRing(-30, 30), SquareRing(-15, 15), SquareRing(-6, 6) }) },
+            new SceneStyle(PolygonFillColor, (SceneColor?)null, 0, 0));
+        var snapshot = ContentSnapshot(item);
+
+        // 深度1（世界 −25,0 → 屏幕 7,32）：Exact fill；像素 = fill。
+        var depth1 = ViewportHitTest.Query(Frame(snapshot), null, new ViewportLogicalPixel(7, 32));
+        Assert.Equal(SceneHitClass.Exact, Assert.Single(depth1.Candidates).RepresentativeEvidence.Class);
+        Assert.True(LooksLike(PixelAt(snapshot, 7, 32), PolygonFill));
+
+        // 深度2 洞（世界 −12,0 → 屏幕 20,32）：Near（距洞环 3 ≤ 6）；像素 = 背景。
+        var depth2 = ViewportHitTest.Query(Frame(snapshot), null, new ViewportLogicalPixel(20, 32));
+        Assert.Equal(SceneHitClass.Near, Assert.Single(depth2.Candidates).RepresentativeEvidence.Class);
+        Assert.True(LooksLikeBackground(PixelAt(snapshot, 20, 32)));
+
+        // 深度3 岛（世界 0,0 → 屏幕 32,32）：Exact fill；像素 = fill。
+        var depth3 = ViewportHitTest.Query(Frame(snapshot), null, new ViewportLogicalPixel(32, 32));
+        Assert.Equal(SceneHitClass.Exact, Assert.Single(depth3.Candidates).RepresentativeEvidence.Class);
+        Assert.True(LooksLike(PixelAt(snapshot, 32, 32), PolygonFill));
+    }
+
+    // ---------- Polygon 边界 stroke 带（P6/P12）：带内像素 = stroke 色，fill 与 stroke 独立 ----------
+
+    [Fact]
+    public void PolygonBoundaryStrokeBand_PixelMatchesStrokeNotFill()
+    {
+        // 外 [−30,30] + 洞 [−15,15]，fill+stroke（w=4，带 ±2）：洞内近边点落在边界 stroke 带上。
+        var item = new ScenePolygonItem(Source("landmass"),
+            new[] { new ScenePolygonRings(new[] { SquareRing(-30, 30), SquareRing(-15, 15) }) },
+            new SceneStyle(PolygonFillColor, (SceneColor?)StrokeSceneColor, 4.0, 0));
+        var snapshot = ContentSnapshot(item);
+
+        // 洞内带中心（世界 −14,0 → 屏幕 18,32）：距洞边 1 ≤ h=2 → Exact/边界 stroke band；像素 = stroke。
+        var inBand = ViewportHitTest.Query(Frame(snapshot), null, new ViewportLogicalPixel(18, 32));
+        var inBandCandidate = Assert.Single(inBand.Candidates);
+        Assert.Equal(SceneHitClass.Exact, inBandCandidate.RepresentativeEvidence.Class);
+        Assert.Equal(SceneHitRegion.PolygonBoundaryStrokeBand, inBandCandidate.RepresentativeEvidence.Region);
+        Assert.True(LooksLike(PixelAt(snapshot, 18, 32), StrokeColor));
+
+        // 洞深处（世界 −12,0 → 屏幕 20,32）：距洞边 3 > h，Near 距 1；像素 = 背景（洞未填充）。
+        var holeDeep = ViewportHitTest.Query(Frame(snapshot), null, new ViewportLogicalPixel(20, 32));
+        var holeDeepCandidate = Assert.Single(holeDeep.Candidates);
+        Assert.Equal(SceneHitClass.Near, holeDeepCandidate.RepresentativeEvidence.Class);
+        Assert.True(LooksLikeBackground(PixelAt(snapshot, 20, 32)));
+    }
+
+    // ---------- Line 端帽圆盘（L4）：端点外侧帽内像素 = stroke 色 ----------
+
+    [Fact]
+    public void LineCapDisc_EndpointBeyondPixelMatchesAnalytic()
+    {
+        // 段 (−30,0)→(26,0)（w=6，帽半径 3）：端点 (26,0) → 屏幕 (58,32)；帽外伸至 59。
+        var item = new SceneLineItem(Source("river"),
+            new[] { new ScenePolyline(new[] { new ScenePoint(-30, 0), new ScenePoint(26, 0) }) },
+            new SceneStyle(null, (SceneColor?)StrokeSceneColor, 6.0, 0));
+        var snapshot = ContentSnapshot(item);
+
+        // 帽内（世界 28,0 → 屏幕 60,32）：距端点 2 ≤ h=3 → Exact；像素 = stroke。
+        var capInside = ViewportHitTest.Query(Frame(snapshot), null, new ViewportLogicalPixel(60, 32));
+        Assert.Equal(SceneHitClass.Exact, Assert.Single(capInside.Candidates).RepresentativeEvidence.Class);
+        Assert.True(LooksLike(PixelAt(snapshot, 60, 32), StrokeColor));
+
+        // 帽外（世界 31,0 → 屏幕 63,32）：距端点 5 ∈ (3, 9] → Near 距 2；像素 = 背景。
+        var capOutside = ViewportHitTest.Query(Frame(snapshot), null, new ViewportLogicalPixel(63, 32));
+        var capOutsideCandidate = Assert.Single(capOutside.Candidates);
+        Assert.Equal(SceneHitClass.Near, capOutsideCandidate.RepresentativeEvidence.Class);
+        Assert.Equal(2.0, capOutsideCandidate.RepresentativeEvidence.FootprintDistanceMapUnits, 12);
+        Assert.True(LooksLikeBackground(PixelAt(snapshot, 63, 32)));
+    }
+
     // ---------- hairline（零宽 stroke）：解析带模型与 Skia 光栅的分离钉扎 ----------
 
     [Fact]
