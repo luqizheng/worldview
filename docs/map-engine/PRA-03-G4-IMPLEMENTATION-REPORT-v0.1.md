@@ -198,3 +198,12 @@ Delta vs reviewed implementation: Debug 2397 − 2353 = **+44**, Release 2393 �
 
 ---
 *End of PRA-03 G4 Implementation Report V0.1 (remediation §10 added 2026-12-16).*
+
+
+## 10.8 Post-review integration disposition — 2026-12-16
+
+- Product owner authorized acceptance and integration after the second code review.
+- Second code review disposition for exact remediation code/test HEAD `445d099e6fca80a4483a095cc7a445104f507428`: **PASS WITH NOTES** (R1–R5 inspected). The Windows Debug/Release results recorded in §10.7 remain the accepted local test evidence; no new test execution is claimed here.
+- PR #129 was merged into `impl/pra-03-g4-snap-policy-v0.1` using a merge commit: `3295372455d6815ecea71e524c640c10fc5c2a82`. GitHub confirmed the PR is merged and the target branch points at that merge commit.
+- **G4 V1: ACCEPTED / INTEGRATED** for Point + Line; Polygon remains excluded. This is the product owner's integration acceptance. No separate GitHub APPROVE review was recorded.
+- **G5 remains NOT AUTHORIZED.** This G4 acceptance does not grant implementation authorization for G5.
