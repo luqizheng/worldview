@@ -7,7 +7,8 @@
 - Audited source baseline: `e3f6c7bcaf3481e1812dc93756f77f955a040f5f` (master; later work in this sequence is documentation-only)
 - Independent review: `PRA-03-G5-DESIGN-INDEPENDENT-REVIEW-v0.1.md`; resolution V0.2 records the joint design acceptance.
 - Ownership source-path addendum: `PRA-03-G5-SNAPSHOT-INDEX-OWNERSHIP-ADDENDUM-v0.1.md` (G5-REV-03 source-path resolved; empirical cost/memory evidence is an implementation acceptance gate).
-- Joint boundary review: `PRA-03-G4-G5-JOINT-BOUNDARY-REVIEW-v0.1.md` (PASS).\n- Design acceptance: `PRA-03-G5-DESIGN-REVIEW-RESOLUTION-v0.2.md`. Implementation, UI wiring and Domain/persistence changes remain separately gated.
+- Joint boundary review: `PRA-03-G4-G5-JOINT-BOUNDARY-REVIEW-v0.1.md` (PASS).
+- Design acceptance: `PRA-03-G5-DESIGN-REVIEW-RESOLUTION-v0.2.md`. Implementation, UI wiring and Domain/persistence changes remain separately gated.
 
 ## 1. Responsibility and integration point
 
