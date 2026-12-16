@@ -2150,3 +2150,13 @@ The independent G4 implementation review (`docs/map-engine/PRA-03-G4-IMPLEMENTAT
 - **Verification (one batch, exact HEAD `445d099e`):** red-first evidence 15 expected failures against the reviewed code (R2 ×2, R3 ×3, R4 ×10); final suites Windows Debug **2397/2397** and Release **2393/2393**, both exit 0 (+44/+44 vs the reviewed implementation's 2353/2349 — exactly the 44 new remediation tests; Debug − Release = 4 standing fault-injection delta). Environment Windows 10.0.26300 x64, .NET SDK 11.0.100, clean tracked tree.
 - **PR not created** (workspace token constraint unchanged, 403): second-review compare URL `https://github.com/luqizheng/worldview/compare/impl/pra-03-g4-snap-policy-v0.1...fix/pra-03-g4-independent-review-remediation`.
 - **Gate status:** G4 remediation **DELIVERED / PENDING SECOND INDEPENDENT REVIEW**. G4 acceptance in this plan is **unchanged — not accepted**; the second independent review must accept the corrected exact HEAD before integration. The implementer does not merge. **G5 remains NOT AUTHORIZED** (serial order: G4 review/integration precedes G5 implementation).
+
+
+## 10.98 PRA-03 G4 V1 second review acceptance and integration — 2026-12-16
+
+- Product owner explicitly authorized the second-review acceptance and G4 integration in ChatGPT on 2026-12-16.
+- Second code review of remediation code/test HEAD `445d099e6fca80a4483a095cc7a445104f507428`: **PASS WITH NOTES**. R1–R5 were inspected against the remediation diff and production source. The supplied Windows Debug/Release evidence (2397/2397 and 2393/2393) was accepted as the local test evidence; it was not represented as a newly executed test run in this integration step.
+- PR #129: `fix/pra-03-g4-independent-review-remediation` → `impl/pra-03-g4-snap-policy-v0.1`; merged with merge commit `3295372455d6815ecea71e524c640c10fc5c2a82`. GitHub confirmed merged=true; target branch HEAD is the merge commit. The PR head remained `8cc48a1f50d4a1ac2e90502926316824f4a834cd`, whose code/test parent is `445d099e`.
+- **G4 V1 implementation: ACCEPTED / INTEGRATED** for the frozen Point + Line scope. Polygon snapping remains excluded. This records product-owner integration acceptance; it does not claim a separate GitHub APPROVE review (the PR was opened under the repository owner's identity, and no review submission was recorded).
+- No production changes beyond the already-reviewed R1–R5 remediation were introduced by this integration ledger update.
+- **G5 remains NOT AUTHORIZED.** G4 integration does not authorize G5 implementation; G5 retains its own implementation gate and required performance/pixel-equivalence evidence.
