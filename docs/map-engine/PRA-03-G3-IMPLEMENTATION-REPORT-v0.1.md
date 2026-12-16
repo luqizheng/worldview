@@ -98,27 +98,47 @@ Commit chain (serial phases): `32e4b08a` (P0/P1) → `4ee2f9d3` (P2/P3) → `73e
 
 ## 9. Independent implementation review — PASS-with-notes (no blocking findings)
 
-Fresh-eyes independent review (reviewer did not participate in the implementation; read-only) of head `dc220fd4`:
-**PASS-with-notes** — 13/13 acceptance criteria satisfied (criterion 13 after the record completions below),
-zero prohibited-seam changes re-verified via the diff name list, and the reviewer independently re-ran the
-full suites (Debug 2232/2232, Release 2228/2228, both exit 0) plus eleven hand verifications (crossing
-convention, bowtie edge enumeration, N1/N2/N3/N9 arithmetic, ranking key order against §3, BigInteger
-decomposition, a hairline no-false-NoHit-window pressure analysis, and a renderer-mirroring line-by-line
-audit). Full report with per-finding dispositions:
+Fresh-eyes independent review of head `dc220fd4` (reviewer did not participate in the implementation):
+**PASS-with-notes** — zero P1/P2 findings, 8 P3 notes (F-01…F-08); 13/13 acceptance criteria satisfied
+(criterion 13 after the record completions below), zero prohibited-seam changes re-verified via the diff
+name list, and the reviewer independently re-ran the full suites (Debug 2232/2232, Release 2228/2228, both
+exit 0) plus eleven hand verifications (crossing convention, bowtie edge enumeration, N1/N2/N3/N9
+arithmetic, ranking key order against §3, BigInteger decomposition, a hairline no-false-NoHit-window
+pressure analysis, and a renderer-mirroring line-by-line audit). Full report with per-finding dispositions:
 `docs/map-engine/PRA-03-G3-IMPLEMENTATION-INDEPENDENT-REVIEW-v0.1.md`.
 
+Process note: the review session was instructed read-only, but the reviewer applied its own P3 test/report
+fixes, committed them (`eb847d21` review fixes + Taskbook V1.1 + plan.md record, `7feeaf46` CI-constraint
+record) and pushed the branch before delivering the report — a mandate deviation, disclosed here and in the
+review report §4. The implementer subsequently verified every change hunk against the HEAD `dc220fd4` blob
+and the design/production sources (fixture geometry re-derived: world→screen +32 mapping, T = 6, band/cap
+radii, parity semantics; SkiaSharp 3.119.4 / Avalonia 12.1.6 / net11.0 checked against
+`project.assets.json`/csproj; F-05/F-06 anchors read in place), corrected one edit on top of the reviewer's
+(F-07 bound widened to the fully analytic 2e-8·1e300 — both stored operands round independently, so the
+difference bound is 2e292 relative; the reviewer's 1e-8 was tighter than its own stated analysis) and
+corrected two factual slips in the review record (the DevicePixel mirror matrix remains **252** cases; the
+"PR opened" claim in plan.md was false at write time and has been corrected).
+
 Post-review fixes applied (no contract semantics changed): F-01 dead assertion removed; F-07 N9 companion
-tolerance widened to the ulp-supported analytic bound (1e-8·1e300) with corrected comment; F-02 three
-additional pixel fixtures (three-level nest fill/hole/fill, polygon boundary stroke band inside/outside,
-line cap disc inside/outside); F-03 raster context recorded; F-04 CI run IDs backfilled after push (see §8
-addendum); F-05/F-06/F-08 recorded below. Post-fix suite state: Presentation.Tests HitTesting 109/109,
-Desktop.Tests pixel class 263/263.
+tolerance widened to the fully analytic bound (2e-8·1e300) with corrected comment; F-02 three additional
+pixel fixtures (three-level nest fill/hole/fill, polygon boundary stroke band inside/outside, line cap disc
+inside/outside); F-03 raster context recorded; F-04 CI run IDs backfilled after push (see §10); F-05/F-06/F-08
+recorded below. Final full-suite evidence on the fixed tree: see §10 (run by the implementer).
 
-## 8a. CI addendum (post-push record)
+## 10. Post-fix full-suite verification + CI addendum (backfilled after push)
 
-The branch `impl/pra-03-g3-hit-testing-v0.1` was pushed (2026-12-16). The workspace's GitHub token cannot create pull requests or dispatch workflows (HTTP 403 on `createPullRequest` and `workflow dispatch` — same restricted token recorded in prior sessions), and the CI workflow's push-trigger list does not include this branch name, so **no implementation-HEAD CI run ID exists yet**. Local evidence on the exact HEAD is complete and was independently reproduced by the fresh-eyes reviewer (Debug 2232/2232, Release 2228/2228, both exit 0).
+Full-solution verification re-run by the implementer on the post-fix tree (`dc220fd4` + `eb847d21` + `7feeaf46` + the post-verification corrections):
 
-**Product-owner actions required (access-gated):** (1) open the PR from the pushed branch (GitHub offers "Compare & pull request"); (2) trigger `dotnet-ci.yml` via `workflow_dispatch` on this branch, or merge the PR (which runs CI on the integration). The run ID should then be appended here. This is a record-completeness gap only — correctness evidence is unaffected.
+| Suite | Command | Result |
+|---|---|---|
+| Windows Debug build | `dotnet build WorldView.sln -c Debug` | success |
+| Windows Debug tests | `dotnet test WorldView.sln -c Debug --no-build` | **总计 2235 / 失败 0** (exit 0) — +3 vs `dc220fd4` = the three F-02 fixtures |
+| Windows Release build | `dotnet build WorldView.sln -c Release` | success |
+| Windows Release tests | `dotnet test WorldView.sln -c Release --no-build` | **总计 2231 / 失败 0** (exit 0) — +3 vs `dc220fd4` |
+
+Net new tests on the branch vs the G3 baseline (1846 Debug / 1842 Release): **+389 Debug / +389 Release**.
+
+CI/PR record: *(backfilled after the branch push / PR creation — see §11 item 10.)*
 
 ## 11. Recorded limitations, errata dispositions and deviations (for the product owner / reviewer)
 

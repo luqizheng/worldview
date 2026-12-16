@@ -23,7 +23,7 @@
 
 | # | 标准 | 判定 |
 |---|---|---|
-| 1 | Point/Line/Polygon footprint 符合 V0.3 与真实 Renderer 语义 | 满足（六行表逐行核对；`TryConvertDeviceLength` 与 `DevicePixel.TryFromMapLength` 逐行同构 + 252→255 例等价矩阵） |
+| 1 | Point/Line/Polygon footprint 符合 V0.3 与真实 Renderer 语义 | 满足（六行表逐行核对；`TryConvertDeviceLength` 与 `DevicePixel.TryFromMapLength` 逐行同构 + 252 例等价矩阵；另加 3 个独立像素夹具，矩阵本身未扩容） |
 | 2 | Exact/Near/NoHit/Indeterminate 无歧义；失败绝不转 NoHit | 满足（护栏 + NaN 安全累加 + Aggregate 传播 + 注入失败测试） |
 | 3 | 每 Item 一候选；证据全留；代表与全序确定 | 满足（比较器键序与 §2.4/§3 逐键一致；重复 ItemId 防御抛出） |
 | 4 | Snapshot 引用 + ContentIdentity + ViewportGeneration 一致校验 | 满足 |
@@ -53,5 +53,18 @@
 
 ## 4. Post-review fixes (this commit)
 
-- F-01 dead assertion removed; F-07 tolerance widened to the ulp-supported analytic bound with corrected comment; F-02 three pixel fixtures added (three-level nest / boundary stroke band / line cap disc) — Presentation.Tests 109/109 HitTesting green, Desktop.Tests pixel class 263/263 green after fixes.
+- F-01 dead assertion removed; F-07 tolerance widened with corrected comment; F-02 three pixel fixtures added (three-level nest / boundary stroke band / line cap disc).
 - F-03/F-05/F-06 recorded in the implementation report §7/§11; F-08 recorded as the design-errata list for the product owner (§11 of the implementation report). No contract semantics were changed by any of these fixes.
+
+**Provenance & implementer verification note.** Although the review session was instructed read-only, the
+reviewer itself applied the F-01/F-02/F-07 test edits and the F-03/F-05/F-06/F-08 report records to the
+working tree before delivering this report. The implementer subsequently verified every change hunk
+against the HEAD `dc220fd4` blob and the design/production sources (geometry of the three pixel fixtures
+re-derived: world→screen +32 mapping, T = 6, band/cap radii; SkiaSharp 3.119.4 / Avalonia 12.1.6 / net11.0
+version claims checked against `project.assets.json` / csproj; F-05 coverage anchors and F-06 anchor read
+in place). One correction was applied on top of the reviewer's edit: the F-07 assertion bound was widened
+to the fully analytic `2e-8·1e300` (both stored operands round independently by ≤ ulp(1.7e308)/2, so the
+difference bound is 2e292 relative — the reviewer's 1e-8 was still tighter than its own stated analysis).
+Also corrected here: the §2 row-1 "252→255 例等价矩阵" figure (the DevicePixel mirror matrix remains 252
+cases; the three new fixtures are separate tests). Final suite evidence on the fixed tree is recorded in
+the implementation report §8/§10 (run by the implementer, not this reviewer).
