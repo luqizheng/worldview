@@ -1863,3 +1863,38 @@ G3 design V0.3 **DELIVERED / READY FOR TARGETED RE-REVIEW of the corrections onl
 ### Change boundary
 
 Docs-only: the four new `docs/map-engine/` files above plus this §10.81. V0.1, V0.2, Taskbook V0.8 and all prior entries preserved byte-for-byte. No production or test source, dependency, project, Renderer/Binding/Coordinator, persistence or schema change.
+
+
+## 10.82 PRA-03 G3 V0.3 design accepted and integrated; implementation task prepared — 2026-12-16
+
+The product owner explicitly approved acceptance of G3 Hit-Testing Design V0.3 and authorized merging PR #125. PR #125 was marked Ready for review and merged into `master` using the merge method.
+
+- **Accepted design:** `docs/map-engine/PRA-03-G3-HIT-TESTING-DESIGN-v0.3.md`.
+- **Independent review:** `docs/map-engine/PRA-03-G3-HIT-TESTING-V0.3-TARGETED-INDEPENDENT-REVIEW-RESULT.md` — PASS. R2-01/R2-02 and N2/N5/N9 arithmetic corrections were independently verified; D-1/D-2/D-3 were confirmed consistent with the product-owner decision record.
+- **PR:** [#125](https://github.com/luqizheng/worldview/pull/125), reviewed head `4075e11f707cbbd9e1fa517617733eaff0834402`; merged commit **`8aae8dbf43b75d0d5bd617f14da4abfb43c4fa86`**. Post-merge API verification confirmed `closed` and `merged=true`.
+- **Exact-head CI:** run `49716951485` on reviewed head `4075e11f`; Windows Debug and Release both succeeded. No macOS claim is made; macOS remains deferred until after V1.0.
+
+### Non-blocking review follow-ups
+
+The targeted review recorded four P3 precision findings. They do not reopen design acceptance and are carried into the implementation task:
+
+1. **N-01 — catastrophic cancellation:** Domain A must not rely on final projected `|c|` alone; implementation must bound actual transform operands/intermediates and fail closed when the applicable bound cannot be established.
+2. **N-02 — marker radius:** include both Point radius `r` and stroke width `w` in converted-length error accounting and Domain B constraints.
+3. **N-03 — printed inequality:** use the corrected binary64 contribution `4u64 × 2^22.2 ≈ 2.18×10^-9 ≈ 2^-28.8`; the earlier printed `< 2^-30` is false.
+4. **N-04 — radius underflow:** include a renderer pixel fixture for positive map-space fill radius narrowing to device radius 0.0; this does not redefine map-space hit semantics.
+
+### Current gate and next work
+
+**G3 design V0.3: APPROVED / ACCEPTED / INTEGRATED.** This acceptance and merge do not authorize implementation.
+
+A docs-only preparation branch records:
+- `docs/map-engine/PRA-03-IMPLEMENTATION-TASKBOOK-v1.0.md`: current gate ledger, accepted semantics and N-01…N-04 handling.
+- `docs/map-engine/PRA-03-G3-IMPLEMENTATION-TASK-v0.1.md`: implementation scope, serial phases, API/file boundary, independent-oracle/test requirements, acceptance criteria and stop conditions.
+
+**G3 implementation: PREPARED / NOT AUTHORIZED.** The implementation task requires a separate explicit product-owner authorization naming `PRA-03 G3 Implementation Task V0.1` before any production or test source change. G4 and G5 remain **NOT AUTHORIZED**.
+
+All PRA-03 work remains serial. Windows Debug/Release are mandatory for implementation; macOS remains deferred until after V1.0. No new GIS/dependency/infrastructure, persistence/schema, generalized concurrency, broad UI, G4 snapping or G5 renderer culling is admitted.
+
+### Change boundary
+
+The follow-up preparation changes documentation only: this §10.82 plus Taskbook V1.0 and G3 Implementation Task V0.1. No production or test source is changed. The preparation branch is not merged by this ledger entry; its PR must be reviewed and integrated separately.
