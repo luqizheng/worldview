@@ -166,3 +166,14 @@ CI/PR record (implementer-verified 2026-12-16): the branch is pushed (`7feeaf46`
 10. **CI run IDs.** PR creation and workflow dispatch are access-gated for the implementer's PAT (verified live, three paths → HTTP 403; see §10). The product owner opens the PR from the pushed branch; the `pull_request` CI run ID is then appended in §10.
 11. **File-plan deviation.** V0.1 §11.2's `SceneHitTestSnapshotStalenessTests.cs` has no dedicated file: snapshot-reference/ContentIdentity/ViewportGeneration staleness semantics are covered in `ViewportHitTestFrameTests.cs` (exact-reference echo, generation advancement, same-SCID/different-instance fail-open). With A′ synchronous capture, §9.5's consumer-side validation holds by construction; the result envelope carries the full identity triple for consumers. Deviation recorded per review note F-05.
 12. **Final state: PASS (G3 Implementation Task V0.1 acceptance, evidence-determined).** Implementation faithful to V0.3 (fresh-eyes review PASS-with-notes, 13/13 acceptance criteria, zero P1/P2 findings); post-review fixes implementer-verified and independently re-reviewed (fix-delta re-review PASS-with-notes, review report §5); final local full suites on the final implementation tree `14c73543`: Windows Debug **2235/2235**, Windows Release **2231/2231**, both exit 0 (+389/+389 vs the G3 baseline). Pending product-owner steps (handoff, not implementation defects): PR creation (access-gated for the workspace token — compare URL + prepared description delivered, §10), PR CI run ID backfill into §10, N4/N7 design-text errata disposition, and the merge decision. G4/G5 remain NOT AUTHORIZED and were not started.
+
+
+## 10.2 PR #128 integration and exact-head CI — 2026-12-16
+
+- **PR:** [#128](https://github.com/luqizheng/worldview/pull/128), merged and closed.
+- **PR head:** `b224db2d8e9bbe618c8f02010df883e2249d308f` (the PR head advanced from the initially opened commit before CI completed; acceptance is bound to this final head).
+- **Exact-head GitHub Actions:** [run 49750673519](https://github.com/luqizheng/worldview/actions/runs/49750673519); `windows-latest / Debug` and `windows-latest / Release` both completed with conclusion `success` on that exact SHA.
+- **Merge:** `c37f5cbedf9c8160a3b24f707519de1a163ba810`; GitHub confirms `merged=true`, closed at `2026-12-16T08:18:32Z`.
+- **Disposition:** G3 implementation is **INTEGRATED / COMPLETE**. This supersedes the pre-merge pending statements in §10 and Taskbook V1.2; those historical records are not rewritten.
+- **Post-merge master CI:** run `49751945250` was in progress immediately after merge and must be checked separately; it is not represented as passed here.
+- **G4/G5:** remain **NOT AUTHORIZED**.
