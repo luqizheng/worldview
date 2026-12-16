@@ -169,7 +169,7 @@ G3 `ViewportHitTest` remains a separate internal hit-test API. Its 6-DIP default
 Acceptance still requires an explicit Polygon snapping decision and independent design review with no unresolved P0/P1/P2 findings, followed by synchronization into the combined package and Taskbook. No implementation is authorized by this document.
 
 ---
-*End of PRA-03 G4 Snap Policy and Proposal Contract V0.1.*
+*End of PRA-03 G4 Snap Policy and Proposal Contract V0.2.*
 
 
 ---
