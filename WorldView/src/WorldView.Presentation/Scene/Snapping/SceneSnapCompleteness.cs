@@ -6,26 +6,47 @@ namespace WorldView.Presentation.Scene.Snapping;
 /// Broad-phase 完备性证明（合同 §8 条目 4–5；「绝不因截断候选集返回错误 NoCandidate」）。
 ///
 /// G2 指针中心 AABB 查询返回的候选直接进入窄相；未返回的合格项只有在
-/// 「逻辑像素距离 &gt; 容差」可被证明时才允许跳过。证明式：
+/// 「逻辑像素距离 &gt; 容差」可被证明时才允许跳过。本证明把目标逻辑位移相对
+/// 「zoom·轴向超出」的全部 binary64 误差逐项上界（G4-IR-01 修复：全部项由
+/// <b>幅值</b>构成——有符号操作数会在 max/min 组合下相消，低估位移界）。
 ///
-///   screen(c) − pointer = zoom·(c − Pmap) + E，|E| ≤ B（代数恒等式，逐舍入项展开）
-///   B = Σx 4u·(|c.x|界+|camX|)·zoom + u·(W/2 + |px − W/2| + |Pmap.x|·zoom)
-///     + Σy 4u·(|c.y|界+|camY|)·zoom + u·(H/2 + |py − H/2| + |Pmap.y|·zoom)
+/// 误差清单（x 轴；y 轴对称；u = 2⁻⁵³；输入均为有限 binary64）：
+///   Pmap = fl(cam + fl(fl(px − w/2)/zoom))：|e| ≤ 2⁻⁵²·(|cam| + |d|)/1（加法），
+///         其中 d = fl(px − halfW)，|d 的误差| ≤ 2⁻⁵²·|d| + ½ulp(halfW)；除法误差
+///         经 zoom 回乘后 ≤ u·|d|(1+u)（逻辑像素）。
+///   L(c) = fl(halfW + fl((c − cam)·zoom))：乘法 ≤ u·zoom·(|c|界 + |cam|)；
+///         加法 ≤ 2⁻⁵²·halfW + 2⁻⁵²·zoom·(|c|界 + |cam|)。
+///   dx = fl(px − L(c))；ScaledDistance 与最终比较再各贡献 ≤ 2⁻⁵² 相对量。
+/// 合并（逐项保守系数，均放大后累加；永不形成溢出量级的幅值和——逐项缩放后再合并）：
 ///
-/// 其中 |c|界 取自 RenderBounds（窄相目标坐标必在其内）。map 距离下界取
-/// RenderBounds 对查询框的轴向超出（RenderBounds ⊇ 目标 ⇒ 目标超出 ≥ 该值）。
-/// 排除条件：BitDecrement(zoom·excess) − B &gt; tolerance。zoom·excess 溢出时以
-/// BitDecrement(MaxValue) 为保守替身（B 有限时仍成立）。任何界无法以有限
-/// binary64 建立 ⇒ 不排除（该项进入窄相评估——绝不静默丢弃）。
+///   B = Σ轴 [ RelB·zoom·(|c|界 + |cam|)  + UlpBound(|px − halfW|) + UlpBound(halfW)
+///             + UlpBound(|Pmap|)·zoom   + UlpBound(|c|界) + UlpBound(|cam|) ]
+///
+/// 其中 RelB = 2⁻⁴⁹ ≥ 相对舍入总需求（≈ 3·2⁻⁵²，含余量）；UlpBound(x) =
+/// |x|·1.2e-15 + 1e-323 ≥ 2⁻⁵² 系数经 binade 边界因子 2 放大后的需求并含
+/// subnormal 下限余量。末项 UlpBound(|c|界)/UlpBound(|cam|) 为推导外保守余量项。
+/// 最终比较再做相对收缩 (1 − 3.6e-15)（≥ 所需 4·2⁻⁵² 的 4 倍）并 BitDecrement
+/// 一次（覆盖绝对量级的 subnormal 舍入）。
+///
+/// 轴向超出（map 单位）取 RenderBounds 对查询框的超出（RenderBounds ⊇ 目标 ⇒
+/// 目标超出 ≥ 该值）；框角 BitDecrement/BitIncrement 向外舍入 + excess 一次
+/// BitDecrement + zoom 积一次 BitDecrement 覆盖该链全部舍入；zoom·excess 溢出时以
+/// BitDecrement(MaxValue) 为保守替身（B 有限时仍成立）。任何界无法以有限 binary64
+/// 建立（含 NaN/溢出/累加溢出）⇒ 不排除（该项进入窄相评估——绝不静默丢弃）。
 /// </summary>
 internal static class SceneSnapCompleteness
 {
-    /// <summary>保守乘子：≥ 4·2⁻⁵³（三重相对舍入和）并留余量；幅值影响可忽略。</summary>
+    /// <summary>保守乘子：相对舍入界 2⁻⁴⁹ ≥ 需求 ≈ 3·2⁻⁵²（含余量）；幅值影响可忽略。</summary>
     private const double RelativeRoundingBound = 1.7763568394002505e-15; // 2⁻⁴⁹
 
-    /// <summary>单个有限 double 的半个 ulp 上界（含 subnormal 下限余量）。</summary>
-    private static double HalfUlpUpper(double x)
-        => Math.Abs(x) * 2.25e-16 + 5e-324;
+    /// <summary>½ulp 系数经 binade 边界因子放大后的保守 ulp 界：|x|·1.2e-15 ≥ 需求
+    /// ≈ 5.5·2⁻⁵³·2（binade 因子）≈ 2.5e-16 的约 5 倍；+1e-323 为 subnormal 下限余量。</summary>
+    private const double UlpRelativeBound = 1.2e-15;
+
+    /// <summary>最终比较的相对收缩因子 (1 − 3.6e-15)：≥ 所需 4·2⁻⁵² ≈ 8.9e-16 的 4 倍。</summary>
+    private const double FinalRelativeShrink = 3.6e-15;
+
+    private const double SubnormalFloor = 1e-323;
 
     /// <summary>
     /// 尝试证明 <paramref name="renderBounds"/> 的窄相目标必然在容差外。
@@ -55,16 +76,18 @@ internal static class SceneSnapCompleteness
         else
             return false; // NaN 不可能出现；防御性不排除
 
-        // —— 位移界 B（逻辑像素单位；任一累加溢出 ⇒ 不排除）。——
+        // —— 位移界 B（逻辑像素单位；任一累加溢出 ⇒ 不排除）。G4-IR-01：全部
+        //    操作数取幅值（Math.Abs(camera) 等）——幅值项恒非负，max/min 组合
+        //    不可能相消；targetAbsBound 本身已是幅值。——
+        var targetAbsBoundX = Math.Max(Math.Abs(renderBounds.MinX), Math.Abs(renderBounds.MaxX));
         var boundX = BuildAxisBound(
-            Math.Max(Math.Abs(renderBounds.MinX), Math.Abs(renderBounds.MaxX)),
-            scalars.CameraX, scalars.Zoom, pointerMap.X,
+            targetAbsBoundX, Math.Abs(scalars.CameraX), scalars.Zoom, Math.Abs(pointerMap.X),
             Math.Abs(pointerLogical.X - scalars.Width / 2), scalars.Width / 2);
         if (boundX is null)
             return false;
+        var targetAbsBoundY = Math.Max(Math.Abs(renderBounds.MinY), Math.Abs(renderBounds.MaxY));
         var boundY = BuildAxisBound(
-            Math.Max(Math.Abs(renderBounds.MinY), Math.Abs(renderBounds.MaxY)),
-            scalars.CameraY, scalars.Zoom, pointerMap.Y,
+            targetAbsBoundY, Math.Abs(scalars.CameraY), scalars.Zoom, Math.Abs(pointerMap.Y),
             Math.Abs(pointerLogical.Y - scalars.Height / 2), scalars.Height / 2);
         if (boundY is null)
             return false;
@@ -76,28 +99,32 @@ internal static class SceneSnapCompleteness
         var difference = mapDistanceLb - bound.Value;
         if (!double.IsFinite(difference))
             return false;
-        difference = Math.BitDecrement(difference); // 覆盖减法向上舍入
-        return difference > toleranceLogical;
+        var shrunk = difference * (1.0 - FinalRelativeShrink); // 覆盖 dx/ScaledDistance/比较链的相对舍入
+        if (!double.IsFinite(shrunk) || shrunk <= 0)
+            return false;
+        shrunk = Math.BitDecrement(shrunk); // 覆盖收缩乘法的向下舍入 + subnormal 绝对量级
+        return shrunk > toleranceLogical;
     }
 
     /// <summary>
-    /// 单轴位移界（逻辑像素）：4u·(|c|界+|cam|)·zoom + ½ulp(半宽) + ½ulp(|px − 半宽|)
-    /// + ½ulp(|Pmap|)·zoom + 2·(½ulp(|c|界) + ½ulp(|cam|))。全部项以缩放安全形式累加
-    /// （|c|界+|cam| 本身在 ±MaxValue 尺度会溢出——逐项缩放后再合并，永不形成该和）。
+    /// 单轴位移界（逻辑像素；全部操作数为幅值，恒非负——G4-IR-01）：
+    ///   RelB·zoom·(|c|界 + |cam|) 逐项缩放后合并（永不形成溢出量级的幅值和）
+    ///   + UlpBound(|px − halfW|)      （覆盖 d 的舍入、u·|d| 除法回乘、e_a 的 |q| 部）
+    ///   + UlpBound(halfW)             （覆盖 halfW 的舍入与 L 加法舍入的 halfW 部）
+    ///   + UlpBound(|Pmap|)·zoom       （覆盖 Pmap 加法舍入的 |cam+q| 部经 zoom 回乘）
+    ///   + UlpBound(|c|界) + UlpBound(|cam|)（推导外保守余量项）
     /// 任一累加溢出 ⇒ null（不可证明 ⇒ 调用方评估该项）。
     /// </summary>
     private static double? BuildAxisBound(
-        double targetAbsBound, double camera, double zoom, double pointerMap,
-        double pointerHalfDelta, double halfExtent)
+        double targetAbsBound, double cameraAbs, double zoom, double pointerMapAbs,
+        double pointerHalfDeltaAbs, double halfExtent)
     {
-        var maxOperand = Math.Max(targetAbsBound, camera);
-        var minOperand = Math.Min(targetAbsBound, camera);
-
-        // 相对舍入项：4u·(max + min)·zoom = (4u·max)·zoom + (4u·min)·zoom（逐项缩放，不形成 max+min）。
-        var relativeMax = maxOperand * RelativeRoundingBound;
+        // 相对舍入项：RelB·(max + min)·zoom = (RelB·max)·zoom + (RelB·min)·zoom
+        // （逐项缩放，绝不形成 max+min 本身——±MaxValue 尺度会溢出）。
+        var relativeMax = targetAbsBound * RelativeRoundingBound;
         if (!double.IsFinite(relativeMax))
             return null;
-        var relativeMin = minOperand * RelativeRoundingBound;
+        var relativeMin = cameraAbs * RelativeRoundingBound;
         if (!double.IsFinite(relativeMin))
             return null;
         var relative = AddConservative(relativeMax, relativeMin);
@@ -107,30 +134,32 @@ internal static class SceneSnapCompleteness
         if (!double.IsFinite(relativeZoomed))
             return null;
 
-        // (c − cam) 减法舍入：½ulp(max + min) ≤ 2·(½ulp(max) + ½ulp(min))（同号 double 的 ulp 次可加性）。
-        var subtractTerm = Math.BitIncrement(
-            Math.BitIncrement(HalfUlpUpper(maxOperand) + HalfUlpUpper(minOperand)) * 2);
-        if (!double.IsFinite(subtractTerm))
-            return null;
-
-        var halfExtentTerm = HalfUlpUpper(halfExtent);
-        var pointerTerm = HalfUlpUpper(pointerHalfDelta);
-        var pointerMapTerm = HalfUlpUpper(Math.Abs(pointerMap)) * zoom;
+        var pointerTerm = UlpBound(pointerHalfDeltaAbs);
+        var halfExtentTerm = UlpBound(halfExtent);
+        var pointerMapTerm = UlpBound(pointerMapAbs) * zoom;
         if (!double.IsFinite(pointerMapTerm))
             return null;
+        var targetUlpTerm = UlpBound(targetAbsBound);
+        var cameraUlpTerm = UlpBound(cameraAbs);
 
         double? total = 0.0;
         total = AddConservative(total.Value, relativeZoomed);
         if (total is null) return null;
-        total = AddConservative(total.Value, subtractTerm);
+        total = AddConservative(total.Value, pointerTerm);
         if (total is null) return null;
         total = AddConservative(total.Value, halfExtentTerm);
         if (total is null) return null;
-        total = AddConservative(total.Value, pointerTerm);
-        if (total is null) return null;
         total = AddConservative(total.Value, pointerMapTerm);
+        if (total is null) return null;
+        total = AddConservative(total.Value, targetUlpTerm);
+        if (total is null) return null;
+        total = AddConservative(total.Value, cameraUlpTerm);
         return total;
     }
+
+    /// <summary>保守 ulp 界：|x|·1.2e-15 + 1e-323 ≥ ½ulp(x) 经 binade 因子与误差系数放大后的需求。</summary>
+    private static double UlpBound(double magnitude)
+        => Math.Abs(magnitude) * UlpRelativeBound + SubnormalFloor;
 
     /// <summary>保守加法：向上舍入一位（低估方向的舍入安全，无需处理）。</summary>
     private static double? AddConservative(double left, double right)

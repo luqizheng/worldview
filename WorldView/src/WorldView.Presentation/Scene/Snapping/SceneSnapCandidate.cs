@@ -33,4 +33,11 @@ public sealed record SceneSnapCandidate(
     double DistanceLogicalPixels)
 {
     public string ItemId => SourceItem.ItemId;
+
+    /// <summary>
+    /// 精确认证载体（G4-IR-02 修复）：该候选逻辑像素距离²的精确有理数（分子/正分母）。
+    /// binary64 的 <see cref="DistanceLogicalPixels"/> 仍是排序权威值（§5.2/§5.3）；
+    /// 认证只用精确值证明「呈现的胜者/分类」成立与否，不替代排序。
+    /// </summary>
+    internal SnapDyadicRatio CertifiedSquaredDistance { get; init; }
 }
