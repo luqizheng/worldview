@@ -2086,3 +2086,15 @@ Under the authorized combined design-only package, G5 source inspection and the 
 - G4 Polygon snapping eligibility remains a product-owner decision. Joint G4/G5 boundary review is not yet complete.
 - G4/G5 implementation, UI wiring, Domain/persistence/schema changes and new dependencies remain **NOT AUTHORIZED**.
 - This review/update is documentation-only. No production source or tests were changed or run.
+
+
+## 10.93 G5 index ownership resolution — 2026-12-16
+
+- Source-path addendum: `PRA-03-G5-SNAPSHOT-INDEX-OWNERSHIP-ADDENDUM-v0.1.md`, commit `516f6856a9c095475b161855433d519c6143882b`.
+- Traced the production SCID/2 path: Desktop preparation suspends at `Task.Yield()`; the coordinator awaits with `ConfigureAwait(false)`; final assembly and `SceneSnapshot` construction occur on that continuation. The current synchronous blank-scene path contains no formal MapGeometry items.
+- Selected G5 design owner: one eager immutable `SnapshotSpatialIndex` per `SceneSnapshot`, constructed once after snapshot identity/layers are assigned and before publication. Renderer reads it from the exact captured snapshot. No lazy first-render build, per-frame rebuild, global/per-viewport cache or persistence.
+- G5 contract V0.3: `PRA-03-G5-RENDERER-CULLING-CONTRACT-v0.3.md`, commit `d2dc88ffd1ec2386518a037e1858156dba13eff9`.
+- Review resolution: `PRA-03-G5-DESIGN-REVIEW-RESOLUTION-v0.1.md`, commit `72948063c5c6d7883d980f876807e476b01f18b9`. G5-REV-01/02 corrections and G5-REV-03 source-path/owner are dispositioned; no unresolved P0/P1/P2 design findings remain.
+- Empirical index construction duration, allocation/memory and publication latency were not measured. These are mandatory G5 implementation acceptance evidence, before the feature is shippable.
+- G5 is ready for the combined G4/G5 boundary review, but is not independently accepted until that joint gate completes. G4 Polygon eligibility remains a product-owner decision.
+- G4/G5 implementation remains **NOT AUTHORIZED**. Documentation-only; no production source or tests changed or ran.
