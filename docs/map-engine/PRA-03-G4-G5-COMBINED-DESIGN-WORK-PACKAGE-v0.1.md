@@ -174,3 +174,17 @@ The combined design package is complete only when all are true:
 - G4 is **DRAFT / NOT ACCEPTED**. Polygon snapping eligibility remains a product decision; source validation is blocked because this repository is documentation-only and the live implementation source repository/path/commit has not been identified.
 - G5 design has not started; the serial package order remains G4 design → G5 design → joint review.
 - No implementation or UI wiring was performed or authorized.
+
+
+## 10. Source-validation correction and G4 source audit — 2026-12-16
+
+The earlier execution update in §9 incorrectly stated that this repository was documentation-only and that the implementation source was unavailable. The live C# source is in this same repository under `WorldView/src/`. This correction supersedes only that source-availability statement; historical entries are retained unchanged.
+
+- Audited master source baseline: `e3f6c7bcaf3481e1812dc93756f77f955a040f5f`.
+- G4 source audit: `PRA-03-G4-SOURCE-VALIDATION-ADDENDUM-v0.1.md`, commit `ea983ca9b4a7e10f055a5542f7cbee039bba5454`.
+- Current G4 source-verified draft: `PRA-03-G4-SNAP-POLICY-PROPOSAL-CONTRACT-v0.2.md`, commit `057a8efab960851ff28a4beb200d20b3984361e4`. V0.1 remains unchanged as the earlier source-validation-blocked draft.
+- Verified: G2 index exact snapshot binding, candidate eligibility and inclusive RenderBounds query; Point/Line scene geometry and stable source identity; immutable frame capture, viewport generation and logical-pixel transform; current MapGeometry-only eligibility boundary.
+- Runtime boundary: ME-06 V0.3 specifies active tool/session identity and cancellation, but the current MapViewportControl only implements right-button pan. G4 must remain an engine-level query; the future interaction consumer owns session identity and cancellation.
+- G4 remains DRAFT / NOT ACCEPTED pending Polygon snapping decision and independent review.
+- G5 design is the next serial stage. G4/G5 implementation remains NOT AUTHORIZED.
+- Documentation-only change; no production source, tests, UI, Domain or persistence files changed.
