@@ -188,3 +188,19 @@ The earlier execution update in §9 incorrectly stated that this repository was 
 - G4 remains DRAFT / NOT ACCEPTED pending Polygon snapping decision and independent review.
 - G5 design is the next serial stage. G4/G5 implementation remains NOT AUTHORIZED.
 - Documentation-only change; no production source, tests, UI, Domain or persistence files changed.
+
+
+## 11. G5 source audit and design draft — 2026-12-16
+
+- G5 source baseline: master `e3f6c7bcaf3481e1812dc93756f77f955a040f5f` (the audited production/test source paths remain unchanged by the subsequent documentation-only commits).
+- G5 contract draft: `PRA-03-G5-RENDERER-CULLING-CONTRACT-v0.1.md`, commit `bc343dca58595ed22d70a45c6e74e226693f002f`.
+- Verified production integration point: `MapSceneRenderer.DrawSnapshotContent` after existing frame guards/transform and before the Polygon → Line → Point passes.
+- Verified existing G2 `ViewportQueryRegion.SelectVisibleCandidates` already provides four-corner inverse viewport bounds, one-device-pixel AA guard, inclusive RenderBounds candidate selection and fail-open behavior, but is explicitly not wired to the production renderer.
+- Verified `RenderBounds` includes Point marker/stroke, Line stroke and Polygon stroke margins; exact pixel equivalence remains mandatory because raster AA/device float conversion cannot be proven by bounds arithmetic alone.
+- Draw order must remain the original ordered MapGeometry stream filtered independently inside each existing type-major draw pass; never draw in index-query/ItemId/hash order.
+- G2 Entry public-constructor concern disposition: non-blocking P3 on current evidence; constructed external entries cannot be injected into the index's private immutable array.
+- **Open G5 design decision for independent review:** the production frame currently carries no index and Binding/Renderer do not own one. The draft recommends one derived immutable index per SceneSnapshot, built once per snapshot and never per frame; review must assess assembly-thread behavior, retained memory and construction cost. No global cache is proposed.
+- G5 remains DRAFT / NOT ACCEPTED pending independent review and index-ownership/performance disposition.
+- G4 remains DRAFT / NOT ACCEPTED pending Polygon eligibility decision and independent review.
+- Combined package remains in serial design phase; joint G4/G5 review follows. Both implementation gates remain NOT AUTHORIZED.
+- No production source, tests, UI, Domain or persistence files changed.
