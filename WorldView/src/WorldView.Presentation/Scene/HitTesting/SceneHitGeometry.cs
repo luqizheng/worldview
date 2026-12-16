@@ -112,7 +112,7 @@ internal static class SceneHitGeometry
     public static double RescaleDistance(double scaledDistance, int exponent) => Math.ScaleB(scaledDistance, exponent);
 
     /// <summary>
-    /// 缩放空间的点到段距离（有界中间量；L′ == 0 显式端点分支）。
+    /// 缩放空间点到段距离（有界中间量；L′ == 0 显式端点分支）。
     /// 返回缩放空间距离 d′（≤ 6；调用方负责重缩放后比较）。
     /// </summary>
     public static double ScaledPointSegmentDistance(
@@ -120,18 +120,36 @@ internal static class SceneHitGeometry
     {
         var dx = bx - ax; // ≤ 2
         var dy = by - ay; // ≤ 2
-        var length = Math.Sqrt(dx * dx + dy * dy); // ≤ 2√2；极端下溢塌缩到 0 由端点分支承接
-        if (length == 0)
-            return ScaledDistance(px - ax, py - ay); // 零长段 = 半径 h 的点盘（V0.3 §2.2）
-        var dot = dx * (px - ax) + dy * (py - ay);   // ≤ 4 + 4 = 8
-        var t = Clamp(dot / (length * length), 0.0, 1.0); // length² ≤ 8，非零
+        var length = ScaledDistance(dx, dy); // ≤ 2√2；归一化 hypot 防止小分量平方下溢
+        // length² 在 length < ~1e-154 时下溢为 0（dot 同时下溢 ⇒ t = 0/0 = NaN）。
+        // 此时真实段长 < 1e-154（缩放单位）——按 L′ == 0 塌缩规则取端点分支
+        // （塌缩误差以真实段长为界，V0.3 §10.2 条目 2），绝不把 NaN 送入分类。
+        if (length == 0 || length * length == 0)
+            return ScaledDistance(px - ax, py - ay);
+        var dot = dx * (px - ax) + dy * (py - ay);   // ≤ 4 + 4 = 8（可下溢为 0：t = 0 = 端点投影，可判定）
+        var t = Clamp(dot / (length * length), 0.0, 1.0);
         var cx = ax + t * dx; // ≤ 3
         var cy = ay + t * dy;
         return ScaledDistance(px - cx, py - cy);
     }
 
-    /// <summary>缩放空间欧氏距离（|dx|,|dy| ≤ 3 ⇒ 平方和 ≤ 18，无溢出）。</summary>
-    public static double ScaledDistance(double dx, double dy) => Math.Sqrt(dx * dx + dy * dy);
+    /// <summary>
+    /// 缩放空间欧氏距离——归一化 hypot：max·Sqrt(1 + (min/max)²)。
+    /// 平方和的朴素实现会在 subnormal 分量上破坏性下溢（N2 回归钉捕获的缺陷）；
+    /// 归一化形式在 |dx|,|dy| ≤ 3 的缩放界内无溢出，min/max ∈ [0,1] 无下溢，
+    /// ratio² 低于 2⁻⁵³ 时的丢弃 ≤ max 的一个 ulp（可接受舍入，非破坏性）。
+    /// </summary>
+    public static double ScaledDistance(double dx, double dy)
+    {
+        var absX = Math.Abs(dx);
+        var absY = Math.Abs(dy);
+        var max = absX > absY ? absX : absY;
+        if (max == 0)
+            return 0;
+        var min = absX > absY ? absY : absX;
+        var ratio = min / max; // ∈ [0, 1]
+        return max * Math.Sqrt(1.0 + ratio * ratio);
+    }
 
     private static double Clamp(double value, double min, double max)
         => value < min ? min : (value > max ? max : value);

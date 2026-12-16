@@ -218,6 +218,23 @@ public static class SceneHitEvaluator
         return NoCandidate(item);
     }
 
+    /// <summary>
+    /// 距离分类前的非有限防护（§4.2：检测非有限中间量，绝不重解释为 0/外部/NoHit）：
+    /// NaN ⇒ fail closed；+∞ 距离对有限远阈值 = 可证无事实（正常放行）；
+    /// +∞ 距离对 +∞ 远阈值（h+T 自身溢出）= 闭比较不可判定 ⇒ fail closed。返回 null = 放行。
+    /// </summary>
+    private static SceneItemEvaluation? GuardDistanceClassification(
+        SceneContentItem item, double distance, double farThreshold)
+    {
+        if (double.IsNaN(distance))
+            return Failure(item, SceneHitCandidateFailureCategory.DistanceEvaluationFailed,
+                "Distance core produced NaN; refusing to classify (§4.2).");
+        if (double.IsPositiveInfinity(distance) && double.IsPositiveInfinity(farThreshold))
+            return Failure(item, SceneHitCandidateFailureCategory.DistanceEvaluationFailed,
+                "Distance and far threshold both exceed binary64; the inclusive comparison is undecidable (§4.2).");
+        return null;
+    }
+
     private static SceneItemEvaluation Candidate(SceneContentItem item, IReadOnlyList<SceneHitEvidence> evidence)
         => new(item, new SceneHitCandidate(item, evidence), null);
 
@@ -249,6 +266,12 @@ public static class SceneHitEvaluator
         var dx = SceneHitGeometry.ScaleDown(queryPoint.X, exponent) - SceneHitGeometry.ScaleDown(item.Position.X, exponent);
         var dy = SceneHitGeometry.ScaleDown(queryPoint.Y, exponent) - SceneHitGeometry.ScaleDown(item.Position.Y, exponent);
         var distance = SceneHitGeometry.RescaleDistance(SceneHitGeometry.ScaledDistance(dx, dy), exponent);
+        var farThreshold = strokePainted
+            ? style.MarkerRadius + halfWidth + tolerance
+            : style.MarkerRadius + tolerance;
+        var guard = GuardDistanceClassification(item, distance, farThreshold);
+        if (guard is not null)
+            return guard;
 
         var maxConvertedLength = Math.Max(
             style.MarkerRadius,
@@ -321,9 +344,13 @@ public static class SceneHitEvaluator
 
         var evidence = new List<SceneHitEvidence>();
         var minExclusionMargin = double.PositiveInfinity;
+        var lineFarThreshold = halfWidth + tolerance; // 可为 +∞（h + T 溢出）
         for (var partIndex = 0; partIndex < item.Parts.Count; partIndex++)
         {
             var partDistance = PartDistance(item.Parts[partIndex], queryPoint, exponent); // +∞ 可证无事实
+            var partGuard = GuardDistanceClassification(item, partDistance, lineFarThreshold);
+            if (partGuard is not null)
+                return partGuard;
             if (partDistance <= halfWidth)
             {
                 evidence.Add(new SceneHitEvidence(SceneHitRegion.LineStrokeBand, SceneHitClass.Exact, 0, partDistance, SceneHitEvidenceSource.LineCapsule, partIndex));
@@ -358,7 +385,7 @@ public static class SceneHitEvaluator
                 SceneHitGeometry.ScaleDown(a.X, exponent), SceneHitGeometry.ScaleDown(a.Y, exponent),
                 SceneHitGeometry.ScaleDown(b.X, exponent), SceneHitGeometry.ScaleDown(b.Y, exponent));
             var rescaled = SceneHitGeometry.RescaleDistance(scaled, exponent);
-            if (rescaled < min)
+            if (double.IsNaN(rescaled) || rescaled < min) // NaN 不被 `<` 静默丢弃（§4.2）
                 min = rescaled;
         }
         return min; // part 构造器保证 ≥ 2 顶点 ⇒ 至少一段
@@ -388,10 +415,14 @@ public static class SceneHitEvaluator
 
         var evidence = new List<SceneHitEvidence>();
         var minExclusionMargin = double.PositiveInfinity;
+        var polygonFarThreshold = tolerance + (strokePainted ? halfWidth : 0); // 可为 +∞
         for (var elementIndex = 0; elementIndex < item.Polygons.Count; elementIndex++)
         {
             var polygon = item.Polygons[elementIndex];
             var ringDistance = RingDistance(polygon, queryPoint, exponent); // +∞ 可证无事实
+            var ringGuard = GuardDistanceClassification(item, ringDistance, polygonFarThreshold);
+            if (ringGuard is not null)
+                return ringGuard;
 
             var fillHit = fillPainted && EvenOddContains(polygon, queryPoint, exponent);
             var strokeHit = strokePainted && ringDistance <= halfWidth;
@@ -476,7 +507,7 @@ public static class SceneHitEvaluator
                     SceneHitGeometry.ScaleDown(a.X, exponent), SceneHitGeometry.ScaleDown(a.Y, exponent),
                     SceneHitGeometry.ScaleDown(b.X, exponent), SceneHitGeometry.ScaleDown(b.Y, exponent));
                 var rescaled = SceneHitGeometry.RescaleDistance(scaled, exponent);
-                if (rescaled < min)
+                if (double.IsNaN(rescaled) || rescaled < min) // NaN 不被 `<` 静默丢弃（§4.2）
                     min = rescaled;
             }
         }
