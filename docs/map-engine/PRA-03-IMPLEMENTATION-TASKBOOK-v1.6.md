@@ -1,0 +1,92 @@
+# PRA-03 — Projection, Spatial Index and Geometry Interaction Implementation Taskbook V1.3
+
+- Date: 2026-12-16
+- Status: **G1/G2 APPROVED AND INTEGRATED; G3 DESIGN V0.3 ACCEPTED AND INTEGRATED; G3 IMPLEMENTATION INTEGRATED / COMPLETE (INDEPENDENT REVIEW PASS-with-notes; exact PR-head Windows Debug/Release CI success; PR #128 merged); FINAL IMPLEMENTATION TREE `14c73543` — LOCAL FULL SUITES DEBUG 2235/2235, RELEASE 2231/2231, EXIT 0; G4 DESIGN DRAFT V0.1 IN PROGRESS; G5 DESIGN PENDING SERIAL GATE; IMPLEMENTATION NOT AUTHORIZED**
+- Supersedes: V1.2 for the G3 integration/merge state. V1.2, V1.1 and earlier remain unchanged as historical records.
+- Planning authority: repository-root `plan.md` §10.86 (integrated state; §10.85 remains the final pre-merge delivery record and §10.84 remains the execution-period record); this Taskbook owns PRA-03 work-package detail.
+- Implementation record: `docs/map-engine/PRA-03-G3-IMPLEMENTATION-REPORT-v0.1.md` (final closure state in report §10/§10.1/§11)
+- Independent review: `docs/map-engine/PRA-03-G3-IMPLEMENTATION-INDEPENDENT-REVIEW-v0.1.md` (PASS-with-notes; 13/13 acceptance criteria satisfied; no P1/P2 blocking findings) — review evidence bound to its original head `dc220fd411e0418130ac2c2b7c04bf97524bb7b9`
+- Execution: branch `impl/pra-03-g3-hit-testing-v0.1` from `master` @ `f00fc9cbedf2eb1d879a0aa218f784285ceb08f3`; serial phases P0–P6; commit chain `32e4b08a` (P0/P1) → `4ee2f9d3` (P2/P3) → `73ea65c0` (P4) → `dc220fd4` (P5) → `eb847d21` (P6 review fixes + records) → `7feeaf46` (CI-constraint record) → **`14c73543` (final implementation tree)** → `0bceff3c` + closure records (docs-only; code tree unchanged)
+
+## 1. Final gate ledger
+
+| Gate | Status | Evidence |
+|---|---|---|
+| G1 coordinate/projection foundation | APPROVED / ACCEPTED / INTEGRATED | `plan.md` historical G1 entries |
+| G2 immutable snapshot spatial index | APPROVED / ACCEPTED / INTEGRATED | `plan.md` §10.76; PR #119/#120 |
+| G3 design V0.3 | ACCEPTED / INTEGRATED | PR #125 (`8aae8dbf`); targeted review PASS |
+| **G3 implementation** | **EXECUTED / PASS** | implementation report V0.1 (final tree `14c73543`, §10/§10.1); final local full suites Debug **2235/2235**, Release **2231/2231**, both exit 0 |
+| **G3 independent review** | **PASS-with-notes — COMPLETE** | review V0.1 on `dc220fd4`; post-fix delta `7feeaf46`→`14c73543` re-verified as one numeric test file + four docs — **zero production code**, so no production-code re-review is restarted; fix delta independently re-reviewed by a second fresh-eyes reviewer **PASS-with-notes** (review report §5; two P3 comment errata accepted-as-recorded) |
+| **Pull request** | **NOT CREATED — product-owner action** | no PR exists for the branch (read API checked 2026-12-16); PR creation access-gated for the workspace token (GraphQL `createPullRequest` / REST `POST /repos/…/pulls` / `workflow_dispatch` all HTTP 403, verified live 2026-12-16; push works); compare URL + prepared description delivered (`docs/map-engine/PRA-03-G3-PR-DESCRIPTION-v0.1.md`, final delivery report) |
+| **PR CI (Windows Debug/Release)** | **PASS** | exact-head workflow run `49750673519`; Windows Debug and Release both completed successfully on `b224db2d8e9bbe618c8f02010df883e2249d308f` |
+| **Integration (merge)** | **INTEGRATED** | PR #128 merged; merge commit `c37f5cbedf9c8160a3b24f707519de1a163ba810`; post-merge master CI run `49751945250` was still in progress at ledger update time |
+| G4 design | **AUTHORIZED — combined design package** | `PRA-03-G4-G5-COMBINED-DESIGN-WORK-PACKAGE-v0.1.md`; implementation remains not authorized |
+| G5 design | **AUTHORIZED — combined design package** | `PRA-03-G4-G5-COMBINED-DESIGN-WORK-PACKAGE-v0.1.md`; implementation remains not authorized |
+
+## 2. Final implementation tree and evidence
+
+- **Final implementation tree:** `14c73543347e7727f95acf1c61cbfe753f7549d5` (short `14c73543`); baseline `f00fc9cbedf2eb1d879a0aa218f784285ceb08f3`. `git diff --name-status f00fc9cb 14c73543` = **23 files: 22 added (7 Presentation/Desktop production files — 6 new `Scene/HitTesting/` files + internal `Rendering/ViewportHitTest.cs`; 12 test files; 3 new docs) + 1 modified (`plan.md`)**. Prohibited seams (`MapSceneRenderer`, `MapViewportBinding`, `MapViewportControl`, `SnapshotSpatialIndex`, `ViewportQueryRegion`, formal geometry types, Domain/Application code, persistence) are **zero-change**, verified from the diff name list.
+- **Commits after the final tree are docs-only** (`0bceff3c` CI/PR backfill; this closure record): the production/test code tree is byte-identical to `14c73543`.
+- **Windows evidence on the final tree (local, implementer-run):** Debug 2235/2235, Release 2231/2231, both exit 0. The reviewer-side independent re-run remains bound to `dc220fd4` (Debug 2232/2232, Release 2228/2228, exit 0). These are distinct evidence classes; neither substitutes the other.
+- **Local verification vs GitHub CI:** the local full suites above are the recorded correctness evidence. GitHub PR CI has not run (PR not created; access-gated) and is tracked as **PENDING**.
+
+## 3. Recorded design-text errata (unchanged from V1.1)
+
+N4 and N7 design-text errata remain recorded for a product-owner disposition (recommended versioned V0.3 errata pass; no contract change made by the implementation). See implementation report §11 items 2–3.
+
+## 4. Next actions and stop boundary
+
+- G3 is integrated by PR #128; no further G3 implementation work is pending.
+- The G3 PR-head Windows Debug/Release CI passed on exact head `b224db2d8e9bbe618c8f02010df883e2249d308f` (workflow run `49750673519`). Merge commit: `c37f5cbedf9c8160a3b24f707519de1a163ba810`.
+- Post-merge master CI run `49751945250` was still in progress at this revision; check it separately before declaring the master push workflow green.
+- Read-only next-work preflight: `docs/map-engine/PRA-03-G4-SNAP-PROPOSAL-PREFLIGHT-v0.1.md`. Recommended next package is G4 design only; design authoring remains unauthorized pending explicit product-owner approval.
+- G4 (snapping) and G5 (production-renderer culling) remain **NOT AUTHORIZED** for design/implementation under the existing route record. No G4/G5 implementation, UI wiring, Domain/persistence/schema change, new GIS dependency or generalized concurrency facility may begin without the relevant separate authorization.
+
+---
+*End of Taskbook V1.3. This revision records G3 implementation PASS and integration by PR #128; exact PR-head Windows Debug/Release CI passed; post-merge master CI was pending at revision time; G4/G5 remain unauthorized.*
+
+
+## 5. Post-V1.3 authorization update — 2026-12-16
+
+This V1.4 revision supersedes V1.3 only for the current G4/G5 design authorization state. V1.3 remains unchanged as the prior G3 integration snapshot.
+
+- Product owner authorized `WP-PRA03-G4-G5-DESIGN` as one combined **design-only** package.
+- Design sequence is serial: G4 Snap Policy and Proposal Contract → G5 Renderer Culling Contract → joint review.
+- Package definition: `docs/map-engine/PRA-03-G4-G5-COMBINED-DESIGN-WORK-PACKAGE-v0.1.md`.
+- G4/G5 implementation, UI wiring, Domain/persistence/schema changes and new dependencies remain **NOT AUTHORIZED**.
+- G4 implementation requires separate authorization after G4 design acceptance; G5 implementation requires separate authorization after G5 design acceptance and after G4 implementation/review in the serial route.
+- Current master CI run `49752410948` for `c372b81696b4aa52e6d17b2bb1c4d7b2ba9b2173` completed successfully.
+
+---
+*End of Taskbook V1.4 authorization update.*
+
+
+## 6. Post-V1.4 execution update — 2026-12-16
+
+- Combined design authorization remains active.
+- G4 draft contract created: `docs/map-engine/PRA-03-G4-SNAP-POLICY-PROPOSAL-CONTRACT-v0.1.md` (commit `57b03c3b566cf5ecde0e3d00445b4407b18a2257`).
+- G4 design is not accepted: Polygon snapping eligibility requires product-owner decision; source verification requires the live implementation repository/path/commit because this repository is the documentation baseline.
+- G5 design has not started; serial order remains G4 → G5 → joint review.
+- Both implementation gates remain NOT AUTHORIZED.
+- No production source, tests, UI, Domain or persistence files changed.
+
+---
+*End of Taskbook V1.5 execution update.*
+
+
+## 7. Post-V1.5 source-validation correction — 2026-12-16
+
+This V1.6 revision supersedes V1.5 only for G4 source-validation status. V1.5 remains unchanged as the earlier draft-stage snapshot.
+
+- The implementation source was found in the same repository under `WorldView/src/`; the prior claim that the repository was documentation-only and that source was unavailable was incorrect.
+- Audited master baseline: `e3f6c7bcaf3481e1812dc93756f77f955a040f5f`.
+- Source audit: `docs/map-engine/PRA-03-G4-SOURCE-VALIDATION-ADDENDUM-v0.1.md` (commit `ea983ca9b4a7e10f055a5542f7cbee039bba5454`).
+- G4 source-verified draft: `docs/map-engine/PRA-03-G4-SNAP-POLICY-PROPOSAL-CONTRACT-v0.2.md` (commit `057a8efab960851ff28a4beb200d20b3984361e4`); V0.1 is retained unchanged as the earlier blocked draft.
+- Verified G2 exact snapshot binding and inclusive RenderBounds query; actual Point/Line source geometry and stable item/segment identity; immutable frame capture and logical-pixel transform; current MapGeometry eligibility boundary.
+- ME-06 defines active tool/session and cancellation semantics, but the current viewport control only implements right-button pan. G4 remains engine-level; the future interaction consumer owns session identity and cancellation.
+- G4 design remains **DRAFT / NOT ACCEPTED** pending Polygon snapping decision and independent review.
+- G5 design remains the next serial stage. G4/G5 implementation, UI wiring, Domain/persistence/schema changes and new dependencies remain **NOT AUTHORIZED**.
+- No production source or tests were changed; this update is documentation-only.
+
+---
+*End of Taskbook V1.6 source-validation correction.*
