@@ -1926,3 +1926,20 @@ This §10.83 supersedes the delivery-time statement in §10.82 that the preparat
 - **G4 and G5:** **NOT AUTHORIZED**.
 
 The product owner must separately and explicitly authorize `PRA-03 G3 Implementation Task V0.1` before any production or test source changes. PR #126's merge only integrates the plan and task definition; it is not implementation authorization. The implementation task must first revalidate the then-current master source baseline, even though its preparation baseline is PR #125's merge SHA.
+
+
+## 10.84 PRA-03 G3 Implementation Task V0.1 — authorized and executing on `impl/pra-03-g3-hit-testing-v0.1` — 2026-12-16
+
+The product owner explicitly authorized execution of **PRA-03 G3 Implementation Task V0.1** (G3 only; G4/G5 remain NOT AUTHORIZED). Implementation branch `impl/pra-03-g3-hit-testing-v0.1` was created from `origin/master` @ `f00fc9cbedf2eb1d879a0aa218f784285ceb08f3` (re-fetched and confirmed; CI run `49724760509` on that exact head completed with conclusion `success` before implementation began). Living implementation report: `docs/map-engine/PRA-03-G3-IMPLEMENTATION-REPORT-v0.1.md`.
+
+### Phase status (serial, per implementation task §6)
+
+- **P0 baseline/preflight — COMPLETE.** Remote master re-fetched and recorded (`f00fc9cb`); pre-CI verified final-success; worktree clean on tracked files; Windows Debug baseline 1846/1846 pass and Windows Release baseline 1842/1842 pass run locally (exit 0); every G3-relevant seam (`MapSceneRenderer`, `ViewportTransform`, `DevicePixel`, `SceneContentModel`, `SceneItems`, `SceneLayers`, `SceneSnapshot`, `SnapshotSpatialIndex`, `ViewportQueryRegion`, `MapViewportBinding.CaptureFrame`) re-read from current source and confirmed consistent with V0.3's normative facts. No prohibited seam requires modification.
+- **P1 independent test oracle — COMPLETE.** Test-side exact-arithmetic engine (`ExactDouble`, BigInteger binary rationals) and the four §12.1 oracles (exact-rational EvenOdd parity with the different lower-inclusive/explicit-x-intersection formulation; exact clamp point–segment distance with brute-force sampling cross-check; exact circle footprint; broad-phase-ignoring enumeration + renderer-paint-order keys) plus shared fixtures and **20 oracle self-check tests, all passing** (Presentation.Tests: 229/229 green including the new files). No production source touched. Oracle self-checks demonstrated before production evaluator tests, per the task's serial-phase requirement.
+- **P2–P6:** pending; this entry grows with each phase and the implementation report records evidence per phase.
+
+### Authorization gate (current)
+
+- **G3 design V0.3:** APPROVED / ACCEPTED / INTEGRATED (PR #125).
+- **G3 implementation task V0.1:** **AUTHORIZED / EXECUTING** on `impl/pra-03-g3-hit-testing-v0.1` (serial P0–P6; prohibited seams unchanged).
+- **G4 and G5:** **NOT AUTHORIZED.**
