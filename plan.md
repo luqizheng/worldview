@@ -2072,3 +2072,17 @@ Under the authorized combined design-only package, G5 source inspection and the 
 - **Next:** joint G4/G5 design review, after resolving the G4 product decision and G5 index-ownership question. G4/G5 implementation remains NOT AUTHORIZED and requires separate explicit authorizations.
 - **Taskbook:** V1.7 records G5 draft state; V1.6 and earlier snapshots remain unchanged.
 - **Scope:** documentation-only. No production source, tests, UI, Domain, persistence or schema changes.
+
+
+## 10.92 G5 independent design review — 2026-12-16
+
+- G5 independent design review: `docs/map-engine/PRA-03-G5-DESIGN-INDEPENDENT-REVIEW-v0.1.md`, commit `3d13508434f2acd271ea0e8d21e04ae7027333dd`.
+- Review result: **CONDITIONAL PASS** for renderer integration, draw-order preservation, frame lifecycle and fail-open semantics; G5 design is **NOT ACCEPTED**.
+- Required amendment G5-REV-01: `SceneContentItem` overrides equality by type + ItemId + ContentFingerprint. The culling membership set must therefore use explicit reference equality (`ReferenceEqualityComparer.Instance` or equivalent), never default equality.
+- Required amendment G5-REV-02: expand exact-pixel fixtures to large finite coordinates/camera cancellation, adjacent ULP boundaries, guard smaller than coordinate ULP, extreme finite zoom/RenderScaling and geometry immediately around viewport edges. Unsafe numeric cases must fail open.
+- Open P2 G5-REV-03: snapshot-scoped index ownership is not proven. `SceneSnapshot` currently has a synchronous internal constructor that performs copying and aggregation; eager index construction there may add O(N log N) work to a synchronous/UI path. Trace actual assembly/publication execution context and measure index build cost/retained memory before selecting ownership. No per-frame build, first-render lazy build, global cache or persistent index.
+- Amended G5 draft: `PRA-03-G5-RENDERER-CULLING-CONTRACT-v0.2.md`, commit `95c7bd312de60d95c46d9285d6a2f840333feefe`. V0.1 remains unchanged as review history.
+- G2 Entry-construction note remains non-blocking P3.
+- G4 Polygon snapping eligibility remains a product-owner decision. Joint G4/G5 boundary review is not yet complete.
+- G4/G5 implementation, UI wiring, Domain/persistence/schema changes and new dependencies remain **NOT AUTHORIZED**.
+- This review/update is documentation-only. No production source or tests were changed or run.
