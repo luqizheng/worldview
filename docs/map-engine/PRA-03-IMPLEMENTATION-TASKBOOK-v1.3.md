@@ -36,9 +36,11 @@ N4 and N7 design-text errata remain recorded for a product-owner disposition (re
 
 ## 4. Next actions and stop boundary
 
-- **Product owner:** open the PR from `https://github.com/luqizheng/worldview/compare/master...impl/pra-03-g3-hit-testing-v0.1` (browser session), let the `pull_request` CI run on the PR head (production/test code identical to `14c73543`), and decide whether to merge.
-- **Implementer/pipeline after PR creation:** confirm the PR head, append the CI run ID / job results to implementation report §10.
-- **G4 (snapping) and G5 (production-renderer culling) remain NOT AUTHORIZED** and must not begin as incidental scope. No G3 design-semantics change, no unrelated refactor, no new dependency or concurrency facility.
+- G3 is integrated by PR #128; no further G3 implementation work is pending.
+- The G3 PR-head Windows Debug/Release CI passed on exact head `b224db2d8e9bbe618c8f02010df883e2249d308f` (workflow run `49750673519`). Merge commit: `c37f5cbedf9c8160a3b24f707519de1a163ba810`.
+- Post-merge master CI run `49751945250` was still in progress at this revision; check it separately before declaring the master push workflow green.
+- Read-only next-work preflight: `docs/map-engine/PRA-03-G4-SNAP-PROPOSAL-PREFLIGHT-v0.1.md`. Recommended next package is G4 design only; design authoring remains unauthorized pending explicit product-owner approval.
+- G4 (snapping) and G5 (production-renderer culling) remain **NOT AUTHORIZED** for design/implementation under the existing route record. No G4/G5 implementation, UI wiring, Domain/persistence/schema change, new GIS dependency or generalized concurrency facility may begin without the relevant separate authorization.
 
 ---
-*End of Taskbook V1.3. This revision records G3 implementation PASS and integration by PR #128; G4/G5 remain unauthorized.*
+*End of Taskbook V1.3. This revision records G3 implementation PASS and integration by PR #128; exact PR-head Windows Debug/Release CI passed; post-merge master CI was pending at revision time; G4/G5 remain unauthorized.*
