@@ -13,7 +13,7 @@
 | F-01 | P3 | `SceneHitTestPolygonTests.cs:114` | 死断言（`\|\| true` 恒真且重复评估） | **已修复**（本次提交）：死断言已删除；真实断言由后续行承担 |
 | F-02 | P3 | `MapSceneRendererHitPixelCrossCheckTests.cs` | 像素矩阵窄于 V0.1 §12.6 最小表：缺 P3 三级嵌套、P6/P12 边界 stroke 带、L4 端帽像素；coordinate-narrowing/subpixel 夹具缺 | **部分修复**（本次提交）：补三级嵌套 fill/洞/fill、多边形边界 stroke 带（洞内带内/带外对账）、line 端帽圆盘（帽内 Exact/帽外 Near）三个夹具；解析语义本已由 Presentation oracle 测试覆盖。剩余的 coordinate-narrowing 与 representative-subpixel 专项像素夹具留作后续小任务（对称配对样本已提供最低限的边界内外对账） |
 | F-03 | P3 | 实现报告 §7 | 光栅证据未记录 platform/runtime/Skia context | **已修复**（本次提交）：报告 §7 补记 SkiaSharp 3.119.4（经 Avalonia 12.1.6 依赖链）/ .NET 11 (net11.0) / Windows x64 / SKImageInfo Bgra8888 Premul CPU 软件光栅 |
-| F-04 | P3 | 实现报告 §2/§8 | 缺实现后 CI run ID（仅有实现前基线 CI 与本地运行） | **推送后回填**（实现者修正：PR/CI 创建经三条路径实测均 HTTP 403 访问受限——约束已验证属实；分支已推送至 `14c73543`，产品所有者从 compare URL 开启 PR 后 `pull_request` CI run ID 回填于实现报告 §10） |
+| F-04 | P3 | 实现报告 §2/§8 | 缺实现后 CI run ID（仅有实现前基线 CI 与本地运行） | **推送后回填**（实现者修正：PR/CI 创建经三条路径实测均 HTTP 403 访问受限——约束已验证属实；分支已推送，docs-only 记录提交后 tip 见实现报告 §10.1；产品所有者从 compare URL 开启 PR 后 `pull_request` CI run ID 回填于实现报告 §10） |
 | F-05 | P3 | V0.1 §11.2 `SceneHitTestSnapshotStalenessTests.cs` 无对应文件 | 身份/陈旧语义已由 `ViewportHitTestFrameTests` 覆盖；G3 禁 UI 接线，§9.5 消费端拒绝无法端到端演练 | **已记录**（本次提交）：实现报告 §11 明示文件计划偏差与理由（A′ 同步捕获下 §9.5 校验按构造成立；结果携带完整身份三元组） |
 | F-06 | P3 | `ViewportHitTest.cs:80–84` | demo 帧 ⇒ `InvalidFrameFields` 是实现侧扩展（设计未提及 DemoScene）；行为正确且 fail-closed | **已记录**（本次提交）：实现报告 §11 载明，建议未来以契约备注形式补录（产品所有者权限） |
 | F-07 | P3 | `SceneHitTestNumericExtremeTests.cs:127–128` | N9 伴随探针断言界（1e-9 相对）比 ulp 分析界（~2e-8）更紧 | **已修复**（本次提交）：放宽至 1e-8·1e300 并改注为分析界（ulp(1.7e308)/2 ≈ 1e292） |
@@ -68,3 +68,36 @@ difference bound is 2e292 relative — the reviewer's 1e-8 was still tighter tha
 Also corrected here: the §2 row-1 "252→255 例等价矩阵" figure (the DevicePixel mirror matrix remains 252
 cases; the three new fixtures are separate tests). Final suite evidence on the fixed tree is recorded in
 the implementation report §8/§10 (run by the implementer, not this reviewer).
+
+## 5. Fix-delta independent re-review (second fresh-eyes reviewer) — PASS-with-notes
+
+Per the acceptance protocol ("对修复部分安排独立复审"), a second independent reviewer (explicitly
+read-only; no build/test execution) re-reviewed the fix delta `dc220fd4 → working tree` on 2026-12-16.
+
+**判定:PASS-with-notes** — "代码增量本身完全可靠(F-01 删除安全、F-02 三个夹具全部独立重推无误、
+F-07 放宽有解析依据、无任何弱化、生产代码零改动);所有 notes 均为 P3 级"。
+
+Re-verification highlights (reviewer's own arithmetic, reported verbatim in substance):
+- **R-1** F-01 deletion: pre-fix blob checked verbatim; the deleted line was the only hunk change; zero
+  substantive assertion loss ((7.5,10) semantics superseded by the stricter (7,7) assertions).
+- **R-2** The three new pixel fixtures: every coordinate and expectation independently re-derived from the
+  production transform (`ViewportTransform` world→screen = world + (32,32) at zoom 1 — verified against
+  production code, not the comments) — all six probe classifications and pixel expectations correct; every
+  probe pairs an analytic assertion with an independent pixel assertion. Two P3 comment errata found
+  (assertions unaffected): (a) cap-disc comment "帽外伸至 59" — the cap tip is world 29 → screen **61**;
+  (b) "洞内带中心" at world −14 — the band is world [−17,−13] (center −15); −14 is a point 1 map-unit
+  inside the ring. Disposition: **accepted-as-recorded errata** (implementation-side comments; correcting
+  them after the ledger closure would invalidate the "code tree byte-identical to `14c73543`" closure
+  records for two comment typos — the exact corrections are recorded here instead).
+- **R-3** F-07 bound `2e-8·1e300`: full analytic chain re-derived (e=1024; ulp(1.7e308 binade)=2^971≈2e292;
+  ScaleDown/Rescale exact power-of-two scaling; Sterbenz exactness of the near-equal subtraction; the
+  dy=0 sqrt path exact) — the bound is sound under the conservative independent-rounding model (1.996e292
+  < 2e292, ~0.2% margin) and cannot flake; the comment's model is conservative (the real dataflow cancels
+  the shared rounding, true bound ≈1e-8) — informational, no action.
+- **R-4** Cross-document consistency: "252" consistent across all records; no dangling "§8a" references;
+  execution chain matches git log; the false "PR opened" claim confirmed removed (git log -S).
+- **R-5** Weakening audit: `dc220fd4..HEAD` touches 3 test files + docs + plan.md only — **zero production
+  code**; no assertion relaxed beyond documented analytic justification, no test deleted.
+- **Procedural note (P3, recorded):** the reviewer observed the repository state advance concurrently
+  during its window (HEAD `7feeaf46` → `14c73543` → `0bceff3c` → `91f39464`) — the parallel implementer
+  session's commits; the reviewed code content was verbatim-identical throughout, so the conclusions hold.
