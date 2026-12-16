@@ -5,7 +5,8 @@
 - Work package: `WP-PRA03-G4-G5-DESIGN`
 - Planning authority: repository-root `plan.md` §10.94; combined G4/G5 design work package V0.1
 - Architectural references: `PRODUCTION_RENDERER_ARCHITECTURE_v0.2.md` §§3.3, 4.4, 5.2–5.5; `PRA-03-G3-HIT-TESTING-DESIGN-v0.3.md` §§5, 6, 8; post-G3 G4 preflight V0.1.
-- Independent review: `PRA-03-G4-DESIGN-INDEPENDENT-REVIEW-v0.1.md` (V0.3 was found not to fully contain the required amendments; V0.4 now incorporates them explicitly).\n- Product decision: Polygon vertices and boundaries are excluded from G4 V1 by explicit owner decision on 2026-12-16.
+- Independent review: `PRA-03-G4-DESIGN-INDEPENDENT-REVIEW-v0.1.md` (V0.3 was found not to fully contain the required amendments; V0.4 now incorporates them explicitly).
+- Product decision: Polygon vertices and boundaries are excluded from G4 V1 by explicit owner decision on 2026-12-16.
 - This is a design proposal only. It does not authorize implementation, UI wiring, Domain mutation or persistence.
 
 ## 1. Purpose and ownership
@@ -42,9 +43,9 @@ For a segment A→B and pointer P, use the closed-segment projection:
 - Otherwise compute t = dot(P−A, B−A) / dot(B−A, B−A), clamp t to [0,1], and target Q = A + t(B−A).
 - The proposal records t so the consumer can identify the evaluated location on the source segment. Arithmetic must be overflow/underflow safe; non-finite or unprovable cases become Indeterminate, not a fabricated result.
 
-### 3.2 Excluded pending product decision
+### 3.2 Excluded by V1 product decision
 
-Polygon vertex and Polygon boundary snapping are not included in the frozen baseline. They must not be implemented by treating polygon ring vertices as Point entities or by treating polygon edges as Line entities without a declared interaction policy. Their inclusion/exclusion is a product-visible semantic decision.
+Polygon vertices and Polygon boundaries are explicitly excluded from G4 V1. Polygon ring vertices are not Point targets, and Polygon edges are not Line targets. This is a frozen product scope decision, not an unresolved eligibility question.
 
 ### 3.3 Explicitly out of scope for this gate
 
@@ -97,9 +98,9 @@ Eligibility is derived from the exact captured immutable snapshot and the curren
 3. Smaller binary64 distance wins. Compare using ordinary numeric order. Values equal under binary64 numeric equality (including signed zero after canonicalization) are ties. No epsilon, tolerance bucket or approximate tie grouping is allowed.
 4. At equal computed distance, Point wins over Line.
 5. Remaining ties use stable source identity in ordinal order, then stable element/segment index. Candidate enumeration, index order, hash iteration and allocation order must never affect the result.
-6. If any relevant candidate cannot be evaluated as a finite value, or if an independent higher-precision check in tests demonstrates that binary64 has reversed the true ordering for a required adversarial fixture, the production result must be Indeterminate rather than returning a possibly wrong winner. NoCandidate is valid only after every eligible candidate has been evaluated successfully and none is within tolerance.
+6. If any relevant candidate cannot be evaluated as a finite value, return Indeterminate. NoCandidate is valid only after every eligible candidate has been evaluated successfully and none is within tolerance. The binary64 distance value and numeric ordering are the normative V1 computational semantics; the independent higher-precision oracle must characterize their error and test all required adversarial cases. If the oracle exposes an unacceptable winner reversal or tolerance-boundary misclassification, the numerical contract must be amended before implementation acceptance.
 
-The test oracle must use an independently structured exact-rational or higher-precision calculation. The binary64 comparison contract is intentional and bounded; it does not claim exact-real ordering for every representable input.
+The test oracle must use an independently structured exact-rational or higher-precision calculation. Binary64 ranking is deterministic and normative for V1, but is not claimed to be exact-real ordering for every representable input; the oracle must quantify and challenge that approximation.
 ## 6. Tolerance policy
 
 The API accepts tolerance explicitly; callers cannot rely on an implicit inherited G3 default.
@@ -148,7 +149,8 @@ Required cases:
 - Multiple Points/Lines; exact-distance tie; Point-vs-Line tie; stable identity tie.
 - Candidate enumeration permutation and repeated-run determinism.
 - Zoom and RenderScaling variation with equal logical-pixel tolerance.
-- Large/small finite magnitudes, subnormal/underflow, overflow and non-finite inputs; adversarial near-equal Point/Line distances; binary64 equal-distance ties; signed-zero normalization; and cases where higher-precision oracle ordering differs from binary64 ordering (must be Indeterminate).\n- Pointer-centered broad-phase candidates just outside left/right/top/bottom viewport edges but within logical tolerance; pointer near all four corners; zoom/RenderScaling combinations; tolerance-map underflow/overflow and outward-rounding boundaries.
+- Large/small finite magnitudes, subnormal/underflow, overflow and non-finite inputs; adversarial near-equal Point/Line distances; binary64 equal-distance ties; signed-zero normalization; and cases where higher-precision oracle ordering differs from binary64 ordering (must be Indeterminate).
+- Pointer-centered broad-phase candidates just outside left/right/top/bottom viewport edges but within logical tolerance; pointer near all four corners; zoom/RenderScaling combinations; tolerance-map underflow/overflow and outward-rounding boundaries.
 - Empty scene, no eligible target, all candidates outside tolerance.
 - Snapshot reference/content identity mismatch; viewport generation mismatch; policy-version mismatch; interaction cancellation.
 - Broad-phase completeness: every analytic in-tolerance Point/Line candidate must be included by the pointer-centered G2 query, including targets just outside each viewport edge; use independent brute-force enumeration as oracle. Verify outward rounding, inclusive RenderBounds overlap, and all-candidate fallback for unrepresentable query bounds.
