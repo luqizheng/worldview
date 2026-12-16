@@ -2015,3 +2015,14 @@ The product owner explicitly authorized one combined **design-only** work packag
 - Root plan authorization ledger commit: `5f24d4cb9dfa4e338e0895a25cce43aade322ef2`.
 - These are documentation-only changes. No source code, tests, renderer, interaction, Domain or persistence files were changed.
 - The current design package is admitted but **not yet design-accepted**. Exact source validation and independent review remain required before closing the design package.
+
+
+## 10.89 PRA-03 G4 design draft V0.1 — 2026-12-16
+
+Under the authorized combined design package, the G4 Snap Policy and Proposal Contract V0.1 draft has been created:
+- `docs/map-engine/PRA-03-G4-SNAP-POLICY-PROPOSAL-CONTRACT-v0.1.md`, commit `57b03c3b566cf5ecde0e3d00445b4407b18a2257`.
+- Draft baseline: Point targets + nearest points on existing Line segments; dedicated proposal result; one deterministic winner; exact-frame/source identity; logical-pixel tolerance; deterministic distance/kind/identity ranking; stale rejection; ephemeral-only lifecycle; independent analytic oracle.
+- Proposed product default is 8 logical pixels, explicitly **not accepted** and not hard-coded. The design recommends Point over Line only as an equal-distance tie-break; distance remains primary.
+- **Product decision pending:** Polygon snapping (exclude / vertices / boundaries / both). Recommendation is exclude Polygon snapping from G4 V1.
+- **Source validation blocked:** this repository's README describes it as the documentation baseline, and implementation source paths referenced by the G3 report are not available at the expected root paths. The draft therefore does not claim live-source verification. Exact implementation repository/path/commit must be identified before G4 design acceptance.
+- G4 design is **DRAFT / NOT ACCEPTED**. G5 design has not started; the combined package remains in serial order. G4/G5 implementation remain **NOT AUTHORIZED**.
