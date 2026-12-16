@@ -2052,3 +2052,23 @@ The source-validation blocker recorded in §10.89 is resolved. The earlier concl
 - **Next serial step:** proceed to G5 renderer-culling design after G4 source validation. Joint review follows G5. G4/G5 implementation remains NOT AUTHORIZED and requires separate explicit authorization.
 - **Taskbook:** V1.6 records this correction; V1.5 and earlier snapshots remain unchanged.
 - **Scope:** documentation-only. No production source, tests, UI wiring, Domain, persistence or schema changes.
+
+
+
+## 10.91 PRA-03 G5 renderer-culling design draft — 2026-12-16
+
+Under the authorized combined design-only package, G5 source inspection and the V0.1 Renderer Culling Contract draft are complete.
+
+- **G5 draft:** `docs/map-engine/PRA-03-G5-RENDERER-CULLING-CONTRACT-v0.1.md`, commit `bc343dca58595ed22d70a45c6e74e226693f002f`.
+- **Audited source baseline:** `e3f6c7bcaf3481e1812dc93756f77f955a040f5f`; source paths are in the same repository under `WorldView/src/`.
+- **Integration point:** `WorldView/src/WorldView.Desktop/Rendering/MapSceneRenderer.cs`, `DrawSnapshotContent` after existing frame guards/transform and before existing type-major draw passes.
+- **G2 reuse:** `ViewportQueryRegion.SelectVisibleCandidates` already implements conservative four-corner map bounds, one-device-pixel AA guard, inclusive RenderBounds query and fail-open candidate extraction. It is not currently connected to production rendering.
+- **Render semantics:** existing Polygon → Line → Point type-major draw passes, layer/order/item traversal, fill rules, stroke caps/joins, marker geometry, AA and device-pixel conversion are source-verified. Culling must filter the existing ordered stream and never draw in index order.
+- **Bounds:** current RenderBounds includes Point marker/stroke, Line stroke and Polygon stroke margins; the exact CPU pixel-equivalence oracle remains mandatory.
+- **G2 Entry invariant:** public Entry constructor cannot inject entries into the index's private immutable array; disposition is non-blocking P3.
+- **Open G5 design review:** no index is currently carried by ViewportFrameInput or owned by MapViewportBinding/Renderer. The draft recommends one derived immutable SnapshotSpatialIndex per SceneSnapshot, built once and reused, not rebuilt per frame. Independent review must assess assembly-thread behavior, construction cost and retained memory.
+- **G5 status:** DRAFT / NOT ACCEPTED pending independent review and index-ownership/performance disposition.
+- **G4 status:** source-verified DRAFT / NOT ACCEPTED pending Polygon snapping eligibility decision and independent review.
+- **Next:** joint G4/G5 design review, after resolving the G4 product decision and G5 index-ownership question. G4/G5 implementation remains NOT AUTHORIZED and requires separate explicit authorizations.
+- **Taskbook:** V1.7 records G5 draft state; V1.6 and earlier snapshots remain unchanged.
+- **Scope:** documentation-only. No production source, tests, UI, Domain, persistence or schema changes.
