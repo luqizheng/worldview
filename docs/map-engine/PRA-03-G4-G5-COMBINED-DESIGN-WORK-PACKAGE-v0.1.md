@@ -230,3 +230,16 @@ The earlier execution update in §9 incorrectly stated that this repository was 
 
 ---
 *End of combined design package ownership resolution.*
+
+
+## 14. G4 independent design review — 2026-12-16
+
+- G4 review: `PRA-03-G4-DESIGN-INDEPENDENT-REVIEW-v0.1.md`; resolution: `PRA-03-G4-DESIGN-REVIEW-RESOLUTION-v0.1.md`.
+- G4 contract V0.3: `PRA-03-G4-SNAP-POLICY-PROPOSAL-CONTRACT-v0.3.md` incorporates the pointer-centered broad-phase region, deterministic binary64 ranking, adversarial oracle cases and canonical proposal identity encoding.
+- No unresolved G4 design P0/P1/P2 findings remain.
+- Polygon vertices/boundaries remain an explicit product-owner decision. The combined package cannot complete joint boundary review until this decision is recorded.
+- G5 contract V0.3 and its design review resolution are ready for joint review.
+- G4/G5 implementation remains separately gated and **NOT AUTHORIZED**.
+
+---
+*End of combined design package G4 review update.*
