@@ -15,6 +15,12 @@ public enum SceneSnapFailureCategory
 
     /// <summary>线段投影参数或目标坐标无法以有限 binary64 值安全建立。</summary>
     UnrepresentableSegmentParameter,
+
+    /// <summary>
+    /// 精确认证与 binary64 呈现结果相矛盾（胜者排序或容差分类）——合同 §9「高精度
+    /// oracle 排序分歧 ⇒ Indeterminate」；正确胜者/分类不可证明（G4-IR-02 修复）。
+    /// </summary>
+    NumericUncertainty,
 }
 
 /// <summary>一个候选的失败诊断（ItemId 命名第一个不可判定的来源项）。</summary>

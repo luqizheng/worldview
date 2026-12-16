@@ -40,12 +40,22 @@ public sealed record SceneSnapPolicy
         EnabledKinds = enabledKinds;
     }
 
-    /// <summary>引擎侧校验：只有 V1 版本字符串受支持（其它值一律 InvalidRequest）。</summary>
-    internal void EnsureSupportedByEngine()
+    /// <summary>
+    /// 引擎侧统一校验（G4-IR-03 修复）：Desktop 适配层与 Presentation 核心共用本公开入口，
+    /// 杜绝规则漂移；必须在<b>任何</b>帧守卫/demo/null-快照提前返回分支之前调用——
+    /// 版本不受支持（含 kinds 防御性复检，构造器已强制非空 Point|Line 子集）时一律
+    /// InvalidRequest（<see cref="ArgumentException"/>），绝不以 NoCandidate/Indeterminate
+    /// 「成功」返回。
+    /// </summary>
+    public void EnsureValidForEngine()
     {
         if (!string.Equals(Version, V1Version, StringComparison.Ordinal))
             throw new ArgumentException(
                 $"Snap policy version '{Version}' is not supported by this engine; expected '{V1Version}'.",
                 nameof(Version));
+        if (EnabledKinds is SceneSnapKinds.None || (EnabledKinds & ~SceneSnapKinds.All) != 0)
+            throw new ArgumentException(
+                "Enabled snap kinds must be a non-empty subset of Point|Line (engine re-check).",
+                nameof(EnabledKinds));
     }
 }

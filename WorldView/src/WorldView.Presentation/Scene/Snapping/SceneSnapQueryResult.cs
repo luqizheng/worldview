@@ -29,6 +29,12 @@ public enum SceneSnapIndeterminateReason
 
     /// <summary>候选评估失败且无法证明该候选在容差外——正确胜者不可证明。</summary>
     CandidateEvaluationFailure = 2,
+
+    /// <summary>
+    /// 精确认证与 binary64 呈现结果矛盾（胜者排序或容差分类不可证明，G4-IR-02 修复；
+    /// 合同 §8「不可证明的候选排序」与 §9「oracle 排序分歧」⇒ Indeterminate）。
+    /// </summary>
+    NumericalDisagreement = 3,
 }
 
 /// <summary>视口相对逻辑像素指针位置（Presentation 侧值类型；不引入 Desktop 类型）。</summary>

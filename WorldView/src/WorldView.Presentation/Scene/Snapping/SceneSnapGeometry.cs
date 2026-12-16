@@ -88,8 +88,12 @@ public static class SceneSnapGeometry
             return false;
 
         // —— 2 的幂预缩放：最大幅值归入 [0.5,1)；幂缩放精确，dot/长度²/商的
-        //    中间值 ≤ ~8，不可能溢出。subnormal 输入的缩放损失 ≤ 一个 subnormal ulp，
-        //    对容差分类不可见（G3 SceneHitGeometry 同一纪律）。——
+        //    中间值 ≤ ~8，不可能溢出。G4-IR-04：以 Math.ScaleB 逐操作数缩放，从不
+        //    构造比例因子本身——m 为最小 subnormal 时 ILogB = −1074，旧实现的
+        //    scale = 2^1073 不可表示（= ∞），subnormal 坐标乘 ∞ 产生 NaN/Infinity。
+        //    ScaleB(v, e) 对任何 (有限 v, int e) 只做指数搬移：结果可表示时精确，
+        //    subnormal 结果的舍入 ≤ 一个 subnormal ulp，对容差分类不可见。逆缩放
+        //    同样以 ScaleB(·, −e) 执行（/2^k 与 ScaleB(·, −k) 的 IEEE 语义一致）。——
         var m = Math.Max(Math.Max(Math.Abs(p.X), Math.Abs(p.Y)),
             Math.Max(Math.Max(Math.Abs(a.X), Math.Abs(a.Y)), Math.Max(Math.Abs(b.X), Math.Abs(b.Y))));
         if (m == 0)
@@ -99,13 +103,13 @@ public static class SceneSnapGeometry
             return true;
         }
 
-        var scale = Math.ScaleB(1.0, -(Math.ILogB(m) + 1));
-        var px = p.X * scale;
-        var py = p.Y * scale;
-        var ax = a.X * scale;
-        var ay = a.Y * scale;
-        var bx = b.X * scale;
-        var by = b.Y * scale;
+        var scaleExponent = -(Math.ILogB(m) + 1);
+        var px = Math.ScaleB(p.X, scaleExponent);
+        var py = Math.ScaleB(p.Y, scaleExponent);
+        var ax = Math.ScaleB(a.X, scaleExponent);
+        var ay = Math.ScaleB(a.Y, scaleExponent);
+        var bx = Math.ScaleB(b.X, scaleExponent);
+        var by = Math.ScaleB(b.Y, scaleExponent);
 
         var abx = bx - ax;
         var aby = by - ay;
@@ -138,9 +142,9 @@ public static class SceneSnapGeometry
             return true;
         }
 
-        // 内部点：缩放空间组装（|Q'| ≤ max(|A'|,|B'|)·(1+ulp)，反缩放不可能溢出）。
-        var qx = (ax + t * abx) / scale;
-        var qy = (ay + t * aby) / scale;
+        // 内部点：缩放空间组装（|Q'| ≤ max(|A'|,|B'|)·(1+ulp)，逆 ScaleB 不可能溢出）。
+        var qx = Math.ScaleB(ax + t * abx, -scaleExponent);
+        var qy = Math.ScaleB(ay + t * aby, -scaleExponent);
         if (!double.IsFinite(qx) || !double.IsFinite(qy))
             return false;
         q = new ScenePoint(qx, qy);

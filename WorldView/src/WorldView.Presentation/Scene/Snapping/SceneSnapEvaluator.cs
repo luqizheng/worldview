@@ -73,12 +73,27 @@ public static class SceneSnapEvaluator
                 "Point canonical position overflowed the captured-frame map→logical transform; the candidate was not provably outside tolerance.");
 
         var distance = SceneSnapGeometry.ScaledDistance(pointerLogical.X - logicalX, pointerLogical.Y - logicalY);
-        return distance <= toleranceLogicalPixels
-            ? new SceneItemSnapEvaluation(
-                new[] { new SceneSnapCandidate(
-                    SceneSnapCandidateKind.Point, item, -1, -1, null, item.Position, distance) },
-                null)
-            : new SceneItemSnapEvaluation(Array.Empty<SceneSnapCandidate>(), null);
+        // G4-IR-02：精确认证（距离² 与容差² 均为实数语义的精确 dyadic）。
+        // binary64 距离仍是排序权威值；认证仅在「精确分类与 binary64 分类相矛盾」时
+        // 不可判定——此时正确胜者/容差分类不可证明 ⇒ Indeterminate（合同 §8/§9）。
+        var exactSquared = SceneSnapExact.PointSquaredLogicalDistance(scalars, item.Position, pointerLogical);
+        var toleranceSquared = SceneSnapExact.ToleranceSquared(toleranceLogicalPixels);
+        var exactWithin = SnapDyadicRatio.CompareToDyadic(new SnapDyadicRatio(exactSquared, SnapDyadic.One), toleranceSquared) <= 0;
+        var binaryWithin = distance <= toleranceLogicalPixels;
+        if (exactWithin != binaryWithin)
+        {
+            return Indecidable(item.ItemId, SceneSnapFailureCategory.NumericUncertainty,
+                "Point tolerance classification is ambiguous: the binary64 distance and the exact certified distance disagree on which side of the tolerance boundary the candidate lies.");
+        }
+        if (!binaryWithin)
+            return new SceneItemSnapEvaluation(Array.Empty<SceneSnapCandidate>(), null);
+
+        var candidate = new SceneSnapCandidate(
+            SceneSnapCandidateKind.Point, item, -1, -1, null, item.Position, distance)
+        {
+            CertifiedSquaredDistance = new SnapDyadicRatio(exactSquared, SnapDyadic.One),
+        };
+        return new SceneItemSnapEvaluation(new[] { candidate }, null);
     }
 
     private static SceneItemSnapEvaluation EvaluateLineItem(
@@ -89,6 +104,7 @@ public static class SceneSnapEvaluator
         double toleranceLogicalPixels)
     {
         List<SceneSnapCandidate>? within = null;
+        var toleranceSquared = SceneSnapExact.ToleranceSquared(toleranceLogicalPixels);
         for (var partIndex = 0; partIndex < item.Parts.Count; partIndex++)
         {
             var vertices = item.Parts[partIndex].Vertices;
@@ -104,12 +120,24 @@ public static class SceneSnapEvaluator
                         $"Segment target (part {partIndex}, segment start {segmentStart}) overflowed the captured-frame map→logical transform; the candidate was not provably outside tolerance.");
 
                 var distance = SceneSnapGeometry.ScaledDistance(pointerLogical.X - logicalX, pointerLogical.Y - logicalY);
-                if (distance <= toleranceLogicalPixels)
+                // G4-IR-02：精确认证（端点钳制/零长/内部投影按实数语义；见 SceneSnapExact）。
+                var exactSquared = SceneSnapExact.SegmentSquaredLogicalDistance(scalars, a, b, pointerLogical);
+                var exactWithin = SnapDyadicRatio.CompareToDyadic(exactSquared, toleranceSquared) <= 0;
+                var binaryWithin = distance <= toleranceLogicalPixels;
+                if (exactWithin != binaryWithin)
                 {
-                    within ??= new List<SceneSnapCandidate>();
-                    within.Add(new SceneSnapCandidate(
-                        SceneSnapCandidateKind.Line, item, partIndex, segmentStart, t, target, distance));
+                    return Indecidable(item.ItemId, SceneSnapFailureCategory.NumericUncertainty,
+                        $"Segment tolerance classification is ambiguous (part {partIndex}, segment start {segmentStart}): the binary64 distance and the exact certified distance disagree on which side of the tolerance boundary the candidate lies.");
                 }
+                if (!binaryWithin)
+                    continue;
+
+                within ??= new List<SceneSnapCandidate>();
+                within.Add(new SceneSnapCandidate(
+                    SceneSnapCandidateKind.Line, item, partIndex, segmentStart, t, target, distance)
+                {
+                    CertifiedSquaredDistance = exactSquared,
+                });
             }
         }
 

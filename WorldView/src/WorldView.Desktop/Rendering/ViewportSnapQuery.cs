@@ -54,11 +54,15 @@ internal static class ViewportSnapQuery
         SceneSnapPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
+        // G4-IR-03：policy 校验（null/版本/kinds）必须先于全部帧守卫与空态提前返回——
+        // 否则不支持的版本会经 malformed/demo/null-snapshot 分支以 Indeterminate/
+        // NoCandidate「成功」返回，绕过 InvalidRequest/ArgumentException 契约。
+        // 校验入口与 Presentation 核心共享（EnsureValidForEngine），两侧不漂移。
+        policy.EnsureValidForEngine();
         if (!double.IsFinite(pointer.X) || !double.IsFinite(pointer.Y))
             throw new ArgumentException("Pointer position must be finite.", nameof(pointer));
         if (!double.IsFinite(toleranceLogicalPixels) || toleranceLogicalPixels <= 0)
             throw new ArgumentException("Snap tolerance must be finite and positive.", nameof(toleranceLogicalPixels));
-        // 版本/kinds 校验在核心层执行（EnsureSupportedByEngine）；此处不重复。
 
         var pointerLogical = new SceneSnapLogicalPointer(pointer.X, pointer.Y);
         var snapshot = frame.Snapshot;
