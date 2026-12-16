@@ -2098,3 +2098,17 @@ Under the authorized combined design-only package, G5 source inspection and the 
 - Empirical index construction duration, allocation/memory and publication latency were not measured. These are mandatory G5 implementation acceptance evidence, before the feature is shippable.
 - G5 is ready for the combined G4/G5 boundary review, but is not independently accepted until that joint gate completes. G4 Polygon eligibility remains a product-owner decision.
 - G4/G5 implementation remains **NOT AUTHORIZED**. Documentation-only; no production source or tests changed or ran.
+
+
+## 10.94 G4 independent design review — 2026-12-16
+
+- G4 independent review: `PRA-03-G4-DESIGN-INDEPENDENT-REVIEW-v0.1.md`, commit `00b9903114943c3be655b59f277f305e0784f7cd`.
+- Review result: conditional pass; two P2 corrections were required:
+  - G4-REV-01: specify a pointer-centered broad-phase query region, not only the viewport-visible region.
+  - G4-REV-02: select a deterministic numerical ranking contract, including exact computed-value tie behavior and no epsilon.
+  - G4-REV-03: proposal identity canonical encoding was a P3 clarification.
+- G4 contract V0.3: `PRA-03-G4-SNAP-POLICY-PROPOSAL-CONTRACT-v0.3.md`, commit `e7830fa62840b6df715767aca38b9fd70b6b02b1`. It defines pointer-centered map-space bounds using logical tolerance / captured zoom, outward rounding/fail-open, binary64 ranking semantics, adversarial oracle fixtures and canonical ephemeral identity encoding.
+- Review resolution: `PRA-03-G4-DESIGN-REVIEW-RESOLUTION-v0.1.md`, commit `31bda0e7e6040fe7d03080e30844bfe0f7748e42`. No unresolved G4 P0/P1/P2 design findings remain.
+- **Polygon snapping remains a product-owner decision**: exclude both, include vertices only, include boundaries only, or include both. No option has been assumed or implemented in the contract.
+- G5 contract V0.3 is design-ready; joint G4/G5 boundary review is pending until Polygon scope is decided.
+- G4/G5 implementation remains **NOT AUTHORIZED**. Documentation-only; no production source or tests changed or ran.
