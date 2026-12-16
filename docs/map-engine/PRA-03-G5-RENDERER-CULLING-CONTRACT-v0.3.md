@@ -5,7 +5,9 @@
 - Work package: `WP-PRA03-G4-G5-DESIGN`
 - Planning authority: repository-root `plan.md` §10.88–§10.90; combined G4/G5 design work package V0.1
 - Audited source baseline: `e3f6c7bcaf3481e1812dc93756f77f955a040f5f` (master; later work in this sequence is documentation-only)
-- Review record: `PRA-03-G5-DESIGN-INDEPENDENT-REVIEW-v0.1.md` (conditional pass; amendments G5-REV-01/02 incorporated).\n- Ownership source-path addendum: `PRA-03-G5-SNAPSHOT-INDEX-OWNERSHIP-ADDENDUM-v0.1.md` (G5-REV-03 source-path resolved; empirical cost/memory evidence is an implementation acceptance gate).\n- This is a design proposal only. It does not authorize renderer implementation, UI wiring or Domain/persistence changes.
+- Review record: `PRA-03-G5-DESIGN-INDEPENDENT-REVIEW-v0.1.md` (conditional pass; amendments G5-REV-01/02 incorporated).
+- Ownership source-path addendum: `PRA-03-G5-SNAPSHOT-INDEX-OWNERSHIP-ADDENDUM-v0.1.md` (G5-REV-03 source-path resolved; empirical cost/memory evidence is an implementation acceptance gate).
+- This is a design proposal only. It does not authorize renderer implementation, UI wiring or Domain/persistence changes.
 
 ## 1. Responsibility and integration point
 
