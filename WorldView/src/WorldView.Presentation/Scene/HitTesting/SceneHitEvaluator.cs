@@ -123,6 +123,36 @@ public static class SceneHitEvaluator
     }
 
     /// <summary>
+    /// 公开入口：单项的收窄位移界（map 单位；N-01/N-02 预算）。Desktop 编排层用它对
+    /// broad phase 未返回的合格项做候选完备性检查（位移可能把绘制边缘推进容差圈的
+    /// 项必须出现在候选集里，否则查询不可信）。返回 false = 界无法建立（fail closed）。
+    /// </summary>
+    public static bool TryNarrowingDisplacementBoundMap(SceneContentItem item, SceneHitQueryScalars scalars, out double bound)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(scalars);
+        scalars.Validate();
+        var maxConvertedLength = 0.0;
+        switch (item)
+        {
+            case ScenePointItem point:
+                maxConvertedLength = point.Style.MarkerRadius;
+                if (ResolveStroke(point.Style, scalars, out var pointHalfWidth) == SceneStrokeRenderState.Rendered)
+                    maxConvertedLength = Math.Max(maxConvertedLength, Math.Max(point.Style.StrokeWidth, pointHalfWidth));
+                break;
+            case SceneLineItem line:
+                if (ResolveStroke(line.Style, scalars, out var lineHalfWidth) == SceneStrokeRenderState.Rendered)
+                    maxConvertedLength = Math.Max(line.Style.StrokeWidth, lineHalfWidth);
+                break;
+            case ScenePolygonItem polygon:
+                if (ResolveStroke(polygon.Style, scalars, out var polygonHalfWidth) == SceneStrokeRenderState.Rendered)
+                    maxConvertedLength = Math.Max(polygon.Style.StrokeWidth, polygonHalfWidth);
+                break;
+        }
+        return TryDisplacementBound(item, maxConvertedLength, scalars, out bound);
+    }
+
+    /// <summary>
     /// stroke 的实际渲染状态与半宽 h（map 单位）：无 StrokeColor 或宽换算失败 ⇒ NotRendered
     /// （渲染器跳过该 paint，镜像语义）；收窄到 0.0 ⇒ Skia hairline，解析模型取
     /// 0.5/(Zoom×RenderScaling)（§2.1/§6 条目 4），常数非有限时 NumericallyUnsafe（fail closed）；
