@@ -63,7 +63,10 @@ public static class SceneSnapQuery
                 SceneSnapIndeterminateReason.FrameTransformFailure,
                 new[] { new SceneSnapCandidateFailure(string.Empty, SceneSnapFailureCategory.UnrepresentableProjection, "Pointer map conversion overflowed to non-finite; the query cannot answer safely.") });
 
-        // —— Broad phase 查询框（§8.1–8.3）——
+        // —— Broad phase 查询（§8.4 合同强制：指针中心 AABB + inclusive G2 查询）。
+        //    查询结果用于 broad-phase 完备性核对（§9 测试面）；窄相评估集合由下方
+        //    「框重叠 + 完备性证明」规则统一定义，对索引缺失/不匹配的 fail-open
+        //    全量集合同样适用。——
         var toleranceMapUnits = toleranceLogicalPixels / zoom;
         var queryBox = TryCreateOutwardRoundedBox(pointerMap, toleranceMapUnits);
         var useBox = queryBox is not null;
@@ -84,35 +87,28 @@ public static class SceneSnapQuery
             broadPhase = eligibleEntries;
         }
 
-        // —— 完备性：未进 broad-phase 集的合格项，唯有「容差外」可证明才允许跳过。——
+        // —— 窄相评估集合：与查询框 inclusive 重叠的合格项一律评估（§8.4 broad phase 命中
+        //    语义；broad-phase 结果按构造必与框重叠，天然包含于该集合）；框外的合格项唯有
+        //    「逻辑像素距离 > 容差」可证明时才允许跳过（SceneSnapCompleteness）——绝不因
+        //    截断候选集返回错误 NoCandidate（§8.5）。查询框不可表示 ⇒ 全量评估。——
         List<SnapshotSpatialIndexEntry>? evaluationSet = null;
-        var broadPhaseItems = new HashSet<SceneContentItem>(broadPhase.Count, System.Collections.Generic.ReferenceEqualityComparer.Instance);
-        foreach (var entry in broadPhase)
-            broadPhaseItems.Add(entry.Item);
         foreach (var entry in eligibleEntries)
         {
-            if (broadPhaseItems.Contains(entry.Item))
-                continue;
-            if (useBox && SceneSnapCompleteness.TryProveOutsideTolerance(
+            if (useBox && !entry.RenderBounds.Overlaps(queryBox!.Value)
+                && SceneSnapCompleteness.TryProveOutsideTolerance(
                     entry.RenderBounds, queryBox!.Value, scalars, pointerMap, pointerLogical, toleranceLogicalPixels))
+            {
                 continue; // 可证明容差外——安全跳过
+            }
             evaluationSet ??= new List<SnapshotSpatialIndexEntry>();
             evaluationSet.Add(entry);
         }
 
-        // —— 窄相评估（broad-phase 命中 + 完备性补充；防御性按引用去重）。——
+        // —— 窄相评估（防御性按引用去重：同一项引用可经多图层重复出现）。
+        //    全部候选被证明容差外 ⇒ evaluationSet 为空 ⇒ 走合法 NoCandidate。——
         var candidates = new List<SceneSnapCandidate>();
         SceneSnapCandidateFailure? firstFailure = null;
-        var evaluated = new HashSet<SceneContentItem>(
-            broadPhase.Count + (evaluationSet?.Count ?? 0),
-            System.Collections.Generic.ReferenceEqualityComparer.Instance);
-        foreach (var entry in broadPhase)
-        {
-            if (!evaluated.Add(entry.Item))
-                continue;
-            EvaluateEntry(entry, scalars, pointerMap, pointerLogical, toleranceLogicalPixels, policy.EnabledKinds,
-                candidates, ref firstFailure);
-        }
+        var evaluated = new HashSet<SceneContentItem>(evaluationSet?.Count ?? 0, System.Collections.Generic.ReferenceEqualityComparer.Instance);
         if (evaluationSet is not null)
         {
             foreach (var entry in evaluationSet)

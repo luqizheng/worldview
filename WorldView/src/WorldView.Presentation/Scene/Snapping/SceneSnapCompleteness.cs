@@ -80,32 +80,49 @@ internal static class SceneSnapCompleteness
         return difference > toleranceLogical;
     }
 
-    /// <summary>单轴位移界：4u·(|c|界+|cam|)·zoom + u·(半宽 + |px − 半宽|) + u·|Pmap|·zoom。</summary>
+    /// <summary>
+    /// 单轴位移界（逻辑像素）：4u·(|c|界+|cam|)·zoom + ½ulp(半宽) + ½ulp(|px − 半宽|)
+    /// + ½ulp(|Pmap|)·zoom + 2·(½ulp(|c|界) + ½ulp(|cam|))。全部项以缩放安全形式累加
+    /// （|c|界+|cam| 本身在 ±MaxValue 尺度会溢出——逐项缩放后再合并，永不形成该和）。
+    /// 任一累加溢出 ⇒ null（不可证明 ⇒ 调用方评估该项）。
+    /// </summary>
     private static double? BuildAxisBound(
         double targetAbsBound, double camera, double zoom, double pointerMap,
         double pointerHalfDelta, double halfExtent)
     {
-        var operandSum = AddConservative(targetAbsBound, Math.Abs(camera));
-        if (operandSum is null)
+        var maxOperand = Math.Max(targetAbsBound, camera);
+        var minOperand = Math.Min(targetAbsBound, camera);
+
+        // 相对舍入项：4u·(max + min)·zoom = (4u·max)·zoom + (4u·min)·zoom（逐项缩放，不形成 max+min）。
+        var relativeMax = maxOperand * RelativeRoundingBound;
+        if (!double.IsFinite(relativeMax))
             return null;
-        var subtractTerm = HalfUlpUpper(operandSum.Value);                       // (c − cam) 减法舍入
-        var productOperand = AddConservative(operandSum.Value, subtractTerm);
-        if (productOperand is null)
+        var relativeMin = minOperand * RelativeRoundingBound;
+        if (!double.IsFinite(relativeMin))
             return null;
-        var scaled = productOperand.Value * zoom;                                 // (c − cam)·zoom 幅值界
-        if (!double.IsFinite(scaled))
+        var relative = AddConservative(relativeMax, relativeMin);
+        if (relative is null)
             return null;
-        var relative = scaled * RelativeRoundingBound;                            // 三重相对舍入 × 幅值
-        if (!double.IsFinite(relative))
+        var relativeZoomed = relative.Value * zoom;
+        if (!double.IsFinite(relativeZoomed))
             return null;
-        var halfExtentTerm = HalfUlpUpper(halfExtent);                            // +w/2 加法舍入
-        var pointerTerm = HalfUlpUpper(pointerHalfDelta);                         // Pmap 除法舍入（δ）
-        var pointerMapTerm = HalfUlpUpper(Math.Abs(pointerMap)) * zoom;           // Pmap 加法舍入 × zoom
+
+        // (c − cam) 减法舍入：½ulp(max + min) ≤ 2·(½ulp(max) + ½ulp(min))（同号 double 的 ulp 次可加性）。
+        var subtractTerm = Math.BitIncrement(
+            Math.BitIncrement(HalfUlpUpper(maxOperand) + HalfUlpUpper(minOperand)) * 2);
+        if (!double.IsFinite(subtractTerm))
+            return null;
+
+        var halfExtentTerm = HalfUlpUpper(halfExtent);
+        var pointerTerm = HalfUlpUpper(pointerHalfDelta);
+        var pointerMapTerm = HalfUlpUpper(Math.Abs(pointerMap)) * zoom;
         if (!double.IsFinite(pointerMapTerm))
             return null;
 
         double? total = 0.0;
-        total = AddConservative(total.Value, relative);
+        total = AddConservative(total.Value, relativeZoomed);
+        if (total is null) return null;
+        total = AddConservative(total.Value, subtractTerm);
         if (total is null) return null;
         total = AddConservative(total.Value, halfExtentTerm);
         if (total is null) return null;
