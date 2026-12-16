@@ -2093,7 +2093,7 @@ Under the authorized combined design-only package, G5 source inspection and the 
 - Source-path addendum: `PRA-03-G5-SNAPSHOT-INDEX-OWNERSHIP-ADDENDUM-v0.1.md`, commit `516f6856a9c095475b161855433d519c6143882b`.
 - Traced the production SCID/2 path: Desktop preparation suspends at `Task.Yield()`; the coordinator awaits with `ConfigureAwait(false)`; final assembly and `SceneSnapshot` construction occur on that continuation. The current synchronous blank-scene path contains no formal MapGeometry items.
 - Selected G5 design owner: one eager immutable `SnapshotSpatialIndex` per `SceneSnapshot`, constructed once after snapshot identity/layers are assigned and before publication. Renderer reads it from the exact captured snapshot. No lazy first-render build, per-frame rebuild, global/per-viewport cache or persistence.
-- G5 contract V0.3: `PRA-03-G5-RENDERER-CULLING-CONTRACT-v0.3.md`, commit `d2dc88ffd1ec2386518a037e1858156dba13eff9`.
+- G5 contract V0.3: `PRA-03-G5-RENDERER-CULLING-CONTRACT-v0.3.md`, commit `e8c80bb3da5c7d2fa5c2d31166cd6cd1913f5483`.
 - Review resolution: `PRA-03-G5-DESIGN-REVIEW-RESOLUTION-v0.1.md`, commit `72948063c5c6d7883d980f876807e476b01f18b9`. G5-REV-01/02 corrections and G5-REV-03 source-path/owner are dispositioned; no unresolved P0/P1/P2 design findings remain.
 - Empirical index construction duration, allocation/memory and publication latency were not measured. These are mandatory G5 implementation acceptance evidence, before the feature is shippable.
 - G5 is ready for the combined G4/G5 boundary review, but is not independently accepted until that joint gate completes. G4 Polygon eligibility remains a product-owner decision.
@@ -2107,7 +2107,7 @@ Under the authorized combined design-only package, G5 source inspection and the 
   - G4-REV-01: specify a pointer-centered broad-phase query region, not only the viewport-visible region.
   - G4-REV-02: select a deterministic numerical ranking contract, including exact computed-value tie behavior and no epsilon.
   - G4-REV-03: proposal identity canonical encoding was a P3 clarification.
-- G4 contract V0.3: `PRA-03-G4-SNAP-POLICY-PROPOSAL-CONTRACT-v0.3.md`, commit `e7830fa62840b6df715767aca38b9fd70b6b02b1`. It defines pointer-centered map-space bounds using logical tolerance / captured zoom, outward rounding/fail-open, binary64 ranking semantics, adversarial oracle fixtures and canonical ephemeral identity encoding.
+- G4 contract V0.3: `PRA-03-G4-SNAP-POLICY-PROPOSAL-CONTRACT-v0.3.md`, commit `981e230ae55e312d3634995ec2106b4daae6dbf8`. It defines pointer-centered map-space bounds using logical tolerance / captured zoom, outward rounding/fail-open, binary64 ranking semantics, adversarial oracle fixtures and canonical ephemeral identity encoding.
 - Review resolution: `PRA-03-G4-DESIGN-REVIEW-RESOLUTION-v0.1.md`, commit `31bda0e7e6040fe7d03080e30844bfe0f7748e42`. No unresolved G4 P0/P1/P2 design findings remain.
 - **Polygon snapping remains a product-owner decision**: exclude both, include vertices only, include boundaries only, or include both. No option has been assumed or implemented in the contract.
 - G5 contract V0.3 is design-ready; joint G4/G5 boundary review is pending until Polygon scope is decided.
