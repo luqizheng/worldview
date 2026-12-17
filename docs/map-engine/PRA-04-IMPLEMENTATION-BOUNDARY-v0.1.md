@@ -1,7 +1,7 @@
 # PRA-04 — Text Shaping and Viewport-wide Label Layout Implementation Boundary V0.1
 
 - Date: 2026-12-17
-- Status: **PREPARATION ONLY — IMPLEMENTATION NOT AUTHORIZED**
+- Status: **PREPARATION ONLY — IMPLEMENTATION NOT AUTHORIZED; P1 WINDOWS SPIKE EXECUTED PASS (2026-12-17), DESIGN ACCEPTANCE PENDING**
 - Design input: `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-v0.1.md`
 - Source audit: `PRA-04-TEXT-SHAPING-SOURCE-AUDIT-v0.1.md`
 
@@ -12,7 +12,7 @@ The implementation is intentionally gated and serial. The following phases are p
 | Phase | Work | Exit gate |
 |---|---|---|
 | P0 | **RESOLVED** — use current `ObjectDefinitionRecord.canonical_name` via `ReadObjectDefinition`; Application projection currently omits it | Source authority verified; separate label fingerprint + Definition-read coherence required; missing/blank optional name omits label; localization deferred |
-| P1 | Preliminary source-based spike recorded; executable Windows spike still required | Avalonia TextLayout/GlyphRun first candidate; exact restore graph, neutral glyph metrics, same-frame SKCanvas rendering, Unicode/bidi/CJK/fallback, native/font licensing and pixel proof |
+| P1 | **EXECUTED PASS (2026-12-17)** — Windows spike report `PRA-04-P1-WINDOWS-SPIKE-RESULT-v0.1.md` + evidence archive `PRA-04-P1-WINDOWS-SPIKE-EVIDENCE-v0.1/`; Candidate A validated, Candidate B rejected for the current baseline | Exit gate met with executed evidence: exact restore graph, public neutral glyph metrics, same-frame SKCanvas + DrawGlyphRun rendering, CJK/bidi/fallback corpus, OFL license inventory, CPU pixel/scaling proof, performance recorded; design acceptance still pending |
 | P2 | Renderer-neutral label model and shaped-run contracts | Presentation tests; no UI/backend dependency |
 | P3 | Shaping engine adapter and font resolver | Golden shaped-run corpus passes |
 | P4 | Viewport-wide candidate generation and collision layout | Deterministic permutation, collision and viewport fixtures pass |
@@ -45,6 +45,8 @@ The Windows executable spike must include:
 
 Direct `SkiaSharp.HarfBuzz` is a fallback candidate only after proving a version set compatible with Avalonia 12.1.6. Do not add the current latest 4.x package by assumption. No package/font production dependency is admitted until the executable spike passes and the design is reviewed.
 
+**Executed result (2026-12-17):** the Windows executable spike above was run to completion outside the repository (report: `PRA-04-P1-WINDOWS-SPIKE-RESULT-v0.1.md`, evidence: `PRA-04-P1-WINDOWS-SPIKE-EVIDENCE-v0.1/`). Avalonia TextLayout/GlyphRun satisfied every required proof through public APIs; deterministic pinned-font fallback, same-frame leased-`SKCanvas` and `DrawGlyphRun` rendering, exactly-once device scaling, deterministic CPU pixels and packaging/licensing were demonstrated with archived artifacts. Direct SkiaSharp.HarfBuzz resolved with an exact compatible set (`SkiaSharp.HarfBuzz 3.119.4` + `HarfBuzzSharp 8.3.1.5` patch bump) and produced glyph-identical shaping, but is rejected for the current baseline (extra production dependency, no paragraph bidi, no capability gain). The report's §12 NOT-VERIFIED items remain open records and carry into any P2+ design acceptance.
+
 ## 4. Production change boundaries (after separate authorization)
 
 Expected ownership:
@@ -67,5 +69,5 @@ Not in scope:
 ## 6. Current gate
 
 P0 semantic source authority: **RESOLVED** — `canonical_name` from current Object Definition; Application projection extension remains an authorized implementation task only after the remaining gates.
-P1 shaping/font technology proof: **OPEN** — preliminary research complete; Windows executable validation not run.
+P1 shaping/font technology proof: **EXECUTED PASS (2026-12-17)** — Windows spike completed outside the repository and archived (`PRA-04-P1-WINDOWS-SPIKE-RESULT-v0.1.md` + `PRA-04-P1-WINDOWS-SPIKE-EVIDENCE-v0.1/`); Candidate A validated, Candidate B rejected for the current baseline; technology choice and contract still require design acceptance.
 Implementation: **NOT AUTHORIZED / NOT STARTED**.

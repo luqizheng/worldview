@@ -143,6 +143,8 @@ No shaping or font package is selected by this contract. The preliminary source-
 
 If neither path meets the full corpus, revise the design before implementation; do not fall back to `SKCanvas.DrawText` as a production substitute.
 
+Executed spike outcome (2026-12-17): the Windows spike required above was completed outside the repository and archived (`PRA-04-P1-WINDOWS-SPIKE-RESULT-v0.1.md`, evidence in `PRA-04-P1-WINDOWS-SPIKE-EVIDENCE-v0.1/`). Items 1–6 are satisfied for the Avalonia `TextLayout` + `GlyphRun` path: exact resolved graph captured; neutral glyph/run metrics through public APIs; same-frame rendering proven for both the leased `SKCanvas` (via public `SKTextBlobBuilder`) and the `DrawGlyphRun` overlay; paragraph bidi, CJK, deterministic pinned-font fallback, CPU pixel output and exactly-once device scaling proven; native packaging, OFL licenses, size and performance recorded. Direct `SkiaSharp.HarfBuzz` was tested with an exact compatible set (`SkiaSharp.HarfBuzz 3.119.4` + `HarfBuzzSharp 8.3.1.5` patch bump) and rejected for the current baseline (extra production dependency, no paragraph bidi, no capability gain). This evidence does not by itself select the technology or accept this contract: this §12 gate and the §13 authorization gate remain closed until design review accepts the contract.
+
 ## 13. Scope and authorization gate
 
 This V0.1 document is a design proposal only. It does not authorize:

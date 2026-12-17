@@ -1,9 +1,9 @@
 # PRA-04 — Text Shaping Technology Spike V0.1
 
 - Date: 2026-12-17
-- Status: **PRELIMINARY SOURCE-BASED SPIKE — NOT VALIDATED ON WINDOWS; P1 OPEN**
+- Status: **PRELIMINARY SOURCE-BASED SPIKE (§§1–7) + EXECUTED WINDOWS SPIKE ADDENDUM (§8) — P1 EXECUTED PASS; TECHNOLOGY CHOICE AWAITING DESIGN ACCEPTANCE**
 - Scope: repository/package/API inspection and official package/documentation evidence only.
-- Explicit limitation: no restore, compile, runtime rendering, font enumeration, native-load, or golden-glyph test was executed in this spike.
+- Explicit limitation (preliminary phase): when §§1–7 were written, no restore, compile, runtime rendering, font enumeration, native-load, or golden-glyph test had been executed. §8 records the subsequently executed Windows spike, which supersedes that limitation; its NOT-VERIFIED items remain open records.
 
 ## 1. Executive result
 
@@ -95,3 +95,28 @@ The P1 gate remains open until the following is run on the actual Windows V1 env
 - Exact package graph: **OPEN** — repository does not commit a lock file and no Windows restore output was captured.
 - Bidi, fallback, glyph metrics, same-canvas rendering, native packaging, licensing, pixel oracle and performance: **NOT YET VALIDATED**.
 - No production package, font, source, test or UI changes are authorized by this preliminary report.
+
+## 8. Executed Windows spike result — addendum, 2026-12-17
+
+The Windows executable spike required by §6 was executed on this machine per `PRA-04-P1-WINDOWS-TEXT-SHAPING-SPIKE-TASKBOOK-v0.1.md`, entirely outside the repository working tree. Full report and evidence archive:
+
+- Report: `PRA-04-P1-WINDOWS-SPIKE-RESULT-v0.1.md` (byte-identical archive of the local spike report, SHA-256 `5477bbaa6750724da6a00bca1b5c86161e037df11d07af38f505ee3294150b57`).
+- Evidence: `PRA-04-P1-WINDOWS-SPIKE-EVIDENCE-v0.1/` (index `EVIDENCE-INDEX-v0.1.md` with selection policy and SHA-256 manifest of all archived files).
+
+Outcome summary (details and artifact citations in the report):
+
+- Exact Windows restore graph captured: the Avalonia 12.1.6 stack resolves `Avalonia.Skia`/`Avalonia.HarfBuzz` 12.1.6, `HarfBuzzSharp` 8.3.1.3, `SkiaSharp` 3.119.4 plus Win32 natives (`libSkiaSharp.dll`, `libHarfBuzzSharp.dll`). Candidate A adds zero new managed or native binaries.
+- §4's core capability check passes through public APIs only: glyph IDs, clusters, advances, offsets, bidi level/direction, resolved font identity incl. content-hashable font bytes and conservative extents; `TextShaper`, `FontManager.AddFontCollection` (`fonts:{key}#Family` addressing) and `FontManagerOptions.FontFallbacks` are public.
+- All nine required corpus cases pass: CJK (glyph IDs cross-checked against the font cmap), Latin diacritics/clusters, Arabic RTL contextual forms, Arabic+Latin+digits bidi segmentation, combining-mark attachment, punctuation/em dash, and a cmap-proven deterministic fallback boundary with pinned OFL fonts. Shaping is deterministic across 3 in-process repeats and independent processes.
+- Same-frame map integration proven for both options: `DrawGlyphRun` overlay and shaped-DTO → public `SKTextBlobBuilder` on the leased `SKCanvas`; shared camera/clip/frame, zero per-label visuals, `RenderScaling` applied exactly once at the device boundary (1.0/1.25/1.5/2.0 verified).
+- CPU pixel output deterministic per glyph path; Option A and Option B differ pixel-wise from each other, so production must standardize one path (report recommends Option B on the leased canvas).
+- Candidate B: an exact compatible set exists (`SkiaSharp.HarfBuzz 3.119.4` + `HarfBuzzSharp 8.3.1.5`, a patch bump) and its shaping is glyph-identical to Avalonia's engine, but it is **REJECTED FOR CURRENT BASELINE** — new production dependency, no paragraph bidi, no capability gain over the proven Candidate A.
+- Packaging/licenses: no new native payload for Candidate A; Inter is already shipped in the production payload; if PRA-04 later pins the spike's CJK/Arabic fonts, +16.6 MB of font assets (subset strategy open). All spike fonts are OFL; license texts archived.
+- Performance recorded without invented thresholds: warm shaping 0.010–0.079 ms/label; the no-cache reshape model costs ~18–19.7 ms/label and ~10.7 GB allocations per 1000 labels, confirming the contract's shaped-run cache requirement; retained shaped-DTO cache ≈ 3–3.9 MB per 1000 entries; first-in-process cold shaping ≈ 153 ms (one-time font/shaper init).
+
+Updated gate disposition (supersedes §7 for current state):
+
+- P1 technology proof: **EXECUTED PASS** — Candidate A validated; ready for design acceptance review.
+- Exact package graph: **CAPTURED** (restore output is the authority; repository still commits no lock file).
+- NOT-VERIFIED limits preserved (report §12): real-window compositor E2E remains an implementation-phase acceptance item; explicit ligature feature toggling not exercised; A/B rasterization standardization required; per-label culture policy, run source-range (`TextStart`) propagation, disposal ownership, CJK font subset strategy and macOS all open.
+- This addendum does not accept the Label Layout Contract and does not authorize P2 or any production implementation.
