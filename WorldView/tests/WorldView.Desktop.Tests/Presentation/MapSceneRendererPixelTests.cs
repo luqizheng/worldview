@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using Avalonia;
 using SkiaSharp;
@@ -13,6 +14,7 @@ using WorldView.Presentation.Projection;
 using WorldView.Presentation.Results;
 using WorldView.Presentation.Scene;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace WorldView.Desktop.Tests.Presentation;
 
@@ -29,6 +31,10 @@ namespace WorldView.Desktop.Tests.Presentation;
 /// </summary>
 public class MapSceneRendererPixelTests
 {
+    private readonly ITestOutputHelper _output;
+
+    public MapSceneRendererPixelTests(ITestOutputHelper output) => _output = output;
+
     private static readonly int _size = 16;
 
     /// <summary>空态背景（MapSceneRenderer.EmptyStateBackground 的契约值）。</summary>
@@ -303,7 +309,7 @@ public class MapSceneRendererPixelTests
         }
     }
 
-    private static ViewportPresentationRuntime ContentRuntime()
+    private static ViewportPresentationRuntime ContentRuntime(int itemCount = 1)
         => ViewportPresentationRuntime.Create(contentPreparationFactory: request =>
         {
             var projectId = Guid.NewGuid();
@@ -312,16 +318,20 @@ public class MapSceneRendererPixelTests
             var spatialReference = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
                 projectId, "local-cartesian", 1, new string('b', 64));
             var identity = SceneContentIdentity.Compute(request.Context, mapInitialState, spatialReference);
-            var item = new ScenePointItem(
-                new SceneItemSource(
-                    request.Context.MapId,
-                    Guid.NewGuid(),
-                    Guid.NewGuid(),
-                    mapInitialState.RevisionId,
-                    "point_of_interest"),
-                new ScenePoint(100, 200),
-                BuiltinNeutralSceneStyles.PoiPoint);
-            var content = new ContentSceneProjection(identity, mapInitialState, spatialReference, new[] { item });
+            var items = new SceneItem[itemCount];
+            for (var index = 0; index < items.Length; index++)
+            {
+                items[index] = new ScenePointItem(
+                    new SceneItemSource(
+                        request.Context.MapId,
+                        Guid.NewGuid(),
+                        Guid.NewGuid(),
+                        mapInitialState.RevisionId,
+                        "point_of_interest"),
+                    new ScenePoint(100 + index, 200 + index),
+                    BuiltinNeutralSceneStyles.PoiPoint);
+            }
+            var content = new ContentSceneProjection(identity, mapInitialState, spatialReference, items);
             var background = PresentationResult<BlankSceneContent>.Completed(
                 request.Fingerprint,
                 PresentationSubsystems.BlankScene,
@@ -551,6 +561,67 @@ public class MapSceneRendererPixelTests
         Assert.All(missing, entry => Assert.Contains(expected, candidate => ReferenceEquals(candidate.Item, entry.Item)));
         Assert.All(mismatched, entry => Assert.Contains(expected, candidate => ReferenceEquals(candidate.Item, entry.Item)));
         Assert.All(unsafeRegion, entry => Assert.Contains(expected, candidate => ReferenceEquals(candidate.Item, entry.Item)));
+    }
+
+
+    [Fact]
+    public async Task G5_PerformanceEvidence_ReportsBuildMemoryAndPublicationCosts()
+    {
+        foreach (var count in new[] { 0, 32, 256, 1024 })
+        {
+            var items = new SceneItem[count];
+            for (var index = 0; index < items.Length; index++)
+                items[index] = new ScenePointItem(
+                    Source("point_of_interest"),
+                    new ScenePoint(index * 3, index * 2),
+                    BuiltinNeutralSceneStyles.PoiPoint);
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            var retainedBefore = GC.GetTotalMemory(forceFullCollection: true);
+            var allocationBefore = GC.GetAllocatedBytesForCurrentThread();
+            var startedAt = Stopwatch.GetTimestamp();
+            var snapshot = ContentSnapshot(items);
+            var constructionDuration = Stopwatch.GetElapsedTime(startedAt);
+            var constructionAllocated = GC.GetAllocatedBytesForCurrentThread() - allocationBefore;
+            GC.Collect();
+            var retainedAfter = GC.GetTotalMemory(forceFullCollection: true);
+            var retainedHeapDelta = retainedAfter - retainedBefore;
+
+            Assert.Equal(count, snapshot.SpatialIndex.Count);
+            _output.WriteLine(
+                $"G5 index scene items={count}; entries={snapshot.SpatialIndex.Count}; " +
+                $"indexBuildMs={snapshot.Diagnostics.SpatialIndexBuildDuration.TotalMilliseconds:F3}; " +
+                $"indexAllocatedBytes={snapshot.Diagnostics.SpatialIndexBuildAllocatedBytes}; " +
+                $"snapshotConstructionMs={constructionDuration.TotalMilliseconds:F3}; " +
+                $"snapshotConstructionAllocatedBytes={constructionAllocated}; " +
+                $"retainedHeapDeltaBytes={retainedHeapDelta}");
+
+            var runtime = ContentRuntime(count);
+            try
+            {
+                var context = new ValidatedWorkspaceContext
+                {
+                    MapId = Guid.NewGuid(),
+                    BranchId = null,
+                    RootHistoryId = Guid.NewGuid(),
+                    HistoricalTime = HistoricalTime.Epoch
+                };
+                var publicationStarted = Stopwatch.GetTimestamp();
+                var outcome = await runtime.RequestSceneAsync(context);
+                var publicationDuration = Stopwatch.GetElapsedTime(publicationStarted);
+                Assert.Equal(PresentationRequestState.Published, outcome.State);
+                Assert.Equal(count, runtime.Publisher.Current!.SpatialIndex.Count);
+                _output.WriteLine(
+                    $"G5 publication scene items={count}; elapsedMs={publicationDuration.TotalMilliseconds:F3}; " +
+                    $"indexBuildMs={runtime.Publisher.Current.Diagnostics.SpatialIndexBuildDuration.TotalMilliseconds:F3}");
+            }
+            finally
+            {
+                await runtime.DisposeAsync();
+            }
+        }
     }
 
 }
