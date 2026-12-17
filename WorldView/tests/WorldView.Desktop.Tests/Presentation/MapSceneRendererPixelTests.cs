@@ -575,47 +575,87 @@ public class MapSceneRendererPixelTests
                     new ScenePoint(index * 3, index * 2),
                     BuiltinNeutralSceneStyles.PoiPoint);
 
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
-            var retainedBefore = GC.GetTotalMemory(forceFullCollection: true);
-            var allocationBefore = GC.GetAllocatedBytesForCurrentThread();
-            var startedAt = Stopwatch.GetTimestamp();
-            var snapshot = ContentSnapshot(items);
-            var constructionDuration = Stopwatch.GetElapsedTime(startedAt);
-            var constructionAllocated = GC.GetAllocatedBytesForCurrentThread() - allocationBefore;
-            GC.Collect();
-            var retainedAfter = GC.GetTotalMemory(forceFullCollection: true);
-            var retainedHeapDelta = retainedAfter - retainedBefore;
+            // Warm the JIT and the exact snapshot/index construction path before sampling.
+            _ = ContentSnapshot(items);
+            var buildMilliseconds = new double[3];
+            var buildAllocatedBytes = new long[3];
+            var snapshotAllocatedBytes = new long[3];
+            var retainedHeapDeltas = new long[3];
 
-            Assert.Equal(count, snapshot.SpatialIndex.Count);
+            for (var sample = 0; sample < 3; sample++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                var retainedBefore = GC.GetTotalMemory(forceFullCollection: true);
+                var allocationBefore = GC.GetAllocatedBytesForCurrentThread();
+                var startedAt = Stopwatch.GetTimestamp();
+                var snapshot = ContentSnapshot(items);
+                var constructionDuration = Stopwatch.GetElapsedTime(startedAt);
+                snapshotAllocatedBytes[sample] = GC.GetAllocatedBytesForCurrentThread() - allocationBefore;
+                buildMilliseconds[sample] = snapshot.Diagnostics.SpatialIndexBuildDuration.TotalMilliseconds;
+                buildAllocatedBytes[sample] = snapshot.Diagnostics.SpatialIndexBuildAllocatedBytes;
+                Assert.Equal(count, snapshot.SpatialIndex.Count);
+
+                GC.Collect();
+                var retainedAfter = GC.GetTotalMemory(forceFullCollection: true);
+                retainedHeapDeltas[sample] = retainedAfter - retainedBefore;
+                _output.WriteLine(
+                    $"G5 index scene items={count}; sample={sample + 1}; " +
+                    $"indexBuildMs={buildMilliseconds[sample]:F3}; " +
+                    $"indexAllocatedBytes={buildAllocatedBytes[sample]}; " +
+                    $"snapshotConstructionMs={constructionDuration.TotalMilliseconds:F3}; " +
+                    $"snapshotConstructionAllocatedBytes={snapshotAllocatedBytes[sample]}; " +
+                    $"retainedSnapshotHeapDeltaBytes={retainedHeapDeltas[sample]}");
+            }
+
+            Array.Sort(buildMilliseconds);
+            Array.Sort(buildAllocatedBytes);
+            Array.Sort(snapshotAllocatedBytes);
+            Array.Sort(retainedHeapDeltas);
             _output.WriteLine(
-                $"G5 index scene items={count}; entries={snapshot.SpatialIndex.Count}; " +
-                $"indexBuildMs={snapshot.Diagnostics.SpatialIndexBuildDuration.TotalMilliseconds:F3}; " +
-                $"indexAllocatedBytes={snapshot.Diagnostics.SpatialIndexBuildAllocatedBytes}; " +
-                $"snapshotConstructionMs={constructionDuration.TotalMilliseconds:F3}; " +
-                $"snapshotConstructionAllocatedBytes={constructionAllocated}; " +
-                $"retainedHeapDeltaBytes={retainedHeapDelta}");
+                $"G5 index median scene items={count}; indexBuildMs={buildMilliseconds[1]:F3}; " +
+                $"indexAllocatedBytes={buildAllocatedBytes[1]}; " +
+                $"snapshotAllocatedBytes={snapshotAllocatedBytes[1]}; " +
+                $"retainedSnapshotHeapDeltaBytes={retainedHeapDeltas[1]}");
 
             var publicationCount = Math.Max(1, count);
             var runtime = ContentRuntime(publicationCount);
             try
             {
-                var context = new ValidatedWorkspaceContext
+                // One end-to-end warm-up, followed by three sequential publications.
+                _ = await runtime.RequestSceneAsync(new ValidatedWorkspaceContext
                 {
                     MapId = Guid.NewGuid(),
                     BranchId = null,
                     RootHistoryId = Guid.NewGuid(),
                     HistoricalTime = HistoricalTime.Epoch
-                };
-                var publicationStarted = Stopwatch.GetTimestamp();
-                var outcome = await runtime.RequestSceneAsync(context);
-                var publicationDuration = Stopwatch.GetElapsedTime(publicationStarted);
-                Assert.Equal(PresentationRequestState.Published, outcome.State);
-                Assert.Equal(publicationCount, runtime.Publisher.Current!.SpatialIndex.Count);
+                });
+
+                var publicationMilliseconds = new double[3];
+                for (var sample = 0; sample < publicationMilliseconds.Length; sample++)
+                {
+                    var context = new ValidatedWorkspaceContext
+                    {
+                        MapId = Guid.NewGuid(),
+                        BranchId = null,
+                        RootHistoryId = Guid.NewGuid(),
+                        HistoricalTime = HistoricalTime.Epoch
+                    };
+                    var publicationStarted = Stopwatch.GetTimestamp();
+                    var outcome = await runtime.RequestSceneAsync(context);
+                    publicationMilliseconds[sample] = Stopwatch.GetElapsedTime(publicationStarted).TotalMilliseconds;
+                    Assert.Equal(PresentationRequestState.Published, outcome.State);
+                    Assert.Equal(publicationCount, runtime.Publisher.Current!.SpatialIndex.Count);
+                    _output.WriteLine(
+                        $"G5 publication scene items={publicationCount}; sample={sample + 1}; " +
+                        $"elapsedMs={publicationMilliseconds[sample]:F3}; " +
+                        $"indexBuildMs={runtime.Publisher.Current.Diagnostics.SpatialIndexBuildDuration.TotalMilliseconds:F3}");
+                }
+
+                Array.Sort(publicationMilliseconds);
                 _output.WriteLine(
-                    $"G5 publication scene items={publicationCount}; elapsedMs={publicationDuration.TotalMilliseconds:F3}; " +
-                    $"indexBuildMs={runtime.Publisher.Current.Diagnostics.SpatialIndexBuildDuration.TotalMilliseconds:F3}");
+                    $"G5 publication median scene items={publicationCount}; elapsedMs={publicationMilliseconds[1]:F3}");
             }
             finally
             {
@@ -623,5 +663,4 @@ public class MapSceneRendererPixelTests
             }
         }
     }
-
 }
