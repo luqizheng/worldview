@@ -564,6 +564,40 @@ public class MapSceneRendererPixelTests
     }
 
 
+    /// <summary>
+    /// Measures the retained managed object graph owned by SnapshotSpatialIndex,
+    /// excluding the shared source snapshot/content graph. The same pre-existing
+    /// source snapshot is referenced by every measured index; the holder array is
+    /// allocated before the first heap sample and is therefore common to both samples.
+    /// </summary>
+    private static long MeasureRetainedIndexBytesPerInstance(SceneSnapshot snapshot)
+    {
+        const int batchSize = 64;
+        var indexes = new SnapshotSpatialIndex[batchSize * 2];
+
+        // Warm the constructor and force unrelated short-lived allocations out first.
+        _ = new SnapshotSpatialIndex(snapshot);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        for (var index = 0; index < batchSize; index++)
+            indexes[index] = new SnapshotSpatialIndex(snapshot);
+
+        var firstBatchHeap = GC.GetTotalMemory(forceFullCollection: true);
+
+        for (var index = batchSize; index < indexes.Length; index++)
+            indexes[index] = new SnapshotSpatialIndex(snapshot);
+
+        var secondBatchHeap = GC.GetTotalMemory(forceFullCollection: true);
+        // Keep all measured indexes alive through the second full collection and heap read.
+        GC.KeepAlive(indexes);
+
+        // Both samples share the same holder array and source snapshot. Their difference
+        // is the retained graph for one additional batch of indexes, averaged per index.
+        return Math.Max(0, (secondBatchHeap - firstBatchHeap) / batchSize);
+    }
+
     [Fact]
     public async Task G5_PerformanceEvidence_ReportsBuildMemoryAndPublicationCosts()
     {
@@ -581,14 +615,13 @@ public class MapSceneRendererPixelTests
             var buildMilliseconds = new double[3];
             var buildAllocatedBytes = new long[3];
             var snapshotAllocatedBytes = new long[3];
-            var retainedHeapDeltas = new long[3];
+            var retainedIndexBytes = new long[3];
 
             for (var sample = 0; sample < 3; sample++)
             {
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
                 GC.Collect();
-                var retainedBefore = GC.GetTotalMemory(forceFullCollection: true);
                 var allocationBefore = GC.GetAllocatedBytesForCurrentThread();
                 var startedAt = Stopwatch.GetTimestamp();
                 var snapshot = ContentSnapshot(items);
@@ -597,30 +630,27 @@ public class MapSceneRendererPixelTests
                 buildMilliseconds[sample] = snapshot.Diagnostics.SpatialIndexBuildDuration.TotalMilliseconds;
                 buildAllocatedBytes[sample] = snapshot.Diagnostics.SpatialIndexBuildAllocatedBytes;
                 Assert.Equal(count, snapshot.SpatialIndex.Count);
+                retainedIndexBytes[sample] = MeasureRetainedIndexBytesPerInstance(snapshot);
 
-                GC.Collect();
-                var retainedAfter = GC.GetTotalMemory(forceFullCollection: true);
-                // Keep the measured snapshot (and its index) alive through the forced collection.
-                GC.KeepAlive(snapshot);
-                retainedHeapDeltas[sample] = retainedAfter - retainedBefore;
                 _output.WriteLine(
                     $"G5 index scene items={count}; sample={sample + 1}; " +
                     $"indexBuildMs={buildMilliseconds[sample]:F3}; " +
                     $"indexAllocatedBytes={buildAllocatedBytes[sample]}; " +
                     $"snapshotConstructionMs={constructionDuration.TotalMilliseconds:F3}; " +
                     $"snapshotConstructionAllocatedBytes={snapshotAllocatedBytes[sample]}; " +
-                    $"retainedSnapshotHeapDeltaBytes={retainedHeapDeltas[sample]}");
+                    $"retainedIndexBytesPerInstance={retainedIndexBytes[sample]}");
+                GC.KeepAlive(snapshot);
             }
 
             Array.Sort(buildMilliseconds);
             Array.Sort(buildAllocatedBytes);
             Array.Sort(snapshotAllocatedBytes);
-            Array.Sort(retainedHeapDeltas);
+            Array.Sort(retainedIndexBytes);
             _output.WriteLine(
                 $"G5 index median scene items={count}; indexBuildMs={buildMilliseconds[1]:F3}; " +
                 $"indexAllocatedBytes={buildAllocatedBytes[1]}; " +
                 $"snapshotAllocatedBytes={snapshotAllocatedBytes[1]}; " +
-                $"retainedSnapshotHeapDeltaBytes={retainedHeapDeltas[1]}");
+                $"retainedIndexBytesPerInstance={retainedIndexBytes[1]}");
 
             var publicationCount = Math.Max(1, count);
             var runtime = ContentRuntime(publicationCount);
@@ -657,7 +687,8 @@ public class MapSceneRendererPixelTests
                     _output.WriteLine(
                         $"G5 content publication scene items={publicationCount}; sample={sample + 1}; " +
                         $"elapsedMs={publicationMilliseconds[sample]:F3}; " +
-                        $"indexBuildMs={runtime.Publisher.Current.Diagnostics.SpatialIndexBuildDuration.TotalMilliseconds:F3}");
+                        $"indexBuildMs={runtime.Publisher.Current.Diagnostics.SpatialIndexBuildDuration.TotalMilliseconds:F3}; " +
+                        $"nonIndexPublicationMs={(publicationMilliseconds[sample] - runtime.Publisher.Current.Diagnostics.SpatialIndexBuildDuration.TotalMilliseconds):F3}");
                 }
 
                 Array.Sort(publicationMilliseconds);
