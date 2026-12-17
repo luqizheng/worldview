@@ -484,6 +484,107 @@ public class MapSceneRendererPixelTests
     }
 
     [Fact]
+    public void Draw_CullingIsPixelEquivalentAtBinary64AndExtremeScaleBoundaries()
+    {
+        // At 1e16, adjacent binary64 values are two world units apart. The
+        // one-device-pixel query guard (one world unit at zoom/scaling 1) is
+        // therefore smaller than one coordinate ULP.
+        foreach (var center in new[] { 1.0e16, -1.0e16 })
+        {
+            var rightEdge = center + 32.0;
+            var leftEdge = center - 32.0;
+            var points = new SceneItem[]
+            {
+                // Just outside / exactly on / just inside the left and right
+                // viewport boundaries, using adjacent representable doubles.
+                new ScenePointItem(Source("point_of_interest"),
+                    new ScenePoint(Math.BitDecrement(leftEdge), center),
+                    BuiltinNeutralSceneStyles.PoiPoint),
+                new ScenePointItem(Source("point_of_interest"),
+                    new ScenePoint(leftEdge, center),
+                    BuiltinNeutralSceneStyles.PoiPoint),
+                new ScenePointItem(Source("point_of_interest"),
+                    new ScenePoint(Math.BitIncrement(leftEdge), center),
+                    BuiltinNeutralSceneStyles.PoiPoint),
+                new ScenePointItem(Source("point_of_interest"),
+                    new ScenePoint(Math.BitDecrement(rightEdge), center),
+                    BuiltinNeutralSceneStyles.PoiPoint),
+                new ScenePointItem(Source("point_of_interest"),
+                    new ScenePoint(rightEdge, center),
+                    BuiltinNeutralSceneStyles.PoiPoint),
+                new ScenePointItem(Source("point_of_interest"),
+                    new ScenePoint(Math.BitIncrement(rightEdge), center),
+                    BuiltinNeutralSceneStyles.PoiPoint),
+                // Repeat the same boundary triplet on the vertical edges.
+                new ScenePointItem(Source("point_of_interest"),
+                    new ScenePoint(center, Math.BitDecrement(leftEdge)),
+                    BuiltinNeutralSceneStyles.PoiPoint),
+                new ScenePointItem(Source("point_of_interest"),
+                    new ScenePoint(center, leftEdge),
+                    BuiltinNeutralSceneStyles.PoiPoint),
+                new ScenePointItem(Source("point_of_interest"),
+                    new ScenePoint(center, Math.BitIncrement(leftEdge)),
+                    BuiltinNeutralSceneStyles.PoiPoint),
+                new ScenePointItem(Source("point_of_interest"),
+                    new ScenePoint(center, Math.BitDecrement(rightEdge)),
+                    BuiltinNeutralSceneStyles.PoiPoint),
+                new ScenePointItem(Source("point_of_interest"),
+                    new ScenePoint(center, rightEdge),
+                    BuiltinNeutralSceneStyles.PoiPoint),
+                new ScenePointItem(Source("point_of_interest"),
+                    new ScenePoint(center, Math.BitIncrement(rightEdge)),
+                    BuiltinNeutralSceneStyles.PoiPoint),
+                // A central visible marker ensures this is not a vacuous
+                // equality case even when edge points round outside.
+                new ScenePointItem(Source("point_of_interest"),
+                    new ScenePoint(center, center),
+                    BuiltinNeutralSceneStyles.PoiPoint)
+            };
+            var snapshot = ContentSnapshot(points);
+            var frame = new ViewportFrameInput(
+                snapshot, 64, 64, 1.0, center, center, 1.0, 1);
+
+            var baseline = RenderPixels(snapshot, frame, culling: false);
+            var indexed = RenderPixels(snapshot, frame, culling: true);
+
+            Assert.Equal(baseline, indexed);
+            Assert.Contains(baseline, pixel => pixel != PublishedNeutralBackground);
+            Assert.True(Math.BitIncrement(center) - center >= 2.0);
+        }
+    }
+
+    [Fact]
+    public void Draw_CullingFailsOpenAndRemainsPixelEquivalentForFiniteScaleProductUnderflowAndOverflow()
+    {
+        var snapshot = ContentSnapshot(
+            new ScenePointItem(Source("point_of_interest"),
+                new ScenePoint(0, 0), BuiltinNeutralSceneStyles.PoiPoint),
+            new SceneLineItem(Source("river"),
+                new[] { new ScenePolyline(new[] { new ScenePoint(-10, 0), new ScenePoint(10, 0) }) },
+                BuiltinNeutralSceneStyles.RiverLine));
+
+        // Each input is finite and individually positive. Their product is
+        // respectively zero (underflow) or infinity (overflow), so the
+        // viewport query must return all eligible candidates.
+        var extremeFrames = new[]
+        {
+            new ViewportFrameInput(snapshot, 64, 64, 0.5, 0, 0, double.Epsilon, 1),
+            new ViewportFrameInput(snapshot, 64, 64, 2.0, 0, 0, double.MaxValue, 2)
+        };
+
+        foreach (var frame in extremeFrames)
+        {
+            Assert.False(ViewportQueryRegion.TryComputeVisibleMapBounds(frame, out _));
+            var candidates = ViewportQueryRegion.SelectVisibleCandidates(snapshot.SpatialIndex, frame);
+            Assert.Equal(snapshot.SpatialIndex.Count, candidates.Count);
+
+            var baseline = RenderPixels(snapshot, frame, culling: false);
+            var indexed = RenderPixels(snapshot, frame, culling: true);
+            Assert.Equal(baseline, indexed);
+        }
+    }
+
+    [Fact]
     public void SceneSnapshot_OwnsOneEagerIndex_AndRenderDoesNotReplaceIt()
     {
         var snapshot = ContentSnapshot(
