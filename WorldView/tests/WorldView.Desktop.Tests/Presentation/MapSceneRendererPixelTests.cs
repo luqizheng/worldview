@@ -595,7 +595,7 @@ public class MapSceneRendererPixelTests
 
         // Both samples share the same holder array and source snapshot. Their difference
         // is the retained graph for one additional batch of indexes, averaged per index.
-        return Math.Max(0, (secondBatchHeap - firstBatchHeap) / batchSize);
+        return (secondBatchHeap - firstBatchHeap) / batchSize;
     }
 
     [Fact]
