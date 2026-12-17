@@ -2180,3 +2180,11 @@ The product owner explicitly authorized G5 V1 implementation after G4 V1 remedia
 - **Instrumentation adjustment:** `.github/workflows/dotnet-ci.yml` now invokes `dotnet test` with `--logger "console;verbosity=detailed"` so the existing G5 test output can be inspected in CI. No production behavior, test assertions, dependencies or scope were changed by this logging adjustment.
 - **Current exact HEAD:** `7dc431dbcbf49cef2b805f2797e356629351f4e6` (CI re-run pending at this ledger update).
 - **Acceptance status:** Windows CI for the prior implementation head is green; performance values have not yet been inspected; independent source review remains pending. G5 is not accepted or integrated. PR #131 remains open and unmerged.
+
+
+## 10.101 PRA-03 G5 retained-memory measurement correction — 2026-12-17
+
+- **Review observation:** the retained-heap measurement forced a full GC after constructing the measured snapshot, but the snapshot's last ordinary use preceded that collection. The JIT could therefore consider the snapshot/index dead and collect it before the heap measurement, making the reported retained delta unreliable.
+- **Correction:** the performance test now calls `GC.KeepAlive(snapshot)` after the forced collection/heap read, ensuring the measured snapshot and its owned index remain live through the measurement point.
+- **Scope:** test-measurement correctness only; no production behavior or acceptance assertions were relaxed.
+- **Validation:** exact updated test HEAD `4bf9d5c1e3e7892f564c9990af0056f1df0fdbfb`; Windows Debug/Release CI pending. Performance output remains pending capture under the detailed console logger. Independent source review remains pending; PR #131 is open and unmerged.
