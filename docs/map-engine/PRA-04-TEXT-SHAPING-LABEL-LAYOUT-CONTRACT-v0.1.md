@@ -29,6 +29,15 @@ Deliver a correct, multilingual, deterministic, viewport-wide label pipeline for
 4. **Viewport layout**: transforms candidate anchors/paths using the captured `ViewportFrameInput`, creates logical-pixel placement alternatives and collision bounds, and selects a deterministic non-overlapping subset.
 5. **Glyph backend**: Desktop-only adapter consumes shaped runs and resolved placements and emits glyphs to the current Skia surface. Avalonia/Skia objects must not cross into Presentation.
 
+### 3.1 V1 semantic source binding (P0 resolved)
+
+- The authoritative V1 object label text is the current Object Definition field `canonical_name`, read through the Domain-owned `ICoreDomainDatabase.ReadObjectDefinition(projectId, objectIdentityId)` port. Application validates/obtains the current definition; Presentation receives only an immutable copied string and source identity.
+- Stable label source identity is `ObjectIdentityId` (scoped by Project/Map context as needed). Do not use `ObjectTypeRecord.DisplayName`: it names the type category, not an individual object.
+- The current descriptor registry declares `canonical_name` for all ten base Object Types (required except optional on `terrain_region` and `road`); adopted Building/Cave aggregate schemas also declare the root `canonical_name`.
+- If the current Definition is absent, or an optional `canonical_name` is absent/blank, emit no label and record a source diagnostic. Never synthesize text from ID, TypeKey, geometry or demo content.
+- This is a **current-definition** source, not historical/time-zero text. A Definition edit changes the scene's semantic label snapshot and invalidates dependent layout output. It must not be presented as a historical name.
+- Localization alternatives/language metadata are not present in the verified V1 source model. V1 uses the canonical name as authored; localization is deferred until a separate authoritative localization model is accepted.
+
 ## 4. Text correctness
 
 - Unicode input is valid scalar text; malformed surrogate sequences are rejected or replaced by a documented U+FFFD policy at the source boundary, never silently truncated.
@@ -140,4 +149,4 @@ This V0.1 document is a design proposal only. It does not authorize:
 - UI/editor work;
 - PRA-05 implementation.
 
-Implementation requires accepted design review, resolution of semantic label source authority, completed shaping/font technology spike and explicit product-owner authorization.
+Implementation requires accepted design review, completed shaping/font technology spike and explicit product-owner authorization. P0 semantic source authority is resolved by §3.1; this resolution does not authorize implementation.
