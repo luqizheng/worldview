@@ -2160,3 +2160,19 @@ The independent G4 implementation review (`docs/map-engine/PRA-03-G4-IMPLEMENTAT
 - **G4 V1 implementation: ACCEPTED / INTEGRATED** for the frozen Point + Line scope. Polygon snapping remains excluded. This records product-owner integration acceptance; it does not claim a separate GitHub APPROVE review (the PR was opened under the repository owner's identity, and no review submission was recorded).
 - No production changes beyond the already-reviewed R1–R5 remediation were introduced by this integration ledger update.
 - **G5 remains NOT AUTHORIZED.** G4 integration does not authorize G5 implementation; G5 retains its own implementation gate and required performance/pixel-equivalence evidence.
+
+
+## 10.99 PRA-03 G5 implementation task defined — documentation preparation only — 2026-12-17
+
+The product owner authorized preparation of a formal G5 implementation task, limited to read-only inspection and documentation. This authorization does **not** authorize G5 implementation.
+
+- **Task:** `docs/map-engine/PRA-03-G5-IMPLEMENTATION-TASK-v0.1.md`.
+- **Accepted design authority:** `docs/map-engine/PRA-03-G5-RENDERER-CULLING-CONTRACT-v0.3.md`, design resolution V0.2, and the snapshot-index ownership addendum.
+- **G4 predecessor:** accepted/integrated on `impl/pra-03-g4-snap-policy-v0.1`; recorded target HEAD at preparation time: `ef377a92a44c99e8866240ec03da0a4a1168b830` (PR #129 merge commit `3295372455d6815ecea71e524c640c10fc5c2a82`).
+- The task defines serial phases P0–P5: current-source revalidation; snapshot-owned eager index; renderer candidate filtering; exact CPU pixel-equivalence oracle; cost/performance evidence; independent review, CI and integration readiness.
+- Mandatory invariants include one index per exact snapshot, no render-callback index build, preservation of the original Polygon → Line → Point and layer/item order, exact full-surface pixel equality, and fail-open to uncullled rendering whenever candidate trust or viewport derivation is uncertain.
+- Mandatory cost evidence includes index build duration, retained memory/allocation, snapshot publication latency, and indexed/uncullled render measurements on representative scenes. Correctness precedes performance.
+- **Authorization boundary:** only the task specification and planning-ledger documentation were authorized. No implementation branch, production source/test edit, implementation phase, implementation PR, UI/Domain/persistence/schema/dependency change, or merge is authorized.
+- **G5 implementation remains NOT AUTHORIZED / NOT STARTED.** A separate explicit product-owner authorization is required before the implementation work package begins. P0 source revalidation is part of that implementation package and is not authorized by this documentation-only preparation.
+- Changes in this preparation are documentation-only.
+
