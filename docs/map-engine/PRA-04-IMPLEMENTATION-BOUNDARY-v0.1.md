@@ -11,7 +11,7 @@ The implementation is intentionally gated and serial. The following phases are p
 
 | Phase | Work | Exit gate |
 |---|---|---|
-| P0 | **RESOLVED** — use current `ObjectDefinitionRecord.canonical_name` via `ReadObjectDefinition`; Application projection currently omits it | Source authority verified; missing/blank optional name omits label; localization deferred |
+| P0 | **RESOLVED** — use current `ObjectDefinitionRecord.canonical_name` via `ReadObjectDefinition`; Application projection currently omits it | Source authority verified; separate label fingerprint + Definition-read coherence required; missing/blank optional name omits label; localization deferred |
 | P1 | Preliminary source-based spike recorded; executable Windows spike still required | Avalonia TextLayout/GlyphRun first candidate; exact restore graph, neutral glyph metrics, same-frame SKCanvas rendering, Unicode/bidi/CJK/fallback, native/font licensing and pixel proof |
 | P2 | Renderer-neutral label model and shaped-run contracts | Presentation tests; no UI/backend dependency |
 | P3 | Shaping engine adapter and font resolver | Golden shaped-run corpus passes |
@@ -24,9 +24,9 @@ The implementation is intentionally gated and serial. The following phases are p
 
 **P0 result: RESOLVED.** The authoritative V1 label text is the current Object Definition's `canonical_name`, read through `ICoreDomainDatabase.ReadObjectDefinition(projectId, objectIdentityId)`. The descriptor registry declares this field for all ten base Object Types (required except optional for `terrain_region` and `road`); Building/Cave aggregate schemas also define root `canonical_name`.
 
-The current Application projection does not yet read/copy the current Definition into `MapSceneProjectionMemberSnapshot`; that is the implementation gap to address after authorization. `ObjectTypeRecord.DisplayName` is a type-category label, not an individual Object name. Missing Definition or missing/blank optional name yields no label plus a diagnostic. V1 localization is deferred because no authoritative localized-name model was found.
+The current Application projection does not yet read/copy the current Definition into `MapSceneProjectionMemberSnapshot`; that is the implementation gap to address after authorization. It must carry the validated Definition hash and verify a coherent set of Definition reads before publishing the source snapshot. `ObjectTypeRecord.DisplayName` is a type-category label, not an individual Object name. Missing Definition or missing/blank optional name yields no label plus a diagnostic. V1 localization is deferred because no authoritative localized-name model was found.
 
-The field is from current shared/current Definition state, not historical/time-zero state. Definition edits must refresh the semantic source snapshot and invalidate dependent label layout. Do not add a duplicate display-name store or Domain schema/migration. Do not synthesize labels from GUIDs, coordinates or TypeKey.
+The field is from current shared/current Definition state, not historical/time-zero state. Existing SCID/2 and geometry `SceneContentFingerprint` do not include current Definition, so PRA-04 must add a separate deterministic label-source/content fingerprint (stable Object identity + exact canonical text + label-affecting policy/version) and include it in scene/label publication identity and layout cache keys. A Definition edit must refresh the semantic source snapshot and invalidate dependent label layout. Do not silently redefine SCID/2, add a duplicate display-name store or add a Domain schema/migration. Do not synthesize labels from GUIDs, coordinates or TypeKey.
 
 ## 3. Technology spike gate (P1)
 
