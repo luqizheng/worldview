@@ -72,6 +72,9 @@ public sealed class SceneSnapshot
     /// <summary>Union of formal content render bounds; presentation-only items contribute Empty.</summary>
     public SceneBounds RenderBounds { get; }
 
+    /// <summary>Snapshot-owned eager immutable G2 spatial index (constructed before publication).</summary>
+    public SnapshotSpatialIndex SpatialIndex { get; }
+
     /// <summary>装配诊断。</summary>
     public SceneSnapshotDiagnostics Diagnostics { get; }
 
@@ -155,6 +158,8 @@ public sealed class SceneSnapshot
             LineItemCount = lineCount,
             PolygonItemCount = polygonCount,
         };
+        // The index is eagerly built exactly once, after the immutable snapshot content is complete.
+        SpatialIndex = new SnapshotSpatialIndex(this);
     }
 
     public override string ToString()
