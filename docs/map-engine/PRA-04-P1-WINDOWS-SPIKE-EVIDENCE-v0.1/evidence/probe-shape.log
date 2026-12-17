@@ -1,0 +1,67 @@
+=== PRA-04 P1 spike probe — mode=shape ===
+time: 2026-12-17T11:19:35.9739536Z
+runtime: 11.0.0, rid-ish os=Microsoft Windows NT 10.0.26300.0
+avalonia assembly: Avalonia.Base, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+avalonia.skia loaded: Avalonia.Skia, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+skiasharp assembly: SkiaSharp, Version=3.119.0.0, Culture=neutral, PublicKeyToken=0738eb9f132ed756
+harfbuzzsharp assembly: NOT LOADED
+avalonia.harfbuzz assembly: Avalonia.HarfBuzz, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+culture:  / 
+registered Avalonia.Fonts.Inter.InterFontCollection (production package payload)
+registered font collection fonts:spike-cjk <- C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\fonts\NotoSansCJKsc-Regular.otf
+registered font collection fonts:spike-arabic <- C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\fonts\NotoSansArabic-Regular.ttf
+DefaultFontFamily = fonts:Inter#Inter
+TryGetGlyphTypeface("fonts:Inter#Inter") = True -> resolved family='Inter'
+TryGetGlyphTypeface("fonts:spike-cjk") = True -> resolved family='Inter'
+TryGetGlyphTypeface("fonts:spike-arabic") = True -> resolved family='Inter'
+TryGetGlyphTypeface("Inter") = True -> resolved family='Inter'
+TryGetGlyphTypeface("Noto Sans CJK SC") = True -> resolved family='Inter'
+TryGetGlyphTypeface("Noto Sans Arabic") = True -> resolved family='Inter'
+=== corpus shaping ===
+--- ZH-01: "黄河" (Simplified Chinese glyph coverage, glyph IDs, advances and pixel output)
+    runs=1 layoutWidth=40 hash=4B0417DFF41837486FA12E53ADBDCB18215C8DD9FE9CA828D69107A4D3DE5E6F
+    run#0 [0..2) '黄河' bidi=0 font='Noto Sans CJK SC' sha=2C76254F6FC3 glyphs=2 firstGlyph=46987
+--- ZH-02: "长安城" (CJK multi-glyph spacing and conservative bounds)
+    runs=1 layoutWidth=60 hash=E8220B30030DCD383DCC042879EA9192EC81B87C74A1F15DFD86E09B38121808
+    run#0 [0..3) '长安城' bidi=0 font='Noto Sans CJK SC' sha=2C76254F6FC3 glyphs=3 firstGlyph=42842
+--- LA-01: "São Tomé" (Latin diacritics and correct source clusters)
+    runs=1 layoutWidth=93.807 hash=456E8093C933FF770A8BB0B82405EC4805AAFBB530F5884304CFFB733E07083D
+    run#0 [0..8) 'São Tomé' bidi=0 font='Inter' sha=41AB0F707A2B glyphs=8 firstGlyph=395
+--- LA-02: "office affinity" (Ligature behavior (default features; recorded honestly))
+    runs=1 layoutWidth=124.858 hash=111D4F5153F875292C2F504A8A187B579E1C167D20416E4CEF4CAE62EC29C3FC
+    run#0 [0..15) 'office affinity' bidi=0 font='Inter' sha=41AB0F707A2B glyphs=15 firstGlyph=775
+--- AR-01: "مرحبا بالعالم" (Arabic contextual shaping and run direction)
+    runs=3 layoutWidth=96.785 hash=2CD10979A9295F2512230D61E4324286A0F4F6C7907701554590D8284990E4D9
+    run#0 [6..13) 'بالعالم' bidi=1 font='Noto Sans Arabic' sha=252629CA0E87 glyphs=8 firstGlyph=77
+    run#1 [5..6) ' ' bidi=1 font='Inter' sha=41AB0F707A2B glyphs=1 firstGlyph=1681
+    run#2 [0..5) 'مرحبا' bidi=1 font='Noto Sans Arabic' sha=252629CA0E87 glyphs=6 firstGlyph=9
+--- MIX-01: "مدينة Cairo 2026" (Arabic + Latin + digits, paragraph bidi order and visual output)
+    runs=2 layoutWidth=153.728 hash=3480A8913BEB905DC25B1BC7D0F16FEBA250D6B8F374A30512EA8EE9B531464D
+    run#0 [0..5) 'مدينة' bidi=1 font='Noto Sans Arabic' sha=252629CA0E87 glyphs=8 firstGlyph=286
+    run#1 [5..16) ' Cairo 2026' bidi=0 font='Inter' sha=41AB0F707A2B glyphs=11 firstGlyph=1681
+--- CM-01: "école" (Combining mark attachment and cluster mapping (decomposed e+U+0301))
+    runs=1 layoutWidth=51.136 hash=FF6996059927FFE0692E6A1915B38B1FB67DC8362DBA2D58E8D829C0203A2D82
+    run#0 [0..5) 'école' bidi=0 font='Inter' sha=41AB0F707A2B glyphs=5 firstGlyph=616
+--- PU-01: "River — North (12)" (punctuation, em dash and digits)
+    runs=1 layoutWidth=174.545 hash=F704576418C2D0703110DADF12837A4D7F4CF4E9FD2C31CA55E87995EFD0602E
+    run#0 [0..18) 'River — North (1…' bidi=0 font='Inter' sha=41AB0F707A2B glyphs=18 firstGlyph=382
+--- FB-01: "黄河 Noto" (char absent from primary font: deterministic fallback run split + identity)
+    runs=2 layoutWidth=91.705 hash=5C9D8D681B1FA60964AE28F2CDE70FF6F3519EA1E04C991E4D13AF2D969C2516
+    run#0 [0..2) '黄河' bidi=0 font='Noto Sans CJK SC' sha=2C76254F6FC3 glyphs=2 firstGlyph=46987
+    run#1 [2..7) ' Noto' bidi=0 font='Inter' sha=41AB0F707A2B glyphs=5 firstGlyph=1681
+=== determinism: repeated shaping (3 repeats) ===
+  ZH-01: distinctHashes=1 identicalToFirst=True [4B0417DFF418,4B0417DFF418,4B0417DFF418] => STABLE
+  ZH-02: distinctHashes=1 identicalToFirst=True [E8220B30030D,E8220B30030D,E8220B30030D] => STABLE
+  LA-01: distinctHashes=1 identicalToFirst=True [456E8093C933,456E8093C933,456E8093C933] => STABLE
+  LA-02: distinctHashes=1 identicalToFirst=True [111D4F5153F8,111D4F5153F8,111D4F5153F8] => STABLE
+  AR-01: distinctHashes=1 identicalToFirst=True [2CD10979A929,2CD10979A929,2CD10979A929] => STABLE
+  MIX-01: distinctHashes=1 identicalToFirst=True [3480A8913BEB,3480A8913BEB,3480A8913BEB] => STABLE
+  CM-01: distinctHashes=1 identicalToFirst=True [FF6996059927,FF6996059927,FF6996059927] => STABLE
+  PU-01: distinctHashes=1 identicalToFirst=True [F704576418C2,F704576418C2,F704576418C2] => STABLE
+  FB-01: distinctHashes=1 identicalToFirst=True [5C9D8D681B1F,5C9D8D681B1F,5C9D8D681B1F] => STABLE
+=== LA-02 ligature feature probe ===
+  default features: runs=1 totalGlyphs=15
+  run#0: glyph count 15 vs text length 15; clusters contiguous
+  FontFeature type: Avalonia.Media.FontFeature (feature toggling available
+=== DTO JSON written: C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\evidence\20-glyph-dtos.json ===
+=== DTO examples written: C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\evidence\21-glyph-dtos.md ===

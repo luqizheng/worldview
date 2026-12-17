@@ -1,0 +1,4 @@
+2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b *fonts/NotoSansCJKsc-Regular.otf
+88f117575237307bdd86a17ef15e21790fc9a662fe4dfb103ca1ca077f0d9982 *fonts/LICENSE-noto-cjk.txt
+252629ca0e87b6233851249b8cbf7b43445211a8caf199f1b306a19202251508 *NotoSansArabic-Regular.ttf
+07fc70bfeb985cc1a87a8587d0a0c80bab11c86c9dc3fd95b6f0cb332f983e96 *LICENSE-noto-arabic.txt

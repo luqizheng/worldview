@@ -1,0 +1,17 @@
+=== font identity evidence (name table) ===
+  Inter: family='Inter' version='Version 3.019;git-0a5106e0b'
+  NotoSansCJKsc: family='Noto Sans CJK SC' version='Version 2.004;hotconv 1.0.118;makeotfexe 2.5.65603'
+  NotoSansArabic: family='Noto Sans Arabic' version='Version 2.012'
+=== cmap coverage probes (glyph id; 0 = ABSENT/.notdef) ===
+  Inter a U+0061 -> glyphId=504
+  Inter e-acute U+00E9 -> glyphId=616
+  Inter hUANG U+9EC4 -> glyphId=0
+  Inter meem U+0645 -> glyphId=0
+  NotoSansCJKsc a U+0061 -> glyphId=66
+  NotoSansCJKsc e-acute U+00E9 -> glyphId=167
+  NotoSansCJKsc hUANG U+9EC4 -> glyphId=46987
+  NotoSansCJKsc meem U+0645 -> glyphId=0
+  NotoSansArabic a U+0061 -> glyphId=1508
+  NotoSansArabic e-acute U+00E9 -> glyphId=1562
+  NotoSansArabic hUANG U+9EC4 -> glyphId=0
+  NotoSansArabic meem U+0645 -> glyphId=74

@@ -1,0 +1,23 @@
+=== Candidate B — SkiaSharp.HarfBuzz compatibility probe ===
+  SkiaSharp: managed assembly 3.119.0.0
+  SkiaSharp.HarfBuzz: managed assembly 3.119.0.0
+  HarfBuzzSharp: managed assembly 1.0.0.0
+  Avalonia.Skia: managed assembly 12.1.6.0
+  Avalonia.HarfBuzz: managed assembly 12.1.6.0
+=== native modules ===
+  libSkiaSharp: not loaded yet
+  libHarfBuzzSharp: not loaded yet
+=== HarfBuzz shaping on pinned Noto Sans Arabic ===
+  font: C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\fonts\NotoSansArabic-Regular.ttf exists=True
+  face index=0
+  direction=RightToLeft script=Arab language=
+  shaped glyphs=6
+  glyphIds=[9,315,16,27,31,79]
+  clusters=[4,3,3,2,1,0]
+  xAdvances=[291,0,343,589,356,525]
+=== paragraph bidi capability in HarfBuzzSharp ===
+  Buffer.*Bidi* API present = False
+  (HarfBuzz upstream documents: HarfBuzz does NOT perform paragraph bidi resolution — explicit segmentation required)
+  after-shape native libSkiaSharp: ?
+  after-shape native libHarfBuzzSharp: C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\candidate-b\bin\Release\net11.0\runtimes\win-x64\native\libHarfBuzzSharp.DLL
+  SkiaSharp render ok; SKIA_VERSION via SKGraphics? no public constant — managed 3.119.0.0

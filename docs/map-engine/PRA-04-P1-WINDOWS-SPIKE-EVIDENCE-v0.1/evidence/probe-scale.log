@@ -1,0 +1,21 @@
+=== PRA-04 P1 spike probe — mode=scale ===
+time: 2026-12-17T11:22:12.5059475Z
+runtime: 11.0.0, rid-ish os=Microsoft Windows NT 10.0.26300.0
+avalonia assembly: Avalonia.Base, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+avalonia.skia loaded: Avalonia.Skia, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+skiasharp assembly: SkiaSharp, Version=3.119.0.0, Culture=neutral, PublicKeyToken=0738eb9f132ed756
+harfbuzzsharp assembly: NOT LOADED
+avalonia.harfbuzz assembly: Avalonia.HarfBuzz, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+culture:  / 
+registered Avalonia.Fonts.Inter.InterFontCollection (production package payload)
+registered font collection fonts:spike-cjk <- C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\fonts\NotoSansCJKsc-Regular.otf
+registered font collection fonts:spike-arabic <- C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\fonts\NotoSansArabic-Regular.ttf
+DefaultFontFamily = fonts:Inter#Inter
+shaped once at logical size 16px: runs=2 logicalWidth=92.182
+  scaling=1: device=300x60 expected=300x60 inkWidthDevicePx=89 (logical=89) darkPixels=183 deterministic=True
+  scaling=1.25: device=375x75 expected=375x75 inkWidthDevicePx=112 (logical=89.6) darkPixels=331 deterministic=True
+  scaling=1.5: device=450x90 expected=450x90 inkWidthDevicePx=135 (logical=90) darkPixels=541 deterministic=True
+  scaling=2: device=600x120 expected=600x120 inkWidthDevicePx=180 (logical=90) darkPixels=962 deterministic=True
+=== logical invariance: shaped widths are scaling-independent (single logical shaping) ===
+  logical run widths: 48, 44.182
+  all scale rows recorded to evidence/30-scaling.log; PNGs in artifacts/S-scale-*.png
