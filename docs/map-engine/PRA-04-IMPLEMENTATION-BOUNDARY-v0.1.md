@@ -12,7 +12,7 @@ The implementation is intentionally gated and serial. The following phases are p
 | Phase | Work | Exit gate |
 |---|---|---|
 | P0 | **RESOLVED** — use current `ObjectDefinitionRecord.canonical_name` via `ReadObjectDefinition`; Application projection currently omits it | Source authority verified; missing/blank optional name omits label; localization deferred |
-| P1 | Text technology spike | Complete Unicode/bidi/CJK/fallback proof; exact package/native/font license inventory |
+| P1 | Preliminary source-based spike recorded; executable Windows spike still required | Avalonia TextLayout/GlyphRun first candidate; exact restore graph, neutral glyph metrics, same-frame SKCanvas rendering, Unicode/bidi/CJK/fallback, native/font licensing and pixel proof |
 | P2 | Renderer-neutral label model and shaped-run contracts | Presentation tests; no UI/backend dependency |
 | P3 | Shaping engine adapter and font resolver | Golden shaped-run corpus passes |
 | P4 | Viewport-wide candidate generation and collision layout | Deterministic permutation, collision and viewport fixtures pass |
@@ -30,17 +30,20 @@ The field is from current shared/current Definition state, not historical/time-z
 
 ## 3. Technology spike gate (P1)
 
-Spike output must include:
-- exact package graph and resolved SkiaSharp/Avalonia versions;
+Preliminary source-based findings are recorded in `PRA-04-TEXT-SHAPING-TECHNOLOGY-SPIKE-v0.1.md`. Avalonia `TextLayout` + `GlyphRun` is the preferred first executable candidate because the current Avalonia Skia backend already renders glyph runs through Skia. This is not accepted as a technology decision.
+
+The Windows executable spike must include:
+- exact package graph from restore output (`project.assets.json`, `dotnet list package --include-transitive`) and resolved SkiaSharp/Avalonia/HarfBuzz/native versions;
+- proof that Avalonia exposes the required neutral glyph/run metrics and can render in the same frame through the existing leased `SKCanvas` or a deterministic overlay;
 - shaping engine and paragraph bidi algorithm;
-- font fallback resolver and pinned font asset list;
-- CJK/Latin/Arabic/combining/ligature golden output;
-- glyph metrics and CPU pixel captures;
+- deterministic font fallback resolver and pinned font asset list;
+- CJK/Latin/Arabic mixed-direction/combining/ligature golden output;
+- glyph IDs, clusters, advances, offsets, direction, font identity and CPU pixel captures;
 - Windows packaging/native loading evidence;
 - font and package license notices, total payload size;
-- benchmark of cold/warm shaping and a dense viewport.
+- cold/warm shaping and dense viewport benchmark.
 
-No package/font production dependency is admitted until this report is reviewed.
+Direct `SkiaSharp.HarfBuzz` is a fallback candidate only after proving a version set compatible with Avalonia 12.1.6. Do not add the current latest 4.x package by assumption. No package/font production dependency is admitted until the executable spike passes and the design is reviewed.
 
 ## 4. Production change boundaries (after separate authorization)
 
@@ -64,5 +67,5 @@ Not in scope:
 ## 6. Current gate
 
 P0 semantic source authority: **RESOLVED** — `canonical_name` from current Object Definition; Application projection extension remains an authorized implementation task only after the remaining gates.
-P1 shaping/font technology proof: **OPEN**.
+P1 shaping/font technology proof: **OPEN** — preliminary research complete; Windows executable validation not run.
 Implementation: **NOT AUTHORIZED / NOT STARTED**.
