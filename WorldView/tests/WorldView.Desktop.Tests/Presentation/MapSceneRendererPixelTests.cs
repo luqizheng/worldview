@@ -317,7 +317,7 @@ public class MapSceneRendererPixelTests
             var spatialReference = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
                 projectId, "local-cartesian", 1, new string('b', 64));
             var identity = SceneContentIdentity.Compute(request.Context, mapInitialState, spatialReference);
-            var items = new SceneItem[itemCount];
+            var items = new SceneContentItem[itemCount];
             for (var index = 0; index < items.Length; index++)
             {
                 items[index] = new ScenePointItem(
