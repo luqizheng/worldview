@@ -2221,3 +2221,5 @@ The product owner explicitly authorized G5 V1 implementation after G4 V1 remedia
 - **Code commit:** bb531cd35b74b103738074a99f65d07718f19e00.
 - **Validation:** Windows Debug/Release CI is pending for this measurement-only test change. No production source behavior changed. PR #131 remains open and unmerged; independent source review remains pending.
 - **Acceptance status:** NOT ACCEPTED pending inspection of the new repeated-batch retained-index measurements, CI, and independent source review.
+
+- **Measurement transparency refinement:** retained-index samples preserve the signed incremental heap delta per index; negative values are not clamped to zero, so measurement noise remains visible rather than being hidden. Follow-up test commit: ae791d224f3507997da240cc36bbbb85323846c5. Windows Debug/Release validation is pending on this latest test HEAD.
