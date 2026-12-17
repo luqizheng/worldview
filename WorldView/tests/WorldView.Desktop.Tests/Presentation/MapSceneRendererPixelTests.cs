@@ -600,6 +600,8 @@ public class MapSceneRendererPixelTests
 
                 GC.Collect();
                 var retainedAfter = GC.GetTotalMemory(forceFullCollection: true);
+                // Keep the measured snapshot (and its index) alive through the forced collection.
+                GC.KeepAlive(snapshot);
                 retainedHeapDeltas[sample] = retainedAfter - retainedBefore;
                 _output.WriteLine(
                     $"G5 index scene items={count}; sample={sample + 1}; " +
