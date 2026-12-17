@@ -11,7 +11,7 @@ The implementation is intentionally gated and serial. The following phases are p
 
 | Phase | Work | Exit gate |
 |---|---|---|
-| P0 | Resolve semantic label source authority and data availability | Explicit source contract and no fabricated text |
+| P0 | **RESOLVED** — use current `ObjectDefinitionRecord.canonical_name` via `ReadObjectDefinition`; Application projection currently omits it | Source authority verified; missing/blank optional name omits label; localization deferred |
 | P1 | Text technology spike | Complete Unicode/bidi/CJK/fallback proof; exact package/native/font license inventory |
 | P2 | Renderer-neutral label model and shaped-run contracts | Presentation tests; no UI/backend dependency |
 | P3 | Shaping engine adapter and font resolver | Golden shaped-run corpus passes |
@@ -22,11 +22,11 @@ The implementation is intentionally gated and serial. The following phases are p
 
 ## 2. Semantic source gate (P0)
 
-Current M1 projection source contains object identity/type/schema and geometry asset descriptors but no display name or localized label data. Before implementing the candidate generator, choose one authoritative source:
-- extend the Application projection read contract to include existing authoritative display-name/localization data, if such data already exists; or
-- explicitly defer labels for object types whose semantic text is not yet modeled.
+**P0 result: RESOLVED.** The authoritative V1 label text is the current Object Definition's `canonical_name`, read through `ICoreDomainDatabase.ReadObjectDefinition(projectId, objectIdentityId)`. The descriptor registry declares this field for all ten base Object Types (required except optional for `terrain_region` and `road`); Building/Cave aggregate schemas also define root `canonical_name`.
 
-Do not add a duplicate display-name store to Presentation. Do not synthesize labels from GUIDs, coordinates or TypeKey. Do not modify Domain schema in PRA-04 without a separately reviewed product/domain decision.
+The current Application projection does not yet read/copy the current Definition into `MapSceneProjectionMemberSnapshot`; that is the implementation gap to address after authorization. `ObjectTypeRecord.DisplayName` is a type-category label, not an individual Object name. Missing Definition or missing/blank optional name yields no label plus a diagnostic. V1 localization is deferred because no authoritative localized-name model was found.
+
+The field is from current shared/current Definition state, not historical/time-zero state. Definition edits must refresh the semantic source snapshot and invalidate dependent label layout. Do not add a duplicate display-name store or Domain schema/migration. Do not synthesize labels from GUIDs, coordinates or TypeKey.
 
 ## 3. Technology spike gate (P1)
 
@@ -63,6 +63,6 @@ Not in scope:
 
 ## 6. Current gate
 
-P0 semantic source authority: **OPEN**.
+P0 semantic source authority: **RESOLVED** — `canonical_name` from current Object Definition; Application projection extension remains an authorized implementation task only after the remaining gates.
 P1 shaping/font technology proof: **OPEN**.
 Implementation: **NOT AUTHORIZED / NOT STARTED**.
