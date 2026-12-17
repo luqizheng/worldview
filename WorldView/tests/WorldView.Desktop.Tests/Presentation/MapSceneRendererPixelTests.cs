@@ -324,8 +324,8 @@ public class MapSceneRendererPixelTests
                 items[index] = new ScenePointItem(
                     new SceneItemSource(
                         request.Context.MapId,
-                        Guid.NewGuid(),
-                        Guid.NewGuid(),
+                        Guid.Parse($"00000000-0000-0000-0000-{index + 1:D12}"),
+                        Guid.Parse($"10000000-0000-0000-0000-{index + 1:D12}"),
                         mapInitialState.RevisionId,
                         "point_of_interest"),
                     new ScenePoint(100 + index, 200 + index),
@@ -622,50 +622,46 @@ public class MapSceneRendererPixelTests
 
             var publicationCount = Math.Max(1, count);
             var runtime = ContentRuntime(publicationCount);
+            var binding = new MapViewportBinding(new WorkspaceViewState(), runtime: runtime);
             try
             {
-                // One end-to-end warm-up, followed by three sequential publications.
-                var warmupContext = PresentationContextFactory.FromValidatedWorkspace(
-                    new ValidatedWorkspaceContext
+                // Exercise the real content-preparation path through the viewport binding.
+                _ = await binding.RequestSceneAsync(new ValidatedWorkspaceContext
+                {
+                    MapId = Guid.NewGuid(),
+                    BranchId = null,
+                    RootHistoryId = Guid.NewGuid(),
+                    HistoricalTime = HistoricalTime.Epoch
+                });
+
+                var publicationMilliseconds = new double[3];
+                for (var sample = 0; sample < publicationMilliseconds.Length; sample++)
+                {
+                    var context = new ValidatedWorkspaceContext
                     {
                         MapId = Guid.NewGuid(),
                         BranchId = null,
                         RootHistoryId = Guid.NewGuid(),
                         HistoricalTime = HistoricalTime.Epoch
-                    },
-                    viewportGeneration: 1);
-                _ = await runtime.RequestSceneAsync(warmupContext);
-
-                var publicationMilliseconds = new double[3];
-                for (var sample = 0; sample < publicationMilliseconds.Length; sample++)
-                {
-                    var context = PresentationContextFactory.FromValidatedWorkspace(
-                        new ValidatedWorkspaceContext
-                        {
-                            MapId = Guid.NewGuid(),
-                            BranchId = null,
-                            RootHistoryId = Guid.NewGuid(),
-                            HistoricalTime = HistoricalTime.Epoch
-                        },
-                        viewportGeneration: sample + 2);
+                    };
                     var publicationStarted = Stopwatch.GetTimestamp();
-                    var outcome = await runtime.RequestSceneAsync(context);
+                    var outcome = await binding.RequestSceneAsync(context);
                     publicationMilliseconds[sample] = Stopwatch.GetElapsedTime(publicationStarted).TotalMilliseconds;
-                    Assert.Equal(PresentationRequestState.Published, outcome.State);
+                    Assert.Equal(PresentationRequestState.Published, outcome.Outcome.State);
                     Assert.Equal(publicationCount, runtime.Publisher.Current!.SpatialIndex.Count);
                     _output.WriteLine(
-                        $"G5 publication scene items={publicationCount}; sample={sample + 1}; " +
+                        $"G5 content publication scene items={publicationCount}; sample={sample + 1}; " +
                         $"elapsedMs={publicationMilliseconds[sample]:F3}; " +
                         $"indexBuildMs={runtime.Publisher.Current.Diagnostics.SpatialIndexBuildDuration.TotalMilliseconds:F3}");
                 }
 
                 Array.Sort(publicationMilliseconds);
                 _output.WriteLine(
-                    $"G5 publication median scene items={publicationCount}; elapsedMs={publicationMilliseconds[1]:F3}");
+                    $"G5 content publication median scene items={publicationCount}; elapsedMs={publicationMilliseconds[1]:F3}");
             }
             finally
             {
-                await runtime.DisposeAsync();
+                await binding.RequestClose();
             }
         }
     }
