@@ -48,6 +48,9 @@ The semantic source must be explicit and identity-bearing. The current projectio
 - `MapSceneProjectionMemberSnapshot` currently omits the current Definition payload/name, and `ReadMapSceneProjectionSourceUseCase` currently does not call `ReadObjectDefinition`; this is the precise missing Application projection input.
 - P0 conclusion: use the current Definition's validated `canonical_name` as the V1 semantic label text. Keep `ObjectIdentityId` as stable label source identity. Do not add a second name store or a Domain schema/migration. Optional/missing/blank `canonical_name` means that object produces no label (with a diagnostic), not a synthesized fallback. Localization variants are not currently represented by the verified source contract and are deferred; do not invent localized variants.
 - Because the shared Definition is explicitly a current-definition authority (not revisioned), a Definition edit must refresh/re-publish the affected scene source snapshot and invalidate label/layout content keyed by its source identity/content revision. It must not pretend the name is historical or time-zero state.
+- **Identity implication found in the Presentation source:** existing `SceneContentIdentity` SCID/2 binds Map Initial State revision and Spatial Reference identity, but not current Object Definition. Existing `SceneContentFingerprint` hashes geometry/style only. A rename therefore does not change either existing identity today.
+- PRA-04 must add a separate deterministic label-source/content fingerprint (stable Object identity + exact canonical label text + label-affecting policy/version), and include it in the published scene/label snapshot identity and label/layout cache key. Do not silently change the meaning of SCID/2 or overload geometry fingerprints.
+- The Application projection must also carry the validated Definition hash for source-read coherence. The current source use case's final Map/Initial State cursor recheck does not detect a current Definition edit during the same read. Use a coherent read transaction or re-read and compare the captured Definition hashes before publishing the source snapshot.
 
 ### 2.4 Test infrastructure
 
@@ -92,3 +95,8 @@ P0 is **RESOLVED**. The source is the current Domain `ObjectDefinitionRecord` re
 ## 7. P1 preliminary technology spike addendum — 2026-12-17
 
 A source/documentation-only spike is recorded in `docs/map-engine/PRA-04-TEXT-SHAPING-TECHNOLOGY-SPIKE-v0.1.md`. It recommends Avalonia `TextLayout` + `GlyphRun` as the first executable candidate because Avalonia's Skia backend already draws glyph runs through Skia and Avalonia.Skia 12.1.6 declares HarfBuzzSharp/SkiaSharp dependencies. This corrects the earlier implication that no HarfBuzz-backed stack is present: no direct package reference exists, but a transitive stack is likely. Exact resolved versions, Windows native assets, neutral glyph metric extraction, bidi, deterministic fallback and same-canvas rendering remain unproven. P1 remains **OPEN**; no production dependency or code was changed.
+
+
+## 8. P0 identity/invalidation follow-up — 2026-12-17
+
+P0's field authority is resolved, but the source audit found an additional presentation identity requirement: SCID/2 and `SceneContentFingerprint` currently omit current Object Definition. The accepted PRA-04 implementation must introduce a separate label-source fingerprint and make snapshot publication/cache invalidation sensitive to it. The Application source read must carry Definition hashes and verify a coherent set before publishing. This is a Presentation/Application projection concern; no Domain schema change is indicated.
