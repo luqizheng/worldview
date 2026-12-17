@@ -2160,3 +2160,14 @@ The product owner explicitly authorized G5 V1 implementation after G4 V1 remedia
 - **Platform:** Windows V1.0 only. macOS remains deferred until after V1.0.
 - **Pre-implementation CI preflight:** G4 merge commit CI run 49845332761 and subsequent master documentation commit CI run 49845389245 both completed successfully on Windows Debug and Release (all jobs green; rechecked 2026-12-17).
 - **Execution state:** AUTHORIZED / PREFLIGHT IN PROGRESS. This entry records authorization only; it does not claim source changes, test execution or G5 implementation completion.
+
+## 10.99 PRA-03 G5 V1 implementation progress — 2026-12-17
+
+- **Implementation branch:** impl/pra-03-g5-renderer-culling-v0.1.
+- **Pull request:** PR #131, ready for review but not merged: https://github.com/luqizheng/worldview/pull/131.
+- **Current implementation scope:** SceneSnapshot eagerly owns exactly one SnapshotSpatialIndex; index construction duration and per-thread allocated bytes are recorded in snapshot diagnostics; MapSceneRenderer filters by reference identity while retaining the original ordered stream and Polygon → Line → Point passes; demo-scene rendering remains unchanged.
+- **Tests added:** fixed-seed full-surface CPU pixel equality, viewport-edge geometry fixtures, missing/mismatched/unsafe query fail-open checks, snapshot index ownership checks, and warmed repeated performance evidence for empty/sparse/dense/viewport-spanning scenes plus content publication latency.
+- **Observed iteration fixes:** an initial xUnit v3 output-helper namespace compile error was corrected; the publication benchmark initially exercised the blank-scene request path and was corrected to use MapViewportBinding's real content-preparation path with deterministic, contract-ordered source identities. These were test-harness corrections; no G5 production behavior was relaxed.
+- **Latest CI at this ledger update:** workflow run 49945857724 (run #1357) for implementation commit 8240f9d7a1d4840e180cb2ad550c7c0bdb779f40; Windows Debug and Release builds were still in progress, with tests pending.
+- **Acceptance status:** IMPLEMENTATION IN PROGRESS / CI AND INDEPENDENT REVIEW PENDING. No test pass, independent review pass, merge or integration is claimed. G5 remains unaccepted until exact pixel-equivalence tests and the measured index/memory/publication evidence pass review.
+- **Scope confirmation:** no Domain, persistence, schema, UI gesture, G3/G4 contract, macOS V1.0 or new dependency changes.
