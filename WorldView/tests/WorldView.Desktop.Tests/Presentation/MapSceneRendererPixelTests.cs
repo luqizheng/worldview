@@ -483,10 +483,70 @@ public class MapSceneRendererPixelTests
         Assert.Equal(2, index.Count);
         Assert.True(index.BuildDuration >= TimeSpan.Zero);
         Assert.True(index.BuildAllocatedBytes > 0);
+        Assert.Equal(index.BuildDuration, snapshot.Diagnostics.SpatialIndexBuildDuration);
+        Assert.Equal(index.BuildAllocatedBytes, snapshot.Diagnostics.SpatialIndexBuildAllocatedBytes);
+        Assert.Equal(index.Count, snapshot.Diagnostics.SpatialIndexEntryCount);
 
         _ = RenderPixels(snapshot, Frame(snapshot), culling: true);
 
         Assert.Same(index, snapshot.SpatialIndex);
+    }
+
+
+    [Fact]
+    public void Draw_CullingIsPixelEquivalentAtViewportEdges_ForAllGeometryFamilies()
+    {
+        var point = new ScenePointItem(
+            Source("point_of_interest"),
+            new ScenePoint(54, 0),
+            new SceneStyle(new SceneColor(231, 184, 91, 255), new SceneColor(50, 60, 70, 255), 4, 8));
+        var line = new SceneLineItem(
+            Source("river"),
+            new[] { new ScenePolyline(new[] { new ScenePoint(-100, 35), new ScenePoint(100, 35) }) },
+            new SceneStyle(null, new SceneColor(86, 140, 175, 255), 8, 0));
+        var polygon = new ScenePolygonItem(
+            Source("landmass"),
+            new[] { new ScenePolygonRings(new[]
+            {
+                new SceneRing(new[]
+                {
+                    new ScenePoint(38, -28), new ScenePoint(62, -28),
+                    new ScenePoint(62, 28), new ScenePoint(38, 28)
+                })
+            }) },
+            BuiltinNeutralSceneStyles.LandmassPolygon);
+        var snapshot = ContentSnapshot(point, line, polygon);
+        var frame = new ViewportFrameInput(snapshot, 96, 72, 1.5, 0, 0, 1, 1);
+
+        Assert.Equal(
+            RenderPixels(snapshot, frame, culling: false),
+            RenderPixels(snapshot, frame, culling: true));
+    }
+
+    [Fact]
+    public void ViewportQueryRegion_FailsOpenForMissingMismatchedAndUnsafeIndexInputs()
+    {
+        var snapshot = ContentSnapshot(
+            new ScenePointItem(Source("point_of_interest"), new ScenePoint(0, 0), BuiltinNeutralSceneStyles.PoiPoint),
+            new SceneLineItem(Source("river"),
+                new[] { new ScenePolyline(new[] { new ScenePoint(-30, 0), new ScenePoint(30, 0) }) },
+                BuiltinNeutralSceneStyles.RiverLine));
+        var otherSnapshot = ContentSnapshot(
+            new ScenePointItem(Source("point_of_interest"), new ScenePoint(100, 100), BuiltinNeutralSceneStyles.PoiPoint));
+        var frame = Frame(snapshot);
+        var expected = SnapshotSpatialIndex.GetEligibleEntries(snapshot);
+
+        var missing = ViewportQueryRegion.SelectVisibleCandidates(null, frame);
+        var mismatched = ViewportQueryRegion.SelectVisibleCandidates(otherSnapshot.SpatialIndex, frame);
+        var unsafeRegion = ViewportQueryRegion.SelectVisibleCandidates(
+            snapshot.SpatialIndex, frame with { RenderScaling = double.NaN });
+
+        Assert.Equal(expected.Count, missing.Count);
+        Assert.Equal(expected.Count, mismatched.Count);
+        Assert.Equal(expected.Count, unsafeRegion.Count);
+        Assert.All(missing, entry => Assert.Contains(expected, candidate => ReferenceEquals(candidate.Item, entry.Item)));
+        Assert.All(mismatched, entry => Assert.Contains(expected, candidate => ReferenceEquals(candidate.Item, entry.Item)));
+        Assert.All(unsafeRegion, entry => Assert.Contains(expected, candidate => ReferenceEquals(candidate.Item, entry.Item)));
     }
 
 }
