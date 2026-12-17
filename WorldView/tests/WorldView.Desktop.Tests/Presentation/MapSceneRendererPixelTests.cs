@@ -625,24 +625,29 @@ public class MapSceneRendererPixelTests
             try
             {
                 // One end-to-end warm-up, followed by three sequential publications.
-                _ = await runtime.RequestSceneAsync(new ValidatedWorkspaceContext
-                {
-                    MapId = Guid.NewGuid(),
-                    BranchId = null,
-                    RootHistoryId = Guid.NewGuid(),
-                    HistoricalTime = HistoricalTime.Epoch
-                });
-
-                var publicationMilliseconds = new double[3];
-                for (var sample = 0; sample < publicationMilliseconds.Length; sample++)
-                {
-                    var context = new ValidatedWorkspaceContext
+                var warmupContext = PresentationContextFactory.FromValidatedWorkspace(
+                    new ValidatedWorkspaceContext
                     {
                         MapId = Guid.NewGuid(),
                         BranchId = null,
                         RootHistoryId = Guid.NewGuid(),
                         HistoricalTime = HistoricalTime.Epoch
-                    };
+                    },
+                    viewportGeneration: 1);
+                _ = await runtime.RequestSceneAsync(warmupContext);
+
+                var publicationMilliseconds = new double[3];
+                for (var sample = 0; sample < publicationMilliseconds.Length; sample++)
+                {
+                    var context = PresentationContextFactory.FromValidatedWorkspace(
+                        new ValidatedWorkspaceContext
+                        {
+                            MapId = Guid.NewGuid(),
+                            BranchId = null,
+                            RootHistoryId = Guid.NewGuid(),
+                            HistoricalTime = HistoricalTime.Epoch
+                        },
+                        viewportGeneration: sample + 2);
                     var publicationStarted = Stopwatch.GetTimestamp();
                     var outcome = await runtime.RequestSceneAsync(context);
                     publicationMilliseconds[sample] = Stopwatch.GetElapsedTime(publicationStarted).TotalMilliseconds;
