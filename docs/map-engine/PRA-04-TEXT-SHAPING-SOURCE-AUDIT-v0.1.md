@@ -13,7 +13,7 @@ The design must add a complete, immutable path:
 
 `authoritative semantic label source → renderer-neutral label candidate → shaped text run → viewport placement → collision/decluttering decision → glyph rendering`.
 
-The semantic source must be explicit and identity-bearing. The current projection member snapshot contains object identity/type/schema and geometry asset descriptors, but no display name, localized name, label policy or priority. No display string may be fabricated from a GUID or inferred from geometry.
+The semantic source must be explicit and identity-bearing. The current projection member snapshot contains object identity/type/schema and geometry asset descriptors, but no display name, localized name, label policy or priority. P0 follow-up against the current Domain registry resolved the canonical object-name source: the current Object Definition's `canonical_name` field. No display string may be fabricated from a GUID or inferred from geometry.
 
 ## 2. Verified repository facts
 
@@ -38,7 +38,16 @@ The semantic source must be explicit and identity-bearing. The current projectio
 - Desktop project does not directly declare `SkiaSharp.HarfBuzz` or a HarfBuzz shaping package in its project file. Repository code search for HarfBuzz returned no matches; the result was marked incomplete by GitHub, so this is evidence of no visible direct use, not proof that no transitive native component exists.
 - No repository-owned font asset manifest or explicit font fallback policy was found in the inspected source tree.
 
-### 2.3 Test infrastructure
+### 2.3 Semantic label source follow-up (P0)
+
+- `ICoreDomainDatabase.ReadObjectDefinition(projectId, objectIdentityId)` is the Domain-owned read port for the current authoritative `ObjectDefinitionRecord`; its contract requires payload/hash verification and returns null when no definition exists.
+- The current built-in Object Type descriptor registry declares `canonical_name` for all ten base types. It is required for eight types and optional for `terrain_region` and `road`. The adopted Building and Cave typed aggregate schemas also define `canonical_name` as the root object name.
+- `ObjectTypeRecord.DisplayName` is the display name of the Object Type category (for example, “River”), not the name of an individual River object. It must never be substituted for `canonical_name`.
+- `MapSceneProjectionMemberSnapshot` currently omits the current Definition payload/name, and `ReadMapSceneProjectionSourceUseCase` currently does not call `ReadObjectDefinition`; this is the precise missing Application projection input.
+- P0 conclusion: use the current Definition's validated `canonical_name` as the V1 semantic label text. Keep `ObjectIdentityId` as stable label source identity. Do not add a second name store or a Domain schema/migration. Optional/missing/blank `canonical_name` means that object produces no label (with a diagnostic), not a synthesized fallback. Localization variants are not currently represented by the verified source contract and are deferred; do not invent localized variants.
+- Because the shared Definition is explicitly a current-definition authority (not revisioned), a Definition edit must refresh/re-publish the affected scene source snapshot and invalidate label/layout content keyed by its source identity/content revision. It must not pretend the name is historical or time-zero state.
+
+### 2.4 Test infrastructure
 
 - Presentation tests already cover immutable scene content, scene assembly, fingerprints, publication freshness and deterministic geometry identity.
 - Desktop tests include CPU pixel-oracle tests for renderer equivalence, hit-pixel cross-checks and end-to-end real map content.
@@ -70,6 +79,11 @@ The spike must report exact resolved package/native versions, Windows runtime be
 
 ## 5. Source audit conclusion
 
-PRA-04 design is ready to specify as a new Presentation-owned text/label subsystem with a Desktop glyph backend. It must not put Avalonia/Skia types into Presentation or Domain, and must not expand the existing Domain projection by inventing display fields. The label semantic source contract is a prerequisite and must be resolved explicitly.
+PRA-04 design is ready to specify as a new Presentation-owned text/label subsystem with a Desktop glyph backend. It must not put Avalonia/Skia types into Presentation or Domain. P0 is resolved without Domain schema changes: Application must project the validated current Definition `canonical_name` alongside each member's stable identity. Localization remains deferred until an authoritative localized-name model exists.
 
 No production source, tests, package references, font assets, database objects or UI were changed during this audit.
+
+
+## 6. P0 resolution addendum — 2026-12-17
+
+P0 is **RESOLVED**. The source is the current Domain `ObjectDefinitionRecord` read through `ICoreDomainDatabase.ReadObjectDefinition`; the semantic field is `canonical_name`. The source is current shared/current Definition state, not a revisioned or time-zero name. The Application projection is missing this field today and must add it when implementation is separately authorized. Missing/blank optional names omit that label; no type-name/ID/geometry fallback is permitted. Localization is deferred.
