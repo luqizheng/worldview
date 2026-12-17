@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using SkiaSharp;
@@ -14,6 +15,14 @@ namespace WorldView.Desktop.Rendering;
 internal class MapSceneRenderer : IDisposable
 {
     public virtual void Draw(SKCanvas canvas, ViewportFrameInput frame)
+        => DrawCore(canvas, frame, useCulling: true);
+
+    // Explicit uncullled baseline for the exact CPU pixel-equivalence oracle.
+    // This is internal test infrastructure, not a production feature switch.
+    internal void DrawUnculledForTesting(SKCanvas canvas, ViewportFrameInput frame)
+        => DrawCore(canvas, frame, useCulling: false);
+
+    private void DrawCore(SKCanvas canvas, ViewportFrameInput frame, bool useCulling)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         var background = ResolveBackground(frame.Snapshot);
@@ -27,7 +36,7 @@ internal class MapSceneRenderer : IDisposable
 
             canvas.Clear(background);
             if (frame.Snapshot is { } snapshot)
-                DrawSnapshotContent(canvas, frame, snapshot);
+                DrawSnapshotContent(canvas, frame, snapshot, useCulling);
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -42,7 +51,7 @@ internal class MapSceneRenderer : IDisposable
     /// the map-to-logical-viewport transform; narrowing happens only after DPI conversion
     /// at the Skia device-pixel boundary.
     /// </summary>
-    private static void DrawSnapshotContent(SKCanvas canvas, ViewportFrameInput frame, SceneSnapshot snapshot)
+    private static void DrawSnapshotContent(SKCanvas canvas, ViewportFrameInput frame, SceneSnapshot snapshot, bool useCulling)
     {
         if (!double.IsFinite(frame.Width) || !double.IsFinite(frame.Height)
             || frame.Width <= 0 || frame.Height <= 0
@@ -62,14 +71,39 @@ internal class MapSceneRenderer : IDisposable
             .OrderBy(static layer => layer.Order)
             .SelectMany(static layer => layer.Items);
 
+        HashSet<SceneContentItem>? visibleItems = null;
+        if (useCulling)
+        {
+            try
+            {
+                var candidates = ViewportQueryRegion.SelectVisibleCandidates(snapshot.SpatialIndex, frame);
+                var membership = new HashSet<SceneContentItem>(ReferenceEqualityComparer.Instance);
+                foreach (var candidate in candidates)
+                    membership.Add(candidate.Item);
+                visibleItems = membership;
+            }
+            catch (Exception exception) when (
+                exception is InvalidOperationException
+                or ArgumentException
+                or OverflowException)
+            {
+                // The broad phase is an optimization only. If candidate selection or
+                // membership construction cannot be trusted, render the original stream.
+                visibleItems = null;
+            }
+        }
+
         foreach (var item in orderedItems.OfType<ScenePolygonItem>())
-            DrawPolygonItem(canvas, transform, scaling, frame.Zoom, item);
+            if (visibleItems is null || visibleItems.Contains(item))
+                DrawPolygonItem(canvas, transform, scaling, frame.Zoom, item);
 
         foreach (var item in orderedItems.OfType<SceneLineItem>())
-            DrawLineItem(canvas, transform, scaling, frame.Zoom, item);
+            if (visibleItems is null || visibleItems.Contains(item))
+                DrawLineItem(canvas, transform, scaling, frame.Zoom, item);
 
         foreach (var item in orderedItems.OfType<ScenePointItem>())
-            DrawPointItem(canvas, transform, scaling, frame.Zoom, item);
+            if (visibleItems is null || visibleItems.Contains(item))
+                DrawPointItem(canvas, transform, scaling, frame.Zoom, item);
     }
 
     private static void DrawPolygonItem(
