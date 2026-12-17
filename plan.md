@@ -2353,4 +2353,12 @@ The product owner explicitly authorized G5 V1 implementation after G4 V1 remedia
 - **Authority:** this is an Application/Presentation projection and cache-identity concern. No Domain schema, persistence or migration change is indicated.
 - **Gate status:** P0 field authority remains RESOLVED; its projection/fingerprint/coherence implementation is still unauthorized. P1 Windows executable technology proof remains OPEN.
 
+## 10.114 PRA-04 P1 Windows text shaping spike taskbook — 2026-12-17
+
+- Local execution taskbook: `docs/map-engine/PRA-04-P1-WINDOWS-TEXT-SHAPING-SPIKE-TASKBOOK-v0.1.md`.
+- Purpose: validate the existing Avalonia 12.1.6 TextLayout/GlyphRun path on Windows before selecting any production shaping dependency.
+- Scope is disposable research only, outside the repository working tree. The taskbook forbids tracked-file edits, production package/font/source/test changes, Git/PR actions, PRA-04 implementation and PRA-05.
+- Required evidence: exact Windows restore graph/native assets; public GlyphRun data capability; CJK, Latin diacritics, Arabic bidi/mixed scripts, combining marks and deterministic fallback; same-frame viewport rendering and logical/device scaling; CPU pixel repeatability; packaging/licenses; performance.
+- **P1 remains OPEN.** The taskbook is ready for local Codex execution but no Windows executable spike has been run by this documentation update. No production implementation is authorized.
+
 *End of PRA-04 V0.1 source-audit and design-draft admission.*
