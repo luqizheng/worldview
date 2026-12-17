@@ -2171,3 +2171,12 @@ The product owner explicitly authorized G5 V1 implementation after G4 V1 remedia
 - **Latest CI at this ledger update:** workflow run 49945857724 (run #1357) for implementation commit 8240f9d7a1d4840e180cb2ad550c7c0bdb779f40; Windows Debug and Release builds were still in progress, with tests pending.
 - **Acceptance status:** IMPLEMENTATION IN PROGRESS / CI AND INDEPENDENT REVIEW PENDING. No test pass, independent review pass, merge or integration is claimed. G5 remains unaccepted until exact pixel-equivalence tests and the measured index/memory/publication evidence pass review.
 - **Scope confirmation:** no Domain, persistence, schema, UI gesture, G3/G4 contract, macOS V1.0 or new dependency changes.
+
+
+## 10.100 PRA-03 G5 V1 CI evidence visibility — 2026-12-17
+
+- **Windows CI:** latest implementation commit `796e19c9` completed Windows Debug and Release successfully in run #1358. The preceding code commit `8240f9d7` also passed Windows Debug and Release in run #1357.
+- **Evidence limitation discovered:** the performance tests write measurements through xUnit `ITestOutputHelper`, but the existing CI console logger did not expose captured test output in the workflow logs. Therefore the successful test exit alone did not provide inspectable build/memory/publication/render timing values for the mandatory G5 performance acceptance gate.
+- **Instrumentation adjustment:** `.github/workflows/dotnet-ci.yml` now invokes `dotnet test` with `--logger "console;verbosity=detailed"` so the existing G5 test output can be inspected in CI. No production behavior, test assertions, dependencies or scope were changed by this logging adjustment.
+- **Current exact HEAD:** `7dc431dbcbf49cef2b805f2797e356629351f4e6` (CI re-run pending at this ledger update).
+- **Acceptance status:** Windows CI for the prior implementation head is green; performance values have not yet been inspected; independent source review remains pending. G5 is not accepted or integrated. PR #131 remains open and unmerged.
