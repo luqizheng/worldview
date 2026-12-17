@@ -2279,3 +2279,11 @@ The product owner explicitly authorized G5 V1 implementation after G4 V1 remedia
 - **Scope:** test-only change; no production renderer, index, transform, Domain, persistence, dependency or UI behavior changed.
 - **Validation status:** local .NET execution is unavailable. No Windows Debug/Release workflow run or test pass has yet been observed for this commit; CI is **PENDING**. The prior CI #1367 evidence applies to the previous code/test head only.
 - **Acceptance:** G5-REV-04 remediation is implemented but **NOT YET VALIDATED**. PR #131 remains open and unmerged. Do not treat this entry as G5 acceptance or merge authorization.
+
+## 10.107 PRA-03 G5-REV-04 maintainer remediation review — 2026-12-17
+
+- **Review:** maintainer self-review submitted on PR #131, GitHub review ID `6384684449`, anchored to test commit `b190908b452052ce70540dc3909f4f30c8dbefb0`, action `COMMENT`.
+- **Source/test assessment:** the visible-scale fixture covers positive and negative 1e16 camera centers, adjacent representable geometry just outside/on/inside all four viewport edges, exact full-surface indexed/uncullled equality, and a non-background pixel assertion. At this scale the one-device-pixel map guard is smaller than one coordinate ULP. The finite extreme scale-product cases verify query failure-open and retention of all eligible candidates, with exact pixel equality; the renderer's existing float-scale rejection path means these cases are not claimed as visible-geometry fixtures.
+- **Review classification:** maintainer self-review only; not independent approval and not a GitHub `APPROVE` event.
+- **Validation limitation:** the connected GitHub integration exposes workflow-run reads but no workflow-dispatch action. The commits made through the connected GitHub API have not produced a discoverable Actions run; local .NET SDK execution is unavailable. Therefore Windows Debug/Release validation remains outstanding and no pass is claimed.
+- **Disposition:** source/test review of the remediation is acceptable subject to exact-head Windows Debug/Release execution. G5 remains **NOT ACCEPTED** until that validation is observed. PR #131 remains open and unmerged.
