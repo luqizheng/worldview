@@ -2158,5 +2158,143 @@ The product owner explicitly authorized G5 V1 implementation after G4 V1 remedia
 - **Hard constraints:** no per-frame or lazy index build, no global/per-viewport cache, no draw-order change, no G4/G3 coupling, no Domain mutation, persistence/schema work, UI gesture integration, new spatial-index dependency or generalized concurrency infrastructure.
 - **Acceptance gates:** exact full-surface CPU pixel equality against the uncullled baseline; fail-open behavior for unsafe/missing/mismatched index/query states; exactly one index build per snapshot and zero build work in the render callback; measured index build duration, retained allocation/memory and snapshot publication latency on fixed empty/sparse/dense/large scenes. Performance comparisons follow pixel-equivalence success.
 - **Platform:** Windows V1.0 only. macOS remains deferred until after V1.0.
-- **Current CI preflight:** G4 merge commit CI run 49845332761 and the subsequent master documentation commit CI run 49845389245 were both still running at authorization time; restore had passed and Debug/Release builds were in progress. Their final outcomes must be recorded after completion.
+- **Pre-implementation CI preflight:** G4 merge commit CI run 49845332761 and subsequent master documentation commit CI run 49845389245 both completed successfully on Windows Debug and Release (all jobs green; rechecked 2026-12-17).
 - **Execution state:** AUTHORIZED / PREFLIGHT IN PROGRESS. This entry records authorization only; it does not claim source changes, test execution or G5 implementation completion.
+
+## 10.99 PRA-03 G5 V1 implementation progress — 2026-12-17
+
+- **Implementation branch:** impl/pra-03-g5-renderer-culling-v0.1.
+- **Pull request:** PR #131, ready for review but not merged: https://github.com/luqizheng/worldview/pull/131.
+- **Current implementation scope:** SceneSnapshot eagerly owns exactly one SnapshotSpatialIndex; index construction duration and per-thread allocated bytes are recorded in snapshot diagnostics; MapSceneRenderer filters by reference identity while retaining the original ordered stream and Polygon → Line → Point passes; demo-scene rendering remains unchanged.
+- **Tests added:** fixed-seed full-surface CPU pixel equality, viewport-edge geometry fixtures, missing/mismatched/unsafe query fail-open checks, snapshot index ownership checks, and warmed repeated performance evidence for empty/sparse/dense/viewport-spanning scenes plus content publication latency.
+- **Observed iteration fixes:** an initial xUnit v3 output-helper namespace compile error was corrected; the publication benchmark initially exercised the blank-scene request path and was corrected to use MapViewportBinding's real content-preparation path with deterministic, contract-ordered source identities. These were test-harness corrections; no G5 production behavior was relaxed.
+- **Latest CI at this ledger update:** workflow run 49945857724 (run #1357) for implementation commit 8240f9d7a1d4840e180cb2ad550c7c0bdb779f40; Windows Debug and Release builds were still in progress, with tests pending.
+- **Acceptance status:** IMPLEMENTATION IN PROGRESS / CI AND INDEPENDENT REVIEW PENDING. No test pass, independent review pass, merge or integration is claimed. G5 remains unaccepted until exact pixel-equivalence tests and the measured index/memory/publication evidence pass review.
+- **Scope confirmation:** no Domain, persistence, schema, UI gesture, G3/G4 contract, macOS V1.0 or new dependency changes.
+
+
+## 10.100 PRA-03 G5 V1 CI evidence visibility — 2026-12-17
+
+- **Windows CI:** latest implementation commit `796e19c9` completed Windows Debug and Release successfully in run #1358. The preceding code commit `8240f9d7` also passed Windows Debug and Release in run #1357.
+- **Evidence limitation discovered:** the performance tests write measurements through xUnit `ITestOutputHelper`, but the existing CI console logger did not expose captured test output in the workflow logs. Therefore the successful test exit alone did not provide inspectable build/memory/publication/render timing values for the mandatory G5 performance acceptance gate.
+- **Instrumentation adjustment:** `.github/workflows/dotnet-ci.yml` now invokes `dotnet test` with `--logger "console;verbosity=detailed"` so the existing G5 test output can be inspected in CI. No production behavior, test assertions, dependencies or scope were changed by this logging adjustment.
+- **Current exact HEAD:** `7dc431dbcbf49cef2b805f2797e356629351f4e6` (CI re-run pending at this ledger update).
+- **Acceptance status:** Windows CI for the prior implementation head is green; performance values have not yet been inspected; independent source review remains pending. G5 is not accepted or integrated. PR #131 remains open and unmerged.
+
+
+## 10.101 PRA-03 G5 retained-memory measurement correction — 2026-12-17
+
+- **Review observation:** the retained-heap measurement forced a full GC after constructing the measured snapshot, but the snapshot's last ordinary use preceded that collection. The JIT could therefore consider the snapshot/index dead and collect it before the heap measurement, making the reported retained delta unreliable.
+- **Correction:** the performance test now calls `GC.KeepAlive(snapshot)` after the forced collection/heap read, ensuring the measured snapshot and its owned index remain live through the measurement point.
+- **Scope:** test-measurement correctness only; no production behavior or acceptance assertions were relaxed.
+- **Validation:** exact updated test HEAD `4bf9d5c1e3e7892f564c9990af0056f1df0fdbfb`; Windows Debug/Release CI pending. Performance output remains pending capture under the detailed console logger. Independent source review remains pending; PR #131 is open and unmerged.
+
+
+## 10.102 PRA-03 G5 V1 CI output argument correction — 2026-12-17
+
+- **Root cause:** Windows workflow runs #1360–#1362 failed before test discovery because `dotnet test` was invoked with VSTest-only `--logger "console;verbosity=detailed"`, while this solution uses Microsoft.Testing.Platform. The failure is a test-runner CLI incompatibility, not a reported G5 assertion failure; those runs did not execute the test suite.
+- **Correction:** replaced the unsupported logger argument with Microsoft.Testing.Platform's `--output detailed`. The existing `-- --show-slowest-tests 20` test-application argument is retained. No production code, test assertions, dependencies or acceptance criteria changed.
+- **Workflow correction commit:** `21f32df4e8bc78174bd04a015d5652c1cfebb1c7`.
+- **Validation:** Windows Debug/Release rerun is pending on this exact workflow correction. Detailed test output and G5 performance measurements must be inspected after successful test execution.
+- **Acceptance status:** NOT ACCEPTED. Exact pixel-equivalence and measured build/allocation/retained-memory/publication/render evidence remain to be verified; independent source review remains pending. PR #131 remains open and unmerged.
+
+
+## 10.103 PRA-03 G5 V1 Windows CI results — 2026-12-17
+
+- **Exact validation HEAD:** `578359f20d40f52a278bd22c99bf2d0da47a6897`; Windows workflow run #1363 (`49956725171`) completed successfully in both configurations.
+- **Test results:** Debug **2403/2403**, Release **2399/2399**; both builds succeeded, failed=0, skipped=0. The four-test Debug/Release delta is consistent with the existing configuration-specific test set; no G5 failure occurred.
+- **Pixel oracle:** fixed-seed full-surface CPU pixel equality and viewport-edge all-family pixel equivalence passed in both configurations. G5 renderer performance and build/memory/publication evidence tests also passed in both configurations.
+- **Renderer timing evidence (Debug):** empty 0/0 items candidates, uncullled/indexed median 1.811/1.853 ms; sparse 64/0, 9.622/10.762 ms; dense 512/512, 8.394/5.377 ms; spanning 2048/195, 36.945/4.136 ms.
+- **Renderer timing evidence (Release):** empty 0/0, 1.347/1.346 ms; sparse 64/0, 1.502/2.161 ms; dense 512/512, 5.746/6.008 ms; spanning 2048/195, 13.202/3.811 ms. These are test-run medians on the CI host, not universal performance guarantees. The expected tradeoff is visible: culling overhead can dominate when scenes are sparse/small or all items are visible; the viewport-spanning case substantially reduces submitted draw items and render time.
+- **Index memory/build diagnostics:** for 1,024-item snapshots, index allocated bytes were **106,792**, snapshot construction allocated bytes **121,608**; median index build was **0.528 ms Debug / 1.847 ms Release**. For 256 items, index allocated bytes were **26,872** and for 32 items **3,504**. Large synthetic 100,000-entry G2 diagnostics reported build allocation **10,897,720 bytes**, with build times varying by fixture and run (roughly 184–535 ms Debug; 184–436 ms Release in the emitted cases).
+- **Retained heap caveat:** the forced-GC retained-heap delta samples remain noisy (including negative/zero values), so they are not reliable standalone retained-memory measurements. The deterministic index allocated-byte and snapshot construction allocated-byte diagnostics are available; the heap-delta output is recorded as diagnostic only, not a precise retained-size claim.
+- **Publication latency:** content publication completed for 1, 32, 256 and 1,024-item fixtures in both configurations; the 1,024-item samples were about 8.2–8.7 ms Debug and 8.6–43.9 ms Release (one Release sample is an outlier). Index construction is included in the publication path.
+- **Gate status:** CI and pixel-equivalence gates PASS. The empirical cost evidence is now inspectable; review must assess the observed overhead/tradeoff and noisy retained-heap diagnostic against the shipping decision. Independent implementation source review remains pending. PR #131 remains open and unmerged.
+
+
+## 10.104 PRA-03 G5 retained-index memory isolation — 2026-12-17
+
+- **Motivation:** the prior forced-GC delta compared a newly constructed whole snapshot against process heap noise. Even with GC.KeepAlive, that was not a sufficiently isolated estimate of the index-owned retained graph.
+- **Measurement method:** the performance test creates a fixed source SceneSnapshot, allocates one holder array before sampling, then retains two successive batches of 64 additional SnapshotSpatialIndex instances, all referencing that same source snapshot. It forces full collections after each batch and divides the incremental live-heap delta by 64. The source snapshot/content graph and holder array are common to both samples; the reported per-instance delta estimates the retained graph owned by each index (index object, immutable entry array and entry objects), excluding the shared source snapshot and content objects.
+- **Interpretation boundary:** this is a repeated-batch retained-heap estimate, not a runtime-independent exact object-layout calculation. Signed deltas are preserved (not clamped). The empty-index estimate has a small fixed baseline; non-empty estimates scale with entry count and are consistent across Debug/Release. This supports a useful runtime estimate but should not be represented as exact object-layout accounting.
+- **Publication cost decomposition:** each real content-publication sample reports total publication latency, the index's directly measured construction duration, and their arithmetic residual (nonIndexPublicationMs). The latter is a decomposition of the same measured sample, not a separately executed no-index control run.
+- **Code commit under validation:** ae791d224f3507997da240cc36bbbb85323846c5 (test-only measurement refinement; production renderer code unchanged from the previously validated implementation).
+- **Windows CI:** run #1367 (49965415592) for the exact code commit completed successfully. Both Windows Debug and Release jobs completed restore, build and test; each reports Test run summary: Passed!. No test failure was reported.
+- **Retained index estimate (bytes per instance, median of 3 samples):**
+
+| Scene items | Debug | Release |
+|---:|---:|---:|
+| 0 | 64 | 64 |
+| 32 | 2,903 | 2,904 |
+| 256 | 22,611 | 22,597 |
+| 1,024 | 90,203 | 89,671 |
+
+- **Index build cost (median of 3 samples):**
+
+| Scene items | Debug ms | Release ms | Index allocated bytes |
+|---:|---:|---:|---:|
+| 0 | 0.004 | 0.005 | 200 |
+| 32 | 0.011 | 0.031 | 3,504 |
+| 256 | 0.070 | 0.203 | 26,872 |
+| 1,024 | 0.325 | 1.073 | 106,792 |
+
+- **Real content-publication latency (median of 3 samples):**
+
+| Published items | Debug ms | Release ms |
+|---:|---:|---:|
+| 1 | 0.045 | 0.118 |
+| 32 | 0.140 | 0.354 |
+| 256 | 0.863 | 2.096 |
+| 1,024 | 3.901 | 8.121 |
+
+  The 1,024-item Release samples include one 27.606 ms outlier; the median is 8.121 ms. The index-build component is reported separately by the test; the residual is not a control-run measurement.
+
+- **Renderer benchmark (median of 3 samples; indexed vs unculled):**
+
+| Scenario | Items / candidates | Debug ms | Release ms |
+|---|---:|---:|---:|
+| Empty | 0 / 0 | 1.263 / 1.278 | 1.310 / 1.667 |
+| Sparse | 64 / 0 | 1.321 / 27.404 | 1.329 / 1.302 |
+| Dense | 512 / 512 | 2.941 / 3.199 | 4.758 / 5.317 |
+| Viewport-spanning | 2,048 / 195 | 10.491 / 2.179 | 15.555 / 3.497 |
+
+  The sparse Debug indexed sample is a pronounced outlier and the three-sample microbenchmark is noisy. The consistent signal is the viewport-spanning case, where candidate reduction is 2,048 to 195 and indexed rendering is materially faster. Empty/dense cases show fixed overhead with no benefit; these results must be considered in the independent review rather than treated as a universal speedup claim. Index construction is a snapshot-publication cost, not part of the timed per-frame draw interval.
+
+- **Acceptance status:** CI and pixel-equivalence gates PASS. The retained-memory estimate is now inspectable and scales consistently for non-empty indexes. Performance tradeoffs remain scenario-dependent and are explicitly recorded above. Independent implementation source review remains pending; therefore G5 is NOT ACCEPTED. PR #131 remains open and unmerged.
+
+## 10.105 PRA-03 G5 maintainer self-review — 2026-12-17
+
+- **Review identity:** the repository has a single maintainer/PR author. At the owner's direction, the repository owner's connected GitHub account was used to submit a formal `COMMENT` review on PR #131; GitHub review ID `6384538674`, anchored to code commit `ae791d224f3507997da240cc36bbbb85323846c5`.
+- **Review classification:** maintainer self-review, explicitly **not** an independent reviewer approval and not a GitHub `APPROVE` event.
+- **Source review result:** PASS for the inspected production paths: snapshot-owned eager index construction; exact snapshot binding; reference-equality membership; original ordered-stream filtering; Polygon → Line → Point pass preservation; demo-scene bypass; recognized-query-failure fail-open behavior; and separation from G3/G4 and persistence. No source-level P0/P1/P2 defect was found in those inspected paths.
+- **G5-REV-04 — required adversarial pixel fixtures incomplete (P2):** Contract V0.3 §8 requires exact full-surface pixel-oracle cases for large finite positive/negative coordinates, large camera centers with small viewport extents, adjacent-ULP viewport boundaries, a one-device-pixel guard smaller than coordinate ULP, extreme finite zoom/RenderScaling including product underflow/overflow, and geometry just outside/on/inside each edge under those numeric conditions. The current G5 additions provide 24 fixed-seed scenes with coordinates roughly bounded to ±180, camera centers at most 1,000,000 and zooms 0.05–20, one ordinary viewport-edge fixture, and a NaN RenderScaling fail-open check. The existing 16,777,216 coordinate test is not a culling-vs-unculled adversarial pixel fixture. Explicit pixel-oracle coverage for the listed ULP and extreme zoom/scaling cases is missing.
+- **Disposition:** add the missing deterministic adversarial pixel-equivalence fixtures, preserving exact pixel equality and fail-open semantics where query bounds cannot be safely represented; then rerun Windows Debug/Release. The current source integration review and CI #1367 pass do not waive this contract requirement.
+- **Acceptance:** G5 remains **NOT ACCEPTED** pending G5-REV-04 remediation and validation. PR #131 remains open and unmerged. No merge authorization is implied.
+
+## 10.106 PRA-03 G5-REV-04 adversarial pixel fixture remediation — 2026-12-17
+
+- **Finding:** maintainer self-review G5-REV-04 identified missing exact full-surface pixel-oracle fixtures for binary64 ULP boundaries and extreme finite zoom/RenderScaling products, as required by G5 Contract V0.3 §8.
+- **Test change:** commit `b190908b452052ce70540dc3909f4f30c8dbefb0` adds deterministic CPU pixel-oracle coverage at large positive and negative camera/world coordinates (±1e16), with a 64×64 viewport, adjacent representable doubles immediately outside/on/inside all four viewport edges, and a one-device-pixel query guard smaller than the coordinate ULP. The fixture asserts exact full-surface equality and that the baseline contains rendered content.
+- **Extreme scale cases:** finite positive zoom and RenderScaling pairs whose product underflows to zero or overflows to infinity explicitly assert that viewport-bound computation fails open, all eligible candidates are retained, and indexed output exactly equals the uncullled CPU pixel baseline. These cases also exercise the renderer's existing invalid-float-scale guard; they are not claimed to demonstrate visible geometry at those unrepresentable device scales.
+- **Scope:** test-only change; no production renderer, index, transform, Domain, persistence, dependency or UI behavior changed.
+- **Validation status:** local .NET execution is unavailable. No Windows Debug/Release workflow run or test pass has yet been observed for this commit; CI is **PENDING**. The prior CI #1367 evidence applies to the previous code/test head only.
+- **Acceptance:** G5-REV-04 remediation is implemented but **NOT YET VALIDATED**. PR #131 remains open and unmerged. Do not treat this entry as G5 acceptance or merge authorization.
+
+## 10.107 PRA-03 G5-REV-04 maintainer remediation review — 2026-12-17
+
+- **Review:** maintainer self-review submitted on PR #131, GitHub review ID `6384684449`, anchored to test commit `b190908b452052ce70540dc3909f4f30c8dbefb0`, action `COMMENT`.
+- **Source/test assessment:** the visible-scale fixture covers positive and negative 1e16 camera centers, adjacent representable geometry just outside/on/inside all four viewport edges, exact full-surface indexed/uncullled equality, and a non-background pixel assertion. At this scale the one-device-pixel map guard is smaller than one coordinate ULP. The finite extreme scale-product cases verify query failure-open and retention of all eligible candidates, with exact pixel equality; the renderer's existing float-scale rejection path means these cases are not claimed as visible-geometry fixtures.
+- **Review classification:** maintainer self-review only; not independent approval and not a GitHub `APPROVE` event.
+- **Validation limitation:** the connected GitHub integration exposes workflow-run reads but no workflow-dispatch action. The commits made through the connected GitHub API have not produced a discoverable Actions run; local .NET SDK execution is unavailable. Therefore Windows Debug/Release validation remains outstanding and no pass is claimed.
+- **Disposition:** source/test review of the remediation is acceptable subject to exact-head Windows Debug/Release execution. G5 remains **NOT ACCEPTED** until that validation is observed. PR #131 remains open and unmerged.
+
+## 10.108 PRA-03 G5 V1 final validation and product-owner integration authorization — 2026-12-17
+
+- **Exact implementation/test HEAD validated:** `ca83a5a6cc5d89f948d4b328b39947ee5c7bd3e7`. The Windows client validation report confirms the checked-out branch and exact HEAD, with no tracked working-tree modifications.
+- **Windows client validation:** Windows 10.0.26300 x64, .NET SDK 11.0.100. Full solution tests completed in both configurations: Debug **2405 passed / 0 failed / 0 skipped** (43.022 s); Release **2401 passed / 0 failed / 0 skipped** (42.014 s). Both commands used Microsoft.Testing.Platform's supported `--output detailed` option from the `WorldView/` directory. The initial VSTest `--logger` attempts were rejected by MTP and are recorded as invocation syntax incompatibilities, not test failures.
+- **G5-REV-04 adversarial tests:** `Draw_CullingIsPixelEquivalentAtBinary64AndExtremeScaleBoundaries` and `Draw_CullingFailsOpenAndRemainsPixelEquivalentForFiniteScaleProductUnderflowAndOverflow` were confirmed in the detailed logs and passed in both Debug and Release.
+- **Exact-head GitHub CI:** workflow run #1373, run ID `49969614081`, on exact HEAD `ca83a5a6cc5d89f948d4b328b39947ee5c7bd3e7`, completed successfully. Both `windows-latest / Debug` and `windows-latest / Release` jobs passed Restore, Build and Test.
+- **Review record:** GitHub reviews `6384538674` and `6384684449` are maintainer self-reviews submitted as `COMMENTED`; neither is an independent review or GitHub `APPROVE`. The source/test self-review found no unresolved P0/P1/P2 implementation defect after G5-REV-04 remediation. Performance remains scenario-dependent: viewport-spanning scenes show material candidate/render reduction, while empty/dense or sparse scenes may incur culling overhead; no universal speedup is claimed.
+- **Single-maintainer exception:** the repository has one maintainer. By the product owner's explicit authorization in this conversation, the implementation proceeds to integration without a second independent implementation reviewer. This is recorded as a product-owner waiver of that review step for this PR, **not** as an independent review PASS. The two maintainer self-reviews remain accurately classified.
+- **Acceptance:** G5 V1 implementation, adversarial pixel-equivalence, fail-open and Windows Debug/Release validation gates are **PASS**. The independent implementation review step is waived by the product owner for this single-maintainer project; this exception does not alter the review record or claim independent approval.
+- **Final PR head:** `55b05ed94a096660853eea89d9898025fffb5ff9` adds only this `plan.md` evidence entry; commit diff inspection confirms no source, test, project, dependency or workflow file changed. No separate workflow run was returned for this documentation-only commit. The exact implementation/test parent HEAD `ca83a5a6cc5d89f948d4b328b39947ee5c7bd3e7` remains the validated code state covered by successful Windows CI run #1373 and the client Debug/Release runs above.

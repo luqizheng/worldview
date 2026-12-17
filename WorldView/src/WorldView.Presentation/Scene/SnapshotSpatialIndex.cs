@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using WorldView.Presentation.Identity;
 
 namespace WorldView.Presentation.Scene;
@@ -65,7 +66,11 @@ public sealed class SnapshotSpatialIndex
             throw new ArgumentException("Source snapshot must carry a valid SceneContentIdentity.", nameof(sourceSnapshot));
         ContentIdentity = SourceSnapshot.ContentIdentity;
 
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        var startedAt = Stopwatch.GetTimestamp();
         _entries = BuildEligibleEntries(SourceSnapshot);
+        BuildDuration = Stopwatch.GetElapsedTime(startedAt);
+        BuildAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
     }
 
     /// <summary>索引绑定的唯一源快照对象引用（精确身份的一部分）。</summary>
@@ -108,6 +113,12 @@ public sealed class SnapshotSpatialIndex
         builder.Sort(static (left, right) => string.CompareOrdinal(left.ItemId, right.ItemId));
         return builder.ToImmutable();
     }
+
+    /// <summary>Measured eager index construction duration (diagnostic; not part of snapshot identity).</summary>
+    public TimeSpan BuildDuration { get; }
+
+    /// <summary>Managed bytes allocated on the constructing thread while building the index.</summary>
+    public long BuildAllocatedBytes { get; }
 
     /// <summary>源快照的内容身份（构造期拷贝）。</summary>
     public SceneContentIdentity ContentIdentity { get; }
