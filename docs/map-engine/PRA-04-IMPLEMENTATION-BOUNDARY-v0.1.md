@@ -1,7 +1,7 @@
 # PRA-04 — Text Shaping and Viewport-wide Label Layout Implementation Boundary V0.1
 
 - Date: 2026-12-17
-- Status: **PREPARATION ONLY — IMPLEMENTATION NOT AUTHORIZED; P1 WINDOWS SPIKE EXECUTED PASS (2026-12-17), DESIGN ACCEPTANCE PENDING**
+- Status: **P2 DESIGN DELIVERED / READY FOR REVIEW — P2 PRODUCTION IMPLEMENTATION NOT AUTHORIZED; parent Contract ACCEPTED WITH CONDITIONS**
 - Design input: `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-v0.1.md`
 - Source audit: `PRA-04-TEXT-SHAPING-SOURCE-AUDIT-v0.1.md`
 
@@ -13,7 +13,7 @@ The implementation is intentionally gated and serial. The following phases are p
 |---|---|---|
 | P0 | **RESOLVED** — use current `ObjectDefinitionRecord.canonical_name` via `ReadObjectDefinition`; Application projection currently omits it | Source authority verified; separate label fingerprint + Definition-read coherence required; missing/blank optional name omits label; localization deferred |
 | P1 | **EXECUTED PASS (2026-12-17)** — Windows spike report `PRA-04-P1-WINDOWS-SPIKE-RESULT-v0.1.md` + evidence archive `PRA-04-P1-WINDOWS-SPIKE-EVIDENCE-v0.1/`; Candidate A validated, Candidate B rejected for the current baseline | Exit gate met with executed evidence: exact restore graph, public neutral glyph metrics, same-frame SKCanvas + DrawGlyphRun rendering, CJK/bidi/fallback corpus, OFL license inventory, CPU pixel/scaling proof, performance recorded; design acceptance still pending |
-| P2 | Renderer-neutral label model and shaped-run contracts | Presentation tests; no UI/backend dependency |
+| P2 | **DESIGN DELIVERED / READY FOR REVIEW** — renderer-neutral label model, exact source ranges, script/language, cache/lifetime and glyph-path contract | Independent design review; no source/test changes |
 | P3 | Shaping engine adapter and font resolver | Golden shaped-run corpus passes |
 | P4 | Viewport-wide candidate generation and collision layout | Deterministic permutation, collision and viewport fixtures pass |
 | P5 | Desktop glyph backend integration | CPU pixel oracle; DPI/layout invariance |
@@ -60,7 +60,7 @@ Not in scope:
 
 ## 5. Acceptance and integration rules
 
-- All phases are serial; do not start P2 before P0/P1 pass.
+- All phases are serial; P0/P1 passed. P2 design is authorized and delivered; P2 implementation and P3+ remain separately gated.
 - Each phase reports exact source/test HEAD, changed-file inventory, Debug/Release results, dependency inventory and unresolved findings.
 - Existing geometry rendering pixel-equivalence tests must remain green.
 - Final acceptance requires Windows Debug and Release full-solution tests plus exact PR-head CI.
@@ -71,3 +71,14 @@ Not in scope:
 P0 semantic source authority: **RESOLVED** — `canonical_name` from current Object Definition; Application projection extension remains an authorized implementation task only after the remaining gates.
 P1 shaping/font technology proof: **EXECUTED PASS (2026-12-17)** — Windows spike completed outside the repository and archived (`PRA-04-P1-WINDOWS-SPIKE-RESULT-v0.1.md` + `PRA-04-P1-WINDOWS-SPIKE-EVIDENCE-v0.1/`); Candidate A validated, Candidate B rejected for the current baseline; technology choice and contract still require design acceptance.
 Implementation: **NOT AUTHORIZED / NOT STARTED**.
+
+
+## 7. P2 design authorization and current disposition — 2026-12-17
+
+The product owner accepted the parent PRA-04 Contract V0.1 **WITH CONDITIONS** and authorized P2 design only. P2 artifacts:
+- `PRA-04-P2-SHAPED-RUN-MODEL-CONTRACT-v0.1.md`
+- `PRA-04-P2-TASKBOOK-v0.1.md`
+
+P2 resolves C1–C3 in the design draft: explicit script/language/source-range fields; bounded LRU cache capacities and eviction; Option B as the single production glyph path. C4 remains open and must be decided before P3. C5's compositor/ligature/Definition-coherence gates remain phase-specific and NOT-VERIFIED where applicable. C6 remains binding.
+
+P2 is **DESIGN DELIVERED / READY FOR REVIEW**. No production/test source, package/font asset, Domain/Application, persistence/schema, UI, PRA-05 or PR #133 merge is authorized.
