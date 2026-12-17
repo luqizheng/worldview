@@ -625,14 +625,17 @@ public class MapSceneRendererPixelTests
             var binding = new MapViewportBinding(new WorkspaceViewState(), runtime: runtime);
             try
             {
+                binding.OnViewportChanged(256, 192, 1);
                 // Exercise the real content-preparation path through the viewport binding.
-                _ = await binding.RequestSceneAsync(new ValidatedWorkspaceContext
+                var warmupOutcome = await binding.RequestSceneAsync(new ValidatedWorkspaceContext
                 {
                     MapId = Guid.NewGuid(),
                     BranchId = null,
                     RootHistoryId = Guid.NewGuid(),
                     HistoricalTime = HistoricalTime.Epoch
                 });
+                Assert.Equal(PresentationRequestState.Published, warmupOutcome.Outcome.State);
+                Assert.Equal(publicationCount, runtime.Publisher.Current!.SpatialIndex.Count);
 
                 var publicationMilliseconds = new double[3];
                 for (var sample = 0; sample < publicationMilliseconds.Length; sample++)
