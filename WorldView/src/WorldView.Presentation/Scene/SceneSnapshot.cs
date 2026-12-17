@@ -24,6 +24,15 @@ public sealed record SceneSnapshotDiagnostics
     public int PointItemCount { get; init; }
     public int LineItemCount { get; init; }
     public int PolygonItemCount { get; init; }
+
+    /// <summary>Measured eager spatial-index construction duration.</summary>
+    public TimeSpan SpatialIndexBuildDuration { get; init; }
+
+    /// <summary>Managed bytes allocated on the constructing thread during index construction.</summary>
+    public long SpatialIndexBuildAllocatedBytes { get; init; }
+
+    /// <summary>Number of retained spatial-index entries.</summary>
+    public int SpatialIndexEntryCount { get; init; }
 }
 
 /// <summary>
@@ -149,6 +158,8 @@ public sealed class SceneSnapshot
         }
         GeometryBounds = geometryBounds;
         RenderBounds = renderBounds;
+        // The index is eagerly built exactly once, after the immutable snapshot content is complete.
+        SpatialIndex = new SnapshotSpatialIndex(this);
         Diagnostics = new SceneSnapshotDiagnostics
         {
             UtcAssembledAt = DateTimeOffset.UtcNow,
@@ -157,9 +168,10 @@ public sealed class SceneSnapshot
             PointItemCount = pointCount,
             LineItemCount = lineCount,
             PolygonItemCount = polygonCount,
+            SpatialIndexBuildDuration = SpatialIndex.BuildDuration,
+            SpatialIndexBuildAllocatedBytes = SpatialIndex.BuildAllocatedBytes,
+            SpatialIndexEntryCount = SpatialIndex.Count,
         };
-        // The index is eagerly built exactly once, after the immutable snapshot content is complete.
-        SpatialIndex = new SnapshotSpatialIndex(this);
     }
 
     public override string ToString()
