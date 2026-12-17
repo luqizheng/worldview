@@ -35,7 +35,9 @@ The semantic source must be explicit and identity-bearing. The current projectio
 - `ViewportFrameInput` captures immutable snapshot, logical viewport width/height, RenderScaling, camera center, zoom and viewport generation.
 - `ViewportTransform` supplies pure world↔logical-pixel transforms. Logical pixels and device pixels are distinct; RenderScaling is applied only at the device boundary.
 - Avalonia 12.1.6 and `Avalonia.Fonts.Inter` 12.1.6 are referenced by Desktop. Inter is not a complete multilingual fallback solution, especially for CJK.
-- Desktop project does not directly declare `SkiaSharp.HarfBuzz` or a HarfBuzz shaping package in its project file. Repository code search for HarfBuzz returned no matches; the result was marked incomplete by GitHub, so this is evidence of no visible direct use, not proof that no transitive native component exists.
+- Desktop project does not directly declare `SkiaSharp.HarfBuzz`, `HarfBuzzSharp` or `SkiaSharp` in its project file. However, public NuGet metadata for `Avalonia.Skia 12.1.6` lists minimum dependencies `HarfBuzzSharp >= 8.3.1.3` and `SkiaSharp >= 3.119.4` (plus platform-specific dependencies for some targets). Because Desktop references `Avalonia.Desktop 12.1.6`, a HarfBuzz-backed stack is likely already transitive; exact resolved versions and Windows native assets remain unverified until a Windows restore captures `project.assets.json` / `dotnet list package --include-transitive`.
+- Avalonia documents `TextLayout` and `DrawingContext.DrawGlyphRun`; its Skia backend's `DrawGlyphRun` implementation converts the glyph run to an Skia text blob and draws it. This makes Avalonia TextLayout/GlyphRun the preferred first executable spike candidate, but does not prove it can export all required neutral metrics or render through the existing leased raw `SKCanvas` path.
+- The current NuGet page for `SkiaSharp.HarfBuzz 4.151.1` requires `HarfBuzzSharp >= 14.2.1.1` and `SkiaSharp >= 4.151.1`, which is a different major-version line from the minimum stack listed by Avalonia.Skia 12.1.6. Do not add this latest package without resolving and proving an exact compatible package graph.
 - No repository-owned font asset manifest or explicit font fallback policy was found in the inspected source tree.
 
 ### 2.3 Semantic label source follow-up (P0)
@@ -71,9 +73,7 @@ The semantic source must be explicit and identity-bearing. The current projectio
 
 **Not yet proven.** The repository does not directly reference a HarfBuzz package in the inspected Desktop project. Avalonia's font/text stack and Skia's rendering stack are present, but it is not yet established that an Avalonia text-layout object can be transferred to the current SKCanvas pipeline without losing glyph shaping, bidi, fallback or pixel control.
 
-Before implementation authorization, a bounded technology spike must compare:
-1. Avalonia text layout/renderer integration with the existing Skia draw operation;
-2. SkiaSharp.HarfBuzz / HarfBuzzSharp shaping plus an explicit paragraph bidi and font fallback strategy.
+Before implementation authorization, a bounded Windows technology spike must first prototype Avalonia TextLayout/GlyphRun extraction and same-frame rendering through the existing SKCanvas/Avalonia overlay boundary. Compare direct SkiaSharp.HarfBuzz only if an exact package set compatible with Avalonia 12.1.6 can be resolved. The direct path must include an explicit paragraph bidi and font fallback strategy.
 
 The spike must report exact resolved package/native versions, Windows runtime behavior, CJK + Latin + Arabic mixed-direction shaping, font fallback, glyph metrics, CPU pixel output, packaging footprint and licensing. Do not add a shaping package or font payload to production until the spike proves the complete path.
 
@@ -87,3 +87,8 @@ No production source, tests, package references, font assets, database objects o
 ## 6. P0 resolution addendum — 2026-12-17
 
 P0 is **RESOLVED**. The source is the current Domain `ObjectDefinitionRecord` read through `ICoreDomainDatabase.ReadObjectDefinition`; the semantic field is `canonical_name`. The source is current shared/current Definition state, not a revisioned or time-zero name. The Application projection is missing this field today and must add it when implementation is separately authorized. Missing/blank optional names omit that label; no type-name/ID/geometry fallback is permitted. Localization is deferred.
+
+
+## 7. P1 preliminary technology spike addendum — 2026-12-17
+
+A source/documentation-only spike is recorded in `docs/map-engine/PRA-04-TEXT-SHAPING-TECHNOLOGY-SPIKE-v0.1.md`. It recommends Avalonia `TextLayout` + `GlyphRun` as the first executable candidate because Avalonia's Skia backend already draws glyph runs through Skia and Avalonia.Skia 12.1.6 declares HarfBuzzSharp/SkiaSharp dependencies. This corrects the earlier implication that no HarfBuzz-backed stack is present: no direct package reference exists, but a transitive stack is likely. Exact resolved versions, Windows native assets, neutral glyph metric extraction, bidi, deterministic fallback and same-canvas rendering remain unproven. P1 remains **OPEN**; no production dependency or code was changed.
