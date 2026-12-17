@@ -129,12 +129,13 @@ Diagnostics are not part of authoritative fingerprints.
 
 ## 12. Technology decision gate
 
-No shaping or font package is selected by this contract. A pre-implementation spike must:
-1. Resolve exact Avalonia/SkiaSharp transitive versions from the current build.
-2. Compare Avalonia text layout integration against SkiaSharp.HarfBuzz/HarfBuzzSharp integration.
-3. Prove bidi, CJK, font fallback, glyph metrics and pixel output on Windows.
-4. Prove native asset packaging and license/redistribution for all font and native assets.
-5. Record package size, runtime footprint and maintenance status.
+No shaping or font package is selected by this contract. The preliminary source-based spike (`PRA-04-TEXT-SHAPING-TECHNOLOGY-SPIKE-v0.1.md`) recommends Avalonia `TextLayout` + `GlyphRun` as the first executable candidate; it is not a technology decision. A Windows pre-implementation spike must:
+1. Capture exact resolved Avalonia/SkiaSharp/HarfBuzz managed and native package versions from `project.assets.json` and `dotnet list package --include-transitive`.
+2. Prove Avalonia `TextLayout` can expose all required neutral glyph/run metrics and that output can be rendered in the same frame through the existing leased `SKCanvas` or a deterministic Avalonia glyph overlay.
+3. Compare direct `SkiaSharp.HarfBuzz` only with an exact version set compatible with Avalonia 12.1.6; do not blindly adopt its latest major version.
+4. Prove paragraph bidi, CJK, font fallback, glyph metrics and pixel output on Windows. HarfBuzz alone is not a paragraph bidi algorithm.
+5. Prove Windows native asset packaging and license/redistribution for all font and native assets.
+6. Record package size, runtime footprint, cold/warm shaping performance and maintenance status.
 
 If neither path meets the full corpus, revise the design before implementation; do not fall back to `SKCanvas.DrawText` as a production substitute.
 
@@ -149,4 +150,4 @@ This V0.1 document is a design proposal only. It does not authorize:
 - UI/editor work;
 - PRA-05 implementation.
 
-Implementation requires accepted design review, completed shaping/font technology spike and explicit product-owner authorization. P0 semantic source authority is resolved by §3.1; this resolution does not authorize implementation.
+Implementation requires accepted design review, completed Windows shaping/font technology spike and explicit product-owner authorization. P0 semantic source authority is resolved by §3.1; this resolution and the preliminary P1 report do not authorize implementation.
