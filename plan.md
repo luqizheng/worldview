@@ -2188,3 +2188,12 @@ The product owner explicitly authorized G5 V1 implementation after G4 V1 remedia
 - **Correction:** the performance test now calls `GC.KeepAlive(snapshot)` after the forced collection/heap read, ensuring the measured snapshot and its owned index remain live through the measurement point.
 - **Scope:** test-measurement correctness only; no production behavior or acceptance assertions were relaxed.
 - **Validation:** exact updated test HEAD `4bf9d5c1e3e7892f564c9990af0056f1df0fdbfb`; Windows Debug/Release CI pending. Performance output remains pending capture under the detailed console logger. Independent source review remains pending; PR #131 is open and unmerged.
+
+
+## 10.102 PRA-03 G5 V1 CI output argument correction — 2026-12-17
+
+- **Root cause:** Windows workflow runs #1360–#1362 failed before test discovery because `dotnet test` was invoked with VSTest-only `--logger "console;verbosity=detailed"`, while this solution uses Microsoft.Testing.Platform. The failure is a test-runner CLI incompatibility, not a reported G5 assertion failure; those runs did not execute the test suite.
+- **Correction:** replaced the unsupported logger argument with Microsoft.Testing.Platform's `--output detailed`. The existing `-- --show-slowest-tests 20` test-application argument is retained. No production code, test assertions, dependencies or acceptance criteria changed.
+- **Workflow correction commit:** `21f32df4e8bc78174bd04a015d5652c1cfebb1c7`.
+- **Validation:** Windows Debug/Release rerun is pending on this exact workflow correction. Detailed test output and G5 performance measurements must be inspected after successful test execution.
+- **Acceptance status:** NOT ACCEPTED. Exact pixel-equivalence and measured build/allocation/retained-memory/publication/render evidence remain to be verified; independent source review remains pending. PR #131 remains open and unmerged.
