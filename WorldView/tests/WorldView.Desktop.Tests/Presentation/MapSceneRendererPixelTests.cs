@@ -663,4 +663,82 @@ public class MapSceneRendererPixelTests
             }
         }
     }
+
+    private static SceneItem[] CreateG5BenchmarkItems(string scenario, int count)
+    {
+        var items = new SceneItem[count];
+        for (var index = 0; index < count; index++)
+        {
+            if (scenario == "spanning")
+            {
+                var y = index - (count / 2);
+                items[index] = new SceneLineItem(
+                    Source("river"),
+                    new[] { new ScenePolyline(new[] { new ScenePoint(-1000, y), new ScenePoint(1000, y) }) },
+                    BuiltinNeutralSceneStyles.RiverLine);
+            }
+            else
+            {
+                var x = scenario == "sparse" ? (index + 1) * 1000.0 : (index % 32) - 16.0;
+                var y = scenario == "sparse" ? (index + 1) * 1000.0 : (index / 32) - 8.0;
+                items[index] = new ScenePointItem(
+                    Source("point_of_interest"),
+                    new ScenePoint(x, y),
+                    BuiltinNeutralSceneStyles.PoiPoint);
+            }
+        }
+        return items;
+    }
+
+    [Fact]
+    public void G5_RendererPerformanceEvidence_ReportsCandidatesDrawFamiliesAndRenderTime()
+    {
+        var scenarios = new[]
+        {
+            ("empty", 0),
+            ("sparse", 64),
+            ("dense", 512),
+            ("spanning", 2048)
+        };
+
+        foreach (var (scenario, count) in scenarios)
+        {
+            var snapshot = ContentSnapshot(CreateG5BenchmarkItems(scenario, count));
+            var frame = new ViewportFrameInput(snapshot, 256, 192, 1.0, 0, 0, 1.0, 1);
+            var baseline = RenderPixels(snapshot, frame, culling: false);
+            var indexed = RenderPixels(snapshot, frame, culling: true);
+            Assert.Equal(baseline, indexed);
+
+            var candidates = ViewportQueryRegion.SelectVisibleCandidates(snapshot.SpatialIndex, frame);
+            var polygonCount = candidates.Count(candidate => candidate.Item is ScenePolygonItem);
+            var lineCount = candidates.Count(candidate => candidate.Item is SceneLineItem);
+            var pointCount = candidates.Count(candidate => candidate.Item is ScenePointItem);
+
+            // Warm both render paths before collecting three comparable samples.
+            _ = RenderPixels(snapshot, frame, culling: false);
+            _ = RenderPixels(snapshot, frame, culling: true);
+            var uncullledMilliseconds = new double[3];
+            var indexedMilliseconds = new double[3];
+            for (var sample = 0; sample < 3; sample++)
+            {
+                var startedAt = Stopwatch.GetTimestamp();
+                _ = RenderPixels(snapshot, frame, culling: false);
+                uncullledMilliseconds[sample] = Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
+
+                startedAt = Stopwatch.GetTimestamp();
+                _ = RenderPixels(snapshot, frame, culling: true);
+                indexedMilliseconds[sample] = Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
+            }
+
+            Array.Sort(uncullledMilliseconds);
+            Array.Sort(indexedMilliseconds);
+            _output.WriteLine(
+                $"G5 render scenario={scenario}; totalItems={count}; candidates={candidates.Count}; " +
+                $"polygonDrawItems={polygonCount}; lineDrawItems={lineCount}; pointDrawItems={pointCount}; " +
+                $"uncullledMedianMs={uncullledMilliseconds[1]:F3}; indexedMedianMs={indexedMilliseconds[1]:F3}; " +
+                $"indexBuildMs={snapshot.Diagnostics.SpatialIndexBuildDuration.TotalMilliseconds:F3}; " +
+                $"indexAllocatedBytes={snapshot.Diagnostics.SpatialIndexBuildAllocatedBytes}");
+        }
+    }
+
 }
