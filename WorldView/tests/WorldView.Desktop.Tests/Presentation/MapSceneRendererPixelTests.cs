@@ -414,7 +414,11 @@ public class MapSceneRendererPixelTests
                         items[itemIndex] = new ScenePointItem(
                             Source("point_of_interest"),
                             new ScenePoint(x, y),
-                            BuiltinNeutralSceneStyles.PoiPoint with { MarkerRadius = radius });
+                            new SceneStyle(
+                                BuiltinNeutralSceneStyles.PoiPoint.FillColor,
+                                BuiltinNeutralSceneStyles.PoiPoint.StrokeColor,
+                                BuiltinNeutralSceneStyles.PoiPoint.StrokeWidth,
+                                radius));
                         break;
                     }
                     case 1:
