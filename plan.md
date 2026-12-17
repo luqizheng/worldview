@@ -2215,11 +2215,49 @@ The product owner explicitly authorized G5 V1 implementation after G4 V1 remedia
 ## 10.104 PRA-03 G5 retained-index memory isolation — 2026-12-17
 
 - **Motivation:** the prior forced-GC delta compared a newly constructed whole snapshot against process heap noise. Even with GC.KeepAlive, that was not a sufficiently isolated estimate of the index-owned retained graph.
-- **Measurement correction:** the performance test now creates a fixed source SceneSnapshot first, allocates one holder array before sampling, then retains two successive batches of 64 additional SnapshotSpatialIndex instances, all referencing that same source snapshot. It forces full collections after each batch and divides the incremental live-heap delta by 64. The source snapshot/content graph and holder array are common to both samples; the reported per-instance delta estimates the retained graph owned by each index (index object, immutable entry array and entry objects), excluding the shared source snapshot and content objects.
-- **Interpretation boundary:** this is a repeated-batch retained-heap estimate, not a runtime-independent exact object-layout calculation. The test reports each sample and median; it does not substitute allocation bytes for retained bytes. If the repeated-batch delta remains unstable/zero, the retained-memory gate remains open.
-- **Publication cost decomposition:** each real content-publication sample now reports total publication latency, the index's directly measured construction duration, and their arithmetic residual (nonIndexPublicationMs). The latter is a decomposition of the same measured sample, not a separately executed no-index control run.
-- **Code commit:** bb531cd35b74b103738074a99f65d07718f19e00.
-- **Validation:** Windows Debug/Release CI is pending for this measurement-only test change. No production source behavior changed. PR #131 remains open and unmerged; independent source review remains pending.
-- **Acceptance status:** NOT ACCEPTED pending inspection of the new repeated-batch retained-index measurements, CI, and independent source review.
+- **Measurement method:** the performance test creates a fixed source SceneSnapshot, allocates one holder array before sampling, then retains two successive batches of 64 additional SnapshotSpatialIndex instances, all referencing that same source snapshot. It forces full collections after each batch and divides the incremental live-heap delta by 64. The source snapshot/content graph and holder array are common to both samples; the reported per-instance delta estimates the retained graph owned by each index (index object, immutable entry array and entry objects), excluding the shared source snapshot and content objects.
+- **Interpretation boundary:** this is a repeated-batch retained-heap estimate, not a runtime-independent exact object-layout calculation. Signed deltas are preserved (not clamped). The empty-index estimate has a small fixed baseline; non-empty estimates scale with entry count and are consistent across Debug/Release. This supports a useful runtime estimate but should not be represented as exact object-layout accounting.
+- **Publication cost decomposition:** each real content-publication sample reports total publication latency, the index's directly measured construction duration, and their arithmetic residual (nonIndexPublicationMs). The latter is a decomposition of the same measured sample, not a separately executed no-index control run.
+- **Code commit under validation:** ae791d224f3507997da240cc36bbbb85323846c5 (test-only measurement refinement; production renderer code unchanged from the previously validated implementation).
+- **Windows CI:** run #1367 (49965415592) for the exact code commit completed successfully. Both Windows Debug and Release jobs completed restore, build and test; each reports Test run summary: Passed!. No test failure was reported.
+- **Retained index estimate (bytes per instance, median of 3 samples):**
 
-- **Measurement transparency refinement:** retained-index samples preserve the signed incremental heap delta per index; negative values are not clamped to zero, so measurement noise remains visible rather than being hidden. Follow-up test commit: ae791d224f3507997da240cc36bbbb85323846c5. Windows Debug/Release validation is pending on this latest test HEAD.
+| Scene items | Debug | Release |
+|---:|---:|---:|
+| 0 | 64 | 64 |
+| 32 | 2,903 | 2,904 |
+| 256 | 22,611 | 22,597 |
+| 1,024 | 90,203 | 89,671 |
+
+- **Index build cost (median of 3 samples):**
+
+| Scene items | Debug ms | Release ms | Index allocated bytes |
+|---:|---:|---:|---:|
+| 0 | 0.004 | 0.005 | 200 |
+| 32 | 0.011 | 0.031 | 3,504 |
+| 256 | 0.070 | 0.203 | 26,872 |
+| 1,024 | 0.325 | 1.073 | 106,792 |
+
+- **Real content-publication latency (median of 3 samples):**
+
+| Published items | Debug ms | Release ms |
+|---:|---:|---:|
+| 1 | 0.045 | 0.118 |
+| 32 | 0.140 | 0.354 |
+| 256 | 0.863 | 2.096 |
+| 1,024 | 3.901 | 8.121 |
+
+  The 1,024-item Release samples include one 27.606 ms outlier; the median is 8.121 ms. The index-build component is reported separately by the test; the residual is not a control-run measurement.
+
+- **Renderer benchmark (median of 3 samples; indexed vs unculled):**
+
+| Scenario | Items / candidates | Debug ms | Release ms |
+|---|---:|---:|---:|
+| Empty | 0 / 0 | 1.263 / 1.278 | 1.310 / 1.667 |
+| Sparse | 64 / 0 | 1.321 / 27.404 | 1.329 / 1.302 |
+| Dense | 512 / 512 | 2.941 / 3.199 | 4.758 / 5.317 |
+| Viewport-spanning | 2,048 / 195 | 10.491 / 2.179 | 15.555 / 3.497 |
+
+  The sparse Debug indexed sample is a pronounced outlier and the three-sample microbenchmark is noisy. The consistent signal is the viewport-spanning case, where candidate reduction is 2,048 to 195 and indexed rendering is materially faster. Empty/dense cases show fixed overhead with no benefit; these results must be considered in the independent review rather than treated as a universal speedup claim. Index construction is a snapshot-publication cost, not part of the timed per-frame draw interval.
+
+- **Acceptance status:** CI and pixel-equivalence gates PASS. The retained-memory estimate is now inspectable and scales consistently for non-empty indexes. Performance tradeoffs remain scenario-dependent and are explicitly recorded above. Independent implementation source review remains pending; therefore G5 is NOT ACCEPTED. PR #131 remains open and unmerged.
