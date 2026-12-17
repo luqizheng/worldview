@@ -371,4 +371,122 @@ public class MapSceneRendererPixelTests
         }
     }
 
+
+    private static SKColor[] RenderPixels(SceneSnapshot snapshot, ViewportFrameInput frame, bool culling)
+    {
+        var width = checked((int)frame.Width);
+        var height = checked((int)frame.Height);
+        using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        Assert.NotNull(surface);
+        var renderer = new MapSceneRenderer();
+        if (culling)
+            renderer.Draw(surface.Canvas, frame);
+        else
+            renderer.DrawUnculledForTesting(surface.Canvas, frame);
+
+        using var pixmap = surface.PeekPixels()!;
+        var pixels = new SKColor[width * height];
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+                pixels[(y * width) + x] = pixmap.GetPixelColor(x, y);
+        return pixels;
+    }
+
+    [Fact]
+    public void Draw_CullingIsExactlyPixelEquivalentToUnculledBaseline_ForFixedSeedScenes()
+    {
+        var random = new Random(2026121705);
+        var scales = new[] { 1.0, 1.25, 2.0, double.NaN, 0.0 };
+        var zooms = new[] { 0.05, 0.25, 1.0, 3.0, 20.0 };
+
+        for (var sceneIndex = 0; sceneIndex < 24; sceneIndex++)
+        {
+            var items = new SceneItem[48];
+            for (var itemIndex = 0; itemIndex < items.Length; itemIndex++)
+            {
+                var x = random.Next(-180, 181);
+                var y = random.Next(-140, 141);
+                switch (random.Next(3))
+                {
+                    case 0:
+                    {
+                        var radius = random.Next(2, 18);
+                        items[itemIndex] = new ScenePointItem(
+                            Source("point_of_interest"),
+                            new ScenePoint(x, y),
+                            BuiltinNeutralSceneStyles.PoiPoint with { MarkerRadius = radius });
+                        break;
+                    }
+                    case 1:
+                    {
+                        var dx = random.Next(-90, 91);
+                        var dy = random.Next(-90, 91);
+                        items[itemIndex] = new SceneLineItem(
+                            Source("river"),
+                            new[] { new ScenePolyline(new[]
+                            {
+                                new ScenePoint(x, y),
+                                new ScenePoint(x + dx, y + dy),
+                                new ScenePoint(x + dx / 2, y - dy / 2)
+                            }) },
+                            BuiltinNeutralSceneStyles.RiverLine);
+                        break;
+                    }
+                    default:
+                    {
+                        var halfWidth = random.Next(4, 30);
+                        var halfHeight = random.Next(4, 24);
+                        var ring = new SceneRing(new[]
+                        {
+                            new ScenePoint(x - halfWidth, y - halfHeight),
+                            new ScenePoint(x + halfWidth, y - halfHeight),
+                            new ScenePoint(x + halfWidth, y + halfHeight),
+                            new ScenePoint(x - halfWidth, y + halfHeight)
+                        });
+                        items[itemIndex] = new ScenePolygonItem(
+                            Source("landmass"),
+                            new[] { new ScenePolygonRings(new[] { ring }) },
+                            BuiltinNeutralSceneStyles.LandmassPolygon);
+                        break;
+                    }
+                }
+            }
+
+            var snapshot = ContentSnapshot(items);
+            var frame = new ViewportFrameInput(
+                Snapshot: snapshot,
+                Width: 96,
+                Height: 72,
+                RenderScaling: scales[sceneIndex % scales.Length],
+                CameraX: sceneIndex % 4 == 0 ? 1_000_000 : random.Next(-60, 61),
+                CameraY: sceneIndex % 5 == 0 ? -1_000_000 : random.Next(-50, 51),
+                Zoom: zooms[sceneIndex % zooms.Length],
+                ViewportGeneration: sceneIndex + 1);
+
+            var expected = RenderPixels(snapshot, frame, culling: false);
+            var actual = RenderPixels(snapshot, frame, culling: true);
+            Assert.Equal(expected, actual);
+        }
+    }
+
+    [Fact]
+    public void SceneSnapshot_OwnsOneEagerIndex_AndRenderDoesNotReplaceIt()
+    {
+        var snapshot = ContentSnapshot(
+            new ScenePointItem(Source("point_of_interest"), new ScenePoint(0, 0), BuiltinNeutralSceneStyles.PoiPoint),
+            new SceneLineItem(Source("river"),
+                new[] { new ScenePolyline(new[] { new ScenePoint(-20, 0), new ScenePoint(20, 0) }) },
+                BuiltinNeutralSceneStyles.RiverLine));
+
+        var index = snapshot.SpatialIndex;
+        Assert.Same(snapshot, index.SourceSnapshot);
+        Assert.Equal(2, index.Count);
+        Assert.True(index.BuildDuration >= TimeSpan.Zero);
+        Assert.True(index.BuildAllocatedBytes > 0);
+
+        _ = RenderPixels(snapshot, Frame(snapshot), culling: true);
+
+        Assert.Same(index, snapshot.SpatialIndex);
+    }
+
 }
