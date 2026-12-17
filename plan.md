@@ -2331,7 +2331,7 @@ The product owner explicitly authorized G5 V1 implementation after G4 V1 remedia
 - Registry evidence: all ten base Object Type descriptors declare `canonical_name` (required for eight; optional for `terrain_region` and `road`); adopted Building/Cave typed aggregate schemas define root `canonical_name` as well.
 - `ObjectTypeRecord.DisplayName` is only the Object Type category display name and must not be used as an individual Object label.
 - Exact implementation gap: `ReadMapSceneProjectionSourceUseCase` currently does not read Definition rows and `MapSceneProjectionMemberSnapshot` carries no canonical name. When implementation is authorized, Application should add the validated current canonical name to its immutable projection snapshot; no Domain schema or duplicate name store is required.
-- Missing Definition or absent/blank optional canonical name means no label plus a diagnostic. V1 localization is deferred. Since Definition is current/shared state, edits refresh the semantic source snapshot and invalidate dependent label layout; the name is not a historical/time-zero fact.
+- Missing Definition or absent/blank optional canonical name means no label plus a diagnostic. V1 localization is deferred. Since Definition is current/shared state, edits refresh the semantic source snapshot and invalidate dependent label layout; the name is not a historical/time-zero fact. Existing SCID/2 and geometry fingerprints omit current Definition, so PRA-04 must add a separate label-source fingerprint to scene/label publication identity and layout cache keys, and verify Definition-hash coherence across the source read.
 - **Remaining gates:** P1 shaping/font technology spike and design acceptance remain open. No production implementation is authorized or started.
 
 ## 10.112 PRA-04 P1 preliminary text technology spike — 2026-12-17
@@ -2344,5 +2344,13 @@ The product owner explicitly authorized G5 V1 implementation after G4 V1 remedia
 - HarfBuzz does not perform paragraph bidi; any direct-HarfBuzz path needs an explicit Unicode bidi implementation and script/run segmentation.
 - **P1 remains OPEN.** No Windows restore, compile, native load, glyph golden, pixel, fallback, license/payload or benchmark test was executed. Exact resolved package graph is unknown. No production dependency or implementation is authorized or started.
 - Windows executable validation requirements are specified in the spike report and implementation boundary.
+
+## 10.113 PRA-04 label identity and source-read coherence refinement — 2026-12-17
+
+- **Finding:** the existing Presentation `SceneContentIdentity` SCID/2 binds Map Initial State revision and Spatial Reference identity but does not bind current Object Definition. `SceneContentFingerprint` hashes geometry/style only. Therefore changing `canonical_name` does not change existing geometry identity/fingerprint.
+- **Required design response:** introduce a separate deterministic label-source/content fingerprint over stable Object identity, exact canonical label text and label-affecting policy/version. Include it in the published scene/label snapshot identity and label/layout cache key. Do not silently redefine SCID/2 or overload geometry fingerprints.
+- **Source coherence:** Application projection must carry each validated current Definition hash and verify the captured set remained stable for the complete source read (coherent read transaction or deterministic final re-read). Existing Map/Initial State cursor recheck alone is insufficient.
+- **Authority:** this is an Application/Presentation projection and cache-identity concern. No Domain schema, persistence or migration change is indicated.
+- **Gate status:** P0 field authority remains RESOLVED; its projection/fingerprint/coherence implementation is still unauthorized. P1 Windows executable technology proof remains OPEN.
 
 *End of PRA-04 V0.1 source-audit and design-draft admission.*
