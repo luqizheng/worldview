@@ -1,7 +1,7 @@
 # PRA-04 — Text Shaping and Viewport-wide Label Layout Contract V0.1
 
 - Date: 2026-12-17
-- Status: **DESIGN DRAFT — READY FOR DESIGN REVIEW; NOT ACCEPTED**
+- Status: **ACCEPTED WITH CONDITIONS — P2 design work authorized; implementation not authorized**
 - Planning authority: repository-root `plan.md`, Phase 6 and §10.110
 - Source baseline: `master` @ `dd958a1979887854a981c62e468e606fe49d104d`
 - Depends on: PRA-01 immutable scene publication, PRA-02 viewport lifecycle/transform, PRA-03 projection/spatial index/renderer culling (G5 integrated).
@@ -143,11 +143,11 @@ No shaping or font package is selected by this contract. The preliminary source-
 
 If neither path meets the full corpus, revise the design before implementation; do not fall back to `SKCanvas.DrawText` as a production substitute.
 
-Executed spike outcome (2026-12-17): the Windows spike required above was completed outside the repository and archived (`PRA-04-P1-WINDOWS-SPIKE-RESULT-v0.1.md`, evidence in `PRA-04-P1-WINDOWS-SPIKE-EVIDENCE-v0.1/`). Items 1–6 are satisfied for the Avalonia `TextLayout` + `GlyphRun` path: exact resolved graph captured; neutral glyph/run metrics through public APIs; same-frame rendering proven for both the leased `SKCanvas` (via public `SKTextBlobBuilder`) and the `DrawGlyphRun` overlay; paragraph bidi, CJK, deterministic pinned-font fallback, CPU pixel output and exactly-once device scaling proven; native packaging, OFL licenses, size and performance recorded. Direct `SkiaSharp.HarfBuzz` was tested with an exact compatible set (`SkiaSharp.HarfBuzz 3.119.4` + `HarfBuzzSharp 8.3.1.5` patch bump) and rejected for the current baseline (extra production dependency, no paragraph bidi, no capability gain). This evidence does not by itself select the technology or accept this contract: this §12 gate and the §13 authorization gate remain closed until design review accepts the contract.
+Executed spike outcome (2026-12-17): the Windows spike required above was completed outside the repository and archived (`PRA-04-P1-WINDOWS-SPIKE-RESULT-v0.1.md`, evidence in `PRA-04-P1-WINDOWS-SPIKE-EVIDENCE-v0.1/`). Items 1–6 are satisfied for the Avalonia `TextLayout` + `GlyphRun` path: exact resolved graph captured; neutral glyph/run metrics through public APIs; same-frame rendering proven for both the leased `SKCanvas` (via public `SKTextBlobBuilder`) and the `DrawGlyphRun` overlay; paragraph bidi, CJK, deterministic pinned-font fallback, CPU pixel output and exactly-once device scaling proven; native packaging, OFL licenses, size and performance recorded. Direct `SkiaSharp.HarfBuzz` was tested with an exact compatible set (`SkiaSharp.HarfBuzz 3.119.4` + `HarfBuzzSharp 8.3.1.5` patch bump) and rejected for the current baseline (extra production dependency, no paragraph bidi, no capability gain). This evidence supported the product-owner's 2026-12-17 acceptance of this contract WITH CONDITIONS. P2 design is authorized under C1–C6; production implementation remains separately gated.
 
 ## 13. Scope and authorization gate
 
-This V0.1 document is a design proposal only. It does not authorize:
+This V0.1 document is accepted as a design contract WITH CONDITIONS C1–C6 recorded in §14 and the P2 Taskbook. Acceptance does not authorize:
 - production code or test changes;
 - NuGet/package/native dependency changes;
 - font asset additions;
@@ -156,4 +156,18 @@ This V0.1 document is a design proposal only. It does not authorize:
 - UI/editor work;
 - PRA-05 implementation.
 
-Implementation requires accepted design review, completed Windows shaping/font technology spike and explicit product-owner authorization. P0 semantic source authority is resolved by §3.1; this resolution and the preliminary P1 report do not authorize implementation.
+Production implementation still requires a separate explicit product-owner authorization for the relevant phase. P0 semantic source authority is resolved by §3.1; P1 is executed PASS; C4 production font selection is mandatory before P3.
+
+
+## 14. Product-owner acceptance and binding conditions — 2026-12-17
+
+The product owner accepts Contract V0.1 **ACCEPT WITH CONDITIONS** and authorizes P2 design only. The P2 contract/taskbook are the normative elaboration of the conditions; where the documents appear inconsistent, the stricter boundary applies until reviewed.
+
+- **C1:** explicit script/language per run and exact source ranges propagated from segmentation/layout; no `IndexOf` reconstruction.
+- **C2:** bounded shaped-run, viewport-layout and glyph-raster caches with explicit capacity/eviction; P6 must prove accounting and disposal.
+- **C3:** one production glyph path, Option B on the leased `SKCanvas`; pixel oracle must test this path.
+- **C4:** production font package decision before P3, including exact identity/version/hash/license/redistribution/coverage/size.
+- **C5:** real-window compositor remains NOT-VERIFIED until P5/P7; liga toggle remains NOT-VERIFIED unless needed, then probe at P3; InvariantCulture is the Windows V1 policy; cache/disposal ownership is specified; Definition-read coherence is resolved at its authorized Application implementation phase.
+- **C6:** P2 is design-only. No production/test source, package/native dependency, font asset, Domain/Application projection, persistence/schema/migration, UI/editor, PRA-05 or PR #133 merge is authorized.
+
+P2 status: **DELIVERED / READY FOR REVIEW**. P2 production implementation and P3–P7 remain **NOT AUTHORIZED**. macOS remains deferred until after V1.0.
