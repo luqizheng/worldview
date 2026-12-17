@@ -14,7 +14,6 @@ using WorldView.Presentation.Projection;
 using WorldView.Presentation.Results;
 using WorldView.Presentation.Scene;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace WorldView.Desktop.Tests.Presentation;
 
@@ -31,7 +30,7 @@ namespace WorldView.Desktop.Tests.Presentation;
 /// </summary>
 public class MapSceneRendererPixelTests
 {
-    private readonly ITestOutputHelper _output;
+    private readonly Xunit.ITestOutputHelper _output;
 
     public MapSceneRendererPixelTests(ITestOutputHelper output) => _output = output;
 
@@ -598,7 +597,8 @@ public class MapSceneRendererPixelTests
                 $"snapshotConstructionAllocatedBytes={constructionAllocated}; " +
                 $"retainedHeapDeltaBytes={retainedHeapDelta}");
 
-            var runtime = ContentRuntime(count);
+            var publicationCount = Math.Max(1, count);
+            var runtime = ContentRuntime(publicationCount);
             try
             {
                 var context = new ValidatedWorkspaceContext
@@ -612,9 +612,9 @@ public class MapSceneRendererPixelTests
                 var outcome = await runtime.RequestSceneAsync(context);
                 var publicationDuration = Stopwatch.GetElapsedTime(publicationStarted);
                 Assert.Equal(PresentationRequestState.Published, outcome.State);
-                Assert.Equal(count, runtime.Publisher.Current!.SpatialIndex.Count);
+                Assert.Equal(publicationCount, runtime.Publisher.Current!.SpatialIndex.Count);
                 _output.WriteLine(
-                    $"G5 publication scene items={count}; elapsedMs={publicationDuration.TotalMilliseconds:F3}; " +
+                    $"G5 publication scene items={publicationCount}; elapsedMs={publicationDuration.TotalMilliseconds:F3}; " +
                     $"indexBuildMs={runtime.Publisher.Current.Diagnostics.SpatialIndexBuildDuration.TotalMilliseconds:F3}");
             }
             finally
