@@ -103,3 +103,18 @@ P2 design acceptance does not authorize P3 implementation. Production/test sourc
 - P6 cache implementation/performance: **BLOCKED**.
 - P7 integration: **BLOCKED**.
 - PRA-05: **NOT STARTED / NOT AUTHORIZED**.
+
+
+
+## 8. Review remediation record — 2026-12-18
+
+The P2 contract addendum is normative and supersedes conflicting shorthand in the original draft. The revision addresses the recorded review findings:
+
+- Avalonia 12.1.6 exposes no public Script or LanguageTag field in TextShaperOptions. Script is now versioned segmentation metadata; V1 language is "und" without an authoritative source; InvariantCulture remains the actual shaping culture. Avalonia owns paragraph bidi and internal script itemization.
+- Source mapping names the public TextLine.FirstTextSourceIndex / GetTextBounds / TextRunBounds source-position seam and fails closed if fallback-run association cannot be proven. Repeated substrings, bidi, fallback, multiline and supplementary-plane cases are mandatory.
+- Glyph clusters have a pinned Avalonia 12.1.6 run-relative UTF-16 coordinate identity/version and a validated source-offset mapping equation.
+- The DTO is horizontal-only; unsupported AdvanceY/vertical writing is removed. Run metrics and their coordinate units are enumerated.
+- Raster keys include em/device size, subpixel origin, transform and raster flags.
+- Byte budgets are explicitly logical payload budgets; entry/index structures are bounded, and P6 must report managed/native retained-memory overhead separately.
+
+**Disposition:** document revision delivered; P2 acceptance and all implementation remain blocked pending review. C4 remains OPEN before P3; C5 NOT-VERIFIED carry-over and C6 authority boundary are unchanged.
