@@ -240,3 +240,55 @@ No production implementation may begin solely because this P2 document exists. P
 - Production font set: **OPEN — decision required before P3**.
 - Real compositor / liga toggle / macOS rendering: **NOT-VERIFIED**, preserved.
 - Production implementation and test-source changes: **NOT AUTHORIZED**.
+
+
+---
+
+## 13. Review remediation addendum — binding clarification (2026-12-18)
+
+This addendum is normative and supersedes any conflicting shorthand in §§2–12. It is a documentation-only clarification; it does not authorize implementation.
+
+### 13.1 Script, language, bidi and Avalonia input boundary (C1)
+
+- Avalonia 12.1.6 public `TextShaperOptions` exposes bidi level, culture, font features, typeface and em size, but **no Script property and no LanguageTag property**. Therefore `ScriptCode` and `LanguageTag` in this DTO are deterministic segmentation metadata, **not claims that those values are passed as explicit fields to Avalonia's shaping API**.
+- Avalonia remains the sole V1 shaping and paragraph-text-layout engine. It owns its internal script itemization/shaping behavior. The application must not run a second UAX #9 paragraph bidi pass and then feed an already reordered paragraph into TextLayout. Preserve the bidi level/direction actually emitted by each Avalonia `GlyphRun`; the paragraph base direction is the single explicit TextLayout input.
+- V1 source labels have no authoritative per-label language source. Every V1 run therefore uses `LanguageTag = "und"`. Do not infer language from OS locale, UI culture, system locale, script, or text content.
+- V1 `ScriptCode` is deterministic metadata produced before shaping using a pinned Unicode Script/Script_Extensions data version and a versioned resolution policy. Resolve Common/Inherited characters from neighboring strong-script context only when there is a unique resolution within the same segmentation span; otherwise use `Zyyy` and record unresolved status. The Unicode data version and resolver-policy version are mandatory shaping metadata/cache-key inputs. Script metadata does not force Avalonia's internal script choice.
+- `CultureInfo.InvariantCulture` is the actual V1 Avalonia culture input, not a synonym for `und`. `und` is language metadata; InvariantCulture is the shaping culture policy. Both are explicit and independently keyed. Any future language-sensitive shaping requires a separately reviewed contract and an explicit mapping from authoritative BCP 47 tags to shaping cultures.
+- Tests must prove that changing the host OS/UI culture does not change V1 shaping output and that script metadata is deterministic. Do not claim that setting `ScriptCode` forces Avalonia's internal script selection.
+
+### 13.2 Exact source-range capture and fallback association (C1)
+
+- Source ranges are UTF-16 code-unit half-open intervals in the exact immutable label string. The range is captured from the segmentation input before TextLayout is invoked and is carried as immutable adapter-side provenance through line/run extraction; it is never reconstructed with `IndexOf`, substring search, glyph-text search, or min/max cluster heuristics.
+- The Avalonia 12.1.6 public mapping seam to use and verify is `TextLine.FirstTextSourceIndex`, `TextLine.GetTextBounds(textSourceIndex, textSourceLength)`, and each returned `TextRunBounds.TextSourceCharacterIndex` plus `Length`. These values are source positions, not visual x-order. The adapter must associate each extracted `ShapedTextRun.GlyphRun` with the exact source interval from the upstream segmentation record and validate that interval against the line's source bounds. It must not assume visual run order equals logical source order.
+- For fallback splits, the adapter must establish a distinct contiguous source interval for each emitted run using the captured segmentation provenance and the public TextRunBounds source positions. Repeated identical substrings are disambiguated by their original source offsets, never by searching their text.
+- If the public API sequence cannot unambiguously associate a fallback `ShapedTextRun` with its source interval (including RTL and multi-line cases), reject that label with a typed mapping diagnostic. No heuristic fallback is permitted.
+- Required proof fixtures: repeated identical substrings in one label; multiple lines; bidi visual reordering; one logical span split by font fallback; adjacent fallback runs; combining sequences; supplementary-plane characters; and ranges at line boundaries. Assert every range is in bounds and every source code unit in the shaped span is accounted for according to the upstream segmentation records.
+
+### 13.3 Glyph-cluster coordinate contract
+
+- For the pinned Avalonia 12.1.6 GlyphRun path, the P1 spike records `GlyphCluster` as **per-run-relative** and uses `TextStart` to map it to the label source. V1 formalizes this as `Avalonia12_1_6RunRelativeUtf16CodeUnitOffset`: cluster values are offsets in UTF-16 code units relative to the exact run input, not absolute label indices, Unicode scalar indices, grapheme indices, glyph indices, or UTF-8 bytes.
+- The absolute source position for a cluster is `Run.SourceRange.Start + GlyphCluster`. This addition is valid only after validating `0 <= GlyphCluster < Run.SourceRange.Length`; cluster order is not sorted or normalized, and multiple glyphs may share a cluster.
+- Store `ClusterCoordinateSystem = Avalonia12_1_6RunRelativeUtf16CodeUnitOffset` and `ClusterCoordinateVersion = "Avalonia 12.1.6"` in the shaping-engine/adapter metadata and fingerprint. A future shaping engine/version must use a distinct coordinate-system identity and pass its own corpus before adoption.
+- Supplementary-plane, combining-mark, ligature, fallback-split and RTL fixtures must assert the mapping equation and boundaries. If runtime evidence disproves this coordinate interpretation for any supported case, stop and revise the contract rather than silently reinterpreting clusters.
+
+### 13.4 Horizontal-only advance model and explicit metrics
+
+- V1 supports horizontal single-line-per-run text only. `AdvanceY` is removed from the conceptual DTO; vertical writing is out of scope and must be rejected rather than represented with an invented vertical advance. `AdvanceX` is the public Avalonia `GlyphInfo.GlyphAdvance`; `OffsetX/OffsetY` are the two components of `GlyphInfo.GlyphOffset`. All are finite binary64 values.
+- Preserve the P1 public run metrics explicitly: `BaselineOrigin`, `Bounds`, `InkBounds`, and `GlyphRunMetrics.Baseline`, `Width`, `WidthInclTrailing`, `Height`, `TrailingWhitespaceLength`, `NewLineLength`, `FirstCluster`, and `LastCluster`. Record their coordinate-space identity as Avalonia 12.1.6 text-layout logical units at the run's exact `FontRenderingEmSize`; do not relabel them as em-normalized units or device pixels.
+- Each run stores the exact positive finite `FontRenderingEmSize`, baseline origin, bounds and ink bounds. Layout extents are the union of each run's bounds/ink bounds translated by its baseline origin in the documented line coordinate space. Glyph offsets are already represented in the shaping/run metrics and must not be applied a second time.
+- Measurement and Option B reconstruction consume these same captured values. Any required metric unavailable or non-finite from the public API is a fail-closed label diagnostic, not an estimate based on text/glyph counts.
+
+### 13.5 Glyph-raster cache key completeness
+
+The §6.3 key is extended to include every value that can change the produced bitmap: TypefaceIdentity/font-byte hash, glyph ID, exact font rendering em size and effective device-pixel size, fractional/subpixel glyph origin (or an explicit canonical quantization policy), device transform/scale, raster format, antialiasing and hinting policy, color/alpha mode, paint/halo/stroke parameters, and Skia/backend/rasterizer version. Omit a field only when the implementation fixes it globally and records that fixed policy/version in the key. Cache-key tests must vary each independently and prove separation where output differs.
+
+### 13.6 Cache accounting and retained-memory claims (C2)
+
+- The existing byte budgets are **logical payload budgets**, not a proof of total process retained memory. Entry counts and byte payloads remain hard caps: shaped 4,096 / 16 MiB; layout 8 / 8 MiB; raster 8,192 / 32 MiB.
+- All per-cache indexes, LRU nodes, metadata and negative/failure records must be bounded by the corresponding entry cap; no secondary unbounded dictionary or queue is allowed. Cache-owned variable payloads are included in the logical byte count. Shared font bytes remain owned by the separately bounded font resolver and are not duplicated into cache accounting.
+- Report logical payload bytes separately from managed-object/index overhead and native bitmap/resource bytes. P6 must measure representative retained managed/native memory and show that overhead is bounded by the hard entry caps. Do not describe payload-only accounting as a total retained-memory bound. If a strict total-memory ceiling is later required, define and test a runtime-specific overhead model before claiming it.
+
+### 13.7 Updated review gate
+
+The P2 design is revised but **not accepted** until review confirms these clarifications. C1 remains open for review of the exact public-API association seam; C2 remains open for review of the distinction between payload budgets and total retained memory; C3 remains selected as Option B. C4 stays OPEN before P3; C5 NOT-VERIFIED items remain unchanged; C6 remains binding. P2 implementation, P3–P7, PRA-05, production/test source changes, package/font changes, UI and merge remain unauthorized.
