@@ -1,7 +1,7 @@
 # PRA-04 P2 — Renderer-neutral Shaped-run Model and Contract V0.1
 
 - Date: 2026-12-17
-- Status: **DESIGN DRAFT — P2 DELIVERABLE / READY FOR REVIEW**
+- Status: **DESIGN REVISED — REVIEW PENDING / NOT ACCEPTED**
 - Parent design: `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-v0.1.md`, accepted **WITH CONDITIONS** by product-owner decision on 2026-12-17.
 - P1 evidence: `PRA-04-P1-WINDOWS-SPIKE-RESULT-v0.1.md` (P1 PASS; evidence archive remains the authority for executed measurements).
 - Scope: renderer-neutral immutable shaped-run value model, source mapping, cache/lifetime contract, and test specification only.
