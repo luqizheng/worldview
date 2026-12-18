@@ -2401,3 +2401,13 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - **C6 — authority:** this acceptance authorizes P2 design only. It does not authorize production/test source, package/native dependency, font asset, Domain/Application projection, persistence/schema/migration, UI/editor, PRA-05 or merge of PR #133.
 - **Current gate:** P2 design **DELIVERED / READY FOR REVIEW**; P2 implementation **NOT AUTHORIZED**; P3–P7 blocked pending their own gates and C4 before P3. PRA-05 remains NOT AUTHORIZED. Windows is the V1 validation platform; macOS remains deferred until after V1.0.
 - **Change boundary:** documentation-only on the P2 branch. No production/test source, package, font asset, Domain/Application implementation, UI, persistence or schema change.
+
+
+
+## 10.118 PRA-04 P2 shaped-run design review remediation — 2026-12-18
+
+- PR #134 (docs/pra-04-p2-shaped-run-contract-v0.1) remains OPEN / DRAFT. The first technical review found unresolved C1/C2 contract gaps; no P2 acceptance or implementation authorization was given.
+- P2 contract §13 addendum and synchronized Taskbook, parent contract, and implementation boundary revise the design: Avalonia 12.1.6 has no public Script/LanguageTag TextShaperOptions inputs; Script is versioned segmentation metadata, V1 LanguageTag is "und" absent authoritative source, InvariantCulture is the actual shaping culture, and Avalonia owns paragraph bidi. Source ranges use captured segmentation provenance and the public TextLine/TextRunBounds source-position seam; ambiguous fallback association fails closed. Cluster coordinates are pinned to Avalonia 12.1.6 run-relative UTF-16 offsets. DTO metrics are horizontal-only and explicit. Raster cache keys include em/device size, subpixel origin, transform and raster flags.
+- C2 limits are explicitly hard entry caps plus logical payload-byte caps; this is not represented as a total retained-memory guarantee. P6 must measure and report managed/native overhead and prove all indexes/LRU structures are bounded by entry counts.
+- **Current disposition:** P2 design **REVISED / REVIEW PENDING; NOT ACCEPTED**. C1 source-range/fallback association and cluster semantics, C2 accounting, and C3 Option B remain subject to review. C4 production font selection remains OPEN before P3. C5 NOT-VERIFIED items and C6 authority restrictions remain unchanged.
+- **Authorization:** P2 remains docs-only. No production/test source, dependency, font, Domain/Application implementation, persistence/schema, UI, PRA-05, PR #133 merge, PR #134 merge or P3–P7 implementation is authorized. Parent PR #133 remains OPEN/DRAFT.
