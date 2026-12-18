@@ -82,3 +82,9 @@ The product owner accepted the parent PRA-04 Contract V0.1 **WITH CONDITIONS** a
 P2 resolves C1–C3 in the design draft: explicit script/language/source-range fields; bounded LRU cache capacities and eviction; Option B as the single production glyph path. C4 remains open and must be decided before P3. C5's compositor/ligature/Definition-coherence gates remain phase-specific and NOT-VERIFIED where applicable. C6 remains binding.
 
 P2 is **DESIGN DELIVERED / READY FOR REVIEW**. No production/test source, package/font asset, Domain/Application, persistence/schema, UI, PRA-05 or PR #133 merge is authorized.
+
+
+
+## 8. P2 review remediation — 2026-12-18
+
+The P2 contract's §13 addendum is normative. It clarifies that Avalonia 12.1.6 does not expose Script/LanguageTag as TextShaperOptions inputs; V1 carries versioned script metadata and "und" language metadata while using InvariantCulture as the actual shaping culture. Avalonia owns paragraph bidi. It defines the public TextLine/TextRunBounds source-position seam, fail-closed fallback association, pinned run-relative UTF-16 cluster coordinates, horizontal-only glyph advances, explicit run metrics, complete raster-cache inputs and logical-payload-vs-retained-memory accounting. Independent review must validate these details before P2 acceptance. No implementation authorization is created.
