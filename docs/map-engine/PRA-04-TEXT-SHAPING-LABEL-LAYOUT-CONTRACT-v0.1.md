@@ -170,7 +170,7 @@ The product owner accepts Contract V0.1 **ACCEPT WITH CONDITIONS** and authorize
 - **C5:** real-window compositor remains NOT-VERIFIED until P5/P7; liga toggle remains NOT-VERIFIED unless needed, then probe at P3; InvariantCulture is the Windows V1 policy; cache/disposal ownership is specified; Definition-read coherence is resolved at its authorized Application implementation phase.
 - **C6:** P2 is design-only. No production/test source, package/native dependency, font asset, Domain/Application projection, persistence/schema/migration, UI/editor, PRA-05 or PR #133 merge is authorized.
 
-P2 status: **DELIVERED / READY FOR REVIEW**. P2 production implementation and P3–P7 remain **NOT AUTHORIZED**. macOS remains deferred until after V1.0.
+P2 status was **DELIVERED / READY FOR REVIEW** at initial delivery; this is superseded by §15: **REVISED / REVIEW PENDING; NOT ACCEPTED**. P2 production implementation and P3–P7 remain **NOT AUTHORIZED**. macOS remains deferred until after V1.0.
 
 
 
