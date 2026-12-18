@@ -171,3 +171,15 @@ The product owner accepts Contract V0.1 **ACCEPT WITH CONDITIONS** and authorize
 - **C6:** P2 is design-only. No production/test source, package/native dependency, font asset, Domain/Application projection, persistence/schema/migration, UI/editor, PRA-05 or PR #133 merge is authorized.
 
 P2 status: **DELIVERED / READY FOR REVIEW**. P2 production implementation and P3–P7 remain **NOT AUTHORIZED**. macOS remains deferred until after V1.0.
+
+
+
+## 15. P2 review remediation clarification — 2026-12-18
+
+The P2 model's review-remediation addendum is the normative elaboration of C1–C3. It does not waive or change the parent acceptance conditions:
+
+- C1 is not considered closed merely because Script/LanguageTag fields exist. Avalonia 12.1.6 has no public Script/LanguageTag TextShaperOptions inputs; Script is versioned segmentation metadata, V1 language is "und" absent an authoritative source, InvariantCulture is the actual shaping culture, and Avalonia owns paragraph bidi. Exact source ranges must be propagated from segmentation and validated against the public TextLine/TextRunBounds source-position seam; ambiguous fallback-run association fails closed. Cluster coordinate semantics are pinned to the Avalonia 12.1.6 run-relative UTF-16 model and require supplementary-plane/RTL/fallback tests.
+- C2 byte budgets are logical payload caps paired with hard entry caps and bounded indexes, not a claim of total process retained-memory bounds. P6 must report managed/native overhead separately.
+- C3 Option B remains the sole production glyph path. The DTO is horizontal-only and raster keys include all bitmap-affecting inputs.
+
+P2 design status is **REVISED / REVIEW PENDING; NOT ACCEPTED** until the above is reviewed. C4 remains OPEN before P3; C5 NOT-VERIFIED carry-over and C6's design-only authority boundary remain binding. No implementation, test-source, dependency, font, UI, PRA-05 or merge authorization is added.
