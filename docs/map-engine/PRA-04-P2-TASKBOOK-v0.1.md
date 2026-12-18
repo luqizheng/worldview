@@ -95,7 +95,7 @@ P2 design acceptance does not authorize P3 implementation. Production/test sourc
 
 ## 7. Current state
 
-- P2 design: **DELIVERED / READY FOR REVIEW**.
+- P2 design: **REVISED / REVIEW PENDING; NOT ACCEPTED**.
 - P2 implementation: **NOT AUTHORIZED / NOT STARTED**.
 - P3 shaping adapter/font resolver: **BLOCKED** until P2 acceptance and C4 production-font decision.
 - P4 viewport layout: **BLOCKED** until preceding design/implementation gates.
