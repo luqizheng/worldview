@@ -1,7 +1,7 @@
 # PRA-04 P2 — Shaped-run Model & Contract Taskbook V0.1
 
 - Date: 2026-12-17
-- Status: **P2 DESIGN DELIVERED / READY FOR REVIEW; implementation NOT AUTHORIZED**
+- Status: **P2 DESIGN REVISED / REVIEW PENDING; NOT ACCEPTED; implementation NOT AUTHORIZED**
 - Parent: PRA-04 design Contract V0.1 (ACCEPT WITH CONDITIONS).
 - P2 contract: `PRA-04-P2-SHAPED-RUN-MODEL-CONTRACT-v0.1.md`.
 - Branch: `docs/pra-04-p2-shaped-run-contract-v0.1`.
