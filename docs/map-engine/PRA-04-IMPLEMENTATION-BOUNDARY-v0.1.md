@@ -13,7 +13,7 @@ The implementation is intentionally gated and serial. The following phases are p
 |---|---|---|
 | P0 | **RESOLVED** — use current `ObjectDefinitionRecord.canonical_name` via `ReadObjectDefinition`; Application projection currently omits it | Source authority verified; separate label fingerprint + Definition-read coherence required; missing/blank optional name omits label; localization deferred |
 | P1 | **EXECUTED PASS (2026-12-17)** — Windows spike report `PRA-04-P1-WINDOWS-SPIKE-RESULT-v0.1.md` + evidence archive `PRA-04-P1-WINDOWS-SPIKE-EVIDENCE-v0.1/`; Candidate A validated, Candidate B rejected for the current baseline | Exit gate met with executed evidence: exact restore graph, public neutral glyph metrics, same-frame SKCanvas + DrawGlyphRun rendering, CJK/bidi/fallback corpus, OFL license inventory, CPU pixel/scaling proof, performance recorded; design acceptance still pending |
-| P2 | **DESIGN DELIVERED / READY FOR REVIEW** — renderer-neutral label model, exact source ranges, script/language, cache/lifetime and glyph-path contract | Independent design review; no source/test changes |
+| P2 | **DESIGN REVISED / REVIEW PENDING; NOT ACCEPTED** — renderer-neutral model plus C1–C3 remediation addendum | Independent design review must validate source-range/fallback association, cluster semantics, metrics and cache accounting; no source/test changes |
 | P3 | Shaping engine adapter and font resolver | Golden shaped-run corpus passes |
 | P4 | Viewport-wide candidate generation and collision layout | Deterministic permutation, collision and viewport fixtures pass |
 | P5 | Desktop glyph backend integration | CPU pixel oracle; DPI/layout invariance |
@@ -81,7 +81,7 @@ The product owner accepted the parent PRA-04 Contract V0.1 **WITH CONDITIONS** a
 
 P2 resolves C1–C3 in the design draft: explicit script/language/source-range fields; bounded LRU cache capacities and eviction; Option B as the single production glyph path. C4 remains open and must be decided before P3. C5's compositor/ligature/Definition-coherence gates remain phase-specific and NOT-VERIFIED where applicable. C6 remains binding.
 
-P2 is **DESIGN DELIVERED / READY FOR REVIEW**. No production/test source, package/font asset, Domain/Application, persistence/schema, UI, PRA-05 or PR #133 merge is authorized.
+P2 is **DESIGN REVISED / REVIEW PENDING; NOT ACCEPTED**. The §8 remediation supersedes the earlier §7 readiness statement. No production/test source, package/font asset, Domain/Application, persistence/schema, UI, PRA-05 or PR #133 merge is authorized.
 
 
 
