@@ -7,6 +7,7 @@ using WorldView.Presentation.Identity;
 using WorldView.Presentation.Projection;
 using WorldView.Presentation.Results;
 using WorldView.Presentation.Scene;
+using WorldView.Presentation.Text;
 
 namespace WorldView.Presentation.Publication;
 
@@ -30,7 +31,8 @@ public sealed class ContentScenePreparationPlan
         MapInitialStateContentIdentity mapInitialStateIdentity,
         SpatialReferenceDefinitionIdentity spatialReferenceIdentity,
         Func<CancellationToken, Task<ContentScenePreparationOutput>> prepareAsync,
-        MapSceneExtentSnapshot? declaredExtent = null)
+        MapSceneExtentSnapshot? declaredExtent = null,
+        string? labelSourceFingerprint = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         MapInitialStateIdentity = mapInitialStateIdentity
@@ -40,6 +42,9 @@ public sealed class ContentScenePreparationPlan
         DeclaredExtent = declaredExtent;
         PrepareAsync = prepareAsync ?? throw new ArgumentNullException(nameof(prepareAsync));
         ContentIdentity = SceneContentIdentity.Compute(context, MapInitialStateIdentity, SpatialReferenceIdentity);
+        LabelSourceFingerprint = labelSourceFingerprint ?? MapLabelContent.Empty.LabelSourceFingerprint;
+        if (!ShapingCanonical.IsLowerSha256(LabelSourceFingerprint))
+            throw new ArgumentException("LabelSourceFingerprint must be 64 lowercase hex characters.", nameof(labelSourceFingerprint));
     }
 
     public MapInitialStateContentIdentity MapInitialStateIdentity { get; }
@@ -47,6 +52,9 @@ public sealed class ContentScenePreparationPlan
     /// <summary>Exact declared Map Extent copied from the same authoritative Initial State read.</summary>
     public MapSceneExtentSnapshot? DeclaredExtent { get; }
     public SceneContentIdentity ContentIdentity { get; }
+
+    /// <summary>PRA-04 label-content identity captured with the source read (separate from SCID/2).</summary>
+    public string LabelSourceFingerprint { get; }
     public Func<CancellationToken, Task<ContentScenePreparationOutput>> PrepareAsync { get; }
 }
 

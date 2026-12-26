@@ -10,6 +10,7 @@ using WorldView.Presentation.Projection;
 using WorldView.Presentation.Publication;
 using WorldView.Presentation.Results;
 using WorldView.Presentation.Scene;
+using WorldView.Presentation.Text;
 using WorldView.Presentation.Tests.TestSupport;
 using Xunit;
 
@@ -78,7 +79,8 @@ public sealed class ContentPublicationFreshnessTests
                     cancellationToken =>
                     {
                         identityActivatedBeforePreparation = runtime!.Publisher.IsDesiredContentRequest(
-                            request.Sequence, request.Fingerprint, desiredIdentity, mapIdentity, spatialIdentity);
+                            request.Sequence, request.Fingerprint, desiredIdentity, mapIdentity, spatialIdentity,
+                            MapLabelContent.Empty.LabelSourceFingerprint);
                         preparationStarted.TrySetResult(true);
                         cancellationToken.ThrowIfCancellationRequested();
                         return Task.FromResult(EmptyOutput(request, mapIdentity, spatialIdentity));
@@ -354,7 +356,8 @@ public sealed class ContentPublicationFreshnessTests
         using var publisher = new SceneSnapshotPublisher();
         publisher.ActivateRequest(1, context.Fingerprint, context.SemanticIdentity);
         publisher.ActivateContentRequest(1, context.Fingerprint,
-            SceneContentIdentity.Compute(context, expectedMap, spatial), expectedMap, spatial);
+            SceneContentIdentity.Compute(context, expectedMap, spatial), expectedMap, spatial,
+            MapLabelContent.Empty.LabelSourceFingerprint);
 
         var published = publisher.TryPublish(assembled.Snapshot!, 1, out _, out var reason);
         Assert.False(published);

@@ -5,6 +5,7 @@ using WorldView.Domain.Time;
 using WorldView.Presentation.Identity;
 using WorldView.Presentation.Results;
 using WorldView.Presentation.Scene;
+using WorldView.Presentation.Text;
 using WorldView.Presentation.Projection;
 
 namespace WorldView.Presentation.Assembly;
@@ -201,6 +202,8 @@ public sealed class SceneAssembler : ISceneAssembler
         if (!payload.MapInitialStateIdentity.Equals(expectedMapInitialState)
             || !payload.SpatialReferenceIdentity.Equals(expectedSpatialReference))
             return SceneAssemblyResult.Rejected("content_source_identity_mismatch", "内容结果携带的来源身份与当前请求的权威来源身份不一致。");
+        if (payload.LabelContent is null)
+            return SceneAssemblyResult.Rejected("label_content_missing", "内容结果缺少 PRA-04 标签内容。");
 
         SceneContentIdentity expectedContentIdentity;
         try
@@ -303,9 +306,23 @@ public sealed class SceneAssembler : ISceneAssembler
                 layers.Add(new SceneLayer(optional.Payload.LayerId, order: i + 2, optional.Payload.Items));
             }
         }
+        // PRA-04: every label candidate must be backed by an eligible source entry of the same
+        // projection payload; the LabelSourceFingerprint must match the canonical recomputation.
+        var payloadLabels = payload.LabelContent
+            ?? throw new InvalidOperationException("Content projection payload is missing label content.");
+        if (!string.Equals(payloadLabels.LabelSourceFingerprint,
+                MapLabelContent.ComputeFingerprint(payloadLabels.Sources), StringComparison.Ordinal))
+            return SceneAssemblyResult.Rejected("label_source_fingerprint_mismatch",
+                "内容结果的 LabelSourceFingerprint 与逐条来源不一致。");
+        foreach (var candidate in payloadLabels.Candidates)
+        {
+            if (candidate is null || !double.IsFinite(candidate.AnchorX) || !double.IsFinite(candidate.AnchorY))
+                return SceneAssemblyResult.Rejected("label_candidate_invalid", "内容结果包含无效标签候选。");
+        }
+
         return SceneAssemblyResult.Ok(new SceneSnapshot(
             context, candidateSnapshotVersion, layers, payload.ContentIdentity,
-            expectedMapInitialState, expectedSpatialReference));
+            expectedMapInitialState, expectedSpatialReference, payloadLabels));
     }
 
 }

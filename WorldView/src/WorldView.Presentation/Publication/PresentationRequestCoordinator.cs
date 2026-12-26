@@ -476,7 +476,8 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
                 request.Fingerprint,
                 plan.ContentIdentity,
                 plan.MapInitialStateIdentity,
-                plan.SpatialReferenceIdentity);
+                plan.SpatialReferenceIdentity,
+                plan.LabelSourceFingerprint);
         }
 
         Task<ContentScenePreparationOutput> preparationTask;
@@ -503,7 +504,8 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
                     request.Fingerprint,
                     plan.ContentIdentity,
                     plan.MapInitialStateIdentity,
-                    plan.SpatialReferenceIdentity))
+                    plan.SpatialReferenceIdentity,
+                    plan.LabelSourceFingerprint))
                 return outcomeBase with
                 {
                     State = PresentationRequestState.RejectedStale,
@@ -624,6 +626,19 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
             };
         }
 
+        // PRA-04: the separate label-content identity must match the synchronously captured value;
+        // a current-Definition rename must never publish a stale label or a mismatched projection.
+        if (output.Content is { Status: PresentationResultStatus.Completed, Payload: not null } labelledContent
+            && !string.Equals(labelledContent.Payload.LabelSourceFingerprint, plan.LabelSourceFingerprint, StringComparison.Ordinal))
+        {
+            return outcomeBase with
+            {
+                State = PresentationRequestState.RejectedStale,
+                Diagnostic = "Completed content payload LabelSourceFingerprint does not match the synchronously activated label source identity.",
+                CompletedAtUtc = DateTimeOffset.UtcNow,
+            };
+        }
+
         // The latest desired SCID/2 check, assembly and final publisher call share the coordinator
         // gate. Source mutation invalidation therefore cannot slip between freshness validation
         // and the atomic publication attempt; TryPublish independently repeats the source checks.
@@ -644,7 +659,8 @@ public sealed class PresentationRequestCoordinator : IAsyncDisposable
                     request.Fingerprint,
                     plan.ContentIdentity,
                     plan.MapInitialStateIdentity,
-                    plan.SpatialReferenceIdentity))
+                    plan.SpatialReferenceIdentity,
+                    plan.LabelSourceFingerprint))
                 return outcomeBase with
                 {
                     State = PresentationRequestState.RejectedStale,

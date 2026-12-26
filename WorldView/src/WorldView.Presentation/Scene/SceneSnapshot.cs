@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using WorldView.Application.Abstractions;
 using WorldView.Presentation.Identity;
+using WorldView.Presentation.Text;
 
 namespace WorldView.Presentation.Scene;
 
@@ -33,6 +34,12 @@ public sealed record SceneSnapshotDiagnostics
 
     /// <summary>Number of retained spatial-index entries.</summary>
     public int SpatialIndexEntryCount { get; init; }
+
+    /// <summary>PRA-04 eligible label sources (members with canonical_name) in the snapshot.</summary>
+    public int LabelSourceCount { get; init; }
+
+    /// <summary>PRA-04 anchor-bearing label candidates in the snapshot.</summary>
+    public int LabelCandidateCount { get; init; }
 }
 
 /// <summary>
@@ -87,13 +94,23 @@ public sealed class SceneSnapshot
     /// <summary>装配诊断。</summary>
     public SceneSnapshotDiagnostics Diagnostics { get; }
 
+    /// <summary>
+    /// PRA-04 label content (eligible sources, anchor-bearing candidates, LabelSourceFingerprint).
+    /// Distinct from SCID/2 and from geometry ContentFingerprint; part of the snapshot/layout key.
+    /// </summary>
+    public MapLabelContent Labels { get; }
+
+    /// <summary>Deterministic label-content identity (sha256 lowercase hex; equals Labels.LabelSourceFingerprint).</summary>
+    public string LabelSourceFingerprint => Labels.LabelSourceFingerprint;
+
     internal SceneSnapshot(
         PresentationContext context,
         long snapshotVersion,
         IEnumerable<SceneLayer> layers,
         SceneContentIdentity contentIdentity,
         MapInitialStateContentIdentity? mapInitialStateIdentity = null,
-        SpatialReferenceDefinitionIdentity? spatialReferenceIdentity = null)
+        SpatialReferenceDefinitionIdentity? spatialReferenceIdentity = null,
+        MapLabelContent? labels = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         if (snapshotVersion < 1)
@@ -138,6 +155,10 @@ public sealed class SceneSnapshot
         ContentIdentity = contentIdentity;
         MapInitialStateIdentity = mapInitialStateIdentity;
         SpatialReferenceIdentity = spatialReferenceIdentity;
+        Labels = labels ?? MapLabelContent.Empty;
+        if (expectedIdentitySchema == SceneContentIdentity.BlankSceneSchemaVersion
+            && (Labels.Sources.Count != 0 || Labels.Candidates.Count != 0))
+            throw new ArgumentException("Source-free blank snapshots cannot carry label content.", nameof(labels));
         var geometryBounds = SceneBounds.Empty;
         var renderBounds = SceneBounds.Empty;
         var pointCount = 0;
@@ -171,6 +192,8 @@ public sealed class SceneSnapshot
             SpatialIndexBuildDuration = SpatialIndex.BuildDuration,
             SpatialIndexBuildAllocatedBytes = SpatialIndex.BuildAllocatedBytes,
             SpatialIndexEntryCount = SpatialIndex.Count,
+            LabelSourceCount = Labels.Sources.Count,
+            LabelCandidateCount = Labels.Candidates.Count,
         };
     }
 

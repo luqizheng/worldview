@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using WorldView.Application.Abstractions;
 using WorldView.Domain.Assets;
 using WorldView.Domain.Geometry;
@@ -89,6 +90,9 @@ public static class ReadMapSceneProjectionSourceUseCase
             var manifests = InitialStateGeometryMemberValidator.Validate(
                 identity, type.TypeKey, member.MembershipPayloadJson);
 
+            // PRA-04: the current Object Definition canonical_name is the only V1 label source.
+            var labelSource = ReadLabelSource(database, projectId, identity.ObjectIdentityId);
+
             var geometryAssets = new List<MapSceneGeometryAssetDescriptor>(manifests.Count);
             foreach (var manifest in manifests)
             {
@@ -133,7 +137,10 @@ public static class ReadMapSceneProjectionSourceUseCase
                 type.TypeKey,
                 identity.ObjectTypeSemanticsId,
                 identity.ObjectTypeSchemaVersion,
-                geometryAssets));
+                geometryAssets,
+                labelSource.CanonicalName,
+                labelSource.DefinitionHash,
+                labelSource.Status));
         }
 
         if (geometryCount > 0 && spatialReference.PrecisionProfile is null)
@@ -160,6 +167,16 @@ public static class ReadMapSceneProjectionSourceUseCase
             throw new CoreDomainConflictException(
                 "Map scene source changed during the synchronous source read; discard this snapshot and retry.");
 
+        // PRA-04: the final Map/Initial State cursor check cannot detect a concurrent current
+        // Object Definition edit, so every captured Definition hash is re-read and compared.
+        foreach (var member in members)
+        {
+            var currentDefinition = database.ReadObjectDefinition(projectId, member.ObjectIdentityId);
+            if (!string.Equals(currentDefinition?.DefinitionHash, member.DefinitionHash, StringComparison.Ordinal))
+                throw new CoreDomainConflictException(
+                    "Object Definition changed during the synchronous source read; discard this snapshot and retry.");
+        }
+
         return new MapSceneProjectionSourceSnapshot(
             projectId,
             mapId,
@@ -171,6 +188,73 @@ public static class ReadMapSceneProjectionSourceUseCase
             ToSnapshot(spatialReference),
             extent is null ? null : new MapSceneExtentSnapshot(extent.MinX, extent.MinY, extent.MaxX, extent.MaxY),
             members);
+    }
+
+    private static (string? CanonicalName, string? DefinitionHash, MapSceneLabelSourceStatus Status) ReadLabelSource(
+        ICoreDomainDatabase database,
+        Guid projectId,
+        Guid objectIdentityId)
+    {
+        var definition = database.ReadObjectDefinition(projectId, objectIdentityId);
+        if (definition is null)
+            return (null, null, MapSceneLabelSourceStatus.DefinitionMissing);
+        if (definition.ProjectId != projectId || definition.ObjectIdentityId != objectIdentityId)
+            throw new CoreDomainDataException("Object Definition row is not bound to the requested Project/Object identity.");
+        if (!IsLowerSha256(definition.DefinitionHash))
+            throw new CoreDomainDataException("Object Definition hash is not a 64 lowercase hex SHA-256 value.");
+
+        try
+        {
+            using var document = JsonDocument.Parse(definition.DefinitionPayloadJson);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new CoreDomainDataException("Object Definition payload is not a JSON object.");
+            if (!document.RootElement.TryGetProperty("canonical_name", out var nameElement)
+                || nameElement.ValueKind == JsonValueKind.Null)
+                return (null, definition.DefinitionHash, MapSceneLabelSourceStatus.CanonicalNameAbsentOrBlank);
+            if (nameElement.ValueKind != JsonValueKind.String)
+                throw new CoreDomainDataException("Object Definition canonical_name is not a JSON string.");
+            var name = nameElement.GetString();
+            if (string.IsNullOrWhiteSpace(name))
+                return (null, definition.DefinitionHash, MapSceneLabelSourceStatus.CanonicalNameAbsentOrBlank);
+            if (ContainsUnpairedSurrogate(name!))
+                return (null, definition.DefinitionHash, MapSceneLabelSourceStatus.InvalidText);
+            return (name, definition.DefinitionHash, MapSceneLabelSourceStatus.Available);
+        }
+        catch (JsonException ex)
+        {
+            throw new CoreDomainDataException($"Object Definition payload is not valid JSON: {ex.Message}");
+        }
+    }
+
+    private static bool ContainsUnpairedSurrogate(string text)
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (char.IsHighSurrogate(c))
+            {
+                if (i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                {
+                    i++;
+                    continue;
+                }
+
+                return true;
+            }
+
+            if (char.IsLowSurrogate(c))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsLowerSha256(string? value)
+    {
+        if (value is null || value.Length != 64) return false;
+        foreach (var c in value)
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+        return true;
     }
 
     private static void ValidateActiveStateIdentity(
