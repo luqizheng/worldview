@@ -14,17 +14,18 @@
 > **IMPLEMENTATION CANDIDATE COMPLETE — builds and tests pass in Debug and Release; pending independent review.**
 
 - P0 label-source projection, P3 shaped-run value model + Avalonia shaper, P4 deterministic viewport label layout, P5 Option B `SKTextBlobBuilder` glyph backend, P6 bounded shaped/layout/raster caches, and P7 renderer integration are implemented and covered by tests.
-- Two real defects were caught and fixed while writing tests:
+- Three real defects were caught and fixed while writing tests and performance measurements:
   1. `MapLabelContent.ComputeFingerprint` was order-sensitive for callers that did not pre-sort; it now validates unique source identities and sorts by stable source identity internally.
   2. `PinnedMapFonts.EnsureCollectionsRegistered` used a process-wide `bool`; Avalonia headless test sessions rebuild the `FontManager` per test, so the registration is now keyed on the live `FontManager` instance.
+  3. `PinnedMapFonts.Identify` content-hashed the whole font file on every shaped run (≈26 ms per CJK run for the 16.4 MB font), making warm shaping average ~7.6 ms/label. With the `GlyphTypeface` identity cached weakly per live face, warm shaping is ~0.09 ms/label (see §1.1).
 
 ## 1. Verification evidence
 
 | Gate | Command | Result |
 |---|---|---|
-| Debug full solution | `dotnet test WorldView.sln -c Debug -v q --nologo` | **PASS** — 2429 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 563, Infrastructure 422) |
+| Debug full solution | `dotnet test WorldView.sln -c Debug -v q --nologo` | **PASS** — 2430 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 564, Infrastructure 422) |
 | Release build | `scripts/build.ps1 -c Release -v q --nologo` | **PASS** — exit 0 |
-| Release full solution | `scripts/test.ps1 -c Release --no-build -v q --nologo` | **PASS** — 2425 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 559, Infrastructure 422; the 4-test delta is the pre-existing `#if DEBUG` `DebugCloseFaultTests`) |
+| Release full solution | `scripts/test.ps1 -c Release --no-build -v q --nologo` | **PASS** — 2426 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 560, Infrastructure 422; the 4-test delta is the pre-existing `#if DEBUG` `DebugCloseFaultTests`) |
 | GitHub Actions exact-head CI (PR #135) | run `51941428384` on head `1f32f919` | **PASS** — `windows-latest / Debug` and `windows-latest / Release` both `success` |
 
 New tests added in this branch:
@@ -33,13 +34,29 @@ New tests added in this branch:
 - `tests/WorldView.Desktop.Tests/Rendering/Text/Pra04TextRenderingTests.cs` (7 tests, inside the shared Avalonia headless session): pinned font resolution with expected SHA-256 for Noto CJK/Arabic, Latin golden glyph IDs for `"hello world"` in Inter, mixed-script run segmentation `"北京 Riyadh القاهرة hello"` (4 runs: Hani/CJK → Latn/Inter → Arab/Noto Arabic bidi 1 → Latn/Inter), RTL paragraph `"القاهرة 123"` (logical run array, reversed visual order), unpinned fallback face fails closed, pipeline shaping/layout/raster cache statistics across frames and pan, per-label shaping-failure isolation.
 - `tests/WorldView.Desktop.Tests/Presentation/DesktopRealMapContentEndToEndTests.cs` extended: the real SQLite+Assets map now asserts 3 label sources/candidates (`Spring`, `River`, `Island`) from `canonical_name`, `LabelSourceFingerprint` equality, renderer stats (3 candidates → 3 placed, 0 shaping failures) and rasterized label ink pixels inside the headless Avalonia session; after the mutation adds `Second spring` it asserts 4 sources and a changed `LabelSourceFingerprint`.
 
+- `tests/WorldView.Desktop.Tests/Rendering/Text/Pra04LabelPerformanceTests.cs` (1 diagnostic test, `WV_PRA04_PERF_OUT=<path>` writes the measurements to a file): warm shaping over a 10-label mixed-script corpus, 500-label layout, and full pipeline frames at 200 labels (cold, warm-cached, panned, `RenderScaling` 2). It asserts only sanity invariants, never timing budgets.
+
 Not verified (carried honestly):
 
-- Real-window compositor end-to-end (only CPU Skia surfaces in headless Avalonia session were exercised).
-- Dedicated performance/latency measurement of shaping/layout/rasterization in this branch (P1 spike numbers remain the only timing evidence).
+- Real-window compositor end-to-end: still not covered. A local attempt with a second Skia-backed headless session (`UseHeadlessDrawing = false` + `UseSkia`, `Window.CaptureRenderedFrame`) hung the test host and was discarded; the rendered-pixel evidence remains CPU Skia surfaces drawn through the pipeline (and the real E2E renderer) inside the headless Avalonia session.
 - `liga`/`clig` explicit feature toggling (not controlled; default shaping only).
 - macOS execution.
 - Label boxes collide with other labels only, not with geometry/POI marker shapes.
+
+### 1.1 Performance measurements (Release, Windows 11 x64, local developer machine, single thread)
+
+Measured by `Pra04LabelPerformanceTests` after warming up the shaper (50 shapes), the pipeline and the font manager. These are indicative developer-machine numbers, not CI gates.
+
+| Path | Result |
+|---|---|
+| Warm shaping, 10-label corpus incl. CJK/Arabic/mixed (500 samples) | avg **0.090 ms** / p50 **0.079 ms** / p95 **0.205 ms** per label |
+| Same before the `GlyphTypeface` identity cache (500 samples) | avg 7.56 ms / p50 0.91 ms / p95 26.07 ms (CJK runs dominated by re-hashing the 16.4 MB font) |
+| Layout of 500 shaped labels, 1600×1000 logical viewport, zoom 1 | avg **2.26 ms** / p50 **1.54 ms**; 261 placed, rest collision/no-placement |
+| Pipeline cold frame, 200 labels, 1600×1000 surface | **49.3 ms** (200 shape + layout + 140 rasterized; 0 shaping failures, 60 without a free placement) |
+| Pipeline warm frame, same viewport (layout + raster cache hits) | avg **0.53 ms** / p50 **0.46 ms** per frame; 140 raster hits, 0 misses |
+| Pipeline panned frame (new layout key, shaped cache hits) | avg **1.35 ms**; shaped hits 200 / misses 0, 145 placed |
+| Pipeline frame at `RenderScaling = 2` (new raster keys, shaped hits) | **3.98 ms** once; shaped hits 200 / misses 0 |
+| Cache footprint after the probe | shaped 200 entries / 234,300 B (cap 16 MiB), layout 8 entries / 1,030,728 B (cap 8 MiB), raster 285 entries / 153,960 B (cap 32 MiB) |
 
 ## 2. Implemented behaviour
 
@@ -99,5 +116,6 @@ Docs: this report; `plan.md` ledger entry §10.119.
 
 1. Independent review of this implementation branch (especially P2 contract conformance: visual-order permutation semantics, cluster coordinates, cache accounting honesty, and the Definition-read coherence re-read).
 2. Decide whether PR #133/#134 are merged or this branch is re-based once the design docs are accepted.
-3. Close the carried NOT-VERIFIED items: real-window compositor E2E, performance measurement (shaping/layout/raster per-frame on a representative label count), explicit ligature feature policy, font payload/subsetting decision (currently +17.3 MB embedded fonts), macOS validation.
-4. Product-level label styling (selection colour, zoom-based fade/declutter thresholds) is intentionally left at the neutral V1 style (`pra04-label-style-neutral/v1`); layout currently avoids label–label overlap only.
+3. Closed items: performance measurement (see §1.1; the probe also exposed and fixed the per-run font hashing defect); font payload — **product owner decision 2026-12-26: the full embedded Noto Sans CJK SC + Noto Sans Arabic set is accepted, no subsetting** (C4 closed).
+4. Still open: real-window compositor E2E (see "Not verified"), explicit ligature feature policy, macOS validation.
+5. Product-level label styling (selection colour, zoom-based fade/declutter thresholds) is intentionally left at the neutral V1 style (`pra04-label-style-neutral/v1`); layout currently avoids label–label overlap only.
