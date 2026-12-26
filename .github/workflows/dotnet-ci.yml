@@ -6,7 +6,7 @@ on:
     branches: [master, feat/efcore-v1-asset-geometry-invariants, feat/wp-30b-phase3a-lifecycle, feat/wp-30b-phase3a-debug-fault]
   pull_request:
     # Include stacked-PR base branches so lifecycle follow-up work receives the Windows CI.
-    branches: [master, feat/efcore-v1-complete-model, feat/ui-foundation-shell, feat/wp-30b-phase3a-lifecycle]
+    branches: [master, feat/efcore-v1-complete-model, feat/ui-foundation-shell, feat/wp-30b-phase3a-lifecycle, docs/pra-04-p2-shaped-run-contract-v0.1]
   workflow_dispatch:
 
 permissions:
