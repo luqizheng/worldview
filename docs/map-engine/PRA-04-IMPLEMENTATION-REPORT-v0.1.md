@@ -11,27 +11,32 @@
 
 ## 0. Final disposition
 
-> **IMPLEMENTATION CANDIDATE COMPLETE — builds and tests pass in Debug and Release; pending independent review.**
+> **IMPLEMENTATION CANDIDATE COMPLETE (post-review fixes) — builds, tests and CI pass in Debug and Release; independent fresh-clone review initial verdict REJECTED on `cc804323`, findings F1–F4 fixed in `0386138a`, re-review verdict APPROVED_WITH_FOLLOW_UP; final acceptance/merge left to the product owner.**
 
 - P0 label-source projection, P3 shaped-run value model + Avalonia shaper, P4 deterministic viewport label layout, P5 Option B `SKTextBlobBuilder` glyph backend, P6 bounded shaped/layout/raster caches, and P7 renderer integration are implemented and covered by tests.
 - Three real defects were caught and fixed while writing tests and performance measurements:
   1. `MapLabelContent.ComputeFingerprint` was order-sensitive for callers that did not pre-sort; it now validates unique source identities and sorts by stable source identity internally.
   2. `PinnedMapFonts.EnsureCollectionsRegistered` used a process-wide `bool`; Avalonia headless test sessions rebuild the `FontManager` per test, so the registration is now keyed on the live `FontManager` instance.
   3. `PinnedMapFonts.Identify` content-hashed the whole font file on every shaped run (≈26 ms per CJK run for the 16.4 MB font), making warm shaping average ~7.6 ms/label. With the `GlyphTypeface` identity cached weakly per live face, warm shaping is ~0.09 ms/label (see §1.1).
+- Four defects were found by the independent fresh-clone review (`PRA-04-IMPLEMENTATION-INDEPENDENT-REVIEW-v0.1.md`) and fixed in `0386138a`:
+  4. **F1 (Critical)** `SkiaMapLabelBackend` baked the device text origin into cached `RasterizedLabel` draw offsets while the raster cache key omitted position, so a pan that kept a label on screen redrew it at the previous frame's coordinates. Fixed: blob offsets are stored relative to the text origin and the device origin is applied at draw time.
+  5. **F2 (Critical)** The viewport layout cache key used only `LabelSourceFingerprint` (identity + text) and omitted anchors/ordering keys, so moving an object without renaming it reused the stale placement. Fixed: `MapLabelContent.LayoutInputsFingerprint` (deterministic over candidates: identity, text, anchors, priority, scale suitability) is part of `ViewportLayoutCacheKey`.
+  6. **F3 (Medium)** `ShapingFailureCount` reset to 0 on a layout cache hit; cached layouts now carry their shaping-failure count.
+  7. **F4 (Low)** Rasters bypassed by the bounded cache (oversize/overflow) were never disposed; uncached rasters are now disposed after drawing.
 
 ## 1. Verification evidence
 
 | Gate | Command | Result |
 |---|---|---|
-| Debug full solution | `dotnet test WorldView.sln -c Debug -v q --nologo` | **PASS** — 2431 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 565, Infrastructure 422) |
+| Debug full solution | `dotnet test WorldView.sln -c Debug -v q --nologo` | **PASS** — 2434 tests, 0 failed (Domain 784, Application 200, Presentation 461, Desktop 567, Infrastructure 422) |
 | Release build | `scripts/build.ps1 -c Release -v q --nologo` | **PASS** — exit 0 |
-| Release full solution | `scripts/test.ps1 -c Release --no-build -v q --nologo` | **PASS** — 2427 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 561, Infrastructure 422; the 4-test delta is the pre-existing `#if DEBUG` `DebugCloseFaultTests`) |
-| GitHub Actions exact-head CI (PR #135) | run `51956532866` on head `c0d9d085` (test head `e20c5712`) | **PASS** — `windows-latest / Debug` and `windows-latest / Release` both `success` (earlier runs `51941428384` on `1f32f919`, `51941938395` on `e485cb59`, `51943945146` on `9c104bc4` and `51944384580` on `a3cc488b` also passed) |
+| Release full solution | `scripts/test.ps1 -c Release --no-build -v q --nologo` | **PASS** — 2430 tests, 0 failed (Domain 784, Application 200, Presentation 461, Desktop 563, Infrastructure 422; the 4-test delta is the pre-existing `#if DEBUG` `DebugCloseFaultTests`) |
+| GitHub Actions exact-head CI (PR #135) | run `52020948724` on head `0386138a` | **PASS** — `windows-latest / Debug` and `windows-latest / Release` both `success` (earlier runs `51957102265` on `cc804323`, `51956532866` on `c0d9d085`, `51944384580` on `a3cc488b`, `51943945146` on `9c104bc4`, `51941938395` on `e485cb59`, `51941428384` on `1f32f919` also passed) |
 
 New tests added in this branch:
 
-- `tests/WorldView.Presentation.Tests/Text/Pra04LabelPresentationTests.cs` (17 tests): P0 member-snapshot validation, label candidate text rules, source fingerprint order-independence and text sensitivity, `MapLabelContent` duplicate/mismatch rejection, `ComputeSourceFingerprint` ignoring non-Available members, anchor policy for point / line (longest part arc midpoint) / polygon (bounds centre), shaped DTO validation (RTL visual permutation, glyph order preservation, gap/overlap/out-of-range cluster/duplicate visual index/bidi parity rejection), layout placement geometry, touching-as-collision, viewport clipping and no-placement rejection, priority ordering and input-order determinism, duplicate source identity, bounded cache entry/byte LRU eviction, oversize/overflow bypass and dispose semantics.
-- `tests/WorldView.Desktop.Tests/Rendering/Text/Pra04TextRenderingTests.cs` (8 tests, inside the shared Avalonia headless session): pinned font resolution with expected SHA-256 for Noto CJK/Arabic, Latin golden glyph IDs for `"hello world"` in Inter, mixed-script run segmentation `"北京 Riyadh القاهرة hello"` (4 runs: Hani/CJK → Latn/Inter → Arab/Noto Arabic bidi 1 → Latn/Inter), RTL paragraph `"القاهرة 123"` (logical run array, reversed visual order), default-feature ligature policy (`"office affinity"`, `"fi fl ffi"` in Inter stay one glyph per UTF-16 code unit; Arabic `"لا"`, `"الله"` keep separate contextual glyphs in reversed visual cluster order — no ligature formed), unpinned fallback face fails closed, pipeline shaping/layout/raster cache statistics across frames and pan, per-label shaping-failure isolation.
+- `tests/WorldView.Presentation.Tests/Text/Pra04LabelPresentationTests.cs` (18 tests): P0 member-snapshot validation, label candidate text rules, source fingerprint order-independence and text sensitivity, `MapLabelContent` duplicate/mismatch rejection, `ComputeSourceFingerprint` ignoring non-Available members, `LayoutInputsFingerprint` order-independence and sensitivity to anchors/ordering keys (review F2), anchor policy for point / line (longest part arc midpoint) / polygon (bounds centre), shaped DTO validation (RTL visual permutation, glyph order preservation, gap/overlap/out-of-range cluster/duplicate visual index/bidi parity rejection), layout placement geometry, touching-as-collision, viewport clipping and no-placement rejection, priority ordering and input-order determinism, duplicate source identity, bounded cache entry/byte LRU eviction, oversize/overflow bypass and dispose semantics.
+- `tests/WorldView.Desktop.Tests/Rendering/Text/Pra04TextRenderingTests.cs` (10 tests, inside the shared Avalonia headless session): pinned font resolution with expected SHA-256 for Noto CJK/Arabic, Latin golden glyph IDs for `"hello world"` in Inter, mixed-script run segmentation `"北京 Riyadh القاهرة hello"` (4 runs: Hani/CJK → Latn/Inter → Arab/Noto Arabic bidi 1 → Latn/Inter), RTL paragraph `"القاهرة 123"` (logical run array, reversed visual order), default-feature ligature policy (`"office affinity"`, `"fi fl ffi"` in Inter stay one glyph per UTF-16 code unit; Arabic `"لا"`, `"الله"` keep separate contextual glyphs in reversed visual cluster order — no ligature formed), unpinned fallback face fails closed, pipeline shaping/layout/raster cache statistics across frames and pan, per-label shaping-failure isolation with truthful stats on layout cache hits (review F3), pan keeping a label on screen redraws at the current anchor (review F1 regression), anchor move on the same viewport recomputes the layout instead of reusing a stale placement (review F2 regression).
 - `tests/WorldView.Desktop.Tests/Presentation/DesktopRealMapContentEndToEndTests.cs` extended: the real SQLite+Assets map now asserts 3 label sources/candidates (`Spring`, `River`, `Island`) from `canonical_name`, `LabelSourceFingerprint` equality, renderer stats (3 candidates → 3 placed, 0 shaping failures) and rasterized label ink pixels inside the headless Avalonia session; after the mutation adds `Second spring` it asserts 4 sources and a changed `LabelSourceFingerprint`.
 
 - `tests/WorldView.Desktop.Tests/Rendering/Text/Pra04LabelPerformanceTests.cs` (1 diagnostic test, `WV_PRA04_PERF_OUT=<path>` writes the measurements to a file): warm shaping over a 10-label mixed-script corpus, 500-label layout, and full pipeline frames at 200 labels (cold, warm-cached, panned, `RenderScaling` 2). It asserts only sanity invariants, never timing budgets.
@@ -39,24 +44,25 @@ New tests added in this branch:
 Not verified / out of scope (carried honestly):
 
 - Real-window compositor end-to-end: not covered. A local attempt with a second Skia-backed headless session (`UseHeadlessDrawing = false` + `UseSkia`, `Window.CaptureRenderedFrame`) hung the test host and was discarded; the rendered-pixel evidence remains CPU Skia surfaces drawn through the pipeline (and the real E2E renderer) inside the headless Avalonia session.
+- `MapSceneRenderer.DrawLabels` fail-closed catch filter covers the enumerated text-stack failure modes (`InvalidOperationException`, `ArgumentException`, `OverflowException`, `TypeInitializationException`, `NotSupportedException`, `IOException`); unexpected exception types still propagate (review F5, low, follow-up).
 - Label boxes collide with other labels only, not with geometry/POI marker shapes.
 - Feature policy (closed by decision 2026-12-26): labels use the engine's default OpenType features with no explicit `FontFeature` toggles; the pinned-font golden test confirms Inter ligature-capable sequences (`"office affinity"`, `"fi fl ffi"`) and Arabic lam-alef (`"لا"`, `"الله"`) produce one glyph per source character with cluster mapping intact. Explicit `liga`/`clig` toggling is therefore not a product requirement.
 - macOS: **out of scope by product-owner decision 2026-12-26 — V1 targets Windows only** (the shaped-run DTO stays pure data, nothing Windows-bound).
 
 ### 1.1 Performance measurements (Release, Windows 11 x64, local developer machine, single thread)
 
-Measured by `Pra04LabelPerformanceTests` after warming up the shaper (50 shapes), the pipeline and the font manager. These are indicative developer-machine numbers, not CI gates.
+Measured by `Pra04LabelPerformanceTests` after warming up the shaper (50 shapes), the pipeline and the font manager, re-run after the review fixes (`0386138a`, which made cached rasters position-independent and added `LayoutInputsFingerprint` to the layout key). These are indicative developer-machine numbers, not CI gates.
 
 | Path | Result |
 |---|---|
-| Warm shaping, 10-label corpus incl. CJK/Arabic/mixed (500 samples) | avg **0.090 ms** / p50 **0.079 ms** / p95 **0.205 ms** per label |
-| Same before the `GlyphTypeface` identity cache (500 samples) | avg 7.56 ms / p50 0.91 ms / p95 26.07 ms (CJK runs dominated by re-hashing the 16.4 MB font) |
-| Layout of 500 shaped labels, 1600×1000 logical viewport, zoom 1 | avg **2.26 ms** / p50 **1.54 ms**; 261 placed, rest collision/no-placement |
-| Pipeline cold frame, 200 labels, 1600×1000 surface | **49.3 ms** (200 shape + layout + 140 rasterized; 0 shaping failures, 60 without a free placement) |
-| Pipeline warm frame, same viewport (layout + raster cache hits) | avg **0.53 ms** / p50 **0.46 ms** per frame; 140 raster hits, 0 misses |
-| Pipeline panned frame (new layout key, shaped cache hits) | avg **1.35 ms**; shaped hits 200 / misses 0, 145 placed |
-| Pipeline frame at `RenderScaling = 2` (new raster keys, shaped hits) | **3.98 ms** once; shaped hits 200 / misses 0 |
-| Cache footprint after the probe | shaped 200 entries / 234,300 B (cap 16 MiB), layout 8 entries / 1,030,728 B (cap 8 MiB), raster 285 entries / 153,960 B (cap 32 MiB) |
+| Warm shaping, 10-label corpus incl. CJK/Arabic/mixed (500 samples) | avg **0.116 ms** / p50 **0.075 ms** / p95 **0.260 ms** per label |
+| Same before the `GlyphTypeface` identity cache (500 samples; measured on earlier head) | avg 7.56 ms / p50 0.91 ms / p95 26.07 ms (CJK runs dominated by re-hashing the 16.4 MB font) |
+| Layout of 500 shaped labels, 1600×1000 logical viewport, zoom 1 | avg **2.44 ms** / p50 **1.24 ms**; 261 placed, rest collision/no-placement |
+| Pipeline cold frame, 200 labels, 1600×1000 surface | **79.6 ms** (200 shape + layout + 140 rasterized; 0 shaping failures, 60 without a free placement) |
+| Pipeline warm frame, same viewport (layout + raster cache hits) | avg **0.68 ms** / p50 **0.64 ms** per frame; 140 raster hits, 0 misses |
+| Pipeline panned frame (new layout key, shaped cache hits) | avg **1.53 ms**; shaped hits 200 / misses 0, 145 placed |
+| Pipeline frame at `RenderScaling = 2` (new raster keys, shaped hits) | **3.70 ms** once; shaped hits 200 / misses 0 |
+| Cache footprint after the probe | shaped 200 entries / 234,300 B (cap 16 MiB), layout 8 entries / 1,030,856 B (cap 8 MiB), raster 285 entries / 153,960 B (cap 32 MiB) |
 
 ## 2. Implemented behaviour
 
@@ -114,7 +120,7 @@ Docs: this report; `plan.md` ledger entry §10.119.
 
 ## 4. Open items / recommended next steps
 
-1. Independent review of this implementation branch (especially P2 contract conformance: visual-order permutation semantics, cluster coordinates, cache accounting honesty, and the Definition-read coherence re-read).
+1. Independent fresh-clone review: completed (`PRA-04-IMPLEMENTATION-INDEPENDENT-REVIEW-v0.1.md`). Head `cc804323` was **REJECTED** on two critical findings (F1 cached raster position, F2 layout cache key missing anchors); both were fixed in `0386138a` with regression tests, re-review verdict **APPROVED_WITH_FOLLOW_UP** (residuals: F5 catch-filter breadth, real-window compositor E2E, label–geometry avoidance, product styling). The review was performed by the same assistant in a fresh clone from GitHub, not by an external reviewer; product-owner acceptance/merge decision remains open.
 2. Decide whether PR #133/#134 are merged or this branch is re-based once the design docs are accepted.
 3. Closed items: performance measurement (see §1.1; the probe also exposed and fixed the per-run font hashing defect); font payload — **product owner decision 2026-12-26: the full embedded Noto Sans CJK SC + Noto Sans Arabic set is accepted, no subsetting** (C4 closed); feature policy — default OpenType features, no explicit toggles, pinned by test (`e20c5712`); macOS — out of scope, Windows-only V1 per product owner 2026-12-26.
 4. Still open with this delivery: real-window compositor E2E (see "Not verified"; the headless Skia `CaptureRenderedFrame` route hung locally — needs a real desktop-process/manual visual check before the label work is called end-to-end accepted).
