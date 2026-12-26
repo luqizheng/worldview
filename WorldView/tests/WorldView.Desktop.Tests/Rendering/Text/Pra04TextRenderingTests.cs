@@ -85,6 +85,34 @@ public sealed class Pra04TextRenderingTests
         }, CancellationToken.None);
 
     [Fact]
+    public Task Shaper_DefaultFeatures_FormNoLigatures_AndKeepOneGlyphPerSourceCharacter() =>
+        _session.Value.Dispatch(() =>
+        {
+            var shaper = new AvaloniaMapLabelShaper(PinnedMapFonts.Create());
+
+            // Latin ligature-capable sequences in Inter stay one glyph per UTF-16 code unit under the engine's default features.
+            foreach (var latin in new[] { "office affinity", "fi fl ffi" })
+            {
+                var shaped = shaper.Shape(Guid.Parse("44444444-4444-4444-8444-444444444444"), latin);
+                var run = Assert.Single(shaped.Runs);
+                Assert.Equal("Inter", run.Typeface.FamilyName);
+                Assert.Equal(latin.Length, run.Glyphs.Count);
+                Assert.Equal(Enumerable.Range(0, latin.Length).ToArray(), run.Glyphs.Select(static g => g.SourceCluster).ToArray());
+            }
+
+            // Arabic lam-alef sequences keep separate contextual glyphs (visual order right-to-left) instead of a ligature.
+            foreach (var arabic in new[] { "لا", "الله" })
+            {
+                var shaped = shaper.Shape(Guid.Parse("44444444-4444-4444-8444-444444444444"), arabic);
+                var run = Assert.Single(shaped.Runs);
+                Assert.Equal("Noto Sans Arabic", run.Typeface.FamilyName);
+                Assert.Equal(TextDirection.RightToLeft, run.Direction);
+                Assert.Equal(arabic.Length, run.Glyphs.Count);
+                Assert.Equal(Enumerable.Range(0, arabic.Length).Reverse().ToArray(), run.Glyphs.Select(static g => g.SourceCluster).ToArray());
+            }
+        }, CancellationToken.None);
+
+    [Fact]
     public Task Shaper_MixedScriptText_ProducesRunsInLogicalOrder_WithResolvedScriptsAndBidi() =>
         _session.Value.Dispatch(() =>
         {
