@@ -4,7 +4,8 @@
 - Branch: `impl/pra-04-p3-text-labels-v0.1`
 - Design base: `origin/docs/pra-04-p2-shaped-run-contract-v0.1` (`ad83cc30`, PR #134 head, itself based on PR #133 `docs/pra-04-text-label-design-v0.1`)
 - Master baseline: `dd958a19`
-- Implementation commit: `57bc2919` (`feat(pra-04): implement text-label source, shaping, layout, pinned fonts and rendering v0.1`); this report and the `plan.md` §10.119 ledger entry are in the follow-up `docs(pra-04)` commit on the same branch.
+- Implementation commit: `57bc2919` (`feat(pra-04): implement text-label source, shaping, layout, pinned fonts and rendering v0.1`); this report and the `plan.md` §10.119 ledger entry are in the follow-up `docs(pra-04)` commit on the same branch; `1f32f919` adds the PRA-04 stacked base branch to the `.NET CI` `pull_request` trigger list so PR #135 receives Windows CI.
+- Pull request: #135 (Draft), base `docs/pra-04-p2-shaped-run-contract-v0.1`, head `impl/pra-04-p3-text-labels-v0.1`.
 - Scope: implementation candidate of PRA-04 (P0 projection → P3 shaping DTO/shaper → P4 layout → P5 glyph backend → P6 caches → P7 renderer integration) with unit/pixel tests.
 - Status note: PR #133 and PR #134 are still OPEN / DRAFT on GitHub. This report does **not** claim product-owner acceptance of P2 or a merge/acceptance of the design PRs; it records that implementation was driven from the PR #133/#134 design documents as instructed.
 
@@ -24,6 +25,7 @@
 | Debug full solution | `dotnet test WorldView.sln -c Debug -v q --nologo` | **PASS** — 2429 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 563, Infrastructure 422) |
 | Release build | `scripts/build.ps1 -c Release -v q --nologo` | **PASS** — exit 0 |
 | Release full solution | `scripts/test.ps1 -c Release --no-build -v q --nologo` | **PASS** — 2425 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 559, Infrastructure 422; the 4-test delta is the pre-existing `#if DEBUG` `DebugCloseFaultTests`) |
+| GitHub Actions exact-head CI (PR #135) | run `51941428384` on head `1f32f919` | **PASS** — `windows-latest / Debug` and `windows-latest / Release` both `success` |
 
 New tests added in this branch:
 
