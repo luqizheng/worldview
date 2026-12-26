@@ -26,7 +26,7 @@
 | Debug full solution | `dotnet test WorldView.sln -c Debug -v q --nologo` | **PASS** — 2431 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 565, Infrastructure 422) |
 | Release build | `scripts/build.ps1 -c Release -v q --nologo` | **PASS** — exit 0 |
 | Release full solution | `scripts/test.ps1 -c Release --no-build -v q --nologo` | **PASS** — 2427 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 561, Infrastructure 422; the 4-test delta is the pre-existing `#if DEBUG` `DebugCloseFaultTests`) |
-| GitHub Actions exact-head CI (PR #135) | run `51943945146` on head `9c104bc4` (code head `aac7b3a4`) | **PASS** — `windows-latest / Debug` and `windows-latest / Release` both `success` (earlier runs `51941428384` on `1f32f919` and `51941938395` on `e485cb59` also passed) |
+| GitHub Actions exact-head CI (PR #135) | run `51956532866` on head `c0d9d085` (test head `e20c5712`) | **PASS** — `windows-latest / Debug` and `windows-latest / Release` both `success` (earlier runs `51941428384` on `1f32f919`, `51941938395` on `e485cb59`, `51943945146` on `9c104bc4` and `51944384580` on `a3cc488b` also passed) |
 
 New tests added in this branch:
 
