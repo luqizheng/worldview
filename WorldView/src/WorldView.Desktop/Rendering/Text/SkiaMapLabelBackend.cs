@@ -12,7 +12,12 @@ internal static class MapLabelRasterPolicy
     public const string Version = "pra04-raster-skia-v1";
 }
 
-/// <summary>Skia positioned-glyph-run payload for one placed label, cached per device raster key.</summary>
+/// <summary>
+/// Skia positioned-glyph-run payload for one placed label, cached per device raster key.
+/// Blob draw offsets are stored relative to the label text origin so the same raster can be
+/// drawn at any screen position (pan, zoom-independent move); the device origin is applied at
+/// draw time and never baked into the cached payload.
+/// </summary>
 internal sealed class RasterizedLabel : IDisposable
 {
     private readonly SKTextBlob[] _blobs;
@@ -66,9 +71,7 @@ internal sealed class SkiaMapLabelBackend : IDisposable
         var scale = placed.GlyphScale * renderScaling;
         if (!double.IsFinite(scale) || scale <= 0)
             throw new ArgumentOutOfRangeException(nameof(renderScaling));
-        var devTextOriginX = placed.TextOriginX * renderScaling;
-        var devTextOriginY = placed.TextOriginY * renderScaling;
-        if (!double.IsFinite(devTextOriginX) || !double.IsFinite(devTextOriginY))
+        if (!double.IsFinite(placed.TextOriginX) || !double.IsFinite(placed.TextOriginY))
             throw new ArgumentOutOfRangeException(nameof(placed));
 
         var runs = placed.Shaped.Runs;
@@ -111,8 +114,8 @@ internal sealed class SkiaMapLabelBackend : IDisposable
                 buffer.SetPositions(positions);
                 blobs[r] = builder.Build()
                     ?? throw new InvalidOperationException("Skia failed to build a positioned text blob.");
-                drawX[r] = (float)(devTextOriginX + run.LayoutBaselineOriginX * scale);
-                drawY[r] = (float)(devTextOriginY + run.LayoutBaselineOriginY * scale);
+                drawX[r] = (float)(run.LayoutBaselineOriginX * scale);
+                drawY[r] = (float)(run.LayoutBaselineOriginY * scale);
                 if (!float.IsFinite(drawX[r]) || !float.IsFinite(drawY[r]))
                     throw new ArgumentOutOfRangeException(nameof(placed));
             }
@@ -128,18 +131,22 @@ internal sealed class SkiaMapLabelBackend : IDisposable
         return new RasterizedLabel(blobs, drawX, drawY, color, estimatedBytes);
     }
 
-    public void Draw(SKCanvas canvas, RasterizedLabel label)
+    public void Draw(SKCanvas canvas, RasterizedLabel label, double deviceOriginX, double deviceOriginY)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(label);
         ThrowIfDisposed();
+        if (!double.IsFinite(deviceOriginX) || !double.IsFinite(deviceOriginY))
+            throw new ArgumentOutOfRangeException(nameof(deviceOriginX), "Label device origin must be finite.");
         using var paint = new SKPaint
         {
             Color = label.Color,
             IsAntialias = true,
         };
+        var originX = (float)deviceOriginX;
+        var originY = (float)deviceOriginY;
         for (var i = 0; i < label.RunCount; i++)
-            canvas.DrawText(label.BlobAt(i), label.DrawXAt(i), label.DrawYAt(i), paint);
+            canvas.DrawText(label.BlobAt(i), originX + label.DrawXAt(i), originY + label.DrawYAt(i), paint);
     }
 
     private SKTypeface GetSkTypeface(TypefaceIdentity identity)

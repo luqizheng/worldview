@@ -121,6 +121,7 @@ public readonly record struct MapLabelSourceDiagnostics(
 public sealed class MapLabelContent
 {
     public const string ContentIdentityVersion = "pra04.label-source.v1";
+    public const string LayoutInputsVersion = "pra04.layout-inputs.v1";
 
     private readonly ImmutableArray<LabelSourceEntry> _sources;
     private readonly ImmutableArray<LabelCandidate> _candidates;
@@ -167,12 +168,20 @@ public sealed class MapLabelContent
         _candidates = orderedCandidates;
         Diagnostics = diagnostics;
         LabelSourceFingerprint = ComputeFingerprint(orderedSources);
+        LayoutInputsFingerprint = ComputeLayoutInputsFingerprint(orderedCandidates);
     }
 
     public IReadOnlyList<LabelSourceEntry> Sources => _sources;
     public IReadOnlyList<LabelCandidate> Candidates => _candidates;
     public MapLabelSourceDiagnostics Diagnostics { get; }
     public string LabelSourceFingerprint { get; }
+
+    /// <summary>
+    /// Deterministic identity of every layout-relevant candidate input (identity, exact text,
+    /// map-space anchor and ordering keys). Included in the viewport layout cache key so a
+    /// geometry move without a label rename can never reuse a stale layout.
+    /// </summary>
+    public string LayoutInputsFingerprint { get; }
 
     public static MapLabelContent Empty => new(
         Array.Empty<LabelSourceEntry>(), Array.Empty<LabelCandidate>(),
@@ -227,6 +236,40 @@ public sealed class MapLabelContent
             builder.Append(entry.SourceId.ToString("D")).Append('\u001f')
                 .Append(entry.Text.Length.ToString(CultureInfo.InvariantCulture)).Append('\u001f')
                 .Append(entry.Text).Append('\n');
+        }
+
+        return ShapingCanonical.Sha256Hex(builder.ToString());
+    }
+
+    /// <summary>
+    /// Deterministic fingerprint of the layout inputs (candidates sorted by stable identity).
+    /// Captures anchors and ordering keys, which the label-source fingerprint deliberately omits.
+    /// </summary>
+    public static string ComputeLayoutInputsFingerprint(IEnumerable<LabelCandidate> candidates)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        var ordered = new List<LabelCandidate>();
+        foreach (var candidate in candidates)
+        {
+            if (candidate is null)
+                throw new ArgumentException("Label candidates cannot contain null entries.", nameof(candidates));
+            ordered.Add(candidate);
+        }
+
+        ordered.Sort(static (left, right) => string.CompareOrdinal(
+            left.SourceId.ToString("D"), right.SourceId.ToString("D")));
+        var builder = new StringBuilder(256);
+        builder.Append(LayoutInputsVersion).Append('\n').Append(MapLabelPolicy.AnchorPolicyVersion).Append('\n');
+        foreach (var candidate in ordered)
+        {
+            builder.Append(candidate.SourceId.ToString("D")).Append('\u001f')
+                .Append(candidate.Text.Length.ToString(CultureInfo.InvariantCulture)).Append('\u001f')
+                .Append(candidate.Text).Append('\u001f')
+                .Append(ShapingCanonical.D(candidate.AnchorX)).Append('\u001f')
+                .Append(ShapingCanonical.D(candidate.AnchorY)).Append('\u001f')
+                .Append(candidate.PriorityClass.ToString(CultureInfo.InvariantCulture)).Append('\u001f')
+                .Append(candidate.SourcePriority.ToString(CultureInfo.InvariantCulture)).Append('\u001f')
+                .Append(candidate.ScaleSuitability.ToString(CultureInfo.InvariantCulture)).Append('\n');
         }
 
         return ShapingCanonical.Sha256Hex(builder.ToString());

@@ -256,9 +256,98 @@ public sealed class Pra04TextRenderingTests
             Assert.Equal(2, stats.CandidateCount);
             Assert.Equal(1, stats.ShapingFailureCount);
             Assert.Equal(1, stats.PlacedCount);
+
+            // Review finding (PRA-04 review F3): shaping-failure stats must stay truthful on a layout cache hit.
+            var cached = pipeline.Draw(surface.Canvas, snapshot, viewport, 1.0, new SKColor(0x26, 0x2F, 0x36));
+            Assert.True(cached.LayoutCacheHit);
+            Assert.Equal(1, cached.ShapingFailureCount);
+            Assert.Equal(1, cached.PlacedCount);
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task Pipeline_PanKeepsLabelOnScreen_DrawsCachedRasterAtCurrentAnchor() =>
+        _session.Value.Dispatch(() =>
+        {
+            var candidate = new LabelCandidate(Guid.Parse("12121212-1212-4212-8212-121212121212"), "Spring", 0, 0);
+            var snapshot = SnapshotWithLabels(candidate);
+            var color = new SKColor(0x26, 0x2F, 0x36);
+            using var pipeline = new MapLabelRenderPipeline();
+            using var surface = SKSurface.Create(new SKImageInfo(400, 300, SKColorType.Bgra8888, SKAlphaType.Premul));
+            Assert.NotNull(surface);
+
+            surface.Canvas.Clear(new SKColor(0xE8, 0xE9, 0xEB));
+            var first = pipeline.Draw(surface.Canvas, snapshot, new LabelViewport(400, 300, 0, 0, 1.0), 1.0, color);
+            Assert.Equal(1, first.PlacedCount);
+            Assert.Equal(1, first.RasterCacheMisses);
+            var firstInkX = MeanInkX(surface);
+            Assert.True(firstInkX > 0, "Expected ink on the first frame.");
+
+            // PRA-04 review F1: camera moves left by 60 map px; the anchor and label shift right by 60
+            // logical px while remaining fully on screen. The shaped label and raster blob are reused,
+            // but the label must be drawn at the new anchor, never at the cached frame's old position.
+            surface.Canvas.Clear(new SKColor(0xE8, 0xE9, 0xEB));
+            var panned = pipeline.Draw(surface.Canvas, snapshot, new LabelViewport(400, 300, -60, 0, 1.0), 1.0, color);
+            Assert.Equal(1, panned.PlacedCount);
+            Assert.False(panned.LayoutCacheHit);
+            Assert.Equal(1, panned.ShapedCacheHits);
+            Assert.Equal(1, panned.RasterCacheHits);
+            Assert.Equal(0, panned.RasterCacheMisses);
+            var pannedInkX = MeanInkX(surface);
+            Assert.InRange(pannedInkX - firstInkX, 55.0, 65.0);
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task Pipeline_AnchorMovesOnSameViewport_RecomputesLayoutInsteadOfReusingStalePlacement() =>
+        _session.Value.Dispatch(() =>
+        {
+            var id = Guid.Parse("13131313-1313-4313-8313-131313131313");
+            var color = new SKColor(0x26, 0x2F, 0x36);
+            var viewport = new LabelViewport(400, 300, 0, 0, 1.0);
+            using var pipeline = new MapLabelRenderPipeline();
+            using var surface = SKSurface.Create(new SKImageInfo(400, 300, SKColorType.Bgra8888, SKAlphaType.Premul));
+            Assert.NotNull(surface);
+
+            surface.Canvas.Clear(new SKColor(0xE8, 0xE9, 0xEB));
+            var first = pipeline.Draw(
+                surface.Canvas, SnapshotWithLabels(new LabelCandidate(id, "Spring", 0, 0)), viewport, 1.0, color);
+            Assert.Equal(1, first.PlacedCount);
+            var firstInkX = MeanInkX(surface);
+
+            // PRA-04 review F2: same viewport, same label text/identity, but the anchor moved 60 map px
+            // left (geometry moved without a rename). The layout cache key must miss and place anew.
+            surface.Canvas.Clear(new SKColor(0xE8, 0xE9, 0xEB));
+            var moved = pipeline.Draw(
+                surface.Canvas, SnapshotWithLabels(new LabelCandidate(id, "Spring", -60, 0)), viewport, 1.0, color);
+            Assert.Equal(1, moved.PlacedCount);
+            Assert.False(moved.LayoutCacheHit);
+            Assert.Equal(1, moved.ShapedCacheHits);
+            var movedInkX = MeanInkX(surface);
+            Assert.InRange(movedInkX - firstInkX, -65.0, -55.0);
         }, CancellationToken.None);
 
     // ------------------------------------------------------------------ helpers
+
+    private static double MeanInkX(SKSurface surface)
+    {
+        using var image = surface.Snapshot();
+        using var pixmap = image.PeekPixels();
+        double sum = 0;
+        var count = 0;
+        for (var y = 0; y < pixmap.Height; y++)
+        {
+            for (var x = 0; x < pixmap.Width; x++)
+            {
+                var pixel = pixmap.GetPixelColor(x, y);
+                if (pixel.Alpha == 255 && pixel.Red < 80 && pixel.Green < 90 && pixel.Blue < 100)
+                {
+                    sum += x;
+                    count++;
+                }
+            }
+        }
+
+        return count == 0 ? -1 : sum / count;
+    }
 
     private static int CountInkPixels(SKSurface surface)
     {

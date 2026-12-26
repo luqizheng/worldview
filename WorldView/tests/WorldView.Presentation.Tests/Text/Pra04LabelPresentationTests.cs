@@ -113,6 +113,34 @@ public sealed class Pra04LabelPresentationTests
     }
 
     [Fact]
+    public void LayoutInputsFingerprint_IsOrderIndependent_AndChangesWithAnchorOrOrderingKeys()
+    {
+        var a = new LabelCandidate(ObjectA, "Spring", 40, 40);
+        var b = new LabelCandidate(ObjectB, "River", -10, 25);
+        var forward = MapLabelContent.ComputeLayoutInputsFingerprint(new[] { a, b });
+        var reversed = MapLabelContent.ComputeLayoutInputsFingerprint(new[] { b, a });
+        var moved = MapLabelContent.ComputeLayoutInputsFingerprint(new[] { new LabelCandidate(ObjectA, "Spring", 41, 40), b });
+        var reprioritised = MapLabelContent.ComputeLayoutInputsFingerprint(new[] { new LabelCandidate(ObjectA, "Spring", 40, 40, priorityClass: 2), b });
+        var rescaled = MapLabelContent.ComputeLayoutInputsFingerprint(new[] { new LabelCandidate(ObjectA, "Spring", 40, 40, scaleSuitability: 3), b });
+
+        Assert.Equal(forward, reversed);
+        Assert.Matches("^[0-9a-f]{64}$", forward);
+        Assert.NotEqual(forward, moved);
+        Assert.NotEqual(forward, reprioritised);
+        Assert.NotEqual(forward, rescaled);
+
+        var sources = new[] { new LabelSourceEntry(ObjectA, "Spring"), new LabelSourceEntry(ObjectB, "River") };
+        var diagnostics = new MapLabelSourceDiagnostics(2, 2, 0, 0, 0, 0);
+        var content = new MapLabelContent(sources, new[] { a, b }, diagnostics);
+        var movedContent = new MapLabelContent(
+            sources, new[] { new LabelCandidate(ObjectA, "Spring", 41, 40), b }, diagnostics);
+        Assert.Equal(forward, content.LayoutInputsFingerprint);
+        // The label-source fingerprint intentionally ignores anchors; the layout-inputs fingerprint does not.
+        Assert.Equal(content.LabelSourceFingerprint, movedContent.LabelSourceFingerprint);
+        Assert.NotEqual(content.LayoutInputsFingerprint, movedContent.LayoutInputsFingerprint);
+    }
+
+    [Fact]
     public void ComputeSourceFingerprint_FollowsAvailableMembersOnly()
     {
         var hash = new string('c', 64);

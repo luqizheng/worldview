@@ -72,11 +72,27 @@ internal sealed class MapLabelRenderPipeline : IDisposable
         internal long EstimatedBytes { get; }
     }
 
+    /// <summary>Cached layout plus the shaping failures observed when that layout was computed,
+    /// so per-frame shaping-failure stats stay truthful on layout cache hits.</summary>
+    private sealed class LayoutCacheEntry
+    {
+        internal LayoutCacheEntry(LabelLayoutResult layout, int shapingFailureCount)
+        {
+            Layout = layout;
+            ShapingFailureCount = shapingFailureCount;
+            EstimatedBytes = layout.EstimatedPayloadBytes + 16;
+        }
+
+        internal LabelLayoutResult Layout { get; }
+        internal int ShapingFailureCount { get; }
+        internal long EstimatedBytes { get; }
+    }
+
     private readonly PinnedMapFonts _fonts;
     private readonly AvaloniaMapLabelShaper _shaper;
     private readonly SkiaMapLabelBackend _backend;
     private readonly BoundedLruCache<ShapedLabelCacheKey, ShapedCacheEntry> _shapedCache;
-    private readonly BoundedLruCache<ViewportLayoutCacheKey, LabelLayoutResult> _layoutCache;
+    private readonly BoundedLruCache<ViewportLayoutCacheKey, LayoutCacheEntry> _layoutCache;
     private readonly BoundedLruCache<RasterCacheKey, RasterizedLabel> _rasterCache;
     private bool _disposed;
 
@@ -87,8 +103,8 @@ internal sealed class MapLabelRenderPipeline : IDisposable
         _backend = new SkiaMapLabelBackend(_fonts);
         _shapedCache = new BoundedLruCache<ShapedLabelCacheKey, ShapedCacheEntry>(
             "pra04.shaped-labels", ShapedCapacityEntries, ShapedCapacityBytes, static entry => entry.EstimatedBytes);
-        _layoutCache = new BoundedLruCache<ViewportLayoutCacheKey, LabelLayoutResult>(
-            "pra04.label-layouts", LayoutCapacityEntries, LayoutCapacityBytes, static layout => layout.EstimatedPayloadBytes);
+        _layoutCache = new BoundedLruCache<ViewportLayoutCacheKey, LayoutCacheEntry>(
+            "pra04.label-layouts", LayoutCapacityEntries, LayoutCapacityBytes, static entry => entry.EstimatedBytes);
         _rasterCache = new BoundedLruCache<RasterCacheKey, RasterizedLabel>(
             "pra04.label-raster", RasterCapacityEntries, RasterCapacityBytes, static raster => raster.EstimatedBytes,
             onEvicted: static raster => raster.Dispose());
@@ -114,17 +130,18 @@ internal sealed class MapLabelRenderPipeline : IDisposable
             return new MapLabelRenderStats(labels.Candidates.Count, 0, 0, 0, 0, 0, false, 0, 0, 0, 0);
 
         var effectiveScaling = double.IsFinite(renderScaling) && renderScaling > 0 ? renderScaling : 1.0;
-        var layoutKey = ViewportLayoutCacheKey.Create(viewport, labels.LabelSourceFingerprint, _fonts.FontSetIdentity);
+        var layoutKey = ViewportLayoutCacheKey.Create(
+            viewport, labels.LabelSourceFingerprint, labels.LayoutInputsFingerprint, _fonts.FontSetIdentity);
 
         var shapedHitsBefore = _shapedCache.Statistics.Hits;
         var shapedMissesBefore = _shapedCache.Statistics.Misses;
         var rasterHitsBefore = _rasterCache.Statistics.Hits;
         var rasterMissesBefore = _rasterCache.Statistics.Misses;
-        var shapingFailures = 0;
 
-        var layoutHit = _layoutCache.TryGet(layoutKey, out var layout);
+        var layoutHit = _layoutCache.TryGet(layoutKey, out var layoutEntry);
         if (!layoutHit)
         {
+            var shapingFailures = 0;
             var shapedCandidates = new List<ShapedLabelCandidate>(labels.Candidates.Count);
             foreach (var candidate in labels.Candidates)
             {
@@ -156,27 +173,36 @@ internal sealed class MapLabelRenderPipeline : IDisposable
                 shapedCandidates.Add(new ShapedLabelCandidate(candidate, entry!.Label));
             }
 
-            layout = LabelLayoutEngine.Layout(viewport, shapedCandidates);
-            _layoutCache.TryAdd(layoutKey, layout);
+            var computedLayout = LabelLayoutEngine.Layout(viewport, shapedCandidates);
+            layoutEntry = new LayoutCacheEntry(computedLayout, shapingFailures);
+            _layoutCache.TryAdd(layoutKey, layoutEntry);
         }
 
-        var placedLabels = layout!.Placed;
+        var layout = layoutEntry!.Layout;
+        var placedLabels = layout.Placed;
         foreach (var placed in placedLabels)
         {
             var rasterKey = RasterCacheKey.Create(placed, effectiveScaling, color);
-            if (!_rasterCache.TryGet(rasterKey, out var raster))
+            var cacheHit = _rasterCache.TryGet(rasterKey, out var raster);
+            var uncached = false;
+            if (!cacheHit)
             {
                 raster = _backend.Rasterize(placed, effectiveScaling, color);
-                _rasterCache.TryAdd(rasterKey, raster);
+                // Oversized/overflowing rasters are bypassed by the cache and stay caller-owned.
+                uncached = !_rasterCache.TryAdd(rasterKey, raster);
             }
 
-            _backend.Draw(canvas, raster);
+            // The cached raster is position-independent (blob offsets relative to the text origin);
+            // the device origin is applied here, so a cache hit always draws at the current anchor.
+            _backend.Draw(canvas, raster!, placed.TextOriginX * effectiveScaling, placed.TextOriginY * effectiveScaling);
+            if (uncached)
+                raster!.Dispose();
         }
 
         return new MapLabelRenderStats(
             labels.Candidates.Count,
             placedLabels.Count,
-            shapingFailures,
+            layoutEntry.ShapingFailureCount,
             layout!.DuplicateCount,
             layout.RejectedNonFiniteTransformCount,
             layout.RejectedNoPlacementCount,

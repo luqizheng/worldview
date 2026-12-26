@@ -356,6 +356,7 @@ public static class LabelLayoutEngine
 /// <summary>Viewport-layout cache key (PRA-04 P2 §6.2): every layout-relevant input, never RenderScaling.</summary>
 public readonly record struct ViewportLayoutCacheKey(
     string LabelSourceFingerprint,
+    string LayoutInputsFingerprint,
     string FontSetVersion,
     double Width,
     double Height,
@@ -365,9 +366,14 @@ public readonly record struct ViewportLayoutCacheKey(
     string StyleVersion,
     string LayoutAlgorithmVersion)
 {
-    public static ViewportLayoutCacheKey Create(LabelViewport viewport, string labelSourceFingerprint, string fontSetVersion)
+    public static ViewportLayoutCacheKey Create(
+        LabelViewport viewport,
+        string labelSourceFingerprint,
+        string layoutInputsFingerprint,
+        string fontSetVersion)
         => new(
             labelSourceFingerprint,
+            layoutInputsFingerprint,
             fontSetVersion,
             viewport.Width,
             viewport.Height,
@@ -379,5 +385,5 @@ public readonly record struct ViewportLayoutCacheKey(
 
     public override string ToString()
         => string.Create(CultureInfo.InvariantCulture,
-            $"{LabelSourceFingerprint}|{FontSetVersion}|{Width:R},{Height:R}|{CameraX:R},{CameraY:R}|{Zoom:R}|{StyleVersion}|{LayoutAlgorithmVersion}");
+            $"{LabelSourceFingerprint}|{LayoutInputsFingerprint}|{FontSetVersion}|{Width:R},{Height:R}|{CameraX:R},{CameraY:R}|{Zoom:R}|{StyleVersion}|{LayoutAlgorithmVersion}");
 }
