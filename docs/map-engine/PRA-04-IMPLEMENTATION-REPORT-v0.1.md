@@ -1,0 +1,101 @@
+# PRA-04 V0.1 Implementation Report — Text Shaping, Label Layout, Pinned Fonts and Label Rendering
+
+- Date: 2026-12-26
+- Branch: `impl/pra-04-p3-text-labels-v0.1`
+- Design base: `origin/docs/pra-04-p2-shaped-run-contract-v0.1` (`ad83cc30`, PR #134 head, itself based on PR #133 `docs/pra-04-text-label-design-v0.1`)
+- Master baseline: `dd958a19`
+- Implementation commit: `57bc2919` (`feat(pra-04): implement text-label source, shaping, layout, pinned fonts and rendering v0.1`); this report and the `plan.md` §10.119 ledger entry are in the follow-up `docs(pra-04)` commit on the same branch.
+- Scope: implementation candidate of PRA-04 (P0 projection → P3 shaping DTO/shaper → P4 layout → P5 glyph backend → P6 caches → P7 renderer integration) with unit/pixel tests.
+- Status note: PR #133 and PR #134 are still OPEN / DRAFT on GitHub. This report does **not** claim product-owner acceptance of P2 or a merge/acceptance of the design PRs; it records that implementation was driven from the PR #133/#134 design documents as instructed.
+
+## 0. Final disposition
+
+> **IMPLEMENTATION CANDIDATE COMPLETE — builds and tests pass in Debug and Release; pending independent review.**
+
+- P0 label-source projection, P3 shaped-run value model + Avalonia shaper, P4 deterministic viewport label layout, P5 Option B `SKTextBlobBuilder` glyph backend, P6 bounded shaped/layout/raster caches, and P7 renderer integration are implemented and covered by tests.
+- Two real defects were caught and fixed while writing tests:
+  1. `MapLabelContent.ComputeFingerprint` was order-sensitive for callers that did not pre-sort; it now validates unique source identities and sorts by stable source identity internally.
+  2. `PinnedMapFonts.EnsureCollectionsRegistered` used a process-wide `bool`; Avalonia headless test sessions rebuild the `FontManager` per test, so the registration is now keyed on the live `FontManager` instance.
+
+## 1. Verification evidence
+
+| Gate | Command | Result |
+|---|---|---|
+| Debug full solution | `dotnet test WorldView.sln -c Debug -v q --nologo` | **PASS** — 2429 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 563, Infrastructure 422) |
+| Release build | `scripts/build.ps1 -c Release -v q --nologo` | **PASS** — exit 0 |
+| Release full solution | `scripts/test.ps1 -c Release --no-build -v q --nologo` | **PASS** — 2425 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 559, Infrastructure 422; the 4-test delta is the pre-existing `#if DEBUG` `DebugCloseFaultTests`) |
+
+New tests added in this branch:
+
+- `tests/WorldView.Presentation.Tests/Text/Pra04LabelPresentationTests.cs` (17 tests): P0 member-snapshot validation, label candidate text rules, source fingerprint order-independence and text sensitivity, `MapLabelContent` duplicate/mismatch rejection, `ComputeSourceFingerprint` ignoring non-Available members, anchor policy for point / line (longest part arc midpoint) / polygon (bounds centre), shaped DTO validation (RTL visual permutation, glyph order preservation, gap/overlap/out-of-range cluster/duplicate visual index/bidi parity rejection), layout placement geometry, touching-as-collision, viewport clipping and no-placement rejection, priority ordering and input-order determinism, duplicate source identity, bounded cache entry/byte LRU eviction, oversize/overflow bypass and dispose semantics.
+- `tests/WorldView.Desktop.Tests/Rendering/Text/Pra04TextRenderingTests.cs` (7 tests, inside the shared Avalonia headless session): pinned font resolution with expected SHA-256 for Noto CJK/Arabic, Latin golden glyph IDs for `"hello world"` in Inter, mixed-script run segmentation `"北京 Riyadh القاهرة hello"` (4 runs: Hani/CJK → Latn/Inter → Arab/Noto Arabic bidi 1 → Latn/Inter), RTL paragraph `"القاهرة 123"` (logical run array, reversed visual order), unpinned fallback face fails closed, pipeline shaping/layout/raster cache statistics across frames and pan, per-label shaping-failure isolation.
+- `tests/WorldView.Desktop.Tests/Presentation/DesktopRealMapContentEndToEndTests.cs` extended: the real SQLite+Assets map now asserts 3 label sources/candidates (`Spring`, `River`, `Island`) from `canonical_name`, `LabelSourceFingerprint` equality, renderer stats (3 candidates → 3 placed, 0 shaping failures) and rasterized label ink pixels inside the headless Avalonia session; after the mutation adds `Second spring` it asserts 4 sources and a changed `LabelSourceFingerprint`.
+
+Not verified (carried honestly):
+
+- Real-window compositor end-to-end (only CPU Skia surfaces in headless Avalonia session were exercised).
+- Dedicated performance/latency measurement of shaping/layout/rasterization in this branch (P1 spike numbers remain the only timing evidence).
+- `liga`/`clig` explicit feature toggling (not controlled; default shaping only).
+- macOS execution.
+- Label boxes collide with other labels only, not with geometry/POI marker shapes.
+
+## 2. Implemented behaviour
+
+### P0 — Label source projection (Application)
+
+- `WorldView.Application/Abstractions/MapSceneProjectionSource.cs`: `MapSceneLabelSourceStatus { Available, DefinitionMissing, CanonicalNameAbsentOrBlank, InvalidText }`; `MapSceneProjectionMemberSnapshot` carries optional `CanonicalName`, `DefinitionHash`, `LabelStatus` (Available requires non-blank text + 64-char lowercase SHA-256; non-Available must not carry text).
+- `WorldView.Application/UseCases/ReadMapSceneProjectionSourceUseCase.cs`: reads `database.ReadObjectDefinition(projectId, id)` JSON and the top-level `canonical_name` string; validates definition project/identity/hash; unpaired UTF-16 surrogates → `InvalidText`; re-reads all definitions at the end of the member loop and raises `CoreDomainConflictException` on hash drift (Definition-read coherence).
+- No ID / TypeKey / geometry / demo text is ever used to synthesize a label.
+
+### P1/P2 contract artifacts used as-is
+
+- `LabelSourceFingerprint` is a separate identity: `sha256("pra04.label-source.v1\n" + for each source sorted by stable Object identity: sourceId "D" + 0x1F + UTF-16 length + 0x1F + exact text + "\n")`.
+- SCID/2 and geometry `SceneContentFingerprint` were not modified; labels are additive to the snapshot.
+- Shaped-run DTO (`ShapedTextModel.cs`): builder-neutral immutable records with `TypefaceIdentity` (family, typographic family, weight, slant, width, content SHA-256, font version, resolver key), `ShapedGlyph` (glyph id, run-relative source cluster, finite advanceX/offsetX/offsetY), `ShapedRun` (ISO 15924 script, `und` language tag, direction derived from bidi parity, `VisualOrderIndex`, explicit 18-field metrics, layout baseline origin, glyphs in engine order that is never re-sorted), `ShapedLabel` (logical adjacent runs covering `[0, SourceTextLength)`, visual order permutation, `SourceContentFingerprint = sha256("pra04.source-content.v1\n" + exact text)`, `ResultFingerprint`, `ModelVersion = pra04-shaping-model-v1`, culture policy `invariant`).
+
+### P3 — Shaper (Desktop)
+
+- `WorldView.Desktop/Rendering/Text/PinnedMapFonts.cs` (font set `pra04-fontset-v1`): Inter from `Avalonia.Fonts.Inter` 12.1.6 (`fonts:Inter#Inter`), embedded `NotoSansCJKsc-Regular.otf` (16,437,364 bytes, SHA-256 `2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b`) and `NotoSansArabic-Variable.ttf` (844,676 bytes, SHA-256 `63111b5b2e074dd48cc67692e0a2726d86ee94c1c37fe8598257b7b4e87e869e`), OFL texts and `Assets/Fonts/README.md` (sources, hashes, licence) embedded in `WorldView.Desktop.csproj`. Any typeface whose content SHA-256 is not in the pinned set raises → fail closed, never an OS font fallback.
+- `WorldView.Desktop/Rendering/Text/AvaloniaMapLabelShaper.cs`: Avalonia 12.1.6 `TextLayout` (no wrap/trim, invariant culture via explicit `TextRunProperties` override, paragraph flow direction from `MapLabelScriptPolicy.DetectParagraphDirection`), reads `TextLine.GetTextBounds` → `ShapedTextRun`/`ShapedBuffer`, maps `GlyphInfo` to `ShapedGlyph`, maps `GlyphRun` to metrics + baseline origin, resolves Script through the versioned `MapLabelScriptPolicy` (`pra04-script-v1`), sorts runs into logical source order and validates coverage. `MapLabelShapingException` is the only failure mode surfaced to the pipeline.
+- `Program.cs` installs the same `FontManagerOptions` (default family `fonts:Inter#Inter`, fallbacks CJK then Arabic) and registers the embedded collection after setup; `tests/WorldView.Desktop.Tests/Testing/HeadlessTestAppBuilder.cs` mirrors it for tests.
+
+### P4 — Viewport label layout (Presentation, DPI-independent)
+
+- `MapLabelModel.cs`: `MapLabelPolicy` (`pra04-label-style-neutral/v1`, `pra04-label-layout-v1`, `pra04-label-anchor-v1`; 13 logical px em, 4 px anchor gap, 2 px padding, 0 edge margin; placement alternatives Top → Right → Bottom → Left).
+- `MapLabelAnchorPolicy.cs`: point → position; line/multi-line → arc-length midpoint of the longest part (lowest part index breaks ties); polygon/multi-polygon → centre of the first polygon's outer ring bounds.
+- `LabelLayoutEngine.cs`: viewport in logical px (`Width, Height, CameraX, CameraY, Zoom`; no `RenderScaling` anywhere), canonical order priorityClass asc → sourcePriority asc → scaleSuitability desc → stable identity, duplicate source identity counted and dropped, non-finite transforms rejected, alternatives tried in order with box-in-viewport clipping (edge margin), touching boxes count as collision (`LabelBox.Intersects` uses `<=`), no candidate → rejected (no placeholder text), deterministic `LayoutFingerprint`, `ViewportLayoutCacheKey` includes label source fingerprint, font set version, viewport, zoom, style version and layout algorithm version.
+
+### P5 — Glyph backend (Desktop, Option B)
+
+- `WorldView.Desktop/Rendering/Text/SkiaMapLabelBackend.cs` (`pra04-raster-skia-v1`): per placed label, converts each shaped run into a positioned run on the public `SKTextBlobBuilder` using the shaped glyph ids in engine order and skia glyph positions derived from `AdvanceX/OffsetX/OffsetY` scaled by `GlyphScale × RenderScaling`; draws with `SKCanvas.DrawText(blob, x, y, paint)` at `(TextOrigin + LayoutBaselineOrigin) × RenderScaling`. `SKTypeface` instances come only from the pinned faces' bytes.
+
+### P6 — Bounded caches and pipeline
+
+- `WorldView.Presentation/Text/BoundedLruCache.cs`: generic LRU with hard entry cap and hard logical payload-byte cap, oversize bypass, `OverflowException` bypass, replacement/eviction callbacks, `CacheStatistics`, disposal rejects further use.
+- `WorldView.Desktop/Rendering/Text/MapLabelRenderPipeline.cs`: shaped cache 4096 entries / 16 MiB, layout cache 8 entries / 8 MiB, raster cache 8192 entries / 32 MiB (disposes evicted `SKTextBlob`s); per-frame `MapLabelRenderStats` (candidates, placed, shaping failures, duplicates, rejected, cache hits/misses). Shaping, layout and rasterization exceptions are caught per frame; failing labels are skipped, never rendered as substitute text.
+- Accounting note: byte caps use deterministic per-entry estimates (`320 + textLength*2 + Σ(192 + glyphs*32)` for shaped, `EstimatedPayloadBytes` for layout, `96 + runs*64 + glyphs*24` for raster). They bound the logical payload, not total managed/native overhead.
+
+### P7 — Snapshot, freshness and renderer integration
+
+- `MapSceneContentProjector` builds `MapLabelContent` from the projection source members and snapshot items (`ContentSceneProjection.LabelContent`, `LabelSourceFingerprint`) and asserts the fingerprint equals `MapLabelContent.ComputeSourceFingerprint(source)`.
+- `SceneSnapshot` carries `Labels` (default `Empty`) and `LabelSourceFingerprint`, with `Diagnostics.LabelSourceCount` / `LabelCandidateCount`. `SceneAssembler` rejects a payload whose label content is null, whose fingerprint differs from the recomputed one, or whose candidate anchors are non-finite.
+- `ContentScenePreparationPlan` carries optional `LabelSourceFingerprint`; `PresentationRequestCoordinator` rejects a completed payload whose label fingerprint no longer matches the plan (`RejectedStale`); `SceneSnapshotPublisher` tracks `_desiredLabelSourceFingerprint` so `source_identity_mismatch` also fires when only label text changed (for example a rename with identical geometry).
+- `DesktopContentScenePreparationFactory` forwards `MapLabelContent.ComputeSourceFingerprint(source)`.
+- `MapSceneRenderer` keeps a lazily created `MapLabelRenderPipeline`, draws labels after map geometry for the `MapGeometry` layer, exposes `LastLabelRenderStats`, and is fail-closed: any pipeline construction/draw failure disables labels for that renderer instance (`_labelPipelineFailed`) while geometry rendering continues unchanged. Label ink color is `SKColor(0x26, 0x2F, 0x36)`.
+
+## 3. Files changed
+
+Modified (source): `WorldView.Application/Abstractions/MapSceneProjectionSource.cs`, `WorldView.Application/UseCases/ReadMapSceneProjectionSourceUseCase.cs`, `WorldView.Presentation/Projection/MapSceneContentProjector.cs`, `WorldView.Presentation/Scene/SceneSnapshot.cs`, `WorldView.Presentation/Assembly/SceneAssembler.cs`, `WorldView.Presentation/Publication/ContentScenePreparationContracts.cs`, `WorldView.Presentation/Publication/PresentationRequestCoordinator.cs`, `WorldView.Presentation/Publication/SceneSnapshotPublisher.cs`, `WorldView.Desktop/DesktopContentScenePreparationFactory.cs`, `WorldView.Desktop/Program.cs`, `WorldView.Desktop/Rendering/MapSceneRenderer.cs`, `WorldView.Desktop/WorldView.Desktop.csproj`.
+
+New (source): `WorldView.Presentation/Text/{BoundedLruCache,ShapedTextModel,MapLabelModel,MapLabelAnchorPolicy,LabelLayoutEngine,MapLabelScriptPolicy,ShapedLabelCacheKey}.cs`; `WorldView.Desktop/Rendering/Text/{PinnedMapFonts,AvaloniaMapLabelShaper,SkiaMapLabelBackend,MapLabelRenderPipeline}.cs`; `WorldView.Desktop/Assets/Fonts/{NotoSansCJKsc-Regular.otf,NotoSansArabic-Variable.ttf,OFL-NotoSansCJK.txt,OFL-NotoSansArabic.txt,README.md}`.
+
+Tests: new `tests/WorldView.Presentation.Tests/Text/Pra04LabelPresentationTests.cs`, `tests/WorldView.Desktop.Tests/Rendering/Text/Pra04TextRenderingTests.cs`; modified `tests/WorldView.Desktop.Tests/Presentation/DesktopRealMapContentEndToEndTests.cs`, `tests/WorldView.Desktop.Tests/Testing/HeadlessTestAppBuilder.cs`, `tests/WorldView.Presentation.Tests/Publication/ContentPublicationFreshnessTests.cs`.
+
+Docs: this report; `plan.md` ledger entry §10.119.
+
+## 4. Open items / recommended next steps
+
+1. Independent review of this implementation branch (especially P2 contract conformance: visual-order permutation semantics, cluster coordinates, cache accounting honesty, and the Definition-read coherence re-read).
+2. Decide whether PR #133/#134 are merged or this branch is re-based once the design docs are accepted.
+3. Close the carried NOT-VERIFIED items: real-window compositor E2E, performance measurement (shaping/layout/raster per-frame on a representative label count), explicit ligature feature policy, font payload/subsetting decision (currently +17.3 MB embedded fonts), macOS validation.
+4. Product-level label styling (selection colour, zoom-based fade/declutter thresholds) is intentionally left at the neutral V1 style (`pra04-label-style-neutral/v1`); layout currently avoids label–label overlap only.
