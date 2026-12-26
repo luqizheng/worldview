@@ -23,25 +23,25 @@
 
 | Gate | Command | Result |
 |---|---|---|
-| Debug full solution | `dotnet test WorldView.sln -c Debug -v q --nologo` | **PASS** — 2430 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 564, Infrastructure 422) |
+| Debug full solution | `dotnet test WorldView.sln -c Debug -v q --nologo` | **PASS** — 2431 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 565, Infrastructure 422) |
 | Release build | `scripts/build.ps1 -c Release -v q --nologo` | **PASS** — exit 0 |
-| Release full solution | `scripts/test.ps1 -c Release --no-build -v q --nologo` | **PASS** — 2426 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 560, Infrastructure 422; the 4-test delta is the pre-existing `#if DEBUG` `DebugCloseFaultTests`) |
+| Release full solution | `scripts/test.ps1 -c Release --no-build -v q --nologo` | **PASS** — 2427 tests, 0 failed (Domain 784, Application 200, Presentation 460, Desktop 561, Infrastructure 422; the 4-test delta is the pre-existing `#if DEBUG` `DebugCloseFaultTests`) |
 | GitHub Actions exact-head CI (PR #135) | run `51943945146` on head `9c104bc4` (code head `aac7b3a4`) | **PASS** — `windows-latest / Debug` and `windows-latest / Release` both `success` (earlier runs `51941428384` on `1f32f919` and `51941938395` on `e485cb59` also passed) |
 
 New tests added in this branch:
 
 - `tests/WorldView.Presentation.Tests/Text/Pra04LabelPresentationTests.cs` (17 tests): P0 member-snapshot validation, label candidate text rules, source fingerprint order-independence and text sensitivity, `MapLabelContent` duplicate/mismatch rejection, `ComputeSourceFingerprint` ignoring non-Available members, anchor policy for point / line (longest part arc midpoint) / polygon (bounds centre), shaped DTO validation (RTL visual permutation, glyph order preservation, gap/overlap/out-of-range cluster/duplicate visual index/bidi parity rejection), layout placement geometry, touching-as-collision, viewport clipping and no-placement rejection, priority ordering and input-order determinism, duplicate source identity, bounded cache entry/byte LRU eviction, oversize/overflow bypass and dispose semantics.
-- `tests/WorldView.Desktop.Tests/Rendering/Text/Pra04TextRenderingTests.cs` (7 tests, inside the shared Avalonia headless session): pinned font resolution with expected SHA-256 for Noto CJK/Arabic, Latin golden glyph IDs for `"hello world"` in Inter, mixed-script run segmentation `"北京 Riyadh القاهرة hello"` (4 runs: Hani/CJK → Latn/Inter → Arab/Noto Arabic bidi 1 → Latn/Inter), RTL paragraph `"القاهرة 123"` (logical run array, reversed visual order), unpinned fallback face fails closed, pipeline shaping/layout/raster cache statistics across frames and pan, per-label shaping-failure isolation.
+- `tests/WorldView.Desktop.Tests/Rendering/Text/Pra04TextRenderingTests.cs` (8 tests, inside the shared Avalonia headless session): pinned font resolution with expected SHA-256 for Noto CJK/Arabic, Latin golden glyph IDs for `"hello world"` in Inter, mixed-script run segmentation `"北京 Riyadh القاهرة hello"` (4 runs: Hani/CJK → Latn/Inter → Arab/Noto Arabic bidi 1 → Latn/Inter), RTL paragraph `"القاهرة 123"` (logical run array, reversed visual order), default-feature ligature policy (`"office affinity"`, `"fi fl ffi"` in Inter stay one glyph per UTF-16 code unit; Arabic `"لا"`, `"الله"` keep separate contextual glyphs in reversed visual cluster order — no ligature formed), unpinned fallback face fails closed, pipeline shaping/layout/raster cache statistics across frames and pan, per-label shaping-failure isolation.
 - `tests/WorldView.Desktop.Tests/Presentation/DesktopRealMapContentEndToEndTests.cs` extended: the real SQLite+Assets map now asserts 3 label sources/candidates (`Spring`, `River`, `Island`) from `canonical_name`, `LabelSourceFingerprint` equality, renderer stats (3 candidates → 3 placed, 0 shaping failures) and rasterized label ink pixels inside the headless Avalonia session; after the mutation adds `Second spring` it asserts 4 sources and a changed `LabelSourceFingerprint`.
 
 - `tests/WorldView.Desktop.Tests/Rendering/Text/Pra04LabelPerformanceTests.cs` (1 diagnostic test, `WV_PRA04_PERF_OUT=<path>` writes the measurements to a file): warm shaping over a 10-label mixed-script corpus, 500-label layout, and full pipeline frames at 200 labels (cold, warm-cached, panned, `RenderScaling` 2). It asserts only sanity invariants, never timing budgets.
 
-Not verified (carried honestly):
+Not verified / out of scope (carried honestly):
 
-- Real-window compositor end-to-end: still not covered. A local attempt with a second Skia-backed headless session (`UseHeadlessDrawing = false` + `UseSkia`, `Window.CaptureRenderedFrame`) hung the test host and was discarded; the rendered-pixel evidence remains CPU Skia surfaces drawn through the pipeline (and the real E2E renderer) inside the headless Avalonia session.
-- `liga`/`clig` explicit feature toggling (not controlled; default shaping only).
-- macOS execution.
+- Real-window compositor end-to-end: not covered. A local attempt with a second Skia-backed headless session (`UseHeadlessDrawing = false` + `UseSkia`, `Window.CaptureRenderedFrame`) hung the test host and was discarded; the rendered-pixel evidence remains CPU Skia surfaces drawn through the pipeline (and the real E2E renderer) inside the headless Avalonia session.
 - Label boxes collide with other labels only, not with geometry/POI marker shapes.
+- Feature policy (closed by decision 2026-12-26): labels use the engine's default OpenType features with no explicit `FontFeature` toggles; the pinned-font golden test confirms Inter ligature-capable sequences (`"office affinity"`, `"fi fl ffi"`) and Arabic lam-alef (`"لا"`, `"الله"`) produce one glyph per source character with cluster mapping intact. Explicit `liga`/`clig` toggling is therefore not a product requirement.
+- macOS: **out of scope by product-owner decision 2026-12-26 — V1 targets Windows only** (the shaped-run DTO stays pure data, nothing Windows-bound).
 
 ### 1.1 Performance measurements (Release, Windows 11 x64, local developer machine, single thread)
 
@@ -116,6 +116,7 @@ Docs: this report; `plan.md` ledger entry §10.119.
 
 1. Independent review of this implementation branch (especially P2 contract conformance: visual-order permutation semantics, cluster coordinates, cache accounting honesty, and the Definition-read coherence re-read).
 2. Decide whether PR #133/#134 are merged or this branch is re-based once the design docs are accepted.
-3. Closed items: performance measurement (see §1.1; the probe also exposed and fixed the per-run font hashing defect); font payload — **product owner decision 2026-12-26: the full embedded Noto Sans CJK SC + Noto Sans Arabic set is accepted, no subsetting** (C4 closed).
-4. Still open: real-window compositor E2E (see "Not verified"), explicit ligature feature policy, macOS validation.
+3. Closed items: performance measurement (see §1.1; the probe also exposed and fixed the per-run font hashing defect); font payload — **product owner decision 2026-12-26: the full embedded Noto Sans CJK SC + Noto Sans Arabic set is accepted, no subsetting** (C4 closed); feature policy — default OpenType features, no explicit toggles, pinned by test (`e20c5712`); macOS — out of scope, Windows-only V1 per product owner 2026-12-26.
+4. Still open with this delivery: real-window compositor E2E (see "Not verified"; the headless Skia `CaptureRenderedFrame` route hung locally — needs a real desktop-process/manual visual check before the label work is called end-to-end accepted).
 5. Product-level label styling (selection colour, zoom-based fade/declutter thresholds) is intentionally left at the neutral V1 style (`pra04-label-style-neutral/v1`); layout currently avoids label–label overlap only.
+6. PR #135 stays Draft on the stacked base `docs/pra-04-p2-shaped-run-contract-v0.1` until independent review and PR #133/#134 disposition; nothing is merged by the implementer.
