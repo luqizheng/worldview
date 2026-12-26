@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using Avalonia.Media;
@@ -35,6 +36,11 @@ internal sealed class PinnedMapFonts
 
     private readonly Dictionary<string, ResolvedMapTypeface> _byContentSha;
 
+    // Shaping asks for a run's typeface identity on every run; hashing the whole font file
+    // per run (16 MB for CJK) made shaping tens of milliseconds. The live GlyphTypeface
+    // instances are cached weakly so each distinct face is content-hashed once.
+    private readonly ConditionalWeakTable<GlyphTypeface, TypefaceIdentity> _identityByGlyphTypeface = new();
+
     private PinnedMapFonts(ResolvedMapTypeface inter, ResolvedMapTypeface cjk, ResolvedMapTypeface arabic)
     {
         Inter = inter;
@@ -46,6 +52,9 @@ internal sealed class PinnedMapFonts
             [cjk.Identity.ContentSha256] = cjk,
             [arabic.Identity.ContentSha256] = arabic,
         };
+        _identityByGlyphTypeface.Add(inter.GlyphTypeface, inter.Identity);
+        _identityByGlyphTypeface.Add(cjk.GlyphTypeface, cjk.Identity);
+        _identityByGlyphTypeface.Add(arabic.GlyphTypeface, arabic.Identity);
     }
 
     public ResolvedMapTypeface Inter { get; }
@@ -102,10 +111,13 @@ internal sealed class PinnedMapFonts
     public TypefaceIdentity Identify(GlyphTypeface glyphTypeface)
     {
         ArgumentNullException.ThrowIfNull(glyphTypeface);
+        if (_identityByGlyphTypeface.TryGetValue(glyphTypeface, out var known))
+            return known;
         var sha = ComputeSha256(ReadFontBytes(glyphTypeface));
         if (!_byContentSha.TryGetValue(sha, out var resolved))
             throw new InvalidOperationException(
                 $"Shaping resolved typeface '{glyphTypeface.FamilyName}' outside the pinned font set {FontSetVersion}.");
+        _identityByGlyphTypeface.AddOrUpdate(glyphTypeface, resolved.Identity);
         return resolved.Identity;
     }
 
