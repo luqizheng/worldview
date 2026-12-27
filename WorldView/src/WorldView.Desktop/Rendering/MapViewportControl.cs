@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using WorldView.Presentation.Scene;
 
 namespace WorldView.Desktop.Rendering;
@@ -46,8 +47,10 @@ internal sealed class MapViewportControl : Control
 
     /// <summary>
     /// 相机变化通知（WP-30C-UI-LAYOUT-02：工具栏/状态栏缩放读数更新用）。
-    /// 仅在 UI 线程触发（全部发起点都是 UI 线程输入/按钮路径）；事件不携带参数，
-    /// 订阅方经 <see cref="CurrentZoom"/> 读取。
+    /// 覆盖输入/按钮/程序化相机变更，以及尺寸变化或默认取景在首帧/发布后
+    /// 应用导致的相机变化。仅在 UI 线程触发；事件不携带参数，订阅方经
+    /// <see cref="CurrentZoom"/> 读取。默认取景在 Render 内被应用时经 UI 队列
+    /// 异步派发，避免在渲染过程中同步修改布局属性。
     /// </summary>
     internal event Action? CameraChanged;
 
@@ -193,7 +196,16 @@ internal sealed class MapViewportControl : Control
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
 
         // 唯一捕获点（ADR-11）：控件只调用 CaptureFrame 并转发，不自行组装帧输入。
+        // CaptureFrame 会在快照发布后应用默认取景（extent/RenderBounds）；若相机因此
+        // 改变，需要通知读数订阅者，否则工具栏/状态栏会停留在默认的 100%。
+        var cameraBefore = binding.Camera;
         var frame = binding.CaptureFrame();
+        if (binding.Camera != cameraBefore)
+        {
+            // Render 过程中不直接改 TextBlock（避免布局属性在渲染中被同步修改）。
+            Dispatcher.UIThread.Post(() => CameraChanged?.Invoke());
+        }
+
         context.Custom(new MapDrawOperation(
             frame,
             binding.Renderer,
@@ -385,6 +397,12 @@ internal sealed class MapViewportControl : Control
         }
 
         var scaling = _topLevel?.RenderScaling ?? 1.0;
+        var cameraBefore = _binding.Camera;
         _binding.OnViewportChanged(Bounds.Width, Bounds.Height, scaling);
+        if (_binding.Camera != cameraBefore)
+        {
+            // 尺寸/DPI 变化可能触发默认取景重算（尚未手动调相机时）；同步通知读数。
+            CameraChanged?.Invoke();
+        }
     }
 }
