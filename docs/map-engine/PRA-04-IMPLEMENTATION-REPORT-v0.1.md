@@ -1,17 +1,17 @@
 # PRA-04 V0.1 Implementation Report — Text Shaping, Label Layout, Pinned Fonts and Label Rendering
 
-- Date: 2026-12-26
-- Branch: `impl/pra-04-p3-text-labels-v0.1`
+- Date: 2026-12-26 (post-merge real-window verification addendum: 2026-12-27, §5)
+- Branch: `impl/pra-04-p3-text-labels-v0.1` (merged to `master` via PR #135, merge commit `8afc20f5`)
 - Design base: `origin/docs/pra-04-p2-shaped-run-contract-v0.1` (`ad83cc30`, PR #134 head, itself based on PR #133 `docs/pra-04-text-label-design-v0.1`)
 - Master baseline: `dd958a19`
 - Implementation commit: `57bc2919` (`feat(pra-04): implement text-label source, shaping, layout, pinned fonts and rendering v0.1`); this report and the `plan.md` §10.119 ledger entry are in the follow-up `docs(pra-04)` commit on the same branch; `1f32f919` adds the PRA-04 stacked base branch to the `.NET CI` `pull_request` trigger list so PR #135 receives Windows CI.
-- Pull request: #135 (Draft), base `docs/pra-04-p2-shaped-run-contract-v0.1`, head `impl/pra-04-p3-text-labels-v0.1`.
+- Pull request: #135 (merged to `master` 2026-12-27, merge commit `8afc20f5`), original head `impl/pra-04-p3-text-labels-v0.1`.
 - Scope: implementation candidate of PRA-04 (P0 projection → P3 shaping DTO/shaper → P4 layout → P5 glyph backend → P6 caches → P7 renderer integration) with unit/pixel tests.
-- Status note: PR #133 and PR #134 are still OPEN / DRAFT on GitHub. This report does **not** claim product-owner acceptance of P2 or a merge/acceptance of the design PRs; it records that implementation was driven from the PR #133/#134 design documents as instructed.
+- Status note: PR #133, PR #134 and PR #135 were merged to `master` on 2026-12-27 (`1bce92ea`, `37c09bbd`, `8afc20f5`); merged tree equals verified PR #135 head `b15d1886` for implementation files. This report records implementation under the PR #133/#134 design documents; the post-merge real-window visual check is recorded in §5.
 
 ## 0. Final disposition
 
-> **IMPLEMENTATION CANDIDATE COMPLETE (post-review fixes) — builds, tests and CI pass in Debug and Release; independent fresh-clone review initial verdict REJECTED on `cc804323`, findings F1–F4 fixed in `0386138a`, F5 fixed in `c93f2af1`; no open review findings remain, only recorded scope gaps (real-window compositor E2E NOT-VERIFIED, label–geometry avoidance, neutral V1 styling); final acceptance/merge left to the product owner.**
+> **MERGED TO MASTER (2026-12-27) — builds, tests and CI passed in Debug and Release; independent fresh-clone review findings F1–F5 all fixed; real-window label rendering/compositing visually verified on a real Windows desktop process after merge (§5). Remaining scope items (not defects): labels avoid label–label overlap only (no geometry avoidance), neutral V1 styling, automated real-window CI test not implemented.**
 
 - P0 label-source projection, P3 shaped-run value model + Avalonia shaper, P4 deterministic viewport label layout, P5 Option B `SKTextBlobBuilder` glyph backend, P6 bounded shaped/layout/raster caches, and P7 renderer integration are implemented and covered by tests.
 - Three real defects were caught and fixed while writing tests and performance measurements:
@@ -44,7 +44,7 @@ New tests added in this branch:
 
 Not verified / out of scope (carried honestly):
 
-- Real-window compositor end-to-end: not covered. A local attempt with a second Skia-backed headless session (`UseHeadlessDrawing = false` + `UseSkia`, `Window.CaptureRenderedFrame`) hung the test host and was discarded; the rendered-pixel evidence remains CPU Skia surfaces drawn through the pipeline (and the real E2E renderer) inside the headless Avalonia session.
+- Real-window compositor end-to-end: no automated CI test — a local attempt with a second Skia-backed headless session (`UseHeadlessDrawing = false` + `UseSkia`, `Window.CaptureRenderedFrame`) hung the test host and was discarded. The required real desktop-process / manual visual check was completed after merge on 2026-12-27: **PASS** (real Windows app window, labels rendered and recomputed on zoom; see §5 and `PRA-04-WINDOWS-REAL-WINDOW-LABEL-EVIDENCE-v0.1/`). Headless CPU-Skia pixel assertions remain the automated evidence.
 - Label boxes collide with other labels only, not with geometry/POI marker shapes.
 - Feature policy (closed by decision 2026-12-26): labels use the engine's default OpenType features with no explicit `FontFeature` toggles; the pinned-font golden test confirms Inter ligature-capable sequences (`"office affinity"`, `"fi fl ffi"`) and Arabic lam-alef (`"لا"`, `"الله"`) produce one glyph per source character with cluster mapping intact. Explicit `liga`/`clig` toggling is therefore not a product requirement.
 - macOS: **out of scope by product-owner decision 2026-12-26 — V1 targets Windows only** (the shaped-run DTO stays pure data, nothing Windows-bound).
@@ -120,9 +120,22 @@ Docs: this report; `plan.md` ledger entry §10.119.
 
 ## 4. Open items / recommended next steps
 
-1. Independent fresh-clone review: completed (`PRA-04-IMPLEMENTATION-INDEPENDENT-REVIEW-v0.1.md`). Head `cc804323` was **REJECTED** on two critical findings (F1 cached raster position, F2 layout cache key missing anchors); F1–F4 were fixed in `0386138a` with regression tests (re-review verdict **APPROVED_WITH_FOLLOW_UP**), and F5 was fixed in `c93f2af1`; no open review findings remain — only recorded scope gaps (real-window compositor E2E NOT-VERIFIED, label–geometry avoidance, neutral V1 styling). The review was performed by the same assistant in a fresh clone from GitHub, not by an external reviewer; product-owner acceptance/merge decision remains open.
-2. Decide whether PR #133/#134 are merged or this branch is re-based once the design docs are accepted.
+1. Independent fresh-clone review: completed (`PRA-04-IMPLEMENTATION-INDEPENDENT-REVIEW-v0.1.md`). Head `cc804323` was **REJECTED** on two critical findings (F1 cached raster position, F2 layout cache key missing anchors); F1–F4 were fixed in `0386138a` with regression tests (re-review verdict **APPROVED_WITH_FOLLOW_UP**), and F5 was fixed in `c93f2af1`; no open review findings remain. The review was performed by the same assistant in a fresh clone from GitHub, not by an external reviewer; the product owner accepted and merged all three PRs on 2026-12-27.
+2. Closed: PR #133, PR #134 and PR #135 are merged to `master` (`1bce92ea`, `37c09bbd`, `8afc20f5`); merged implementation tree equals verified head `b15d1886`.
 3. Closed items: performance measurement (see §1.1; the probe also exposed and fixed the per-run font hashing defect); font payload — **product owner decision 2026-12-26: the full embedded Noto Sans CJK SC + Noto Sans Arabic set is accepted, no subsetting** (C4 closed); feature policy — default OpenType features, no explicit toggles, pinned by test (`e20c5712`); macOS — out of scope, Windows-only V1 per product owner 2026-12-26.
-4. Still open with this delivery: real-window compositor E2E (see "Not verified"; the headless Skia `CaptureRenderedFrame` route hung locally — needs a real desktop-process/manual visual check before the label work is called end-to-end accepted).
+4. Closed item: real-window compositor check — completed after merge on 2026-12-27 as a real desktop-process / real-window manual visual verification (**PASS**, see §5); an automated real-window CI test is still not implemented (headless `CaptureRenderedFrame` route hung locally).
 5. Product-level label styling (selection colour, zoom-based fade/declutter thresholds) is intentionally left at the neutral V1 style (`pra04-label-style-neutral/v1`); layout currently avoids label–label overlap only.
-6. PR #135 stays Draft on the stacked base `docs/pra-04-p2-shaped-run-contract-v0.1` until independent review and PR #133/#134 disposition; nothing is merged by the implementer.
+6. Closed: PR #135 merged to `master` on 2026-12-27 (`8afc20f5`); the implementation and docs branches remain on the remote per repository convention.
+
+## 5. Post-merge real-window label verification — 2026-12-27
+
+- Revision: `master` @ `54f21533` (implementation files identical to verified PR #135 head `b15d1886`), Debug `WorldView.Desktop.exe`.
+- Method: real desktop process launched on an isolated Windows virtual desktop and driven via Windows UI Automation; the console session captured the rendered window with `Graphics.CopyFromScreen` and cropped to the WorldView window (no synthetic pixels). Full procedure, fixture data and limitations: `PRA-04-WINDOWS-REAL-WINDOW-LABEL-EVIDENCE-v0.1/README.md`.
+- Fixture: exported from the existing E2E hook `WV_I7_GUI_FIXTURE_OUT` (4 real `canonical_name` candidates: `Spring`, `River`, `Island`, `Second spring`); no sample `.wvproject` is checked into the repository.
+- Observed:
+  - Real window opened the project and map (`I7 populated map`), status `场景已发布（快照 v1）`; label glyphs rendered in the pinned Inter face at the neutral ink colour over map geometry.
+  - At the initial scale (effective zoom `267%`; readout `100%` until first zoom action): labels `Island`, `Spring`, `Second spring` visible; `River` dropped by label–label collision because its line arc-length midpoint `(36, 37)` is 5 world units from `Spring` `(40, 40)` and no Top/Right/Bottom/Left alternative is free at that scale.
+  - After one zoom-out (`−`, readout `222%`): `River` appears below `Spring`; all 4 candidates drawn. The river centreline crosses the `River` label box, consistent with the recorded label–geometry avoidance gap.
+  - After zoom-in (`+`, readout `267%`): `River` disappears again while the other three remain, demonstrating viewport-key relayout and no stale raster/layout in the real window.
+- Evidence: `PRA-04-WINDOWS-REAL-WINDOW-LABEL-EVIDENCE-v0.1/artifacts/real-window-zoom267-three-labels.png` (and `-2x`), `real-window-zoom222-four-labels.png` (and `-2x`).
+- Remaining limits: manual real-window verification, not an automated CI test; mouse-wheel zoom/pan not exercised in the GUI (pan is covered by the F1 regression test); label–geometry avoidance and product V1 styling remain out of scope; macOS remains out of scope.
