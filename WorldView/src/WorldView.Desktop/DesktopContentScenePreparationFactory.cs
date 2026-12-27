@@ -9,6 +9,7 @@ using WorldView.Presentation.Publication;
 using WorldView.Presentation.Projection;
 using WorldView.Presentation.Results;
 using WorldView.Presentation.Scene;
+using WorldView.Presentation.Text;
 
 namespace WorldView.Desktop;
 
@@ -57,7 +58,8 @@ internal static class DesktopContentScenePreparationFactory
                         backgroundPayload);
                     return new ContentScenePreparationOutput(background, content);
                 },
-                declaredExtent: source.DeclaredExtent);
+                declaredExtent: source.DeclaredExtent,
+                labelSourceFingerprint: MapLabelContent.ComputeSourceFingerprint(source));
         };
     }
 }

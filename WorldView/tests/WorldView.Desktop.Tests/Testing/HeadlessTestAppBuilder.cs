@@ -25,7 +25,12 @@ public static class HeadlessTestAppBuilder
 {
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<HeadlessTestApp>()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions());
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions())
+            // PRA-04: every Desktop test runs with the same pinned map-label font set and
+            // deterministic fallback chain as production (Inter + embedded Noto CJK/Arabic).
+            .WithInterFont()
+            .With(WorldView.Desktop.Rendering.Text.PinnedMapFonts.CreateFontManagerOptions())
+            .AfterSetup(_ => WorldView.Desktop.Rendering.Text.PinnedMapFonts.EnsureCollectionsRegistered());
 }
 
 /// <summary>最小测试 Application：headless 平台下不创建任何生产窗口。</summary>

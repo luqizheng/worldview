@@ -59,6 +59,9 @@ internal static class Program
             .WithDeveloperTools()
 #endif
             .WithInterFont()
+            // PRA-04: pinned map-label fonts + deterministic fallback chain (no system fonts).
+            .With(Rendering.Text.PinnedMapFonts.CreateFontManagerOptions())
+            .AfterSetup(_ => Rendering.Text.PinnedMapFonts.EnsureCollectionsRegistered())
             .LogToTrace();
 
     /// <summary>

@@ -35,4 +35,9 @@
     <InternalsVisibleTo Include="WorldView.Desktop.Tests" />
   </ItemGroup>
 
+  <!-- PRA-04 pinned map-label fonts: embedded as Avalonia resources (read back by exact bytes). -->
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\Fonts\*.otf;Assets\Fonts\*.ttf" />
+  </ItemGroup>
+
 </Project>

@@ -40,6 +40,10 @@ public sealed class DesktopRealMapContentEndToEndTests
 {
     private static readonly TimeSpan GateTimeout = TimeSpan.FromSeconds(15);
 
+    private static readonly Lazy<Avalonia.Headless.HeadlessUnitTestSession> _headlessSession = new(
+        () => Avalonia.Headless.HeadlessUnitTestSession.GetOrStartForAssembly(typeof(DesktopRealMapContentEndToEndTests).Assembly),
+        System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
+
     [Fact]
     public async Task RealPopulatedMap_ProjectsPublishesRendersMutatesAndCloses()
     {
@@ -167,7 +171,7 @@ public sealed class DesktopRealMapContentEndToEndTests
                             stalePrepared.TrySetResult();
                             return output;
                         },
-                        plan.DeclaredExtent);
+                        plan.DeclaredExtent, plan.LabelSourceFingerprint);
                 }
 
                 if (call == 3)
@@ -182,7 +186,7 @@ public sealed class DesktopRealMapContentEndToEndTests
                             await releaseRefresh.Task.WaitAsync(GateTimeout).ConfigureAwait(false);
                             return await plan.PrepareAsync(cancellationToken).ConfigureAwait(false);
                         },
-                        plan.DeclaredExtent);
+                        plan.DeclaredExtent, plan.LabelSourceFingerprint);
                 }
 
                 return plan;
@@ -234,11 +238,25 @@ public sealed class DesktopRealMapContentEndToEndTests
             Assert.Same(initialSnapshot, binding.Runtime.Publisher.Current);
             Assert.Same(initialSnapshot, binding.CaptureFrame().Snapshot);
 
+            // PRA-04: labels are sourced only from the living Object Definitions' canonical_name.
+            Assert.Equal(3, initialSnapshot.Diagnostics.LabelSourceCount);
+            Assert.Equal(3, initialSnapshot.Diagnostics.LabelCandidateCount);
+            Assert.Equal(3, initialSnapshot.Labels.Sources.Count);
+            Assert.Equal(3, initialSnapshot.Labels.Candidates.Count);
+            Assert.Equal(WorldView.Presentation.Text.MapLabelContent.ComputeFingerprint(initialSnapshot.Labels.Sources),
+                initialSnapshot.LabelSourceFingerprint);
+            Assert.Contains(initialSnapshot.Labels.Candidates, c => c.SourceId == poi.ObjectIdentityId && c.Text == "Spring");
+            Assert.Contains(initialSnapshot.Labels.Candidates, c => c.SourceId == river.ObjectIdentityId && c.Text == "River");
+            Assert.Contains(initialSnapshot.Labels.Candidates, c => c.SourceId == landmass.ObjectIdentityId && c.Text == "Island");
+
             // Real CPU Skia rendering of the captured production snapshot. Probe the River
             // at two interior points away from the POI and assert the POI wins at an
             // interior crossing (not a shared line endpoint), avoiding antialiasing edges.
-            using (var surface = SKSurface.Create(new SKImageInfo(800, 600, SKColorType.Bgra8888, SKAlphaType.Premul)))
+            // PRA-04 labels need Avalonia's FontManager, so the draw runs inside the shared
+            // headless Avalonia session used by the UI tests.
+            await _headlessSession.Value.Dispatch(() =>
             {
+                using var surface = SKSurface.Create(new SKImageInfo(800, 600, SKColorType.Bgra8888, SKAlphaType.Premul));
                 Assert.NotNull(surface);
                 binding.Renderer.Draw(surface.Canvas, initialFrame);
                 using var pixels = surface.PeekPixels()!;
@@ -246,7 +264,16 @@ public sealed class DesktopRealMapContentEndToEndTests
                 Assert.Equal(new SKColor(86, 140, 175, 255), pixels.GetPixelColor(ToPixelX(-10, initialFrame), ToPixelY(10, initialFrame)));
                 AssertPixelColorNear(pixels, ToPixelX(70, initialFrame), ToPixelY(40, initialFrame), new SKColor(86, 140, 175, 255));
                 Assert.Equal(new SKColor(231, 184, 91, 255), pixels.GetPixelColor(ToPixelX(40, initialFrame), ToPixelY(40, initialFrame)));
-            }
+
+                // PRA-04: all three labels shaped, placed without collisions, and rasterized in the pinned fonts.
+                var labelStats = binding.Renderer.LastLabelRenderStats;
+                Assert.NotNull(labelStats);
+                Assert.Equal(3, labelStats!.Value.CandidateCount);
+                Assert.Equal(3, labelStats.Value.PlacedCount);
+                Assert.Equal(0, labelStats.Value.ShapingFailureCount);
+                Assert.Equal(0, labelStats.Value.RejectedNoPlacementCount);
+                Assert.True(CountLabelInkPixels(pixels) > 0, "Expected rasterized label glyph pixels in the rendered frame.");
+            }, CancellationToken.None);
 
             // Start a candidate from the old authoritative source and hold it before Asset I/O.
             var staleRequest = binding.RequestSceneAsync(workspace.Context);
@@ -311,6 +338,12 @@ public sealed class DesktopRealMapContentEndToEndTests
             Assert.Contains(refreshedContentItems, item =>
                 item.Source.ObjectIdentityId == landmass.ObjectIdentityId
                 && item.Source.ObjectTypeKey == "landmass");
+
+            // PRA-04: the mutation adds "Second spring", which must become a fourth label source.
+            Assert.Equal(4, refreshedSnapshot.Diagnostics.LabelSourceCount);
+            Assert.Equal(4, refreshedSnapshot.Labels.Candidates.Count);
+            Assert.Contains(refreshedSnapshot.Labels.Candidates, c => c.Text == "Second spring");
+            Assert.NotEqual(initialSnapshot.LabelSourceFingerprint, refreshedSnapshot.LabelSourceFingerprint);
 
             // Release the fully prepared old-source candidate. It must not replace the new
             // SCID/2 publication, even though its real Asset reads complete successfully.
@@ -513,7 +546,7 @@ public sealed class DesktopRealMapContentEndToEndTests
                         cancellationToken.ThrowIfCancellationRequested();
                         throw new InvalidOperationException(injectedReason);
                     },
-                    plan.DeclaredExtent);
+                    plan.DeclaredExtent, plan.LabelSourceFingerprint);
             };
 
             viewModel = new ProjectWorkspaceViewModel(
@@ -739,6 +772,26 @@ public sealed class DesktopRealMapContentEndToEndTests
             dimension = GeometryRules.SupportedDimension,
             body,
         }));
+
+    private static int CountLabelInkPixels(SKPixmap pixels)
+    {
+        // Label ink color is SKColor(0x26, 0x2F, 0x36); antialiasing blends it toward the
+        // map background, so count fully opaque dark pixels that no geometry color produces.
+        var count = 0;
+        for (var y = 0; y < pixels.Height; y++)
+        {
+            for (var x = 0; x < pixels.Width; x++)
+            {
+                var actual = pixels.GetPixelColor(x, y);
+                if (actual.Alpha == 255 && actual.Red < 80 && actual.Green < 90 && actual.Blue < 100)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
 
     private static void AssertPixelColorNear(SKPixmap pixels, int centerX, int centerY, SKColor expected)
     {

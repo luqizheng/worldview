@@ -11,6 +11,7 @@ using WorldView.Presentation.Assembly;
 using WorldView.Presentation.Identity;
 using WorldView.Presentation.Results;
 using WorldView.Presentation.Scene;
+using WorldView.Presentation.Text;
 
 namespace WorldView.Presentation.Projection;
 
@@ -27,7 +28,8 @@ public sealed class ContentSceneProjection
         SceneContentIdentity contentIdentity,
         MapInitialStateContentIdentity mapInitialStateIdentity,
         SpatialReferenceDefinitionIdentity spatialReferenceIdentity,
-        IEnumerable<SceneItem> items)
+        IEnumerable<SceneItem> items,
+        MapLabelContent? labelContent = null)
     {
         if (!contentIdentity.IsValid || contentIdentity.IdentitySchemaVersion != SceneContentIdentity.CurrentSchemaVersion)
             throw new ArgumentException("Content projection requires a valid SCID/2 identity.", nameof(contentIdentity));
@@ -38,12 +40,21 @@ public sealed class ContentSceneProjection
         _items = items.ToImmutableArray();
         if (_items.Any(static item => item is null))
             throw new ArgumentException("Content projection items cannot contain null.", nameof(items));
+        LabelContent = labelContent ?? MapLabelContent.Empty;
     }
 
     public SceneContentIdentity ContentIdentity { get; }
     public MapInitialStateContentIdentity MapInitialStateIdentity { get; }
     public SpatialReferenceDefinitionIdentity SpatialReferenceIdentity { get; }
     public IReadOnlyList<SceneItem> Items => _items;
+
+    /// <summary>
+    /// PRA-04 label content: eligible canonical_name sources, anchor-bearing candidates and the
+    /// separate LabelSourceFingerprint (distinct from SCID/2 and from geometry fingerprints).
+    /// </summary>
+    public MapLabelContent LabelContent { get; }
+
+    public string LabelSourceFingerprint => LabelContent.LabelSourceFingerprint;
 }
 
 /// <summary>
@@ -189,8 +200,97 @@ public static class MapSceneContentProjector
 
         var identity = SceneContentIdentity.Compute(
             context, source.MapInitialStateIdentity, source.SpatialReferenceIdentity);
+        var labelContent = BuildLabelContent(source, items);
+        if (!string.Equals(labelContent.LabelSourceFingerprint,
+                MapLabelContent.ComputeSourceFingerprint(source), StringComparison.Ordinal))
+            throw new InvalidOperationException("Label source fingerprint drifted between source capture and projection.");
         return new ContentSceneProjection(
-            identity, source.MapInitialStateIdentity, source.SpatialReferenceIdentity, items);
+            identity, source.MapInitialStateIdentity, source.SpatialReferenceIdentity, items, labelContent);
+    }
+
+    /// <summary>
+    /// PRA-04 label candidates: eligible canonical_name sources from the Application source capture,
+    /// with deterministic map-space anchors derived from the projected geometry items.
+    /// </summary>
+    private static MapLabelContent BuildLabelContent(
+        MapSceneProjectionSourceSnapshot source,
+        IReadOnlyList<SceneItem> projectedItems)
+    {
+        var contentItemsByObject = new Dictionary<Guid, List<SceneContentItem>>();
+        foreach (var item in projectedItems)
+        {
+            if (item is not SceneContentItem contentItem)
+                continue;
+            if (!contentItemsByObject.TryGetValue(contentItem.Source.ObjectIdentityId, out var list))
+            {
+                list = new List<SceneContentItem>();
+                contentItemsByObject.Add(contentItem.Source.ObjectIdentityId, list);
+            }
+
+            list.Add(contentItem);
+        }
+
+        var sources = new List<LabelSourceEntry>();
+        var candidates = new List<LabelCandidate>();
+        var missingDefinition = 0;
+        var missingName = 0;
+        var invalidText = 0;
+        var noAnchor = 0;
+
+        foreach (var member in source.Members.OrderBy(static m => m.ObjectIdentityId.ToString("D"), StringComparer.Ordinal))
+        {
+            switch (member.LabelStatus)
+            {
+                case MapSceneLabelSourceStatus.DefinitionMissing:
+                    missingDefinition++;
+                    continue;
+                case MapSceneLabelSourceStatus.CanonicalNameAbsentOrBlank:
+                    missingName++;
+                    continue;
+                case MapSceneLabelSourceStatus.InvalidText:
+                    invalidText++;
+                    continue;
+                case MapSceneLabelSourceStatus.Available:
+                    break;
+                default:
+                    throw new InvalidOperationException($"Unknown label source status {member.LabelStatus}.");
+            }
+
+            var text = member.CanonicalName
+                ?? throw new InvalidOperationException(
+                    $"Member {member.ObjectIdentityId:D} reports an available label source without exact text.");
+            sources.Add(new LabelSourceEntry(member.ObjectIdentityId, text));
+
+            double anchorX = 0;
+            double anchorY = 0;
+            var hasAnchor = false;
+            if (contentItemsByObject.TryGetValue(member.ObjectIdentityId, out var memberItems))
+            {
+                foreach (var item in memberItems
+                             .OrderBy(static i => i.Source.GeometryComponentId.ToString("D"), StringComparer.Ordinal))
+                {
+                    if (MapLabelAnchorPolicy.TryGetAnchor(item, out anchorX, out anchorY))
+                    {
+                        hasAnchor = true;
+                        break;
+                    }
+                }
+            }
+
+            if (hasAnchor)
+                candidates.Add(new LabelCandidate(member.ObjectIdentityId, text, anchorX, anchorY));
+            else
+                noAnchor++;
+        }
+
+        var diagnostics = new MapLabelSourceDiagnostics(
+            source.Members.Count,
+            sources.Count,
+            missingDefinition,
+            missingName,
+            invalidText,
+            noAnchor);
+        return new MapLabelContent(sources, candidates, diagnostics);
     }
 
     private static void ValidateRequestAndSources(

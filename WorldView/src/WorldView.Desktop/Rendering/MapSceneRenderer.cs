@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using SkiaSharp;
+using WorldView.Desktop.Rendering.Text;
 using WorldView.Presentation.Scene;
+using WorldView.Presentation.Text;
 
 namespace WorldView.Desktop.Rendering;
 
@@ -14,6 +16,15 @@ namespace WorldView.Desktop.Rendering;
 /// </summary>
 internal class MapSceneRenderer : IDisposable
 {
+    private MapLabelRenderPipeline? _labelPipeline;
+    private bool _labelPipelineFailed;
+
+    /// <summary>Per-frame PRA-04 label diagnostics from the most recent frame (null when no labels).</summary>
+    internal MapLabelRenderStats? LastLabelRenderStats { get; private set; }
+
+    /// <summary>Test/diagnostic access to the owned label pipeline (created lazily on first labelled frame).</summary>
+    internal MapLabelRenderPipeline? LabelPipelineForTesting => _labelPipeline;
+
     public virtual void Draw(SKCanvas canvas, ViewportFrameInput frame)
         => DrawCore(canvas, frame, useCulling: true);
 
@@ -51,7 +62,7 @@ internal class MapSceneRenderer : IDisposable
     /// the map-to-logical-viewport transform; narrowing happens only after DPI conversion
     /// at the Skia device-pixel boundary.
     /// </summary>
-    private static void DrawSnapshotContent(SKCanvas canvas, ViewportFrameInput frame, SceneSnapshot snapshot, bool useCulling)
+    private void DrawSnapshotContent(SKCanvas canvas, ViewportFrameInput frame, SceneSnapshot snapshot, bool useCulling)
     {
         if (!double.IsFinite(frame.Width) || !double.IsFinite(frame.Height)
             || frame.Width <= 0 || frame.Height <= 0
@@ -104,6 +115,51 @@ internal class MapSceneRenderer : IDisposable
         foreach (var item in orderedItems.OfType<ScenePointItem>())
             if (visibleItems is null || visibleItems.Contains(item))
                 DrawPointItem(canvas, transform, scaling, frame.Zoom, item);
+
+        DrawLabels(canvas, frame, snapshot, scaling);
+    }
+
+    /// <summary>
+    /// PRA-04 P7: draws the snapshot's label candidates through the bounded shaping/layout/raster
+    /// pipeline. Label-free snapshots return before touching caches or the text stack. Any failure
+    /// fails closed for labels only — geometry content has already been drawn and remains visible.
+    /// </summary>
+    private void DrawLabels(SKCanvas canvas, ViewportFrameInput frame, SceneSnapshot snapshot, double scaling)
+    {
+        if (snapshot.Labels.Candidates.Count == 0)
+        {
+            LastLabelRenderStats = null;
+            return;
+        }
+
+        if (_labelPipelineFailed)
+            return;
+
+        try
+        {
+            _labelPipeline ??= new MapLabelRenderPipeline();
+            var viewport = new LabelViewport(frame.Width, frame.Height, frame.CameraX, frame.CameraY, frame.Zoom);
+            LastLabelRenderStats = _labelPipeline.Draw(canvas, snapshot, viewport, scaling, LabelTextColor);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // Fail closed for labels: any failure in the label pipeline (pinned font set or
+            // Avalonia text stack unavailable, or an unexpected pipeline error) disables labels
+            // for this renderer instance. Never fall back to system fonts or partially rendered
+            // text; geometry content already drawn stays visible.
+            _labelPipelineFailed = true;
+            LastLabelRenderStats = null;
+            try
+            {
+                _labelPipeline?.Dispose();
+            }
+            catch (Exception disposeException) when (disposeException is not OutOfMemoryException)
+            {
+                // A disposal failure must not prevent the label fail-closed state from applying.
+            }
+
+            _labelPipeline = null;
+        }
     }
 
     private static void DrawPolygonItem(
@@ -436,8 +492,13 @@ internal class MapSceneRenderer : IDisposable
         return PublishedNeutralBackground;
     }
 
-    public virtual void Dispose() { }
+    public virtual void Dispose()
+    {
+        _labelPipeline?.Dispose();
+        _labelPipeline = null;
+    }
 
     private static readonly SKColor EmptyStateBackground = new(0x20, 0x22, 0x26);
     private static readonly SKColor PublishedNeutralBackground = new(0xE8, 0xE9, 0xEB);
+    private static readonly SKColor LabelTextColor = new(0x26, 0x2F, 0x36);
 }

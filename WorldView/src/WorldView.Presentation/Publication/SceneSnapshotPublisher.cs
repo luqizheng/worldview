@@ -37,6 +37,7 @@ public sealed class SceneSnapshotPublisher : IDisposable
     private SceneContentIdentity? _desiredContentIdentity;
     private MapInitialStateContentIdentity? _desiredMapInitialStateIdentity;
     private SpatialReferenceDefinitionIdentity? _desiredSpatialReferenceIdentity;
+    private string? _desiredLabelSourceFingerprint;
     private bool _hasActiveSemanticIdentity;
     private bool _coordinatorClosed;
     private bool _disposed;
@@ -162,6 +163,7 @@ public sealed class SceneSnapshotPublisher : IDisposable
             _desiredContentIdentity = null;
             _desiredMapInitialStateIdentity = null;
             _desiredSpatialReferenceIdentity = null;
+            _desiredLabelSourceFingerprint = null;
 
             if (_hasActiveSemanticIdentity
                 && !_activeSemanticIdentity.Equals(semanticIdentity)
@@ -185,13 +187,16 @@ public sealed class SceneSnapshotPublisher : IDisposable
         ContextFingerprint desiredFingerprint,
         SceneContentIdentity desiredContentIdentity,
         MapInitialStateContentIdentity mapInitialStateIdentity,
-        SpatialReferenceDefinitionIdentity spatialReferenceIdentity)
+        SpatialReferenceDefinitionIdentity spatialReferenceIdentity,
+        string labelSourceFingerprint)
     {
         if (!desiredContentIdentity.IsValid
             || desiredContentIdentity.IdentitySchemaVersion != SceneContentIdentity.CurrentSchemaVersion)
             throw new ArgumentException("A content request requires a valid SCID/2 identity.", nameof(desiredContentIdentity));
         ArgumentNullException.ThrowIfNull(mapInitialStateIdentity);
         ArgumentNullException.ThrowIfNull(spatialReferenceIdentity);
+        if (string.IsNullOrWhiteSpace(labelSourceFingerprint))
+            throw new ArgumentException("A content request requires a label source fingerprint.", nameof(labelSourceFingerprint));
 
         lock (_gate)
         {
@@ -203,6 +208,7 @@ public sealed class SceneSnapshotPublisher : IDisposable
             _desiredContentIdentity = desiredContentIdentity;
             _desiredMapInitialStateIdentity = mapInitialStateIdentity;
             _desiredSpatialReferenceIdentity = spatialReferenceIdentity;
+            _desiredLabelSourceFingerprint = labelSourceFingerprint;
         }
     }
 
@@ -216,7 +222,8 @@ public sealed class SceneSnapshotPublisher : IDisposable
         ContextFingerprint fingerprint,
         SceneContentIdentity contentIdentity,
         MapInitialStateContentIdentity mapInitialStateIdentity,
-        SpatialReferenceDefinitionIdentity spatialReferenceIdentity)
+        SpatialReferenceDefinitionIdentity spatialReferenceIdentity,
+        string labelSourceFingerprint)
     {
         lock (_gate)
         {
@@ -229,7 +236,9 @@ public sealed class SceneSnapshotPublisher : IDisposable
                 && _desiredMapInitialStateIdentity is not null
                 && _desiredMapInitialStateIdentity.Equals(mapInitialStateIdentity)
                 && _desiredSpatialReferenceIdentity is not null
-                && _desiredSpatialReferenceIdentity.Equals(spatialReferenceIdentity);
+                && _desiredSpatialReferenceIdentity.Equals(spatialReferenceIdentity)
+                && _desiredLabelSourceFingerprint is not null
+                && string.Equals(_desiredLabelSourceFingerprint, labelSourceFingerprint, StringComparison.Ordinal);
         }
     }
 
@@ -247,6 +256,7 @@ public sealed class SceneSnapshotPublisher : IDisposable
             _desiredContentIdentity = null;
             _desiredMapInitialStateIdentity = null;
             _desiredSpatialReferenceIdentity = null;
+            _desiredLabelSourceFingerprint = null;
         }
     }
 
@@ -302,7 +312,9 @@ public sealed class SceneSnapshotPublisher : IDisposable
                     || _desiredMapInitialStateIdentity is null
                     || !_desiredMapInitialStateIdentity.Equals(candidate.MapInitialStateIdentity)
                     || _desiredSpatialReferenceIdentity is null
-                    || !_desiredSpatialReferenceIdentity.Equals(candidate.SpatialReferenceIdentity))
+                    || !_desiredSpatialReferenceIdentity.Equals(candidate.SpatialReferenceIdentity)
+                    || _desiredLabelSourceFingerprint is null
+                    || !string.Equals(_desiredLabelSourceFingerprint, candidate.LabelSourceFingerprint, StringComparison.Ordinal))
                 {
                     rejectionReason = Reject("source_identity_mismatch");
                     return false;

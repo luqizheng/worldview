@@ -204,18 +204,52 @@ public sealed record MapSceneGeometryAssetDescriptor
     public string RelativePath { get; }
 }
 
+/// <summary>
+/// PRA-04 label source status for one Initial State member. The label text comes from the
+/// current Object Definition field canonical_name; no label is synthesised from ID, TypeKey,
+/// geometry or demo content.
+/// </summary>
+public enum MapSceneLabelSourceStatus
+{
+    /// <summary>Current Definition carries a non-blank, valid-Unicode canonical_name.</summary>
+    Available,
+
+    /// <summary>No current Object Definition row exists for the member.</summary>
+    DefinitionMissing,
+
+    /// <summary>Current Definition is present but canonical_name is absent, null or blank.</summary>
+    CanonicalNameAbsentOrBlank,
+
+    /// <summary>canonical_name contains an unpaired UTF-16 surrogate and is rejected at the source boundary.</summary>
+    InvalidText,
+}
+
 /// <summary>Immutable Initial State member projection input; no mutable Definition row is exposed.</summary>
 public sealed record MapSceneProjectionMemberSnapshot
 {
     internal MapSceneProjectionMemberSnapshot(
         Guid objectIdentityId, string typeKey, string objectTypeSemanticsId,
-        long objectTypeSchemaVersion, IReadOnlyList<MapSceneGeometryAssetDescriptor> geometryAssets)
+        long objectTypeSchemaVersion, IReadOnlyList<MapSceneGeometryAssetDescriptor> geometryAssets,
+        string? canonicalName = null,
+        string? definitionHash = null,
+        MapSceneLabelSourceStatus labelStatus = MapSceneLabelSourceStatus.DefinitionMissing)
     {
+        if (labelStatus == MapSceneLabelSourceStatus.Available
+            && (string.IsNullOrWhiteSpace(canonicalName) || !IsLowerSha256(definitionHash)))
+            throw new ArgumentException("Available label sources require non-blank canonical_name and a 64 lowercase hex DefinitionHash.");
+        if (labelStatus != MapSceneLabelSourceStatus.Available && canonicalName is not null)
+            throw new ArgumentException("Non-available label sources must not carry label text.");
+        if (definitionHash is not null && !IsLowerSha256(definitionHash))
+            throw new ArgumentException("DefinitionHash must be 64 lowercase SHA-256 hex characters.", nameof(definitionHash));
+
         ObjectIdentityId = objectIdentityId;
         TypeKey = typeKey;
         ObjectTypeSemanticsId = objectTypeSemanticsId;
         ObjectTypeSchemaVersion = objectTypeSchemaVersion;
         GeometryAssets = Array.AsReadOnly(new List<MapSceneGeometryAssetDescriptor>(geometryAssets).ToArray());
+        CanonicalName = canonicalName;
+        DefinitionHash = definitionHash;
+        LabelStatus = labelStatus;
     }
 
     public Guid ObjectIdentityId { get; }
@@ -223,6 +257,23 @@ public sealed record MapSceneProjectionMemberSnapshot
     public string ObjectTypeSemanticsId { get; }
     public long ObjectTypeSchemaVersion { get; }
     public IReadOnlyList<MapSceneGeometryAssetDescriptor> GeometryAssets { get; }
+
+    /// <summary>Exact current Definition canonical_name copy when <see cref="LabelStatus"/> is Available; otherwise null.</summary>
+    public string? CanonicalName { get; }
+
+    /// <summary>Validated hash of the current Object Definition captured with <see cref="CanonicalName"/>; null when no Definition exists.</summary>
+    public string? DefinitionHash { get; }
+
+    /// <summary>Label source status; only Available members can produce a label candidate.</summary>
+    public MapSceneLabelSourceStatus LabelStatus { get; }
+
+    private static bool IsLowerSha256(string? value)
+    {
+        if (value is null || value.Length != 64) return false;
+        foreach (var c in value)
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+        return true;
+    }
 }
 
 /// <summary>Immutable declared Map Extent copied from the active Initial State revision.</summary>
