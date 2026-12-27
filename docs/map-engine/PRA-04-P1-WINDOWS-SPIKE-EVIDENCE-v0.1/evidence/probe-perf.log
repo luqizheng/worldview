@@ -1,0 +1,38 @@
+=== PRA-04 P1 spike probe — mode=perf ===
+time: 2026-12-17T11:34:17.9055023Z
+runtime: 11.0.0, rid-ish os=Microsoft Windows NT 10.0.26300.0
+avalonia assembly: Avalonia.Base, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+avalonia.skia loaded: Avalonia.Skia, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+skiasharp assembly: SkiaSharp, Version=3.119.0.0, Culture=neutral, PublicKeyToken=0738eb9f132ed756
+harfbuzzsharp assembly: NOT LOADED
+avalonia.harfbuzz assembly: Avalonia.HarfBuzz, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+culture:  / 
+registered Avalonia.Fonts.Inter.InterFontCollection (production package payload)
+registered font collection fonts:spike-cjk <- C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\fonts\NotoSansCJKsc-Regular.otf
+registered font collection fonts:spike-arabic <- C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\fonts\NotoSansArabic-Regular.ttf
+DefaultFontFamily = fonts:Inter#Inter
+cold shaping (first use per text, includes font/shaper init): median=4.415ms max=153.118ms samples=[153.118,2.772,9.837,4.415,1.742]
+=== warm shaping per corpus case (200 iterations each) ===
+  ZH shaping-only: n=200 median=0.079ms p95=0.207ms mean=0.097ms
+  ZH full-DTO+identity: n=200 median=77.327ms p95=81.705ms mean=77.7ms
+  LA shaping-only: n=200 median=0.01ms p95=0.024ms mean=0.015ms
+  LA full-DTO+identity: n=200 median=1.3ms p95=1.616ms mean=1.374ms
+  AR shaping-only: n=200 median=0.045ms p95=0.081ms mean=0.048ms
+  AR full-DTO+identity: n=200 median=6.029ms p95=6.933ms mean=6.125ms
+  MIX shaping-only: n=200 median=0.039ms p95=0.052ms mean=0.036ms
+  MIX full-DTO+identity: n=200 median=3.556ms p95=4.343ms mean=3.661ms
+  LAT shaping-only: n=200 median=0.021ms p95=0.038ms mean=0.021ms
+  LAT full-DTO+identity: n=200 median=1.357ms p95=1.787ms mean=1.42ms
+=== DTO extraction cost (full ShapeCase incl. DTO build; TextLayout-only subtracted) ===
+  full ShapeCase: n=200 median=3.58ms p95=4.135ms mean=3.635ms
+  TextLayout only: n=200 median=0.035ms p95=0.045ms mean=0.032ms
+  implied DTO extraction+copy cost: n=200 median=3.546ms p95=4.049ms mean=3.603ms (subtraction-based estimate)
+=== label batches across corpus mix ===
+  batch=100: reshapesNeeded=0 (shaped-run cache model, cache build 89.491ms for 5 distinct texts) glyphDrawTotal=39.281ms perLabel=0.393ms alloc=53688KiB gen0=1 gen1=1 gen2=1
+  batch=100 (no-cache reshape model): reshapeTotal=1796.936ms perLabel=17.969ms alloc=1072158KiB
+  batch=1000: reshapesNeeded=0 (shaped-run cache model, cache build 92.526ms for 5 distinct texts) glyphDrawTotal=55.151ms perLabel=0.055ms alloc=54261KiB gen0=1 gen1=1 gen2=1
+  batch=1000 (no-cache reshape model): reshapeTotal=18939.532ms perLabel=18.94ms alloc=10721595KiB
+  batch=5000: reshapesNeeded=0 (shaped-run cache model, cache build 100.805ms for 5 distinct texts) glyphDrawTotal=52.88ms perLabel=0.011ms alloc=56811KiB gen0=1 gen1=1 gen2=1
+  batch=5000 (no-cache reshape model): reshapeTotal=98413.692ms perLabel=19.683ms alloc=53612586KiB
+=== retained memory: shaped-run DTO cache (1000 entries) ===
+  1000 DTO entries: GC retained delta ≈ 2986KiB; serialized JSON size = 3943KiB (4038 B/entry upper-bound proxy)

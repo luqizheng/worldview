@@ -1,0 +1,109 @@
+=== PRA-04 P1 spike probe — mode=api ===
+time: 2026-12-17T11:07:37.4192011Z
+runtime: 11.0.0, rid-ish os=Microsoft Windows NT 10.0.26300.0
+avalonia assembly: Avalonia.Base, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+avalonia.skia loaded: Avalonia.Skia, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+skiasharp assembly: SkiaSharp, Version=3.119.0.0, Culture=neutral, PublicKeyToken=0738eb9f132ed756
+harfbuzzsharp assembly: NOT LOADED
+avalonia.harfbuzz assembly: Avalonia.HarfBuzz, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+culture:  / 
+=== GlyphRun public instance properties/methods (detail) ===
+  prop GlyphTypeface GlyphTypeface {get;}
+  prop Double FontRenderingEmSize {get;set;}
+  prop Rect Bounds {get;}
+  prop Rect InkBounds {get;}
+  prop GlyphRunMetrics Metrics {get;}
+  prop Point BaselineOrigin {get;set;}
+  prop ReadOnlyMemory`1 Characters {get;set;}
+  prop IReadOnlyList`1 GlyphInfos {get;set;}
+  prop Int32 BiDiLevel {get;set;}
+  prop Boolean IsLeftToRight {get;}
+  ctor (GlyphTypeface glyphTypeface, Double fontRenderingEmSize, ReadOnlyMemory`1 characters, IReadOnlyList`1 glyphIndices, Nullable`1 baselineOrigin, Int32 biDiLevel)
+  ctor (GlyphTypeface glyphTypeface, Double fontRenderingEmSize, ReadOnlyMemory`1 characters, IReadOnlyList`1 glyphInfos, Nullable`1 baselineOrigin, Int32 biDiLevel)
+  method Geometry BuildGeometry()
+  method Double GetDistanceFromCharacterHit(CharacterHit characterHit)
+  method CharacterHit GetCharacterHitFromDistance(Double distance, Boolean& isInside)
+  method CharacterHit GetNextCaretCharacterHit(CharacterHit characterHit)
+  method CharacterHit GetPreviousCaretCharacterHit(CharacterHit characterHit)
+  method Int32 FindGlyphIndex(Int32 characterIndex)
+  method CharacterHit FindNearestCharacterHit(Int32 index, Double& width)
+  method Void Dispose()
+  method IReadOnlyList`1 GetIntersections(Single lowerLimit, Single upperLimit)
+  method IImmutableGlyphRunReference TryCreateImmutableGlyphRunReference()
+  method Type GetType()
+  method String ToString()
+  method Boolean Equals(Object obj)
+  method Int32 GetHashCode()
+=== TextLayout ctors (detail) ===
+  ctor (String text, Typeface typeface, Double fontSize, IBrush foreground, TextAlignment textAlignment, TextWrapping textWrapping, TextTrimming textTrimming, TextDecorationCollection textDecorations, FlowDirection flowDirection, Double maxWidth, Double maxHeight, Double lineHeight, Double letterSpacing, Int32 maxLines, FontFeatureCollection fontFeatures, IReadOnlyList`1 textStyleOverrides, TextRunCache textRunCache)
+  ctor (String text, Typeface typeface, Double fontSize, IBrush foreground, TextAlignment textAlignment, TextWrapping textWrapping, TextTrimming textTrimming, TextDecorationCollection textDecorations, FlowDirection flowDirection, Double maxWidth, Double maxHeight, Double lineHeight, Double letterSpacing, Int32 maxLines, FontFeatureCollection fontFeatures, IReadOnlyList`1 textStyleOverrides)
+  ctor (ITextSource textSource, TextParagraphProperties paragraphProperties, TextTrimming textTrimming, Double maxWidth, Double maxHeight, Int32 maxLines, TextRunCache textRunCache)
+  ctor (ITextSource textSource, TextParagraphProperties paragraphProperties, TextTrimming textTrimming, Double maxWidth, Double maxHeight, Int32 maxLines)
+=== TextLine public members (detail) ===
+  prop IReadOnlyList`1 TextRuns
+  prop Int32 FirstTextSourceIndex
+  prop Int32 Length
+  prop TextLineBreak TextLineBreak
+  prop Double Baseline
+  prop Double Extent
+  prop Boolean HasCollapsed
+  prop Boolean HasOverflowed
+  prop Double Height
+  prop Int32 NewLineLength
+  prop Double OverhangAfter
+  prop Double OverhangLeading
+  prop Double OverhangTrailing
+  prop Double Start
+  prop Int32 TrailingWhitespaceLength
+  prop Double Width
+  prop Double WidthIncludingTrailingWhitespace
+  method Void Draw(DrawingContext drawingContext, Point lineOrigin)
+  method TextLine Collapse(TextCollapsingProperties[] collapsingPropertiesList)
+  method Void Justify(JustificationProperties justificationProperties)
+  method CharacterHit GetCharacterHitFromDistance(Double distance)
+  method Double GetDistanceFromCharacterHit(CharacterHit characterHit)
+  method CharacterHit GetNextCaretCharacterHit(CharacterHit characterHit)
+  method CharacterHit GetPreviousCaretCharacterHit(CharacterHit characterHit)
+  method CharacterHit GetBackspaceCaretCharacterHit(CharacterHit characterHit)
+  method IReadOnlyList`1 GetTextBounds(Int32 firstTextSourceCharacterIndex, Int32 textLength)
+  method Void Dispose()
+  method Type GetType()
+  method String ToString()
+  method Boolean Equals(Object obj)
+  method Int32 GetHashCode()
+=== FontManager public members (detail) ===
+  prop FontManager Current static=True
+  prop FontFamily DefaultFontFamily static=False
+  prop IFontCollection SystemFonts static=False
+  method Boolean TryGetGlyphTypeface(Typeface typeface, GlyphTypeface& glyphTypeface) static=False
+  method Void AddFontCollection(IFontCollection fontCollection) static=False
+  method Void RemoveFontCollection(Uri key) static=False
+  method Boolean TryMatchCharacter(Int32 codepoint, FontStyle fontStyle, FontWeight fontWeight, FontStretch fontStretch, FontFamily fontFamily, CultureInfo culture, Typeface& typeface) static=False
+  method Type GetType() static=False
+  method String ToString() static=False
+  method Boolean Equals(Object obj) static=False
+  method Int32 GetHashCode() static=False
+=== FontManagerOptions properties (detail) ===
+  prop String DefaultFamilyName
+  prop IReadOnlyList`1 FontFallbacks
+  prop IReadOnlyDictionary`2 FontFamilyMappings
+=== FontFallback properties (detail) ===
+  prop FontFamily FontFamily
+  prop UnicodeRange UnicodeRange
+  ctor ()
+=== TextRunProperties public members (detail) ===
+  prop Typeface Typeface
+  prop Double FontRenderingEmSize
+  prop TextDecorationCollection TextDecorations
+  prop IBrush ForegroundBrush
+  prop IBrush BackgroundBrush
+  prop CultureInfo CultureInfo
+  prop FontFeatureCollection FontFeatures
+  prop BaselineAlignment BaselineAlignment
+=== ShapedTextCharacters public members (detail) ===
+=== DrawingContext DrawGlyphRun ===
+  Void DrawGlyphRun(IBrush foreground, GlyphRun glyphRun)
+=== ImmediateDrawingContext DrawGlyphRun ===
+  Void DrawGlyphRun(IImmutableBrush foreground, IImmutableGlyphRunReference glyphRun)
+=== API capability table written: C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\evidence\10-api-capability.json ===
+=== API capability markdown written: C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\evidence\10-api-capability.md ===

@@ -1,0 +1,1615 @@
+[
+  {
+    "CaseId": "ZH-01",
+    "Text": "黄河",
+    "CodePoints": [
+      40644,
+      27827
+    ],
+    "TextUtf16Length": "2 UTF-16 units",
+    "PrimaryFamily": "fonts:Inter#Inter",
+    "FontSize": 20,
+    "FlowDirection": "LeftToRight",
+    "FontFeatureSettings": [
+      "default"
+    ],
+    "Runs": [
+      {
+        "RunIndex": 0,
+        "Text": "黄河",
+        "TextStart": 0,
+        "TextLength": 2,
+        "BidiLevel": 0,
+        "IsLeftToRight": true,
+        "Typeface": {
+          "FamilyName": "Noto Sans CJK SC",
+          "KeyedFamilySource": "fonts:spike-cjk#Noto Sans CJK SC",
+          "TypographicFamilyName": "",
+          "SourceFileHint": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\worldview-pra04-spike\\fonts\\NotoSansCJKsc-Regular.otf",
+          "ResolvedFileSha256": "2C76254F6FC379FDDFCE0A7E84FB5385BB135D3E399294F6EEB6680D0365B74B",
+          "ResolvedFileLength": 16437364,
+          "Weight": "Normal",
+          "Style": "Normal",
+          "Stretch": "Normal",
+          "Metrics": {
+            "DesignEmHeight": 1000,
+            "Ascent": -1160,
+            "Descent": 288,
+            "LineGap": 0,
+            "LineSpacing": 1448,
+            "IsFixedPitch": false,
+            "UnderlinePosition": 125,
+            "UnderlineThickness": 50
+          }
+        },
+        "FontRenderingEmSize": 20,
+        "Culture": "invariant",
+        "ClusterOffset": 0,
+        "Glyphs": [
+          {
+            "GlyphIndex": 46987,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 20,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 23198,
+            "GlyphCluster": 1,
+            "GlyphAdvance": 20,
+            "OffsetX": 0,
+            "OffsetY": 0
+          }
+        ],
+        "BaselineOriginX": 0,
+        "BaselineOriginY": 23.2,
+        "Width": 40,
+        "WidthIncludingTrailingWhitespace": 40,
+        "Height": 28.96,
+        "InkBoundsX": 0,
+        "InkBoundsY": 6.199999999999999,
+        "InkBoundsWidth": 40,
+        "InkBoundsHeight": 19,
+        "RunMetrics": {
+          "Baseline": 23.2,
+          "Width": 40,
+          "WidthIncludingTrailingWhitespace": 40,
+          "Height": 28.96,
+          "TrailingWhitespaceLength": 0,
+          "NewLineLength": 0,
+          "FirstCluster": 0,
+          "LastCluster": 1
+        },
+        "FontFeatures": []
+      }
+    ],
+    "LineHeight": 28.96,
+    "LayoutWidthIncludingTrailingWhitespace": 40,
+    "EnginePackageVersions": "see EnginePackageVersions",
+    "Culture": "",
+    "ContentHash": "4B0417DFF41837486FA12E53ADBDCB18215C8DD9FE9CA828D69107A4D3DE5E6F"
+  },
+  {
+    "CaseId": "ZH-02",
+    "Text": "长安城",
+    "CodePoints": [
+      38271,
+      23433,
+      22478
+    ],
+    "TextUtf16Length": "3 UTF-16 units",
+    "PrimaryFamily": "fonts:Inter#Inter",
+    "FontSize": 20,
+    "FlowDirection": "LeftToRight",
+    "FontFeatureSettings": [
+      "default"
+    ],
+    "Runs": [
+      {
+        "RunIndex": 0,
+        "Text": "长安城",
+        "TextStart": 0,
+        "TextLength": 3,
+        "BidiLevel": 0,
+        "IsLeftToRight": true,
+        "Typeface": {
+          "FamilyName": "Noto Sans CJK SC",
+          "KeyedFamilySource": "fonts:spike-cjk#Noto Sans CJK SC",
+          "TypographicFamilyName": "",
+          "SourceFileHint": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\worldview-pra04-spike\\fonts\\NotoSansCJKsc-Regular.otf",
+          "ResolvedFileSha256": "2C76254F6FC379FDDFCE0A7E84FB5385BB135D3E399294F6EEB6680D0365B74B",
+          "ResolvedFileLength": 16437364,
+          "Weight": "Normal",
+          "Style": "Normal",
+          "Stretch": "Normal",
+          "Metrics": {
+            "DesignEmHeight": 1000,
+            "Ascent": -1160,
+            "Descent": 288,
+            "LineGap": 0,
+            "LineSpacing": 1448,
+            "IsFixedPitch": false,
+            "UnderlinePosition": 125,
+            "UnderlineThickness": 50
+          }
+        },
+        "FontRenderingEmSize": 20,
+        "Culture": "invariant",
+        "ClusterOffset": 0,
+        "Glyphs": [
+          {
+            "GlyphIndex": 42842,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 20,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 15463,
+            "GlyphCluster": 1,
+            "GlyphAdvance": 20,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 13486,
+            "GlyphCluster": 2,
+            "GlyphAdvance": 20,
+            "OffsetX": 0,
+            "OffsetY": 0
+          }
+        ],
+        "BaselineOriginX": 0,
+        "BaselineOriginY": 23.2,
+        "Width": 60,
+        "WidthIncludingTrailingWhitespace": 60,
+        "Height": 28.96,
+        "InkBoundsX": 0,
+        "InkBoundsY": 6.199999999999999,
+        "InkBoundsWidth": 61,
+        "InkBoundsHeight": 19,
+        "RunMetrics": {
+          "Baseline": 23.2,
+          "Width": 60,
+          "WidthIncludingTrailingWhitespace": 60,
+          "Height": 28.96,
+          "TrailingWhitespaceLength": 0,
+          "NewLineLength": 0,
+          "FirstCluster": 0,
+          "LastCluster": 2
+        },
+        "FontFeatures": []
+      }
+    ],
+    "LineHeight": 28.96,
+    "LayoutWidthIncludingTrailingWhitespace": 60,
+    "EnginePackageVersions": "see EnginePackageVersions",
+    "Culture": "",
+    "ContentHash": "E8220B30030DCD383DCC042879EA9192EC81B87C74A1F15DFD86E09B38121808"
+  },
+  {
+    "CaseId": "LA-01",
+    "Text": "São Tomé",
+    "CodePoints": [
+      83,
+      227,
+      111,
+      32,
+      84,
+      111,
+      109,
+      233
+    ],
+    "TextUtf16Length": "8 UTF-16 units",
+    "PrimaryFamily": "fonts:Inter#Inter",
+    "FontSize": 20,
+    "FlowDirection": "LeftToRight",
+    "FontFeatureSettings": [
+      "default"
+    ],
+    "Runs": [
+      {
+        "RunIndex": 0,
+        "Text": "São Tomé",
+        "TextStart": 0,
+        "TextLength": 8,
+        "BidiLevel": 0,
+        "IsLeftToRight": true,
+        "Typeface": {
+          "FamilyName": "Inter",
+          "KeyedFamilySource": "fonts:Inter#Inter",
+          "TypographicFamilyName": "",
+          "SourceFileHint": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\worldview-pra04-spike\\fonts\\inter-Inter.ttf",
+          "ResolvedFileSha256": "41AB0F707A2BFAB8133CCDFCDAB52282F5F79E5751F43A264805451C7BB95FB8",
+          "ResolvedFileLength": 309828,
+          "Weight": "Normal",
+          "Style": "Normal",
+          "Stretch": "Normal",
+          "Metrics": {
+            "DesignEmHeight": 2816,
+            "Ascent": -2728,
+            "Descent": 680,
+            "LineGap": 0,
+            "LineSpacing": 3408,
+            "IsFixedPitch": false,
+            "UnderlinePosition": 464,
+            "UnderlineThickness": 192
+          }
+        },
+        "FontRenderingEmSize": 20,
+        "Culture": "invariant",
+        "ClusterOffset": 0,
+        "Glyphs": [
+          {
+            "GlyphIndex": 395,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 12.755681818181818,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 535,
+            "GlyphCluster": 1,
+            "GlyphAdvance": 11.27840909090909,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 775,
+            "GlyphCluster": 2,
+            "GlyphAdvance": 11.931818181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1681,
+            "GlyphCluster": 3,
+            "GlyphAdvance": 5.625,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 409,
+            "GlyphCluster": 4,
+            "GlyphAdvance": 11.25,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 775,
+            "GlyphCluster": 5,
+            "GlyphAdvance": 11.931818181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 752,
+            "GlyphCluster": 6,
+            "GlyphAdvance": 17.386363636363637,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 616,
+            "GlyphCluster": 7,
+            "GlyphAdvance": 11.647727272727272,
+            "OffsetX": 0,
+            "OffsetY": 0
+          }
+        ],
+        "BaselineOriginX": 0,
+        "BaselineOriginY": 19.375,
+        "Width": 93.80681818181817,
+        "WidthIncludingTrailingWhitespace": 93.80681818181817,
+        "Height": 24.204545454545453,
+        "InkBoundsX": 0,
+        "InkBoundsY": 3.375,
+        "InkBoundsWidth": 93.1590909090909,
+        "InkBoundsHeight": 17,
+        "RunMetrics": {
+          "Baseline": 19.375,
+          "Width": 93.80681818181817,
+          "WidthIncludingTrailingWhitespace": 93.80681818181817,
+          "Height": 24.204545454545453,
+          "TrailingWhitespaceLength": 0,
+          "NewLineLength": 0,
+          "FirstCluster": 0,
+          "LastCluster": 7
+        },
+        "FontFeatures": []
+      }
+    ],
+    "LineHeight": 24.204545454545453,
+    "LayoutWidthIncludingTrailingWhitespace": 93.80681818181817,
+    "EnginePackageVersions": "see EnginePackageVersions",
+    "Culture": "",
+    "ContentHash": "456E8093C933FF770A8BB0B82405EC4805AAFBB530F5884304CFFB733E07083D"
+  },
+  {
+    "CaseId": "LA-02",
+    "Text": "office affinity",
+    "CodePoints": [
+      111,
+      102,
+      102,
+      105,
+      99,
+      101,
+      32,
+      97,
+      102,
+      102,
+      105,
+      110,
+      105,
+      116,
+      121
+    ],
+    "TextUtf16Length": "15 UTF-16 units",
+    "PrimaryFamily": "fonts:Inter#Inter",
+    "FontSize": 20,
+    "FlowDirection": "LeftToRight",
+    "FontFeatureSettings": [
+      "default"
+    ],
+    "Runs": [
+      {
+        "RunIndex": 0,
+        "Text": "office affinity",
+        "TextStart": 0,
+        "TextLength": 15,
+        "BidiLevel": 0,
+        "IsLeftToRight": true,
+        "Typeface": {
+          "FamilyName": "Inter",
+          "KeyedFamilySource": "fonts:Inter#Inter",
+          "TypographicFamilyName": "",
+          "SourceFileHint": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\worldview-pra04-spike\\fonts\\inter-Inter.ttf",
+          "ResolvedFileSha256": "41AB0F707A2BFAB8133CCDFCDAB52282F5F79E5751F43A264805451C7BB95FB8",
+          "ResolvedFileLength": 309828,
+          "Weight": "Normal",
+          "Style": "Normal",
+          "Stretch": "Normal",
+          "Metrics": {
+            "DesignEmHeight": 2816,
+            "Ascent": -2728,
+            "Descent": 680,
+            "LineGap": 0,
+            "LineSpacing": 3408,
+            "IsFixedPitch": false,
+            "UnderlinePosition": 464,
+            "UnderlineThickness": 192
+          }
+        },
+        "FontRenderingEmSize": 20,
+        "Culture": "invariant",
+        "ClusterOffset": 0,
+        "Glyphs": [
+          {
+            "GlyphIndex": 775,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 11.931818181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 645,
+            "GlyphCluster": 1,
+            "GlyphAdvance": 7.215909090909091,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 645,
+            "GlyphCluster": 2,
+            "GlyphAdvance": 7.215909090909091,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 679,
+            "GlyphCluster": 3,
+            "GlyphAdvance": 4.744318181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 582,
+            "GlyphCluster": 4,
+            "GlyphAdvance": 11.164772727272727,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 612,
+            "GlyphCluster": 5,
+            "GlyphAdvance": 11.647727272727272,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1681,
+            "GlyphCluster": 6,
+            "GlyphAdvance": 5.625,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 504,
+            "GlyphCluster": 7,
+            "GlyphAdvance": 11.27840909090909,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 645,
+            "GlyphCluster": 8,
+            "GlyphAdvance": 7.215909090909091,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 645,
+            "GlyphCluster": 9,
+            "GlyphAdvance": 7.215909090909091,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 679,
+            "GlyphCluster": 10,
+            "GlyphAdvance": 4.744318181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 759,
+            "GlyphCluster": 11,
+            "GlyphAdvance": 11.704545454545455,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 679,
+            "GlyphCluster": 12,
+            "GlyphAdvance": 4.744318181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 884,
+            "GlyphCluster": 13,
+            "GlyphAdvance": 7.2727272727272725,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 950,
+            "GlyphCluster": 14,
+            "GlyphAdvance": 11.136363636363637,
+            "OffsetX": 0,
+            "OffsetY": 0
+          }
+        ],
+        "BaselineOriginX": 0,
+        "BaselineOriginY": 19.375,
+        "Width": 124.85795454545456,
+        "WidthIncludingTrailingWhitespace": 124.85795454545456,
+        "Height": 24.204545454545453,
+        "InkBoundsX": 0,
+        "InkBoundsY": 3.375,
+        "InkBoundsWidth": 124.72159090909092,
+        "InkBoundsHeight": 20,
+        "RunMetrics": {
+          "Baseline": 19.375,
+          "Width": 124.85795454545456,
+          "WidthIncludingTrailingWhitespace": 124.85795454545456,
+          "Height": 24.204545454545453,
+          "TrailingWhitespaceLength": 0,
+          "NewLineLength": 0,
+          "FirstCluster": 0,
+          "LastCluster": 14
+        },
+        "FontFeatures": []
+      }
+    ],
+    "LineHeight": 24.204545454545453,
+    "LayoutWidthIncludingTrailingWhitespace": 124.85795454545456,
+    "EnginePackageVersions": "see EnginePackageVersions",
+    "Culture": "",
+    "ContentHash": "111D4F5153F875292C2F504A8A187B579E1C167D20416E4CEF4CAE62EC29C3FC"
+  },
+  {
+    "CaseId": "AR-01",
+    "Text": "مرحبا بالعالم",
+    "CodePoints": [
+      1605,
+      1585,
+      1581,
+      1576,
+      1575,
+      32,
+      1576,
+      1575,
+      1604,
+      1593,
+      1575,
+      1604,
+      1605
+    ],
+    "TextUtf16Length": "13 UTF-16 units",
+    "PrimaryFamily": "fonts:Inter#Inter",
+    "FontSize": 20,
+    "FlowDirection": "LeftToRight",
+    "FontFeatureSettings": [
+      "default"
+    ],
+    "Runs": [
+      {
+        "RunIndex": 0,
+        "Text": "بالعالم",
+        "TextStart": 6,
+        "TextLength": 7,
+        "BidiLevel": 1,
+        "IsLeftToRight": false,
+        "Typeface": {
+          "FamilyName": "Noto Sans Arabic",
+          "KeyedFamilySource": "fonts:spike-arabic#Noto Sans Arabic",
+          "TypographicFamilyName": "",
+          "SourceFileHint": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\worldview-pra04-spike\\fonts\\NotoSansArabic-Regular.ttf",
+          "ResolvedFileSha256": "252629CA0E87B6233851249B8CBF7B43445211A8CAF199F1B306A19202251508",
+          "ResolvedFileLength": 194176,
+          "Weight": "Normal",
+          "Style": "Normal",
+          "Stretch": "Normal",
+          "Metrics": {
+            "DesignEmHeight": 1000,
+            "Ascent": -1374,
+            "Descent": 738,
+            "LineGap": 0,
+            "LineSpacing": 2112,
+            "IsFixedPitch": false,
+            "UnderlinePosition": 100,
+            "UnderlineThickness": 50
+          }
+        },
+        "FontRenderingEmSize": 20,
+        "Culture": "invariant",
+        "ClusterOffset": 6,
+        "Glyphs": [
+          {
+            "GlyphIndex": 77,
+            "GlyphCluster": 6,
+            "GlyphAdvance": 11.24,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 72,
+            "GlyphCluster": 5,
+            "GlyphAdvance": 5.2,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 9,
+            "GlyphCluster": 4,
+            "GlyphAdvance": 5.82,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 48,
+            "GlyphCluster": 3,
+            "GlyphAdvance": 10.42,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 72,
+            "GlyphCluster": 2,
+            "GlyphAdvance": 5.2,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 9,
+            "GlyphCluster": 1,
+            "GlyphAdvance": 5.82,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 315,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 0,
+            "OffsetX": 0.62,
+            "OffsetY": 0.06
+          },
+          {
+            "GlyphIndex": 19,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 5.38,
+            "OffsetX": 0,
+            "OffsetY": 0
+          }
+        ],
+        "BaselineOriginX": 0,
+        "BaselineOriginY": 27.48,
+        "Width": 49.080000000000005,
+        "WidthIncludingTrailingWhitespace": 49.080000000000005,
+        "Height": 42.24,
+        "InkBoundsX": -1,
+        "InkBoundsY": 12.48,
+        "InkBoundsWidth": 49.7,
+        "InkBoundsHeight": 23,
+        "RunMetrics": {
+          "Baseline": 27.48,
+          "Width": 49.080000000000005,
+          "WidthIncludingTrailingWhitespace": 49.080000000000005,
+          "Height": 42.24,
+          "TrailingWhitespaceLength": 0,
+          "NewLineLength": 0,
+          "FirstCluster": 0,
+          "LastCluster": 6
+        },
+        "FontFeatures": []
+      },
+      {
+        "RunIndex": 1,
+        "Text": " ",
+        "TextStart": 5,
+        "TextLength": 1,
+        "BidiLevel": 1,
+        "IsLeftToRight": false,
+        "Typeface": {
+          "FamilyName": "Inter",
+          "KeyedFamilySource": "fonts:Inter#Inter",
+          "TypographicFamilyName": "",
+          "SourceFileHint": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\worldview-pra04-spike\\fonts\\inter-Inter.ttf",
+          "ResolvedFileSha256": "41AB0F707A2BFAB8133CCDFCDAB52282F5F79E5751F43A264805451C7BB95FB8",
+          "ResolvedFileLength": 309828,
+          "Weight": "Normal",
+          "Style": "Normal",
+          "Stretch": "Normal",
+          "Metrics": {
+            "DesignEmHeight": 2816,
+            "Ascent": -2728,
+            "Descent": 680,
+            "LineGap": 0,
+            "LineSpacing": 3408,
+            "IsFixedPitch": false,
+            "UnderlinePosition": 464,
+            "UnderlineThickness": 192
+          }
+        },
+        "FontRenderingEmSize": 20,
+        "Culture": "invariant",
+        "ClusterOffset": 5,
+        "Glyphs": [
+          {
+            "GlyphIndex": 1681,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 5.625,
+            "OffsetX": 0,
+            "OffsetY": 0
+          }
+        ],
+        "BaselineOriginX": 0,
+        "BaselineOriginY": 19.375,
+        "Width": 5.625,
+        "WidthIncludingTrailingWhitespace": 5.625,
+        "Height": 24.204545454545453,
+        "InkBoundsX": 0,
+        "InkBoundsY": 19.375,
+        "InkBoundsWidth": 0,
+        "InkBoundsHeight": 0,
+        "RunMetrics": {
+          "Baseline": 19.375,
+          "Width": 0,
+          "WidthIncludingTrailingWhitespace": 5.625,
+          "Height": 24.204545454545453,
+          "TrailingWhitespaceLength": 1,
+          "NewLineLength": 0,
+          "FirstCluster": 0,
+          "LastCluster": 0
+        },
+        "FontFeatures": []
+      },
+      {
+        "RunIndex": 2,
+        "Text": "مرحبا",
+        "TextStart": 0,
+        "TextLength": 5,
+        "BidiLevel": 1,
+        "IsLeftToRight": false,
+        "Typeface": {
+          "FamilyName": "Noto Sans Arabic",
+          "KeyedFamilySource": "fonts:spike-arabic#Noto Sans Arabic",
+          "TypographicFamilyName": "",
+          "SourceFileHint": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\worldview-pra04-spike\\fonts\\NotoSansArabic-Regular.ttf",
+          "ResolvedFileSha256": "252629CA0E87B6233851249B8CBF7B43445211A8CAF199F1B306A19202251508",
+          "ResolvedFileLength": 194176,
+          "Weight": "Normal",
+          "Style": "Normal",
+          "Stretch": "Normal",
+          "Metrics": {
+            "DesignEmHeight": 1000,
+            "Ascent": -1374,
+            "Descent": 738,
+            "LineGap": 0,
+            "LineSpacing": 2112,
+            "IsFixedPitch": false,
+            "UnderlinePosition": 100,
+            "UnderlineThickness": 50
+          }
+        },
+        "FontRenderingEmSize": 20,
+        "Culture": "invariant",
+        "ClusterOffset": 0,
+        "Glyphs": [
+          {
+            "GlyphIndex": 9,
+            "GlyphCluster": 4,
+            "GlyphAdvance": 5.82,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 315,
+            "GlyphCluster": 3,
+            "GlyphAdvance": 0,
+            "OffsetX": 1.8800000000000001,
+            "OffsetY": 0.06
+          },
+          {
+            "GlyphIndex": 16,
+            "GlyphCluster": 3,
+            "GlyphAdvance": 6.86,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 27,
+            "GlyphCluster": 2,
+            "GlyphAdvance": 11.78,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 31,
+            "GlyphCluster": 1,
+            "GlyphAdvance": 7.12,
+            "OffsetX": -0.8,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 79,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 10.5,
+            "OffsetX": 0,
+            "OffsetY": 0
+          }
+        ],
+        "BaselineOriginX": 0,
+        "BaselineOriginY": 27.48,
+        "Width": 42.08,
+        "WidthIncludingTrailingWhitespace": 42.08,
+        "Height": 42.24,
+        "InkBoundsX": 1,
+        "InkBoundsY": 12.48,
+        "InkBoundsWidth": 40.58,
+        "InkBoundsHeight": 20,
+        "RunMetrics": {
+          "Baseline": 27.48,
+          "Width": 42.08,
+          "WidthIncludingTrailingWhitespace": 42.08,
+          "Height": 42.24,
+          "TrailingWhitespaceLength": 0,
+          "NewLineLength": 0,
+          "FirstCluster": 0,
+          "LastCluster": 4
+        },
+        "FontFeatures": []
+      }
+    ],
+    "LineHeight": 42.24,
+    "LayoutWidthIncludingTrailingWhitespace": 96.785,
+    "EnginePackageVersions": "see EnginePackageVersions",
+    "Culture": "",
+    "ContentHash": "2CD10979A9295F2512230D61E4324286A0F4F6C7907701554590D8284990E4D9"
+  },
+  {
+    "CaseId": "MIX-01",
+    "Text": "مدينة Cairo 2026",
+    "CodePoints": [
+      1605,
+      1583,
+      1610,
+      1606,
+      1577,
+      32,
+      67,
+      97,
+      105,
+      114,
+      111,
+      32,
+      50,
+      48,
+      50,
+      54
+    ],
+    "TextUtf16Length": "16 UTF-16 units",
+    "PrimaryFamily": "fonts:Inter#Inter",
+    "FontSize": 20,
+    "FlowDirection": "LeftToRight",
+    "FontFeatureSettings": [
+      "default"
+    ],
+    "Runs": [
+      {
+        "RunIndex": 0,
+        "Text": "مدينة",
+        "TextStart": 0,
+        "TextLength": 5,
+        "BidiLevel": 1,
+        "IsLeftToRight": false,
+        "Typeface": {
+          "FamilyName": "Noto Sans Arabic",
+          "KeyedFamilySource": "fonts:spike-arabic#Noto Sans Arabic",
+          "TypographicFamilyName": "",
+          "SourceFileHint": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\worldview-pra04-spike\\fonts\\NotoSansArabic-Regular.ttf",
+          "ResolvedFileSha256": "252629CA0E87B6233851249B8CBF7B43445211A8CAF199F1B306A19202251508",
+          "ResolvedFileLength": 194176,
+          "Weight": "Normal",
+          "Style": "Normal",
+          "Stretch": "Normal",
+          "Metrics": {
+            "DesignEmHeight": 1000,
+            "Ascent": -1374,
+            "Descent": 738,
+            "LineGap": 0,
+            "LineSpacing": 2112,
+            "IsFixedPitch": false,
+            "UnderlinePosition": 100,
+            "UnderlineThickness": 50
+          }
+        },
+        "FontRenderingEmSize": 20,
+        "Culture": "invariant",
+        "ClusterOffset": 0,
+        "Glyphs": [
+          {
+            "GlyphIndex": 286,
+            "GlyphCluster": 4,
+            "GlyphAdvance": 0,
+            "OffsetX": 2.02,
+            "OffsetY": -1.3
+          },
+          {
+            "GlyphIndex": 83,
+            "GlyphCluster": 4,
+            "GlyphAdvance": 9.72,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 281,
+            "GlyphCluster": 3,
+            "GlyphAdvance": 0,
+            "OffsetX": 1.6,
+            "OffsetY": 3.6
+          },
+          {
+            "GlyphIndex": 16,
+            "GlyphCluster": 3,
+            "GlyphAdvance": 6.86,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 317,
+            "GlyphCluster": 2,
+            "GlyphAdvance": 0,
+            "OffsetX": -0.56,
+            "OffsetY": 0.1
+          },
+          {
+            "GlyphIndex": 21,
+            "GlyphCluster": 2,
+            "GlyphAdvance": 5.98,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 29,
+            "GlyphCluster": 1,
+            "GlyphAdvance": 10.64,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 79,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 10.5,
+            "OffsetX": 0,
+            "OffsetY": 0
+          }
+        ],
+        "BaselineOriginX": 0,
+        "BaselineOriginY": 27.48,
+        "Width": 43.7,
+        "WidthIncludingTrailingWhitespace": 43.7,
+        "Height": 42.24,
+        "InkBoundsX": 0,
+        "InkBoundsY": 13.48,
+        "InkBoundsWidth": 43.2,
+        "InkBoundsHeight": 18,
+        "RunMetrics": {
+          "Baseline": 27.48,
+          "Width": 43.7,
+          "WidthIncludingTrailingWhitespace": 43.7,
+          "Height": 42.24,
+          "TrailingWhitespaceLength": 0,
+          "NewLineLength": 0,
+          "FirstCluster": 0,
+          "LastCluster": 4
+        },
+        "FontFeatures": []
+      },
+      {
+        "RunIndex": 1,
+        "Text": " Cairo 2026",
+        "TextStart": 5,
+        "TextLength": 11,
+        "BidiLevel": 0,
+        "IsLeftToRight": true,
+        "Typeface": {
+          "FamilyName": "Inter",
+          "KeyedFamilySource": "fonts:Inter#Inter",
+          "TypographicFamilyName": "",
+          "SourceFileHint": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\worldview-pra04-spike\\fonts\\inter-Inter.ttf",
+          "ResolvedFileSha256": "41AB0F707A2BFAB8133CCDFCDAB52282F5F79E5751F43A264805451C7BB95FB8",
+          "ResolvedFileLength": 309828,
+          "Weight": "Normal",
+          "Style": "Normal",
+          "Stretch": "Normal",
+          "Metrics": {
+            "DesignEmHeight": 2816,
+            "Ascent": -2728,
+            "Descent": 680,
+            "LineGap": 0,
+            "LineSpacing": 3408,
+            "IsFixedPitch": false,
+            "UnderlinePosition": 464,
+            "UnderlineThickness": 192
+          }
+        },
+        "FontRenderingEmSize": 20,
+        "Culture": "invariant",
+        "ClusterOffset": 5,
+        "Glyphs": [
+          {
+            "GlyphIndex": 1681,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 5.625,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 73,
+            "GlyphCluster": 1,
+            "GlyphAdvance": 14.545454545454545,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 504,
+            "GlyphCluster": 2,
+            "GlyphAdvance": 11.27840909090909,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 679,
+            "GlyphCluster": 3,
+            "GlyphAdvance": 4.744318181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 837,
+            "GlyphCluster": 4,
+            "GlyphAdvance": 7.102272727272727,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 775,
+            "GlyphCluster": 5,
+            "GlyphAdvance": 11.931818181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1681,
+            "GlyphCluster": 6,
+            "GlyphAdvance": 5.625,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1296,
+            "GlyphCluster": 7,
+            "GlyphAdvance": 12.102272727272727,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1294,
+            "GlyphCluster": 8,
+            "GlyphAdvance": 12.5,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1296,
+            "GlyphCluster": 9,
+            "GlyphAdvance": 12.102272727272727,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1302,
+            "GlyphCluster": 10,
+            "GlyphAdvance": 12.471590909090908,
+            "OffsetX": 0,
+            "OffsetY": 0
+          }
+        ],
+        "BaselineOriginX": 0,
+        "BaselineOriginY": 19.375,
+        "Width": 110.0284090909091,
+        "WidthIncludingTrailingWhitespace": 110.0284090909091,
+        "Height": 24.204545454545453,
+        "InkBoundsX": 5.625,
+        "InkBoundsY": 4.375,
+        "InkBoundsWidth": 103.93181818181819,
+        "InkBoundsHeight": 16,
+        "RunMetrics": {
+          "Baseline": 19.375,
+          "Width": 110.0284090909091,
+          "WidthIncludingTrailingWhitespace": 110.0284090909091,
+          "Height": 24.204545454545453,
+          "TrailingWhitespaceLength": 0,
+          "NewLineLength": 0,
+          "FirstCluster": 0,
+          "LastCluster": 10
+        },
+        "FontFeatures": []
+      }
+    ],
+    "LineHeight": 42.24,
+    "LayoutWidthIncludingTrailingWhitespace": 153.7284090909091,
+    "EnginePackageVersions": "see EnginePackageVersions",
+    "Culture": "",
+    "ContentHash": "3480A8913BEB905DC25B1BC7D0F16FEBA250D6B8F374A30512EA8EE9B531464D"
+  },
+  {
+    "CaseId": "CM-01",
+    "Text": "école",
+    "CodePoints": [
+      233,
+      99,
+      111,
+      108,
+      101
+    ],
+    "TextUtf16Length": "5 UTF-16 units",
+    "PrimaryFamily": "fonts:Inter#Inter",
+    "FontSize": 20,
+    "FlowDirection": "LeftToRight",
+    "FontFeatureSettings": [
+      "default"
+    ],
+    "Runs": [
+      {
+        "RunIndex": 0,
+        "Text": "école",
+        "TextStart": 0,
+        "TextLength": 5,
+        "BidiLevel": 0,
+        "IsLeftToRight": true,
+        "Typeface": {
+          "FamilyName": "Inter",
+          "KeyedFamilySource": "fonts:Inter#Inter",
+          "TypographicFamilyName": "",
+          "SourceFileHint": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\worldview-pra04-spike\\fonts\\inter-Inter.ttf",
+          "ResolvedFileSha256": "41AB0F707A2BFAB8133CCDFCDAB52282F5F79E5751F43A264805451C7BB95FB8",
+          "ResolvedFileLength": 309828,
+          "Weight": "Normal",
+          "Style": "Normal",
+          "Stretch": "Normal",
+          "Metrics": {
+            "DesignEmHeight": 2816,
+            "Ascent": -2728,
+            "Descent": 680,
+            "LineGap": 0,
+            "LineSpacing": 3408,
+            "IsFixedPitch": false,
+            "UnderlinePosition": 464,
+            "UnderlineThickness": 192
+          }
+        },
+        "FontRenderingEmSize": 20,
+        "Culture": "invariant",
+        "ClusterOffset": 0,
+        "Glyphs": [
+          {
+            "GlyphIndex": 616,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 11.647727272727272,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 582,
+            "GlyphCluster": 1,
+            "GlyphAdvance": 11.164772727272727,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 775,
+            "GlyphCluster": 2,
+            "GlyphAdvance": 11.931818181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 723,
+            "GlyphCluster": 3,
+            "GlyphAdvance": 4.744318181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 612,
+            "GlyphCluster": 4,
+            "GlyphAdvance": 11.647727272727272,
+            "OffsetX": 0,
+            "OffsetY": 0
+          }
+        ],
+        "BaselineOriginX": 0,
+        "BaselineOriginY": 19.375,
+        "Width": 51.13636363636363,
+        "WidthIncludingTrailingWhitespace": 51.13636363636363,
+        "Height": 24.204545454545453,
+        "InkBoundsX": 0,
+        "InkBoundsY": 3.375,
+        "InkBoundsWidth": 50.48863636363636,
+        "InkBoundsHeight": 17,
+        "RunMetrics": {
+          "Baseline": 19.375,
+          "Width": 51.13636363636363,
+          "WidthIncludingTrailingWhitespace": 51.13636363636363,
+          "Height": 24.204545454545453,
+          "TrailingWhitespaceLength": 0,
+          "NewLineLength": 0,
+          "FirstCluster": 0,
+          "LastCluster": 4
+        },
+        "FontFeatures": []
+      }
+    ],
+    "LineHeight": 24.204545454545453,
+    "LayoutWidthIncludingTrailingWhitespace": 51.13636363636363,
+    "EnginePackageVersions": "see EnginePackageVersions",
+    "Culture": "",
+    "ContentHash": "FF6996059927FFE0692E6A1915B38B1FB67DC8362DBA2D58E8D829C0203A2D82"
+  },
+  {
+    "CaseId": "PU-01",
+    "Text": "River — North (12)",
+    "CodePoints": [
+      82,
+      105,
+      118,
+      101,
+      114,
+      32,
+      8212,
+      32,
+      78,
+      111,
+      114,
+      116,
+      104,
+      32,
+      40,
+      49,
+      50,
+      41
+    ],
+    "TextUtf16Length": "18 UTF-16 units",
+    "PrimaryFamily": "fonts:Inter#Inter",
+    "FontSize": 20,
+    "FlowDirection": "LeftToRight",
+    "FontFeatureSettings": [
+      "default"
+    ],
+    "Runs": [
+      {
+        "RunIndex": 0,
+        "Text": "River — North (12)",
+        "TextStart": 0,
+        "TextLength": 18,
+        "BidiLevel": 0,
+        "IsLeftToRight": true,
+        "Typeface": {
+          "FamilyName": "Inter",
+          "KeyedFamilySource": "fonts:Inter#Inter",
+          "TypographicFamilyName": "",
+          "SourceFileHint": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\worldview-pra04-spike\\fonts\\inter-Inter.ttf",
+          "ResolvedFileSha256": "41AB0F707A2BFAB8133CCDFCDAB52282F5F79E5751F43A264805451C7BB95FB8",
+          "ResolvedFileLength": 309828,
+          "Weight": "Normal",
+          "Style": "Normal",
+          "Stretch": "Normal",
+          "Metrics": {
+            "DesignEmHeight": 2816,
+            "Ascent": -2728,
+            "Descent": 680,
+            "LineGap": 0,
+            "LineSpacing": 3408,
+            "IsFixedPitch": false,
+            "UnderlinePosition": 464,
+            "UnderlineThickness": 192
+          }
+        },
+        "FontRenderingEmSize": 20,
+        "Culture": "invariant",
+        "ClusterOffset": 0,
+        "Glyphs": [
+          {
+            "GlyphIndex": 382,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 12.784090909090908,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 679,
+            "GlyphCluster": 1,
+            "GlyphAdvance": 4.744318181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 932,
+            "GlyphCluster": 2,
+            "GlyphAdvance": 10.738636363636363,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 612,
+            "GlyphCluster": 3,
+            "GlyphAdvance": 11.647727272727272,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 837,
+            "GlyphCluster": 4,
+            "GlyphAdvance": 7.443181818181818,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1681,
+            "GlyphCluster": 5,
+            "GlyphAdvance": 5.625,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1377,
+            "GlyphCluster": 6,
+            "GlyphAdvance": 20,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1681,
+            "GlyphCluster": 7,
+            "GlyphAdvance": 5.625,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 299,
+            "GlyphCluster": 8,
+            "GlyphAdvance": 15.056818181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 775,
+            "GlyphCluster": 9,
+            "GlyphAdvance": 11.931818181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 837,
+            "GlyphCluster": 10,
+            "GlyphAdvance": 8.125,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 884,
+            "GlyphCluster": 11,
+            "GlyphAdvance": 7.5,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 660,
+            "GlyphCluster": 12,
+            "GlyphAdvance": 11.818181818181818,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1681,
+            "GlyphCluster": 13,
+            "GlyphAdvance": 5.625,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1348,
+            "GlyphCluster": 14,
+            "GlyphAdvance": 7.244318181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1295,
+            "GlyphCluster": 15,
+            "GlyphAdvance": 9.289772727272727,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1296,
+            "GlyphCluster": 16,
+            "GlyphAdvance": 12.102272727272727,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 1349,
+            "GlyphCluster": 17,
+            "GlyphAdvance": 7.244318181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          }
+        ],
+        "BaselineOriginX": 0,
+        "BaselineOriginY": 19.375,
+        "Width": 174.54545454545456,
+        "WidthIncludingTrailingWhitespace": 174.54545454545456,
+        "Height": 24.204545454545453,
+        "InkBoundsX": 1,
+        "InkBoundsY": 2.375,
+        "InkBoundsWidth": 172.30113636363637,
+        "InkBoundsHeight": 19,
+        "RunMetrics": {
+          "Baseline": 19.375,
+          "Width": 174.54545454545456,
+          "WidthIncludingTrailingWhitespace": 174.54545454545456,
+          "Height": 24.204545454545453,
+          "TrailingWhitespaceLength": 0,
+          "NewLineLength": 0,
+          "FirstCluster": 0,
+          "LastCluster": 17
+        },
+        "FontFeatures": []
+      }
+    ],
+    "LineHeight": 24.204545454545453,
+    "LayoutWidthIncludingTrailingWhitespace": 174.54545454545456,
+    "EnginePackageVersions": "see EnginePackageVersions",
+    "Culture": "",
+    "ContentHash": "F704576418C2D0703110DADF12837A4D7F4CF4E9FD2C31CA55E87995EFD0602E"
+  },
+  {
+    "CaseId": "FB-01",
+    "Text": "黄河 Noto",
+    "CodePoints": [
+      40644,
+      27827,
+      32,
+      78,
+      111,
+      116,
+      111
+    ],
+    "TextUtf16Length": "7 UTF-16 units",
+    "PrimaryFamily": "fonts:Inter#Inter",
+    "FontSize": 20,
+    "FlowDirection": "LeftToRight",
+    "FontFeatureSettings": [
+      "default"
+    ],
+    "Runs": [
+      {
+        "RunIndex": 0,
+        "Text": "黄河",
+        "TextStart": 0,
+        "TextLength": 2,
+        "BidiLevel": 0,
+        "IsLeftToRight": true,
+        "Typeface": {
+          "FamilyName": "Noto Sans CJK SC",
+          "KeyedFamilySource": "fonts:spike-cjk#Noto Sans CJK SC",
+          "TypographicFamilyName": "",
+          "SourceFileHint": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\worldview-pra04-spike\\fonts\\NotoSansCJKsc-Regular.otf",
+          "ResolvedFileSha256": "2C76254F6FC379FDDFCE0A7E84FB5385BB135D3E399294F6EEB6680D0365B74B",
+          "ResolvedFileLength": 16437364,
+          "Weight": "Normal",
+          "Style": "Normal",
+          "Stretch": "Normal",
+          "Metrics": {
+            "DesignEmHeight": 1000,
+            "Ascent": -1160,
+            "Descent": 288,
+            "LineGap": 0,
+            "LineSpacing": 1448,
+            "IsFixedPitch": false,
+            "UnderlinePosition": 125,
+            "UnderlineThickness": 50
+          }
+        },
+        "FontRenderingEmSize": 20,
+        "Culture": "invariant",
+        "ClusterOffset": 0,
+        "Glyphs": [
+          {
+            "GlyphIndex": 46987,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 20,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 23198,
+            "GlyphCluster": 1,
+            "GlyphAdvance": 20,
+            "OffsetX": 0,
+            "OffsetY": 0
+          }
+        ],
+        "BaselineOriginX": 0,
+        "BaselineOriginY": 23.2,
+        "Width": 40,
+        "WidthIncludingTrailingWhitespace": 40,
+        "Height": 28.96,
+        "InkBoundsX": 0,
+        "InkBoundsY": 6.199999999999999,
+        "InkBoundsWidth": 40,
+        "InkBoundsHeight": 19,
+        "RunMetrics": {
+          "Baseline": 23.2,
+          "Width": 40,
+          "WidthIncludingTrailingWhitespace": 40,
+          "Height": 28.96,
+          "TrailingWhitespaceLength": 0,
+          "NewLineLength": 0,
+          "FirstCluster": 0,
+          "LastCluster": 1
+        },
+        "FontFeatures": []
+      },
+      {
+        "RunIndex": 1,
+        "Text": " Noto",
+        "TextStart": 2,
+        "TextLength": 5,
+        "BidiLevel": 0,
+        "IsLeftToRight": true,
+        "Typeface": {
+          "FamilyName": "Inter",
+          "KeyedFamilySource": "fonts:Inter#Inter",
+          "TypographicFamilyName": "",
+          "SourceFileHint": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\worldview-pra04-spike\\fonts\\inter-Inter.ttf",
+          "ResolvedFileSha256": "41AB0F707A2BFAB8133CCDFCDAB52282F5F79E5751F43A264805451C7BB95FB8",
+          "ResolvedFileLength": 309828,
+          "Weight": "Normal",
+          "Style": "Normal",
+          "Stretch": "Normal",
+          "Metrics": {
+            "DesignEmHeight": 2816,
+            "Ascent": -2728,
+            "Descent": 680,
+            "LineGap": 0,
+            "LineSpacing": 3408,
+            "IsFixedPitch": false,
+            "UnderlinePosition": 464,
+            "UnderlineThickness": 192
+          }
+        },
+        "FontRenderingEmSize": 20,
+        "Culture": "invariant",
+        "ClusterOffset": 2,
+        "Glyphs": [
+          {
+            "GlyphIndex": 1681,
+            "GlyphCluster": 0,
+            "GlyphAdvance": 5.625,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 299,
+            "GlyphCluster": 1,
+            "GlyphAdvance": 15.056818181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 775,
+            "GlyphCluster": 2,
+            "GlyphAdvance": 11.931818181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 884,
+            "GlyphCluster": 3,
+            "GlyphAdvance": 7.159090909090909,
+            "OffsetX": 0,
+            "OffsetY": 0
+          },
+          {
+            "GlyphIndex": 775,
+            "GlyphCluster": 4,
+            "GlyphAdvance": 11.931818181818182,
+            "OffsetX": 0,
+            "OffsetY": 0
+          }
+        ],
+        "BaselineOriginX": 0,
+        "BaselineOriginY": 19.375,
+        "Width": 51.704545454545446,
+        "WidthIncludingTrailingWhitespace": 51.704545454545446,
+        "Height": 24.204545454545453,
+        "InkBoundsX": 6.625,
+        "InkBoundsY": 4.375,
+        "InkBoundsWidth": 45.147727272727266,
+        "InkBoundsHeight": 16,
+        "RunMetrics": {
+          "Baseline": 19.375,
+          "Width": 51.704545454545446,
+          "WidthIncludingTrailingWhitespace": 51.704545454545446,
+          "Height": 24.204545454545453,
+          "TrailingWhitespaceLength": 0,
+          "NewLineLength": 0,
+          "FirstCluster": 0,
+          "LastCluster": 4
+        },
+        "FontFeatures": []
+      }
+    ],
+    "LineHeight": 28.96,
+    "LayoutWidthIncludingTrailingWhitespace": 91.70454545454544,
+    "EnginePackageVersions": "see EnginePackageVersions",
+    "Culture": "",
+    "ContentHash": "5C9D8D681B1FA60964AE28F2CDE70FF6F3519EA1E04C991E4D13AF2D969C2516"
+  }
+]

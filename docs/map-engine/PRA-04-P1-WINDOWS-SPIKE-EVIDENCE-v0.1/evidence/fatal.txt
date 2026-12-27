@@ -1,0 +1,6 @@
+System.InvalidOperationException: cannot open Skia typeface for Inter
+   at SpikeA.Corpus.RenderOnceOptionB(LabelShapingDto dto, Int32 repeatIndex) in C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\avalonia-textlayout\Corpus.cs:line 441
+   at SpikeA.Corpus.RenderOptionB(Action`1 w, List`1 dtos) in C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\avalonia-textlayout\Corpus.cs:line 425
+   at SpikeA.Corpus.Run(Action`1 w, Boolean shapeOnly) in C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\avalonia-textlayout\Corpus.cs:line 53
+   at SpikeA.Program.Execute(String mode) in C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\avalonia-textlayout\Program.cs:line 154
+   at SpikeA.Program.<>c__DisplayClass8_0.<Main>b__0() in C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\avalonia-textlayout\Program.cs:line 102

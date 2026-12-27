@@ -1,0 +1,20 @@
+=== git rev-parse HEAD ===
+ca83a5a6cc5d89f948d4b328b39947ee5c7bd3e7
+=== git branch ===
+impl/pra-03-g5-renderer-culling-v0.1
+=== git status --short ===
+?? .artifacts/
+?? .workbuddy/
+?? crash-stderr.log
+?? desktop-i7-stderr.log
+?? desktop-i7-stdout.log
+?? desktop-launch-stderr.log
+?? desktop-launch-stdout.log
+?? desktop-run-stderr.log
+?? docs/map-engine/DESIGN-EXTENT-DECISIONS-01-DELIVERY.md
+?? docs/map-engine/research/
+?? scratch/
+=== baseline commit in taskbook ===
+dd958a1979887854a981c62e468e606fe49d104d
+=== is dd958a19 related to HEAD? ===
+HEAD (ca83a5a6) IS ancestor of baseline dd958a19

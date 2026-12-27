@@ -1,0 +1,60 @@
+=== PRA-04 P1 spike probe — mode=smoke ===
+time: 2026-12-17T11:10:13.5132072Z
+runtime: 11.0.0, rid-ish os=Microsoft Windows NT 10.0.26300.0
+avalonia assembly: Avalonia.Base, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+avalonia.skia loaded: Avalonia.Skia, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+skiasharp assembly: SkiaSharp, Version=3.119.0.0, Culture=neutral, PublicKeyToken=0738eb9f132ed756
+harfbuzzsharp assembly: NOT LOADED
+avalonia.harfbuzz assembly: Avalonia.HarfBuzz, Version=12.1.6.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b
+culture:  / 
+=== smoke: FontManager.TryGetGlyphTypeface ===
+default family: Segoe UI -> tryGetGlyphTypeface=True family=Segoe UI
+=== smoke: TextLayout construction (string ctor) ===
+layout.TextLines.Count = 1
+line 0: Height=21.3359375 Width=144.25 WidthInclTrail=144.25 Baseline=17.265625 FirstTextSourceIndex=0 Length=17
+  TextRuns.Count=4
+  run type=Avalonia.Media.TextFormatting.ShapedTextRun (public=True) Length=9
+    props.Typeface=$Default Size=16 Culture=
+    GlyphRun via prop 'GlyphRun':
+      FontRenderingEmSize=16 BiDiLevel=0 IsLeftToRight=True
+      GlyphTypeface.FamilyName=Segoe UI
+      metrics: DesignEmHeight=2048 Ascent=-2210 Descent=514 LineGap=0
+      GlyphInfos.Count=9
+      [g=54 c=0 adv=8.5 off=(0,0) | g=109 c=1 adv=8.141 off=(0,0) | g=82 c=2 adv=9.375 off=(0,0) | g=3 c=3 adv=4.383 off=(0,0) | g=55 c=4 adv=6.82 off=(0,0) | g=82 c=5 adv=9.375 off=(0,0) | g=80 c=6 adv=13.781 off=(0,0) | g=112 c=7 adv=8.367 off=(0,0) ...]
+      Bounds=0, 0, 73.125, 21.28125 InkBounds=0, 5.265625, 68.375, 12 BaselineOrigin=0, 17.265625
+      Characters.Length=9 Text=São Tomé 
+      GlyphRunMetrics: Baseline=17.265625 Width=68.7421875 WidthIncludingTrailingWhitespace=73.125 Height=21.28125 TrailingWhitespaceLength=1 NewLineLength=0 FirstCluster=0 LastCluster=8
+  run type=Avalonia.Media.TextFormatting.ShapedTextRun (public=True) Length=2
+    props.Typeface=Microsoft YaHei UI Size=16 Culture=
+    GlyphRun via prop 'GlyphRun':
+      FontRenderingEmSize=16 BiDiLevel=0 IsLeftToRight=True
+      GlyphTypeface.FamilyName=Microsoft YaHei UI
+      metrics: DesignEmHeight=2048 Ascent=-2080 Descent=521 LineGap=0
+      GlyphInfos.Count=2
+      [g=3056 c=0 adv=16 off=(0,0) | g=2140 c=1 adv=16 off=(0,0)]
+      Bounds=0, 0, 32, 20.3203125 InkBounds=0, 3.25, 32, 15 BaselineOrigin=0, 16.25
+      Characters.Length=2 Text=黄河
+      GlyphRunMetrics: Baseline=16.25 Width=32 WidthIncludingTrailingWhitespace=32 Height=20.3203125 TrailingWhitespaceLength=0 NewLineLength=0 FirstCluster=0 LastCluster=1
+  run type=Avalonia.Media.TextFormatting.ShapedTextRun (public=True) Length=1
+    props.Typeface=$Default Size=16 Culture=
+    GlyphRun via prop 'GlyphRun':
+      FontRenderingEmSize=16 BiDiLevel=0 IsLeftToRight=True
+      GlyphTypeface.FamilyName=Segoe UI
+      metrics: DesignEmHeight=2048 Ascent=-2210 Descent=514 LineGap=0
+      GlyphInfos.Count=1
+      [g=3 c=0 adv=4.383 off=(0,0)]
+      Bounds=0, 0, 4.3828125, 21.28125 InkBounds=0, 17.265625, 0, 0 BaselineOrigin=0, 17.265625
+      Characters.Length=1 Text= 
+      GlyphRunMetrics: Baseline=17.265625 Width=0 WidthIncludingTrailingWhitespace=4.3828125 Height=21.28125 TrailingWhitespaceLength=1 NewLineLength=0 FirstCluster=0 LastCluster=0
+  run type=Avalonia.Media.TextFormatting.ShapedTextRun (public=True) Length=5
+    props.Typeface=$Default Size=16 Culture=
+    GlyphRun via prop 'GlyphRun':
+      FontRenderingEmSize=16 BiDiLevel=1 IsLeftToRight=False
+      GlyphTypeface.FamilyName=Segoe UI
+      metrics: DesignEmHeight=2048 Ascent=-2210 Descent=514 LineGap=0
+      GlyphInfos.Count=5
+      [g=2247 c=4 adv=4.008 off=(0,0) | g=3623 c=3 adv=5.344 off=(0,0) | g=2256 c=2 adv=9.352 off=(0,0) | g=2828 c=1 adv=6.68 off=(0,0) | g=2287 c=0 adv=9.359 off=(0,0)]
+      Bounds=0, 0, 34.7421875, 21.28125 InkBounds=1, 5.265625, 33.3828125, 16 BaselineOrigin=0, 17.265625
+      Characters.Length=5 Text=مرحبا
+      GlyphRunMetrics: Baseline=17.265625 Width=34.7421875 WidthIncludingTrailingWhitespace=34.7421875 Height=21.28125 TrailingWhitespaceLength=0 NewLineLength=0 FirstCluster=0 LastCluster=4
+=== smoke done ===

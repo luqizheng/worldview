@@ -1,0 +1,38 @@
+registered Avalonia.Fonts.Inter.InterFontCollection (production package payload)
+registered font collection fonts:spike-cjk <- C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\fonts\NotoSansCJKsc-Regular.otf
+registered font collection fonts:spike-arabic <- C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\fonts\NotoSansArabic-Regular.ttf
+DefaultFontFamily = fonts:Inter#Inter
+================ SCENARIO MODE: optionB-leased-canvas ================
+  rendered frame 'f1' png=C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\artifacts\F-optionB-leased-canvas-f1.png sha256=36E6BAEE70580CC7…
+  [PASS] optionB-leased-canvas: text anchor maps to expected logical coordinate — expected≈520 got 520
+  [PASS] optionB-leased-canvas: label ink present at anchor region — scanned rect around logical (520,300)
+  [PASS] optionB-leased-canvas: labels drawn over shared-transform geometry (z-order) — label ink coexists over rect fill in the same frame
+  rendered frame 'f2-pan' png=C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\artifacts\F-optionB-leased-canvas-f2-pan.png sha256=2A1BCD51A28D9CF2…
+  [PASS] optionB-leased-canvas: pan moves labels exactly with camera (no stale labels) — camera +30 → content Δx expected -30 measured -30
+  [PASS] optionB-leased-canvas: label ink moved with pan — new anchor (490,280)
+  rendered frame 'f3-zoom' png=C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\artifacts\F-optionB-leased-canvas-f3-zoom.png sha256=1A81A8AF426E94C6…
+  [PASS] optionB-leased-canvas: zoom keeps label anchored to same world point (shared camera) — expected (580,350) got (580,350)
+  [PASS] optionB-leased-canvas: label ink present after zoom — anchor (580,350)
+  rendered frame 'f4-clip' png=C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\artifacts\F-optionB-leased-canvas-f4-clip.png sha256=AC8CED7A23A8F82A…
+  [PASS] optionB-leased-canvas: label ink clipped at viewport right edge (deterministic clip) — logical-pixel clip bound enforced by canvas.ClipRect in the draw operation
+  [PASS] optionB-leased-canvas: frame generation advanced across captures — generations 7→8 (advance per capture)
+  [PASS] optionB-leased-canvas: no per-label Avalonia Control/Visual created — visual children count = 0
+================ SCENARIO MODE: optionA-drawglyphrun ================
+  rendered frame 'f1' png=C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\artifacts\F-optionA-drawglyphrun-f1.png sha256=19115DD2F0A257E0…
+  [PASS] optionA-drawglyphrun: text anchor maps to expected logical coordinate — expected≈520 got 520
+  [PASS] optionA-drawglyphrun: label ink present at anchor region — scanned rect around logical (520,300)
+  [PASS] optionA-drawglyphrun: labels drawn over shared-transform geometry (z-order) — label ink coexists over rect fill in the same frame
+  rendered frame 'f2-pan' png=C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\artifacts\F-optionA-drawglyphrun-f2-pan.png sha256=E752A3010323A8A7…
+  [PASS] optionA-drawglyphrun: pan moves labels exactly with camera (no stale labels) — camera +30 → content Δx expected -30 measured -30
+  [PASS] optionA-drawglyphrun: label ink moved with pan — new anchor (490,280)
+  rendered frame 'f3-zoom' png=C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\artifacts\F-optionA-drawglyphrun-f3-zoom.png sha256=2DF0645CA2D7B57E…
+  [PASS] optionA-drawglyphrun: zoom keeps label anchored to same world point (shared camera) — expected (580,350) got (580,350)
+  [PASS] optionA-drawglyphrun: label ink present after zoom — anchor (580,350)
+  rendered frame 'f4-clip' png=C:\Users\Administrator\AppData\Local\Temp\worldview-pra04-spike\artifacts\F-optionA-drawglyphrun-f4-clip.png sha256=AC8CED7A23A8F82A…
+  [PASS] optionA-drawglyphrun: label ink clipped at viewport right edge (deterministic clip) — logical-pixel clip bound enforced by canvas.ClipRect in the draw operation
+  [PASS] optionA-drawglyphrun: frame generation advanced across captures — generations 7→8 (advance per capture)
+  [PASS] optionA-drawglyphrun: no per-label Avalonia Control/Visual created — visual children count = 0
+================ RenderScaling 1.5 same-frame ================
+    ink bbox = (782,455)..(892,479); logical anchor = (520, 300); expected device anchor = (780, 450)
+  [PASS] scaled same-frame: label ink at anchor×scaling (device boundary applied once) — ink bbox (782,455)..(892,479) vs expected device anchor (780, 450)
+  [PASS] scaled same-frame: output dimensions = logical × scaling — 1200×600

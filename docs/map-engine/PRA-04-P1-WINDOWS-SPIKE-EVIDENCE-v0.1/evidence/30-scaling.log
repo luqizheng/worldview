@@ -1,0 +1,4 @@
+scaling=1: device=300x60 expected=300x60 inkWidthDevicePx=89 (logical=89) darkPixels=183 deterministic=True
+scaling=1.25: device=375x75 expected=375x75 inkWidthDevicePx=112 (logical=89.6) darkPixels=331 deterministic=True
+scaling=1.5: device=450x90 expected=450x90 inkWidthDevicePx=135 (logical=90) darkPixels=541 deterministic=True
+scaling=2: device=600x120 expected=600x120 inkWidthDevicePx=180 (logical=90) darkPixels=962 deterministic=True
