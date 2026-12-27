@@ -141,19 +141,24 @@ internal class MapSceneRenderer : IDisposable
             var viewport = new LabelViewport(frame.Width, frame.Height, frame.CameraX, frame.CameraY, frame.Zoom);
             LastLabelRenderStats = _labelPipeline.Draw(canvas, snapshot, viewport, scaling, LabelTextColor);
         }
-        catch (Exception exception) when (
-            exception is InvalidOperationException
-            or ArgumentException
-            or OverflowException
-            or TypeInitializationException
-            or NotSupportedException
-            or System.IO.IOException)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            // Fail closed for labels: the pinned font set or Avalonia text stack is unavailable
-            // (e.g., renderer used without an initialized Avalonia application). Never fall back
-            // to system fonts or partially rendered text; geometry stays visible.
+            // Fail closed for labels: any failure in the label pipeline (pinned font set or
+            // Avalonia text stack unavailable, or an unexpected pipeline error) disables labels
+            // for this renderer instance. Never fall back to system fonts or partially rendered
+            // text; geometry content already drawn stays visible.
             _labelPipelineFailed = true;
             LastLabelRenderStats = null;
+            try
+            {
+                _labelPipeline?.Dispose();
+            }
+            catch (Exception disposeException) when (disposeException is not OutOfMemoryException)
+            {
+                // A disposal failure must not prevent the label fail-closed state from applying.
+            }
+
+            _labelPipeline = null;
         }
     }
 
