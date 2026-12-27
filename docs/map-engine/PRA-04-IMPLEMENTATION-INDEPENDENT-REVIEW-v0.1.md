@@ -15,6 +15,7 @@
 | Initial review | `cc804323` | **REJECTED** — two critical correctness defects in the label render pipeline (F1, F2), plus F3/F4; all four reproducible or directly observable |
 | Fix commit | `0386138a` | Fixes F1–F4 with regression tests; local Debug 2434 / Release 2430 pass; GitHub Actions CI run `52020948724` Debug + Release `success` |
 | Re-review after fixes | `0386138a` | **APPROVED_WITH_FOLLOW_UP** — no critical/major findings remain; residuals are F5 and already-recorded scope gaps (real-window compositor E2E, label–geometry avoidance, product label styling) |
+| Follow-up fix | `c93f2af1` | F5 fixed: `MapSceneRenderer.DrawLabels` now catches any non-OOM exception from the label pipeline, disposes/forgets the failed pipeline and keeps geometry visible; local Debug 2434 / Release 2430 pass; CI run `52047625689` Debug + Release `success`. Residuals are now the scope gaps only (compositor E2E NOT-VERIFIED, label–geometry avoidance, neutral V1 styling) |
 
 ## 2. Findings
 
@@ -47,22 +48,21 @@
 - Location (at `cc804323`): `MapLabelRenderPipeline.Draw` ignored the `bool` from `_rasterCache.TryAdd(rasterKey, raster)`; `BoundedLruCache.TryAdd` returns `false` without taking ownership for entries larger than the byte budget or overflowing accounting, so the `SKTextBlob`s in `RasterizedLabel` would leak native memory each frame in that case.
 - Fix: an uncached raster is disposed after drawing; cached rasters remain disposed on eviction by the cache's `onEvicted`.
 
-### F5 — LOW (open follow-up, not fixed): renderer fail-closed catch filter is enumerated, not total
+### F5 — LOW (fixed in `c93f2af1`): renderer fail-closed catch filter is enumerated, not total
 
-- Location: `WorldView/src/WorldView.Desktop/Rendering/MapSceneRenderer.cs` — `DrawLabels` catches `InvalidOperationException`, `ArgumentException`, `OverflowException`, `TypeInitializationException`, `NotSupportedException`, `IOException`. Unexpected exception types from a future defect (e.g. `NullReferenceException`, `KeyNotFoundException`) propagate out of rendering instead of disabling labels.
-- Disposition: documented in the implementation report; accepted as a residual risk for V1 / follow-up. The report wording should be read as covering the enumerated text-stack failure modes.
+- Location: `WorldView/src/WorldView.Desktop/Rendering/MapSceneRenderer.cs` — at `cc804323` `DrawLabels` caught only `InvalidOperationException`, `ArgumentException`, `OverflowException`, `TypeInitializationException`, `NotSupportedException`, `IOException`. Unexpected exception types from a future defect (e.g. `NullReferenceException`, `KeyNotFoundException`) propagated out of rendering instead of disabling labels.
+- Fix (`c93f2af1`): `DrawLabels` catches any `Exception` except `OutOfMemoryException`, sets `_labelPipelineFailed = true`, clears `LastLabelRenderStats`, and disposes/forgets the failed pipeline so geometry already drawn stays visible and labels never partially render or fall back to system fonts.
 
-## 3. Verified after fixes (head `0386138a`)
+## 3. Verified after fixes (heads `0386138a` / `c93f2af1`)
 
 - Local, fresh build of the working branch: Debug full solution **2434 passed / 0 failed**; Release build exit 0 and Release full solution **2430 passed / 0 failed**.
 - Focused PRA-04 runs: Presentation 18 tests pass; Desktop PRA-04 + real-map E2E tests pass (the two new regressions fail on `cc804323` and pass on `0386138a`).
 - Performance probe (Release) re-run on `0386138a` and recorded in the implementation report §1.1: warm shaping avg 0.116 ms/label; 500-label layout avg 2.44 ms; 200-label pipeline cold 79.6 ms, warm cached frame avg 0.68 ms, panned frame avg 1.53 ms, `RenderScaling=2` frame 3.70 ms.
-- GitHub Actions PR #135 run `52020948724` on `0386138a`: `windows-latest / Debug` and `windows-latest / Release` both `success`.
+- GitHub Actions PR #135: run `52020948724` on `0386138a` and run `52047625689` on `c93f2af1` — `windows-latest / Debug` and `windows-latest / Release` both `success`.
 
 ## 4. Residual open items (carried, not blockers for the candidate)
 
 1. Real-window compositor E2E remains NOT-VERIFIED (local Skia-headless `CaptureRenderedFrame` attempt hung the test host and was discarded); rendered evidence is CPU Skia surfaces through the pipeline and the real E2E renderer in the headless Avalonia session.
-2. F5 catch-filter breadth (above).
-3. Label boxes avoid label–label overlap only, not geometry/POI marker shapes.
-4. Product-level label styling (selection colour, zoom-based fade/declutter thresholds) is intentionally neutral V1.
-5. PR #135 remains Draft on the stacked base; PR #133/#134 disposition and merge are the product owner's decision. macOS is out of scope (Windows-only V1 by product-owner decision 2026-12-26); embedded fonts are kept complete without subsetting (product-owner decision 2026-12-26).
+2. Label boxes avoid label–label overlap only, not geometry/POI marker shapes.
+3. Product-level label styling (selection colour, zoom-based fade/declutter thresholds) is intentionally neutral V1.
+4. PR #135 remains Draft on the stacked base; PR #133/#134 disposition and merge are the product owner's decision. macOS is out of scope (Windows-only V1 by product-owner decision 2026-12-26); embedded fonts are kept complete without subsetting (product-owner decision 2026-12-26).
