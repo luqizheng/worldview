@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using WorldView.Presentation.Scene;
 using WorldView.Presentation.Scene.HitTesting;
+using WorldView.Presentation.Scene.Preparation;
 
 namespace WorldView.Desktop.Rendering;
 
@@ -137,7 +138,10 @@ internal static class ViewportHitTest
         }
 
         // —— §10.1 可变换世界窗口守卫（全体合格项；N5/N8 语义）——
-        var eligibleEntries = SnapshotSpatialIndex.GetEligibleEntries(snapshot!);
+        var prepared = snapshot!.PreparedContent;
+        var eligibleEntries = prepared is null
+            ? SnapshotSpatialIndex.GetEligibleEntries(snapshot!)
+            : BuildPreparedEligibleEntries(prepared);
         // MaxValue/(2·Zoom)：zoom 极小时真窗口超出可表示范围（+∞ = 事实上无限——一切有限
         // 顶点都安全变换，无人逃逸）；zoom > MaxValue/2 时 2·Zoom 溢出为 +∞ ⇒ 商为 0
         // （保守收窄：多余项逃逸只产生合法的 spurious Indeterminate）。NaN 不可能出现。
@@ -182,7 +186,35 @@ internal static class ViewportHitTest
         }
 
         IReadOnlyList<SnapshotSpatialIndexEntry> broadPhase;
-        if (index is not null && ReferenceEquals(index.SourceSnapshot, snapshot))
+        if (prepared is not null)
+        {
+            // Prepared frame coverage is bounded by its conservative visible bounds. A pointer
+            // query reaching outside that coverage cannot be answered as a NoHit safely.
+            var coverage = prepared.VisibleBounds;
+            if (!coverage.HasContent
+                || queryBounds.MinX < coverage.MinX || queryBounds.MaxX > coverage.MaxX
+                || queryBounds.MinY < coverage.MinY || queryBounds.MaxY > coverage.MaxY)
+            {
+                return SceneHitTestResult.Indeterminate(snapshot!, contentIdentity, frame.ViewportGeneration,
+                    screenPosition, world, toleranceMapUnits, toleranceLogicalPixels, zoom,
+                    SceneHitIndeterminateReason.CandidateEvaluationFailure,
+                    new[] { new SceneHitCandidateFailure(string.Empty, SceneHitCandidateFailureCategory.UnrepresentableBounds, "Pointer hit query extends outside prepared viewport coverage; refusing a stale/partial hit answer.") });
+            }
+
+            // Deduplicate prepared source candidates by source identity before exact evaluation.
+            var preparedBroadPhase = new List<SnapshotSpatialIndexEntry>();
+            var seenSourceIdentities = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var entry in eligibleEntries)
+            {
+                var identity = $"{entry.Item.Source.ObjectIdentityId:D}/{entry.Item.Source.GeometryComponentId:D}";
+                if (!seenSourceIdentities.Add(identity))
+                    continue;
+                if (entry.RenderBounds.Overlaps(queryBounds))
+                    preparedBroadPhase.Add(entry);
+            }
+            broadPhase = preparedBroadPhase;
+        }
+        else if (index is not null && ReferenceEquals(index.SourceSnapshot, snapshot))
         {
             broadPhase = index.Query(snapshot, queryBounds);
         }
@@ -255,7 +287,21 @@ internal static class ViewportHitTest
             rankedCandidates);
     }
 
-    /// <summary>P ± radius 的查询框；任一角不可表示 ⇒ null（调用方按 N7 fail closed）。</summary>
+    private static IReadOnlyList<SnapshotSpatialIndexEntry> BuildPreparedEligibleEntries(PreparedSceneContent prepared)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<SnapshotSpatialIndexEntry>(prepared.DrawItems.Count);
+        foreach (var drawItem in prepared.DrawItems)
+        {
+            if (!seen.Add(drawItem.Item.ItemId))
+                continue;
+            result.Add(new SnapshotSpatialIndexEntry(drawItem.Item, drawItem.Item.RenderBounds));
+        }
+        result.Sort(static (left, right) => string.CompareOrdinal(left.ItemId, right.ItemId));
+        return result;
+    }
+
+/// <summary>P ± radius 的查询框；任一角不可表示 ⇒ null（调用方按 N7 fail closed）。</summary>
     private static SceneBounds? TryCreateBounds(ScenePoint center, double radius)
     {
         try

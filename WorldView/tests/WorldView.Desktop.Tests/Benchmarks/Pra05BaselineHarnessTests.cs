@@ -12,6 +12,11 @@ using System.Threading.Tasks;
 using Avalonia.Headless;
 using SkiaSharp;
 using WorldView.Desktop.Rendering;
+using WorldView.Presentation.Scene;
+using WorldView.Presentation.Scene.Caching;
+using WorldView.Presentation.Scene.Chunking;
+using WorldView.Presentation.Scene.Lod;
+using WorldView.Presentation.Scene.Preparation;
 using WorldView.TestFixtures.Pra05;
 using Xunit;
 
@@ -36,6 +41,15 @@ public sealed class Pra05BaselineHarnessTests
 
     private const int SurfaceWidth = Pra05FixtureScripts.DefaultViewportWidth;
     private const int SurfaceHeight = Pra05FixtureScripts.DefaultViewportHeight;
+
+    // Benchmark-only configuration injected explicitly (NOT production defaults; see
+    // PRA-05-PARAMETER-DECISION-v0.1.md). Grid origin is (0,0), chunks are square.
+    private const double PreparedChunkSize = 512;
+    private const int PreparedLargeFeatureSpanThreshold = 4;
+    private const int PreparedMaxVisibleChunks = 4096;
+    private const int PreparedCacheMaxEntries = 4096;
+    private const long PreparedCacheMaxLogicalBytes = 128L * 1024 * 1024;
+    private const string PreparedStyleRevision = "pra05-benchmark-style-v1";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -85,8 +99,8 @@ public sealed class Pra05BaselineHarnessTests
 
         var document = new Pra05BaselineDocument
         {
-            SchemaVersion = "pra05-baseline-v1",
-            Packet = "PRA-05-FIXTURES-01",
+            SchemaVersion = "pra05-baseline-v2",
+            Packet = "PRA-05",
             GeneratedAtUtc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
             GeneratorVersion = Pra05FixtureCatalog.GeneratorVersion,
             Runtime = new Pra05RuntimeRecord
@@ -98,27 +112,21 @@ public sealed class Pra05BaselineHarnessTests
                 ProcessorCount = Environment.ProcessorCount,
                 Is64BitProcess = Environment.Is64BitProcess,
             },
+            PreparedConfiguration = CreatePreparedConfigurationRecord(),
             MeasurementPolicy = new Pra05MeasurementPolicyRecord
             {
-                BaselineOnly = true,
-                ProductionPra05Code = false,
+                BaselineOnly = false,
+                ProductionPra05Code = true,
                 NumericThresholdsFrozen = false,
                 WindowsOnly = true,
                 QueryWarmup = "One untimed viewport query at extent center, zoom 1.0, 1600x1000, before scripted query timings.",
                 RenderFramePolicy = "Fixtures <= 25,000 objects: all continuous-zoom and repeated-pan steps when renderMode=full; count-sweep fixtures always use deterministic evenly sampled frames. First frame is cold (no warmup removed).",
                 AppliedRenderMode = renderMode,
-                AuthoredDenseCity = "Recipe only; real .wvproject materialization is deferred to the authored-package harness.",
-                OverlayPolicy = "Selection and moving-marker script descriptor only; no production overlay renderer exists before PRA-05.",
+                AuthoredDenseCity = "BLOCKED at P05-00: V1 landmass descriptor requires non-blank canonical_name, so the recipe cannot materialize 1,000 unlabeled building stand-ins with exactly 77 label sources; formal building/road types are not projected by MapSceneContentProjector. No product-format workaround was invented.",
+                OverlayPolicy = "Selection and moving-marker script descriptor only; no production overlay renderer exists in V1.",
                 RasterPolicy = "Contract-level stand-in descriptor only; no Field Package decode, sampling, colorization or raster presentation.",
                 PendingPra05Metrics = new[]
                 {
-                    "visible chunks per viewport",
-                    "fragments per source feature and fragment count distribution",
-                    "Large Feature query count and preparation cost",
-                    "LOD switch latency and visual stability",
-                    "cache hit/miss/eviction rate and retained bytes for chunk products",
-                    "edit invalidation area and rebuild cost",
-                    "frame overdraw",
                     "macOS parity and resource lifecycle parity",
                 },
             },
@@ -234,6 +242,7 @@ public sealed class Pra05BaselineHarnessTests
         var overlayScript = Pra05FixtureScripts.CreateOverlayScript(definition);
         var viewportQuery = MeasureViewportQueries(snapshot, zoomScript, panScript);
         var render = MeasureRenderer(snapshot, zoomScript, panScript, definition, renderMode);
+        var prepared = MeasurePrepared(snapshot, zoomScript, panScript, definition, renderMode);
 
         return new Pra05FixtureBaselineRecord
         {
@@ -251,6 +260,7 @@ public sealed class Pra05BaselineHarnessTests
             Build = build,
             ViewportQuery = viewportQuery,
             Render = render,
+            Prepared = prepared,
             OverlayScript = new Pra05OverlayScriptRecord
             {
                 ScriptId = overlayScript.Id,
@@ -370,6 +380,181 @@ public sealed class Pra05BaselineHarnessTests
         };
     }
 
+    private static Pra05PreparedConfigurationRecord CreatePreparedConfigurationRecord() => new()
+    {
+        Note = "Benchmark-only injected configuration; NOT frozen production defaults. Decision record is separate (PRA-05-PARAMETER-DECISION-v0.1.md).",
+        GridPartitionSchemeId = "pra05-benchmark-grid",
+        GridPartitionSchemeVersion = 1,
+        GridOriginX = 0,
+        GridOriginY = 0,
+        ChunkWidth = PreparedChunkSize,
+        ChunkHeight = PreparedChunkSize,
+        LodPolicy = "identity full-detail (pra05-lod-policy-identity-v1 / pra05-representation-identity-v1)",
+        LargeFeatureChunkSpanThreshold = PreparedLargeFeatureSpanThreshold,
+        StyleRevision = PreparedStyleRevision,
+        MaxVisibleChunks = PreparedMaxVisibleChunks,
+        FragmentCacheMaxEntries = PreparedCacheMaxEntries,
+        FragmentCacheMaxLogicalBytes = PreparedCacheMaxLogicalBytes,
+        ChunkCacheMaxEntries = PreparedCacheMaxEntries,
+        ChunkCacheMaxLogicalBytes = PreparedCacheMaxLogicalBytes,
+        RenderSampling = "Every prepared script step is built; prepared rendering is measured for first, middle and last frame of each script.",
+    };
+
+    private static Pra05PreparedBenchmarkRecord MeasurePrepared(
+        WorldView.Presentation.Scene.SceneSnapshot snapshot,
+        Pra05ViewportScript zoomScript,
+        Pra05ViewportScript panScript,
+        Pra05FixtureDefinition definition,
+        string renderMode)
+    {
+        var grid = new ChunkGridSpec(
+            snapshot.Context.MapId, "pra05-benchmark-grid", 1, 0, 0, PreparedChunkSize, PreparedChunkSize);
+        var fragmentCache = new FragmentCache(PreparedCacheMaxEntries, PreparedCacheMaxLogicalBytes);
+        var chunkCache = new ChunkSceneCache(PreparedCacheMaxEntries, PreparedCacheMaxLogicalBytes);
+        var options = new ChunkPreparationOptions(
+            grid,
+            LodPolicy.FullDetailIdentity(),
+            new LargeFeaturePolicy(PreparedLargeFeatureSpanThreshold),
+            PreparedStyleRevision,
+            PreparedMaxVisibleChunks,
+            CandidateQuery: null,
+            FragmentCache: fragmentCache,
+            ChunkSceneCache: chunkCache);
+
+        var fullScript = renderMode == "full" && definition.ObjectCount <= 25_000;
+        var zoomSteps = fullScript ? zoomScript.Steps : SampleEvenly(zoomScript.Steps, definition.ObjectCount <= 25_000 ? 9 : 5);
+        var panSteps = fullScript ? panScript.Steps : SampleEvenly(panScript.Steps, definition.ObjectCount <= 25_000 ? 4 : 2);
+
+        using var renderer = new MapSceneRenderer();
+        using var surface = SKSurface.Create(new SKImageInfo(SurfaceWidth, SurfaceHeight, SKColorType.Bgra8888, SKAlphaType.Premul));
+        Assert.NotNull(surface);
+
+        var zoom = MeasurePreparedScript("continuous-zoom", zoomSteps, snapshot, options, fragmentCache, chunkCache, renderer, surface);
+        var pan = MeasurePreparedScript("repeated-pan", panSteps, snapshot, options, fragmentCache, chunkCache, renderer, surface);
+
+        Assert.True(fragmentCache.Count <= PreparedCacheMaxEntries);
+        Assert.True(fragmentCache.RetainedBytes <= PreparedCacheMaxLogicalBytes);
+        Assert.True(chunkCache.Count <= PreparedCacheMaxEntries);
+        Assert.True(chunkCache.RetainedBytes <= PreparedCacheMaxLogicalBytes);
+        return new Pra05PreparedBenchmarkRecord
+        {
+            ContinuousZoom = zoom,
+            RepeatedPan = pan,
+            Cache = new Pra05PreparedCacheRecord
+            {
+                FragmentHits = fragmentCache.Hits,
+                FragmentMisses = fragmentCache.Misses,
+                FragmentEvictions = fragmentCache.Evictions,
+                FragmentEntries = fragmentCache.Count,
+                FragmentRetainedBytes = fragmentCache.RetainedBytes,
+                FragmentPeakRetainedBytes = fragmentCache.PeakRetainedBytes,
+                ChunkHits = chunkCache.Hits,
+                ChunkMisses = chunkCache.Misses,
+                ChunkEvictions = chunkCache.Evictions,
+                ChunkEntries = chunkCache.Count,
+                ChunkRetainedBytes = chunkCache.RetainedBytes,
+                ChunkPeakRetainedBytes = chunkCache.PeakRetainedBytes,
+            },
+        };
+    }
+
+    private static Pra05PreparedScriptRecord MeasurePreparedScript(
+        string scriptName,
+        IReadOnlyList<Pra05ViewportStep> steps,
+        WorldView.Presentation.Scene.SceneSnapshot snapshot,
+        ChunkPreparationOptions options,
+        FragmentCache fragmentCache,
+        ChunkSceneCache chunkCache,
+        MapSceneRenderer renderer,
+        SKSurface surface)
+    {
+        var preparationTimes = new List<double>(steps.Count);
+        var renderTimes = new List<double>();
+        var totalVisibleChunks = 0L;
+        var totalDrawItems = 0L;
+        var totalFragments = 0L;
+        var totalReusedChunks = 0L;
+        var totalBuiltChunks = 0L;
+        var totalLargeCandidates = 0L;
+        var minDrawItems = int.MaxValue;
+        var maxDrawItems = 0;
+        var maxVisibleChunks = 0;
+        var maxFragmentCount = 0;
+        string? lodLevel = null;
+
+        for (var index = 0; index < steps.Count; index++)
+        {
+            var step = steps[index];
+            var request = new PreparedViewportRequest(
+                step.WidthLogicalPx, step.HeightLogicalPx, step.RenderScaling,
+                step.CenterX, step.CenterY, step.Zoom, ViewportGeneration: 1);
+            var started = Stopwatch.GetTimestamp();
+            var build = PreparedSceneContentBuilder.Build(snapshot, request, options);
+            var elapsedMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            Assert.True(build.Succeeded, $"{scriptName} step {step.Index} prepared build failed: {build.Diagnostic}");
+            var content = build.Content!;
+            var diagnostics = content.Diagnostics;
+            preparationTimes.Add(elapsedMs);
+            totalVisibleChunks += diagnostics.VisibleChunkCount;
+            totalDrawItems += diagnostics.DrawItemCount;
+            totalFragments += diagnostics.FragmentCount;
+            totalReusedChunks += diagnostics.ReusedChunkCount;
+            totalBuiltChunks += diagnostics.BuiltChunkCount;
+            totalLargeCandidates += diagnostics.LargeFeatureCandidateCount;
+            minDrawItems = Math.Min(minDrawItems, diagnostics.DrawItemCount);
+            maxDrawItems = Math.Max(maxDrawItems, diagnostics.DrawItemCount);
+            maxVisibleChunks = Math.Max(maxVisibleChunks, diagnostics.VisibleChunkCount);
+            maxFragmentCount = Math.Max(maxFragmentCount, diagnostics.FragmentCount);
+            lodLevel ??= content.LodSelection.Level.ToString();
+            Assert.True(diagnostics.Cache.FragmentEntries <= PreparedCacheMaxEntries);
+            Assert.True(diagnostics.Cache.FragmentRetainedBytes <= PreparedCacheMaxLogicalBytes);
+            Assert.True(diagnostics.Cache.ChunkEntries <= PreparedCacheMaxEntries);
+            Assert.True(diagnostics.Cache.ChunkRetainedBytes <= PreparedCacheMaxLogicalBytes);
+
+            var sample = steps.Count <= 3 || index == 0 || index == steps.Count / 2 || index == steps.Count - 1;
+            if (!sample)
+                continue;
+            var frameSnapshot = new WorldView.Presentation.Scene.SceneSnapshot(
+                snapshot.Context, 2, Array.Empty<WorldView.Presentation.Scene.SceneLayer>(),
+                snapshot.ContentIdentity, snapshot.MapInitialStateIdentity, snapshot.SpatialReferenceIdentity,
+                snapshot.Labels, content);
+            var frame = new ViewportFrameInput(
+                frameSnapshot, step.WidthLogicalPx, step.HeightLogicalPx, step.RenderScaling,
+                step.CenterX, step.CenterY, step.Zoom, ViewportGeneration: 1);
+            var renderStarted = Stopwatch.GetTimestamp();
+            renderer.Draw(surface.Canvas, frame);
+            renderTimes.Add(Stopwatch.GetElapsedTime(renderStarted).TotalMilliseconds);
+        }
+
+        return new Pra05PreparedScriptRecord
+        {
+            Policy = steps.Count == 1 ? "single-step" : "sampled-or-full-script",
+            StepCount = steps.Count,
+            LodLevel = lodLevel ?? "World0",
+            TotalPreparationMs = preparationTimes.Sum(),
+            MeanPreparationMs = preparationTimes.Count == 0 ? 0 : preparationTimes.Average(),
+            P50PreparationMs = preparationTimes.Count == 0 ? 0 : Percentile(preparationTimes, 0.50),
+            P95PreparationMs = preparationTimes.Count == 0 ? 0 : Percentile(preparationTimes, 0.95),
+            MaxPreparationMs = preparationTimes.Count == 0 ? 0 : preparationTimes.Max(),
+            TotalVisibleChunkCount = totalVisibleChunks,
+            MaxVisibleChunkCount = maxVisibleChunks,
+            TotalFragmentCount = totalFragments,
+            MaxFragmentCount = maxFragmentCount,
+            TotalReusedChunkCount = totalReusedChunks,
+            TotalBuiltChunkCount = totalBuiltChunks,
+            TotalLargeFeatureCandidateCount = totalLargeCandidates,
+            TotalDrawItemCount = totalDrawItems,
+            MinDrawItemCount = steps.Count == 0 ? 0 : minDrawItems,
+            MaxDrawItemCount = maxDrawItems,
+            RenderSampledFrameCount = renderTimes.Count,
+            RenderTotalMs = renderTimes.Sum(),
+            RenderMeanMs = renderTimes.Count == 0 ? 0 : renderTimes.Average(),
+            RenderP50Ms = renderTimes.Count == 0 ? 0 : Percentile(renderTimes, 0.50),
+            RenderP95Ms = renderTimes.Count == 0 ? 0 : Percentile(renderTimes, 0.95),
+            RenderMaxMs = renderTimes.Count == 0 ? 0 : renderTimes.Max(),
+        };
+    }
+
     private static void RenderScript(
         string scriptName,
         IReadOnlyList<Pra05ViewportStep> steps,
@@ -462,6 +647,7 @@ public sealed class Pra05BaselineHarnessTests
         public required string GeneratedAtUtc { get; init; }
         public required string GeneratorVersion { get; init; }
         public required Pra05RuntimeRecord Runtime { get; init; }
+        public required Pra05PreparedConfigurationRecord PreparedConfiguration { get; init; }
         public required Pra05MeasurementPolicyRecord MeasurementPolicy { get; init; }
         public required IReadOnlyList<Pra05FixtureBaselineRecord> Fixtures { get; init; }
     }
@@ -474,6 +660,77 @@ public sealed class Pra05BaselineHarnessTests
         public required string Framework { get; init; }
         public required int ProcessorCount { get; init; }
         public required bool Is64BitProcess { get; init; }
+    }
+
+    private sealed class Pra05PreparedConfigurationRecord
+    {
+        public required string Note { get; init; }
+        public required string GridPartitionSchemeId { get; init; }
+        public required int GridPartitionSchemeVersion { get; init; }
+        public required double GridOriginX { get; init; }
+        public required double GridOriginY { get; init; }
+        public required double ChunkWidth { get; init; }
+        public required double ChunkHeight { get; init; }
+        public required string LodPolicy { get; init; }
+        public required int LargeFeatureChunkSpanThreshold { get; init; }
+        public required string StyleRevision { get; init; }
+        public required int MaxVisibleChunks { get; init; }
+        public required int FragmentCacheMaxEntries { get; init; }
+        public required long FragmentCacheMaxLogicalBytes { get; init; }
+        public required int ChunkCacheMaxEntries { get; init; }
+        public required long ChunkCacheMaxLogicalBytes { get; init; }
+        public required string RenderSampling { get; init; }
+    }
+
+    private sealed class Pra05PreparedBenchmarkRecord
+    {
+        public required Pra05PreparedScriptRecord ContinuousZoom { get; init; }
+        public required Pra05PreparedScriptRecord RepeatedPan { get; init; }
+        public required Pra05PreparedCacheRecord Cache { get; init; }
+    }
+
+    private sealed class Pra05PreparedScriptRecord
+    {
+        public required string Policy { get; init; }
+        public required int StepCount { get; init; }
+        public required string LodLevel { get; init; }
+        public required double TotalPreparationMs { get; init; }
+        public required double MeanPreparationMs { get; init; }
+        public required double P50PreparationMs { get; init; }
+        public required double P95PreparationMs { get; init; }
+        public required double MaxPreparationMs { get; init; }
+        public required long TotalVisibleChunkCount { get; init; }
+        public required int MaxVisibleChunkCount { get; init; }
+        public required long TotalFragmentCount { get; init; }
+        public required int MaxFragmentCount { get; init; }
+        public required long TotalReusedChunkCount { get; init; }
+        public required long TotalBuiltChunkCount { get; init; }
+        public required long TotalLargeFeatureCandidateCount { get; init; }
+        public required long TotalDrawItemCount { get; init; }
+        public required int MinDrawItemCount { get; init; }
+        public required int MaxDrawItemCount { get; init; }
+        public required int RenderSampledFrameCount { get; init; }
+        public required double RenderTotalMs { get; init; }
+        public required double RenderMeanMs { get; init; }
+        public required double RenderP50Ms { get; init; }
+        public required double RenderP95Ms { get; init; }
+        public required double RenderMaxMs { get; init; }
+    }
+
+    private sealed class Pra05PreparedCacheRecord
+    {
+        public required long FragmentHits { get; init; }
+        public required long FragmentMisses { get; init; }
+        public required long FragmentEvictions { get; init; }
+        public required int FragmentEntries { get; init; }
+        public required long FragmentRetainedBytes { get; init; }
+        public required long FragmentPeakRetainedBytes { get; init; }
+        public required long ChunkHits { get; init; }
+        public required long ChunkMisses { get; init; }
+        public required long ChunkEvictions { get; init; }
+        public required int ChunkEntries { get; init; }
+        public required long ChunkRetainedBytes { get; init; }
+        public required long ChunkPeakRetainedBytes { get; init; }
     }
 
     private sealed class Pra05MeasurementPolicyRecord
@@ -509,6 +766,7 @@ public sealed class Pra05BaselineHarnessTests
         public Pra05BuildRecord? Build { get; init; }
         public Pra05ViewportQueryRecord? ViewportQuery { get; init; }
         public Pra05RenderRecord? Render { get; init; }
+        public Pra05PreparedBenchmarkRecord? Prepared { get; init; }
         public Pra05OverlayScriptRecord? OverlayScript { get; init; }
     }
 

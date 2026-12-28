@@ -25,6 +25,9 @@ internal class MapSceneRenderer : IDisposable
     /// <summary>Test/diagnostic access to the owned label pipeline (created lazily on first labelled frame).</summary>
     internal MapLabelRenderPipeline? LabelPipelineForTesting => _labelPipeline;
 
+    /// <summary>Number of deduplicated source items in the most recently drawn prepared frame.</summary>
+    internal int? LastPreparedDrawItemCount { get; private set; }
+
     public virtual void Draw(SKCanvas canvas, ViewportFrameInput frame)
         => DrawCore(canvas, frame, useCulling: true);
 
@@ -77,6 +80,15 @@ internal class MapSceneRenderer : IDisposable
             frame.Width,
             frame.Height);
 
+        if (snapshot.PreparedContent is { } prepared)
+        {
+            DrawPreparedContent(canvas, transform, scaling, frame.Zoom, prepared);
+            DrawLabels(canvas, frame, snapshot, scaling);
+            return;
+        }
+
+        LastPreparedDrawItemCount = null;
+
         var orderedItems = snapshot.Layers
             .Where(static layer => string.Equals(layer.LayerId, SceneLayerIds.MapGeometry, StringComparison.Ordinal))
             .OrderBy(static layer => layer.Order)
@@ -117,6 +129,37 @@ internal class MapSceneRenderer : IDisposable
                 DrawPointItem(canvas, transform, scaling, frame.Zoom, item);
 
         DrawLabels(canvas, frame, snapshot, scaling);
+    }
+
+    /// <summary>
+    /// PRA-05 prepared frame draw: consumes only immutable PreparedSceneContent; never queries
+    /// chunks/caches/Domain or discovers missing content in the draw callback. Each source
+    /// feature is drawn at most once from source-continuous geometry in the legacy family order,
+    /// so chunk-clipped fragments can never create seams or doubled strokes/symbols.
+    /// </summary>
+    private void DrawPreparedContent(
+        SKCanvas canvas,
+        ViewportTransform transform,
+        double scaling,
+        double zoom,
+        WorldView.Presentation.Scene.Preparation.PreparedSceneContent prepared)
+    {
+        LastPreparedDrawItemCount = prepared.DrawItems.Count;
+        foreach (var drawItem in prepared.DrawItems)
+        {
+            if (drawItem.Item is ScenePolygonItem polygon)
+                DrawPolygonItem(canvas, transform, scaling, zoom, polygon);
+        }
+        foreach (var drawItem in prepared.DrawItems)
+        {
+            if (drawItem.Item is SceneLineItem line)
+                DrawLineItem(canvas, transform, scaling, zoom, line);
+        }
+        foreach (var drawItem in prepared.DrawItems)
+        {
+            if (drawItem.Item is ScenePointItem point)
+                DrawPointItem(canvas, transform, scaling, zoom, point);
+        }
     }
 
     /// <summary>

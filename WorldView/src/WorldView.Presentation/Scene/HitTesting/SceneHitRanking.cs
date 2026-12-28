@@ -108,6 +108,16 @@ public static class SceneHitRanking
     /// <summary>renderer 绘制序键：Where(MapGeometry).OrderBy(Order)（稳定）枚举的层序 + 层内索引。</summary>
     public static (int PaintSequence, int ItemIndex) DrawOrderKey(SceneSnapshot snapshot, SceneContentItem item)
     {
+        if (snapshot.PreparedContent is not null)
+        {
+            // Prepared frames retain the source snapshot's layer/family/item draw-order rank;
+            // ranking only orders items that survive viewport/chunk preparation.
+            var sourceRank = snapshot.GetSourceOrder(item);
+            if (sourceRank == int.MaxValue)
+                throw new InvalidOperationException("Candidate item is not part of the prepared frame's source content.");
+            return (sourceRank, 0);
+        }
+
         var paintSequence = 0;
         foreach (var layer in snapshot.Layers
             .Where(static l => string.Equals(l.LayerId, SceneLayerIds.MapGeometry, StringComparison.Ordinal))

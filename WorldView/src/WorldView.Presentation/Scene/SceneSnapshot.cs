@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using WorldView.Application.Abstractions;
 using WorldView.Presentation.Identity;
+using WorldView.Presentation.Scene.Preparation;
 using WorldView.Presentation.Text;
 
 namespace WorldView.Presentation.Scene;
@@ -57,6 +58,7 @@ public sealed record SceneSnapshotDiagnostics
 public sealed class SceneSnapshot
 {
     private readonly ImmutableArray<SceneLayer> _layers;
+    private readonly Dictionary<SceneContentItem, int> _sourceItemOrder;
 
     /// <summary>上下文指纹（与 <see cref="Context"/> 一致；装配器校验）。</summary>
     public ContextFingerprint Fingerprint { get; }
@@ -95,6 +97,17 @@ public sealed class SceneSnapshot
     public SceneSnapshotDiagnostics Diagnostics { get; }
 
     /// <summary>
+    /// PRA-05 prepared frame payload (visible chunk products + deduplicated source-continuous
+    /// draw batch). Null for legacy whole-snapshot frames; when non-null the renderer draws
+    /// only the prepared batch and never enumerates source layers.
+    /// </summary>
+    public PreparedSceneContent? PreparedContent { get; }
+
+    /// <summary>Deterministic source draw order rank captured once at snapshot construction.</summary>
+    internal int GetSourceOrder(SceneContentItem item)
+        => _sourceItemOrder.TryGetValue(item, out var rank) ? rank : int.MaxValue;
+
+    /// <summary>
     /// PRA-04 label content (eligible sources, anchor-bearing candidates, LabelSourceFingerprint).
     /// Distinct from SCID/2 and from geometry ContentFingerprint; part of the snapshot/layout key.
     /// </summary>
@@ -110,7 +123,8 @@ public sealed class SceneSnapshot
         SceneContentIdentity contentIdentity,
         MapInitialStateContentIdentity? mapInitialStateIdentity = null,
         SpatialReferenceDefinitionIdentity? spatialReferenceIdentity = null,
-        MapLabelContent? labels = null)
+        MapLabelContent? labels = null,
+        PreparedSceneContent? preparedContent = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         if (snapshotVersion < 1)
@@ -155,6 +169,27 @@ public sealed class SceneSnapshot
         ContentIdentity = contentIdentity;
         MapInitialStateIdentity = mapInitialStateIdentity;
         SpatialReferenceIdentity = spatialReferenceIdentity;
+        PreparedContent = preparedContent;
+        if (preparedContent is not null)
+        {
+            if (expectedIdentitySchema == SceneContentIdentity.BlankSceneSchemaVersion)
+                throw new ArgumentException("Source-free blank snapshots cannot carry prepared content.", nameof(preparedContent));
+            var source = preparedContent.SourceSnapshot;
+            if (source.Fingerprint != Fingerprint || source.ContentIdentity != contentIdentity)
+                throw new ArgumentException("Prepared content source snapshot must share context fingerprint and SCID/2 identity.", nameof(preparedContent));
+            if (source.MapInitialStateIdentity is null || source.SpatialReferenceIdentity is null
+                || !source.MapInitialStateIdentity.Equals(mapInitialStateIdentity)
+                || !source.SpatialReferenceIdentity.Equals(spatialReferenceIdentity))
+                throw new ArgumentException("Prepared content source snapshot source identities must match the frame snapshot.", nameof(preparedContent));
+            foreach (var item in owned.SelectMany(static layer => layer.Items))
+            {
+                if (item is SceneContentItem)
+                    throw new ArgumentException("A prepared frame cannot mix legacy SceneContentItem layers with PreparedContent.", nameof(layers));
+            }
+            labels ??= source.Labels;
+            if (!string.Equals(labels.LabelSourceFingerprint, source.LabelSourceFingerprint, StringComparison.Ordinal))
+                throw new ArgumentException("Prepared frame label content must retain the global source LabelSourceFingerprint.", nameof(labels));
+        }
         Labels = labels ?? MapLabelContent.Empty;
         if (expectedIdentitySchema == SceneContentIdentity.BlankSceneSchemaVersion
             && (Labels.Sources.Count != 0 || Labels.Candidates.Count != 0))
@@ -179,6 +214,35 @@ public sealed class SceneSnapshot
         }
         GeometryBounds = geometryBounds;
         RenderBounds = renderBounds;
+        if (preparedContent is not null)
+        {
+            // Preserve framing/bounds semantics for frame consumers (default camera/extent fit)
+            // without copying or enumerating the source layers at frame preparation time.
+            GeometryBounds = SceneBounds.Union(GeometryBounds, preparedContent.SourceSnapshot.GeometryBounds);
+            RenderBounds = SceneBounds.Union(RenderBounds, preparedContent.SourceSnapshot.RenderBounds);
+        }
+
+        // Source draw order matches the legacy renderer: layer Order, then family polygon→line→point,
+        // then item order within the layer. Captured once per snapshot, never per frame.
+        _sourceItemOrder = new Dictionary<SceneContentItem, int>(ReferenceEqualityComparer.Instance);
+        if (preparedContent is not null)
+        {
+            // Prepared frames have no legacy layers; retain the source snapshot's draw-order
+            // rank so hit-test ranking matches the legacy frame for the same source items.
+            foreach (var pair in preparedContent.SourceSnapshot._sourceItemOrder)
+                _sourceItemOrder[pair.Key] = pair.Value;
+        }
+        else
+        {
+            var rank = 0;
+            var orderedLayers = owned.OrderBy(static layer => layer.Order).ToImmutableArray();
+            foreach (var item in orderedLayers.SelectMany(static layer => layer.Items).OfType<ScenePolygonItem>())
+                _sourceItemOrder[item] = rank++;
+            foreach (var item in orderedLayers.SelectMany(static layer => layer.Items).OfType<SceneLineItem>())
+                _sourceItemOrder[item] = rank++;
+            foreach (var item in orderedLayers.SelectMany(static layer => layer.Items).OfType<ScenePointItem>())
+                _sourceItemOrder[item] = rank++;
+        }
         // The index is eagerly built exactly once, after the immutable snapshot content is complete.
         SpatialIndex = new SnapshotSpatialIndex(this);
         Diagnostics = new SceneSnapshotDiagnostics
