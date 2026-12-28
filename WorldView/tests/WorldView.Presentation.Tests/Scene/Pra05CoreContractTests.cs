@@ -150,6 +150,49 @@ public sealed class Pra05CoreContractTests
         Assert.Equal(2, mismatched.QueryAll(source).Count);
     }
 
+    [Fact]
+    public void ChunkGridCandidateQuery_MatchesLinearIndex_ForCellsAndMultiCellRanges_AndBuildsOnce()
+    {
+        var items = new List<SceneItem>
+        {
+            Point(Source("point_of_interest", out _), 1, 1),
+            Point(Source("point_of_interest", out _), 10, 10),
+            Point(Source("point_of_interest", out _), -7, 4),
+            Line(Source("river", out _), new ScenePoint(-20, 0), new ScenePoint(20, 0)),
+            Polygon(Source("landmass", out _),
+                new ScenePoint(-18, -12), new ScenePoint(18, -12), new ScenePoint(18, 12),
+                new ScenePoint(-18, 12)),
+        };
+        var source = BuildSnapshot(items.ToArray());
+        var grid = Grid();
+        var query = new ChunkGridCandidateQuery(grid);
+        var boundsToCheck = new List<SceneBounds>
+        {
+            SceneBounds.FromCorners(-10, -10, 0, 0),
+            SceneBounds.FromCorners(0, 0, 10, 10),
+            SceneBounds.FromCorners(-25, -20, 25, 20),
+            SceneBounds.FromCorners(4, 4, 14, 14),
+            SceneBounds.FromCorners(100, 100, 120, 120),
+            SceneBounds.FromCorners(-9.5, -9.5, 9.5, 9.5),
+        };
+        foreach (var bounds in boundsToCheck)
+        {
+            var expected = source.SpatialIndex.Query(source, bounds).Select(static e => e.ItemId).ToArray();
+            var actual = query.Query(source, bounds).Select(static e => e.ItemId).ToArray();
+            Assert.Equal(expected, actual);
+        }
+        Assert.Empty(query.Query(source, SceneBounds.Empty));
+        Assert.Equal(1, query.IndexBuildCount);
+        Assert.Equal(source.SpatialIndex.QueryAll(source).Select(static e => e.ItemId),
+            query.QueryAll(source).Select(static e => e.ItemId));
+
+        // A second snapshot gets its own index; the first is not reused across snapshots.
+        var other = BuildSnapshot(Point(Source("point_of_interest", out _), 2, 2));
+        Assert.Equal(other.SpatialIndex.Query(other, boundsToCheck[0]).Select(static e => e.ItemId),
+            query.Query(other, boundsToCheck[0]).Select(static e => e.ItemId));
+        Assert.Equal(2, query.IndexBuildCount);
+    }
+
     // ---- P05-02 fragments / Large Feature ----
 
     [Fact]

@@ -44,7 +44,21 @@ public sealed record ChunkPreparationOptions(
     FragmentCache? FragmentCache = null,
     ChunkSceneCache? ChunkSceneCache = null)
 {
-    public ISceneCandidateQuery Query => CandidateQuery ?? new SnapshotSpatialIndexCandidateQuery();
+    private ISceneCandidateQuery? _defaultQuery;
+
+    public ISceneCandidateQuery Query
+    {
+        get
+        {
+            if (CandidateQuery is not null)
+                return CandidateQuery;
+            var existing = Volatile.Read(ref _defaultQuery);
+            if (existing is not null)
+                return existing;
+            var created = new ChunkGridCandidateQuery(Grid);
+            return Interlocked.CompareExchange(ref _defaultQuery, created, null) ?? created;
+        }
+    }
 
     public void Validate()
     {
