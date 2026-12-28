@@ -183,3 +183,32 @@
 **证据与验证**：已重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-28T23:32:48.1645060+08:00`，8 个合成夹具全部完成，总运行约 1m18s）；参数决策 §2 表/§2.2/§2.3/§3 同步更新。Presentation 全量 **494 通过 / 0 失败**（含新增 unindexed 大边界查询回归）；Desktop `Pra05PreparedRenderingTests` **5 通过 / 0 失败**；Debug 全解决方案 **2,475 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,471 通过 / 0 失败**。
 
 **仍未完成/风险**：500k 最大单帧 3.58 s、总 5.75 s 已比初始降低约一个数量级，但仍非可交互低缩放全图预算；剩余成本主要是首次全量/非 Large 索引构建、identity full-detail 下 515k fragment 构建与对象/缓存内存压力，以及 CPU 软件光栅渲染采样约 3.18 s。继续下降需要可见集/LOD 简化、缓存/分批预算或渲染批处理决策；默认运行时未接入、参数未冻结、独立审查未进行、authored 包延后均保持未变；本报告不构成独立审查或生产验收。
+
+## 11. 后续修订：大帧 chunk 并行预构建与索引单飞（2026-12-29）
+
+**范围与语义**：仅优化无 fragment 缓存大帧的 chunk 构建调度与非 Large 索引初始化；identity full-detail、Fragment ID 格式、分块裁剪、缓存容量/失效边界、LRU 顺序与驱逐、Large Feature 集合、唯一性/排序/输出均不变。
+
+**实现**：
+
+- `ChunkGridCandidateQuery` 的非 Large 索引缓存值改为 `Lazy<GridCellIndex>`（`ExecutionAndPublication`）并新增 internal `GetOrCreateNonLargeIndex`，Prepared 构建在 chunk 构建前预建一次；修复并行 worker 同时进入 `ConcurrentDictionary.GetOrAdd` 时可能重复构建同一 500k 条索引的问题。
+- `BoundedLruCache` / `ChunkSceneCache` 新增 internal `TryPeek`（只读查表，不改 LRU 顺序、不更新 hit/miss 计数）。`PreparedSceneContentBuilder.Build` 在 `effectiveFragmentCache is null`、可见 chunk 数 ≥64 且可见候选数 ≥20,000 时，先用 `TryPeek` 筛出未命中 chunk，在最多 `Math.Min(8, Environment.ProcessorCount)` 个并行工作线程上通过 `SceneChunkBuilder.BuildChunk` 预构建，再按原顺序回放权威 `TryGet`/`Set` 循环。并行阶段捕获的异常按原顺序重新抛出或映射为 `InvalidPartitionGeometry`，不改变单线程失败选择；小规模/稀疏夹具（候选数 <20,000）保持串行，避免并行调度开销。
+- `SceneChunkBuilder.BuildChunk` 按候选数预分配 fragment 列表容量，减少每个 chunk 的 List 扩容拷贝。
+
+**复测（同配置 Debug 单次运行，最新证据替换 §8–§10 数字）**：
+
+| 指标 | §10（`6154fca0` 证据） | 本轮 | 累计相对 `9a78640c` |
+|---|---:|---:|---:|
+| formal-vectors-500k 缩放总准备 | 5,746.7 ms | **4,447.1 ms** | 49,457.5 ms → 4,447.1 ms（约 11.1×） |
+| formal-vectors-500k 最大单帧准备 | 3,575.07 ms | **2,307.77 ms** | 28,700.83 ms → 2,307.77 ms（约 12.4×） |
+| 最大阶段 candidate / chunk / drawBatch | 1,079.92 / 2,026.79 / 472.33 ms | **900.39 / 1,211.31 / 553.15 ms** | chunk 再降约 40% |
+| formal-vectors-500k 最大 fragment / Large Feature 候选数 | 515,442 / 37,957 | **515,442 / 37,957** | 语义与集合不变 |
+| 500k 缓存 hit/miss/evict, fragment miss/evict, peak bytes | 52/5,128/2,881; 1,820/0; 523,920 | **完全一致** | 缓存边界与统计不变 |
+| formal-vectors-100k 缩放总 / 最大 | 728.4 / 593.91 ms | **771.9 / 532.81 ms** | 单次运行波动 |
+| formal-vectors-300k 缩放总 / 最大 | 2,211.5 / 1,665.55 ms | **1,911.0 / 1,355.62 ms** | 9,360.1 / 7,096.88 ms |
+| dense-urban-20k 缩放总 / 最大 | 2,321.6 / 88.69 ms | **2,380.1 / 74.10 ms** | 5,689.8 / 265.38 ms |
+| mixed-vector-raster-25k 缩放总 / 最大 | 1,176.8 / 132.88 ms | **999.5 / 96.61 ms** | 2,690.3 / 519.72 ms |
+| long-corridors-1152 / large-polygons-2144 最大 | 13.40 / 20.61 ms | **14.77 / 19.72 ms** | 小夹具沿用串行路径 |
+
+**证据与验证**：已重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T01:46:17.5719248+08:00`，总运行约 1m13s，8 个合成夹具全部完成）；参数决策 §2 表/§2.2/§2.3/§3 同步更新。Presentation 全量 **494 通过 / 0 失败**；Desktop `Pra05PreparedRenderingTests` **5 通过 / 0 失败**；Debug 构建 0 错误、全解决方案 **2,475 通过 / 0 失败**；Release 构建 0 错误、全量 **2,471 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
+
+**仍未完成/风险**：500k 最大单帧 2.31 s、总 4.45 s 仍非可交互低缩放全图预算；chunk 1.21 s、candidate 0.90 s、CPU 软件光栅 renderMax 2.38 s。并行受分配/GC 与 128 MiB chunk 缓存保留压力限制，收益为中等；进一步下降需要可见集/LOD 简化、缓存/分批预算或渲染批处理决策。默认运行时未接入、参数未冻结、独立审查未进行、authored 包延后均保持未变；本报告不构成独立审查或生产验收。

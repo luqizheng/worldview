@@ -89,6 +89,25 @@ public sealed class BoundedLruCache<TKey, TValue>
         }
     }
 
+    /// <summary>
+    /// Reads an entry without touching LRU order or hit/miss counters. Used only to plan
+    /// parallel chunk builds; the sequential replay loop still performs authoritative
+    /// TryGet/Set accounting in visible-chunk order.
+    /// </summary>
+    internal bool TryPeek(TKey key, out TValue value)
+    {
+        lock (_gate)
+        {
+            if (_entries.TryGetValue(key, out var node))
+            {
+                value = node.Value.Value;
+                return true;
+            }
+            value = default!;
+            return false;
+        }
+    }
+
     /// <summary>Inserts or replaces an entry and enforces both caps strictly.</summary>
     public bool Set(TKey key, TValue value)
     {
@@ -334,6 +353,7 @@ public sealed class ChunkSceneCache
     }
 
     public bool TryGet(ChunkSceneCacheKey key, out ChunkSceneProduct value) => _cache.TryGet(key, out value);
+    internal bool TryPeek(ChunkSceneCacheKey key, out ChunkSceneProduct value) => _cache.TryPeek(key, out value);
     public bool Set(ChunkSceneCacheKey key, ChunkSceneProduct value) => _cache.Set(key, value);
     public bool Remove(ChunkSceneCacheKey key) => _cache.Remove(key);
     public void Clear() => _cache.Clear();

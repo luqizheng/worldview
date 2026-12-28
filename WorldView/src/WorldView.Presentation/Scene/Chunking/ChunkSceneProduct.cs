@@ -113,7 +113,7 @@ public static class SceneChunkBuilder
         ArgumentNullException.ThrowIfNull(largeFeaturePolicy);
         var cellBounds = grid.CellBounds(address);
         var candidates = candidateQuery.Query(sourceSnapshot, cellBounds);
-        var fragments = new List<RenderFragment>();
+        var fragments = new List<RenderFragment>(candidates.Count);
         List<SceneContentItem>? largeFeatures = null;
         HashSet<string>? largeIds = null;
         var cachedHits = 0;

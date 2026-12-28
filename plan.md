@@ -2515,3 +2515,11 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc=2026-12-28T23:32:48.1645060+08:00`，8 合成夹具，约 1m18s）；实现报告新增 §10，参数决策 §2/§2.2/§2.3/§3 同步。
 - 验证：Presentation 全量 **494 通过 / 0 失败**；Desktop `Pra05PreparedRenderingTests` **5 通过 / 0 失败**；Debug 全解决方案 **2,475 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,471 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
 - 未决：500k 最大单帧 3.58 s/总 5.75 s 仍非可交互低缩放全图预算，剩余为首次索引构建、identity full-detail 下 515k fragment 构建/内存压力与 CPU 软件光栅 ~3.18 s；进一步需 LOD 简化/可见集/缓存分批或渲染批处理决定。默认运行时接入 Prepared 路径、参数冻结、独立审查、authored 包延后均未变；本记录不构成独立审查或生产验收。
+
+## 10.129 PRA-05 大帧 chunk 并行预构建与索引单飞 — 2026-12-29
+
+- 基于 `master @ 6154fca0` 继续优化（不建 PR）：非 Large 索引缓存改 `Lazy<GridCellIndex>` 单飞并在 chunk 构建前预建；`BoundedLruCache`/`ChunkSceneCache` 新增 internal `TryPeek` 只读规划；无 fragment 缓存且可见 chunk ≥64、候选数 ≥20,000 的大帧先并行（最多 8 worker）预构建未命中 chunk，再按原顺序回放权威 `TryGet`/`Set`，保持 LRU 顺序/驱逐/统计/异常语义；`BuildChunk` fragment 列表按候选数预分配。
+- 复测（新证据）：`formal-vectors-500k` 缩放总/最大 5,746.7/3,575.07 → **4,447.1/2,307.77 ms**（累计相对 `9a78640c` 49,457.5/28,700.83 ms 约 11.1×/12.4×），最大阶段 candidate/chunk/drawBatch = 900.39/1,211.31/553.15 ms；fragment 515,442、Large Feature 37,957 与 chunk/fragment 缓存 hit/miss/evict/peak 完全不变。`300k` 1,911.0/1,355.62 ms，`100k` 771.9/532.81 ms，`dense-20k` 2,380.1/74.10 ms，`mixed-25k` 999.5/96.61 ms；小夹具恢复串行后 long-corridors/large-polygons 最大 14.77/19.72 ms。
+- 重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc=2026-12-29T01:46:17.5719248+08:00`，8 合成夹具，约 1m13s）；实现报告新增 §11，参数决策 §2/§2.2/§2.3/§3 同步。
+- 验证：Presentation 全量 **494 通过 / 0 失败**；Desktop `Pra05PreparedRenderingTests` **5 通过 / 0 失败**；Debug 全解决方案 **2,475 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,471 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
+- 未决：500k 最大单帧 2.31 s/总 4.45 s 仍非可交互低缩放全图预算，剩余 candidate 0.90 s/chunk 1.21 s/CPU 软件光栅 2.38 s；并行受分配/GC 与 128 MiB 缓存保留限制收益中等；进一步需 LOD 简化/可见集/缓存分批/渲染批处理或 GPU 决策。默认运行时接入、参数冻结、独立审查、authored 包延后均未变；本记录不构成独立审查或生产验收。

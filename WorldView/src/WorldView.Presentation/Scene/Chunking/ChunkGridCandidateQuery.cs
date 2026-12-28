@@ -20,7 +20,7 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
 {
     private readonly ChunkGridSpec _grid;
     private readonly ConditionalWeakTable<SceneSnapshot, GridCellIndex> _indexes = new();
-    private readonly ConditionalWeakTable<SceneSnapshot, ConcurrentDictionary<LargeFeaturePolicy, GridCellIndex>> _nonLargeIndexes = new();
+    private readonly ConditionalWeakTable<SceneSnapshot, ConcurrentDictionary<LargeFeaturePolicy, Lazy<GridCellIndex>>> _nonLargeIndexes = new();
     private int _indexBuildCount;
 
     public ChunkGridCandidateQuery(ChunkGridSpec grid)
@@ -78,13 +78,28 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
                 largeFeaturePolicy);
         }
 
+        var index = GetOrCreateNonLargeIndex(sourceSnapshot, largeFeaturePolicy);
+        return index.Query(queryBounds, range);
+    }
+
+    /// <summary>
+    /// Builds (once, thread-safely) the non-Large cell index for a snapshot/policy. Prepared
+    /// builds call this before parallel chunk work so worker threads never compete to construct
+    /// the same index.
+    /// </summary>
+    internal GridCellIndex GetOrCreateNonLargeIndex(
+        SceneSnapshot sourceSnapshot,
+        LargeFeaturePolicy largeFeaturePolicy)
+    {
         var indexes = _nonLargeIndexes.GetValue(
             sourceSnapshot,
-            static _ => new ConcurrentDictionary<LargeFeaturePolicy, GridCellIndex>());
-        var index = indexes.GetOrAdd(
+            static _ => new ConcurrentDictionary<LargeFeaturePolicy, Lazy<GridCellIndex>>());
+        var lazy = indexes.GetOrAdd(
             largeFeaturePolicy,
-            policy => GridCellIndex.Build(sourceSnapshot, _grid, policy));
-        return index.Query(queryBounds, range);
+            policy => new Lazy<GridCellIndex>(
+                () => GridCellIndex.Build(sourceSnapshot, _grid, policy),
+                LazyThreadSafetyMode.ExecutionAndPublication));
+        return lazy.Value;
     }
 
     private IReadOnlyList<SnapshotSpatialIndexEntry> FilterNonLarge(
@@ -123,7 +138,7 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
         }
     }
 
-    private sealed class GridCellIndex
+    internal sealed class GridCellIndex
     {
         private readonly IReadOnlyList<SnapshotSpatialIndexEntry> _entries;
         private readonly Dictionary<(long X, long Y), int[]> _cells;

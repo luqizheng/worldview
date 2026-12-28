@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using WorldView.Presentation.Scene.Caching;
@@ -166,6 +167,8 @@ public static class PreparedSceneContentBuilder
     public const string FailureInvalidViewport = "InvalidViewportQuery";
     public const string FailureVisibleChunkLimit = "VisibleChunkLimitExceeded";
     public const string FailureInvalidPartitionGeometry = "InvalidPartitionGeometry";
+    private const int ParallelChunkBuildThreshold = 64;
+    private const int ParallelChunkCandidateThreshold = 20_000;
 
     public static PreparedSceneBuildResult Build(
         SceneSnapshot sourceSnapshot,
@@ -239,7 +242,78 @@ public static class PreparedSceneContentBuilder
         ISceneCandidateQuery chunkQuery = query is ChunkGridCandidateQuery gridQuery
             ? new NonLargeChunkCandidateQuery(gridQuery, options.Grid, options.LargeFeaturePolicy)
             : query;
+        if (query is ChunkGridCandidateQuery preparedGridQuery)
+            preparedGridQuery.GetOrCreateNonLargeIndex(sourceSnapshot, options.LargeFeaturePolicy);
         var chunkBuildStartedAt = Stopwatch.GetTimestamp();
+
+        // Large frames without fragment-cache entries are independent chunk builds. Prebuild
+        // cache misses across cores, then replay the original sequential loop below so chunk-cache
+        // LRU order, eviction, hit/miss counters and failure selection stay identical.
+        ChunkSceneCacheKey?[]? cacheKeys = null;
+        ChunkBuildResult?[]? prebuiltResults = null;
+        if (effectiveFragmentCache is null
+            && visibleChunks.Count >= ParallelChunkBuildThreshold
+            && visibleCandidates.Count >= ParallelChunkCandidateThreshold)
+        {
+            if (options.ChunkSceneCache is not null)
+                cacheKeys = new ChunkSceneCacheKey?[visibleChunks.Count];
+            var buildIndexes = new List<int>(visibleChunks.Count);
+            for (var index = 0; index < visibleChunks.Count; index++)
+            {
+                ChunkSceneCacheKey? cacheKey = null;
+                if (options.ChunkSceneCache is not null)
+                {
+                    cacheKey = ChunkSceneCacheKey.Create(
+                        sourceSnapshot.ContentIdentity, visibleChunks[index], selection,
+                        options.StyleRevision, options.LargeFeaturePolicy.IdentityKey);
+                    cacheKeys![index] = cacheKey;
+                    if (options.ChunkSceneCache.TryPeek(cacheKey, out _))
+                        continue;
+                }
+                buildIndexes.Add(index);
+            }
+
+            if (buildIndexes.Count > 1)
+            {
+                prebuiltResults = new ChunkBuildResult?[visibleChunks.Count];
+                var failures = new Exception?[visibleChunks.Count];
+                Parallel.ForEach(
+                    buildIndexes,
+                    new ParallelOptions
+                    {
+                        CancellationToken = cancellationToken,
+                        MaxDegreeOfParallelism = Math.Min(8, Environment.ProcessorCount),
+                    },
+                    index =>
+                    {
+                        try
+                        {
+                            prebuiltResults[index] = SceneChunkBuilder.BuildChunk(
+                                sourceSnapshot, options.Grid, visibleChunks[index], selection, chunkQuery,
+                                options.LargeFeaturePolicy, effectiveFragmentCache,
+                                largeFeaturesAlreadyFiltered: chunkCandidatesExcludeLarge);
+                        }
+                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                        {
+                            throw;
+                        }
+                        catch (Exception exception) when (exception is not OutOfMemoryException)
+                        {
+                            failures[index] = exception;
+                        }
+                    });
+
+                for (var index = 0; index < failures.Length; index++)
+                {
+                    if (failures[index] is not { } failure)
+                        continue;
+                    if (failure is OverflowException overflow)
+                        return new PreparedSceneBuildResult(null, FailureInvalidPartitionGeometry, overflow.Message);
+                    ExceptionDispatchInfo.Capture(failure).Throw();
+                    throw new InvalidOperationException("Unreachable after ExceptionDispatchInfo.Throw.");
+                }
+            }
+        }
 
         var chunkProducts = new List<ChunkSceneProduct>(visibleChunks.Count);
         var largeCandidates = new Dictionary<string, SceneContentItem>(StringComparer.Ordinal);
@@ -249,10 +323,11 @@ public static class PreparedSceneContentBuilder
         var builtChunks = 0;
         var reusedChunks = 0;
 
-        foreach (var address in visibleChunks)
+        for (var index = 0; index < visibleChunks.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var cacheKey = ChunkSceneCacheKey.Create(
+            var address = visibleChunks[index];
+            var cacheKey = cacheKeys?[index] ?? ChunkSceneCacheKey.Create(
                 sourceSnapshot.ContentIdentity, address, selection, options.StyleRevision, options.LargeFeaturePolicy.IdentityKey);
             if (options.ChunkSceneCache is not null && options.ChunkSceneCache.TryGet(cacheKey, out var cachedProduct))
             {
@@ -265,7 +340,7 @@ public static class PreparedSceneContentBuilder
             ChunkBuildResult result;
             try
             {
-                result = SceneChunkBuilder.BuildChunk(
+                result = prebuiltResults?[index] ?? SceneChunkBuilder.BuildChunk(
                     sourceSnapshot, options.Grid, address, selection, chunkQuery,
                     options.LargeFeaturePolicy, effectiveFragmentCache,
                     largeFeaturesAlreadyFiltered: chunkCandidatesExcludeLarge);
