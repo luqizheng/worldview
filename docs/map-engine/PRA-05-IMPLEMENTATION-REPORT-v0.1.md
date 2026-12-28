@@ -74,3 +74,10 @@
 4. **参数未冻结**：512 网格、4 span 阈值、4096 项/128 MiB 缓存仅为基准注入候选，未固化为生产默认；按参数决策记录保留待复测。
 5. **字段/范围限制**：mixed 夹具仍仅使用 16×16 raster stand-in 描述符，真实 Field 栅格呈现留待 PRA-07 并重跑；V1 无有损简化、无标签缩放阈值或 declutter；`FragmentCache` 逻辑字节不保证托管/原生总内存；macOS 按产品决定 WAIVED。
 6. **独立审查未进行**：本报告仅是实现者交付与自测验证，不构成独立审查或产品验收。
+## 6. 后续修订（c951b188）：Prepared 候选查询扩展性修复
+
+- 基线／前序实现：`29e63abb`；本修订提交：`c951b188 perf(pra-05): use chunk-grid candidate index for prepared frames`。
+- 新增 `ChunkGridCandidateQuery`（`WorldView.Presentation/Scene/Chunking/ChunkGridCandidateQuery.cs`）：每个源快照通过 `ConditionalWeakTable` 懒构建一次网格桶索引，cell 查询直接返回桶内按 ItemId ordinal 排序的条目，多 cell 查询去重并按 ItemId ordinal 排序；结果与线性 `SnapshotSpatialIndex.Query` 保持完全一致（新增单测覆盖单 cell、多 cell、空/外部边界与每快照只建一次索引）。`ChunkPreparationOptions.Query` 默认改用该查询；显式注入 `CandidateQuery` 仍优先；旧 `SnapshotSpatialIndexCandidateQuery` 保留供兼容/对照。
+- 重新生成 `PRA-05-BASELINE-EVIDENCE-v0.1.json`，完成 8 个合成夹具（含 `formal-vectors-100k/300k/500k`，5 zoom + 2 pan 采样）；`authored-dense-city-1200` 仍因 P05-00 阻塞未包含。
+- 关键复测：dense-urban-20k 最大单帧准备 33,479.5 → 265.4 ms、缩放 162 步总准备 39,432.1 → 5,689.8 ms；mixed-25k 最大单帧 45,625.7 → 519.7 ms、缩放总 49,837.6 → 2,690.3 ms；100k/300k/500k Prepared 基准由 >10 分钟终止变为全部完成（8 夹具总运行 2m21s）。500k 最大单帧仍为 28.7 s，主因变为恒等全细节下约 515k fragment/500k draw item 的构建与缓存驱逐，不是候选扫描；参数仍不冻结。
+- 最新验证：Presentation 492 通过；Debug 全解决方案 **2473 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2469 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。

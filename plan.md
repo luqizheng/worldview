@@ -2474,3 +2474,12 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 基准：`Pra05BaselineHarnessTests` 升级 `pra05-baseline-v2`，注入基准专用配置（512 网格、span>4、4096 项/128 MiB 缓存，未冻结为生产默认），5 个 ≤25k 代表夹具全脚本（162 缩放 + 50 平移）生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`；参数候选/未决见 `docs/map-engine/PRA-05-PARAMETER-DECISION-v0.1.md`。
 - 关键发现/阻塞：热平移 Prepared P95 约 0.5–35 ms，但最低缩放全图视角因逐 chunk 调用线性 `SnapshotSpatialIndex` 扫描，dense-urban-20k 最大单帧 33.5 s、mixed-25k 45.6 s；100k/300k/500k Prepared 基准尝试 >10 分钟被终止。P05-00 authored dense-city 尝试物化时被 `landmass` 强制非空 `canonical_name` 与"1,000 无标签建筑 + 77 标签源"配方冲突、且正式 building/road 类型未进入 V1 投影阻断，按任务书不发明格式而停止。Prepared 协调器未接入默认 `MapViewportBinding`/窗口运行时，默认仍走 legacy 路径；真实窗口行为未改变。
 - 状态：**IMPLEMENTATION DELIVERED — PARTIAL GATES / PENDING INDEPENDENT REVIEW**；未完成项需产品决策（P05-00 配方/领域类型）、候选查询扩展性改造与后续复测；Field 栅格真实呈现留 PRA-07，macOS WAIVED。
+
+## 10.124 PRA-05 候选查询扩展性修复与 8 合成夹具复测（c951b188）— 2026-12-28
+
+- 按用户对上一轮建议的 `go` 授权，在 `master` 直接提交 `c951b188 perf(pra-05): use chunk-grid candidate index for prepared frames`，基于 `29e63abb`。
+- 新增 `ChunkGridCandidateQuery`：每个源快照经 `ConditionalWeakTable` 懒构建一次网格桶候选索引（桶内按 ItemId ordinal 排序），多 cell 查询去重并保持 ItemId ordinal 排序，与线性 `SnapshotSpatialIndex.Query` 等价；`ChunkPreparationOptions.Query` 默认改用该查询，显式 `CandidateQuery` 仍可覆盖。新增 1 条等价性/单次构建 Presentation 测试（核心契约测试 19 条）。
+- 重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc=2026-12-28T16:30:24Z`）：8 个合成夹具全部完成，包含 `formal-vectors-100k/300k/500k` 的 5 zoom + 2 pan Prepared 采样；`authored-dense-city-1200` 仍因 P05-00 阻塞不在其中。参数记录 `PRA-05-PARAMETER-DECISION-v0.1.md` 与实现报告 §6 已更新。
+- 复测：dense-urban-20k 最大单帧准备 33,479.5 → 265.4 ms、缩放 162 步总 39,432.1 → 5,689.8 ms（平移总 654.7 → 32.9 ms）；mixed-vector-raster-25k 最大单帧 45,625.7 → 519.7 ms、缩放总 49,837.6 → 2,690.3 ms（平移总 891.0 → 48.7 ms）；100k/300k/500k Prepared 基准由 >10 分钟终止变为全部完成（8 夹具总运行 2m21s）。500k 最大单帧仍 28.7 s，主因变为恒等全细节下约 515k fragment/500k draw item 的构建与缓存驱逐，不再是候选扫描。
+- 测试：Debug 全解决方案 **2473 通过 / 0 失败**（Presentation 492）；Release 构建 0 错误、Release 全量 **2469 通过 / 0 失败**（较 Debug 少 4 条既有 `#if DEBUG` 测试）。
+- 状态：候选查询阻塞已解除；参数仍未冻结、Prepared 协调器仍未接入默认窗口运行时、P05-00 仍待产品决定；大夹具低缩放 fragment 生成成本列为下一性能评估项，整体仍待独立审查。
