@@ -26,8 +26,17 @@ public sealed class RenderFragment
 {
     private readonly IReadOnlyList<ScenePolyline> _derivedLines;
     private readonly IReadOnlyList<ScenePolygonRings> _derivedPolygons;
+    private readonly SceneBounds _identityClipBounds;
+    private string? _fragmentId;
 
-    public string FragmentId { get; }
+    /// <summary>
+    /// Deterministic canonical fragment identity. Computed lazily from immutable fragment inputs:
+    /// hot prepared frames that bypass the fragment cache never need the SHA-256 text, while any
+    /// consumer of the identity still observes the exact canonical value from the first access.
+    /// </summary>
+    public string FragmentId => _fragmentId ??= RenderFragmentFactory.ComputeFragmentId(
+        ChunkAddress, SourceItem, LodPolicyVersion, LodLevel, RepresentationVersion,
+        ClipAlgorithmVersion, _identityClipBounds, IsLargeFeature, Ordinal);
     public ChunkAddress ChunkAddress { get; }
     public string LayerId { get; }
     public SceneContentItem SourceItem { get; }
@@ -49,7 +58,6 @@ public sealed class RenderFragment
     public int DerivedVertexCount { get; }
 
     internal RenderFragment(
-        string fragmentId,
         ChunkAddress chunkAddress,
         string layerId,
         SceneContentItem sourceItem,
@@ -60,13 +68,13 @@ public sealed class RenderFragment
         string clipAlgorithmVersion,
         int ordinal,
         bool isLargeFeature,
+        SceneBounds identityClipBounds,
         ScenePoint? derivedPoint,
         IReadOnlyList<ScenePolyline>? derivedLines,
         IReadOnlyList<ScenePolygonRings>? derivedPolygons,
         SceneBounds derivedBounds,
         int derivedVertexCount)
     {
-        FragmentId = fragmentId ?? throw new ArgumentNullException(nameof(fragmentId));
         ChunkAddress = chunkAddress;
         LayerId = layerId ?? throw new ArgumentNullException(nameof(layerId));
         SourceItem = sourceItem ?? throw new ArgumentNullException(nameof(sourceItem));
@@ -77,6 +85,7 @@ public sealed class RenderFragment
         ClipAlgorithmVersion = clipAlgorithmVersion ?? throw new ArgumentNullException(nameof(clipAlgorithmVersion));
         Ordinal = ordinal;
         IsLargeFeature = isLargeFeature;
+        _identityClipBounds = identityClipBounds;
         DerivedPoint = derivedPoint;
         _derivedLines = derivedLines ?? Array.Empty<ScenePolyline>();
         _derivedPolygons = derivedPolygons ?? Array.Empty<ScenePolygonRings>();
@@ -140,11 +149,10 @@ public static class RenderFragmentFactory
             {
                 if (isLargeFeature)
                     return null;
-                var id = ComputeFragmentId(address, point, lodSelection, isLargeFeature, clipBounds, ordinal: 0);
                 return new RenderFragment(
-                    id, address, SceneLayerIds.MapGeometry, point, RenderItemKind.Point,
+                    address, SceneLayerIds.MapGeometry, point, RenderItemKind.Point,
                     lodSelection.PolicyVersion, lodSelection.Level, lodSelection.RepresentationVersion,
-                    ClipAlgorithmVersion, ordinal: 0, isLargeFeature,
+                    ClipAlgorithmVersion, ordinal: 0, isLargeFeature, identityClipBounds: clipBounds,
                     derivedPoint: point.Position, derivedLines: null, derivedPolygons: null,
                     derivedBounds: point.GeometryBounds, derivedVertexCount: 1);
             }
@@ -158,11 +166,10 @@ public static class RenderFragmentFactory
                     var sourceVertices = 0;
                     foreach (var part in line.Parts)
                         sourceVertices += part.Vertices.Count;
-                    var containedId = ComputeFragmentId(address, line, lodSelection, isLargeFeature, clipBounds, ordinal: 0);
                     return new RenderFragment(
-                        containedId, address, SceneLayerIds.MapGeometry, line, RenderItemKind.Line,
+                        address, SceneLayerIds.MapGeometry, line, RenderItemKind.Line,
                         lodSelection.PolicyVersion, lodSelection.Level, lodSelection.RepresentationVersion,
-                        ClipAlgorithmVersion, ordinal: 0, isLargeFeature,
+                        ClipAlgorithmVersion, ordinal: 0, isLargeFeature, identityClipBounds: clipBounds,
                         derivedPoint: null, derivedLines: line.Parts, derivedPolygons: null,
                         derivedBounds: line.GeometryBounds, derivedVertexCount: sourceVertices);
                 }
@@ -180,11 +187,10 @@ public static class RenderFragmentFactory
                 if (clipped.Count == 0)
                     return null;
                 var bounds = UnionLineBounds(clipped);
-                var id = ComputeFragmentId(address, line, lodSelection, isLargeFeature, clipBounds, ordinal: 0);
                 return new RenderFragment(
-                    id, address, SceneLayerIds.MapGeometry, line, RenderItemKind.Line,
+                    address, SceneLayerIds.MapGeometry, line, RenderItemKind.Line,
                     lodSelection.PolicyVersion, lodSelection.Level, lodSelection.RepresentationVersion,
-                    ClipAlgorithmVersion, ordinal: 0, isLargeFeature,
+                    ClipAlgorithmVersion, ordinal: 0, isLargeFeature, identityClipBounds: clipBounds,
                     derivedPoint: null, derivedLines: clipped, derivedPolygons: null,
                     derivedBounds: bounds, derivedVertexCount: vertexCount);
             }
@@ -196,11 +202,10 @@ public static class RenderFragmentFactory
                     foreach (var polygonPart in polygon.Polygons)
                         foreach (var ring in polygonPart.Rings)
                             sourceVertices += ring.Vertices.Count;
-                    var containedId = ComputeFragmentId(address, polygon, lodSelection, isLargeFeature, clipBounds, ordinal: 0);
                     return new RenderFragment(
-                        containedId, address, SceneLayerIds.MapGeometry, polygon, RenderItemKind.Polygon,
+                        address, SceneLayerIds.MapGeometry, polygon, RenderItemKind.Polygon,
                         lodSelection.PolicyVersion, lodSelection.Level, lodSelection.RepresentationVersion,
-                        ClipAlgorithmVersion, ordinal: 0, isLargeFeature,
+                        ClipAlgorithmVersion, ordinal: 0, isLargeFeature, identityClipBounds: clipBounds,
                         derivedPoint: null, derivedLines: null, derivedPolygons: polygon.Polygons,
                         derivedBounds: polygon.GeometryBounds, derivedVertexCount: sourceVertices);
                 }
@@ -224,11 +229,10 @@ public static class RenderFragmentFactory
                 if (clippedPolygons.Count == 0)
                     return null;
                 var bounds = UnionPolygonBounds(clippedPolygons);
-                var id = ComputeFragmentId(address, polygon, lodSelection, isLargeFeature, clipBounds, ordinal: 0);
                 return new RenderFragment(
-                    id, address, SceneLayerIds.MapGeometry, polygon, RenderItemKind.Polygon,
+                    address, SceneLayerIds.MapGeometry, polygon, RenderItemKind.Polygon,
                     lodSelection.PolicyVersion, lodSelection.Level, lodSelection.RepresentationVersion,
-                    ClipAlgorithmVersion, ordinal: 0, isLargeFeature,
+                    ClipAlgorithmVersion, ordinal: 0, isLargeFeature, identityClipBounds: clipBounds,
                     derivedPoint: null, derivedLines: null, derivedPolygons: clippedPolygons,
                     derivedBounds: bounds, derivedVertexCount: vertexCount);
             }
@@ -242,12 +246,15 @@ public static class RenderFragmentFactory
             && inner.MinX >= outer.MinX && inner.MaxX <= outer.MaxX
             && inner.MinY >= outer.MinY && inner.MaxY <= outer.MaxY;
 
-    private static string ComputeFragmentId(
+    internal static string ComputeFragmentId(
         ChunkAddress address,
         SceneContentItem item,
-        LodSelection lodSelection,
-        bool isLargeFeature,
+        string policyVersion,
+        LodLevel level,
+        string representationVersion,
+        string clipAlgorithmVersion,
         SceneBounds clipBounds,
+        bool isLargeFeature,
         int ordinal)
     {
         // Same canonical byte sequence as pra05-fragment-v1, written into a pooled UTF-8
@@ -269,10 +276,10 @@ public static class RenderFragmentFactory
             Span<byte> fingerprint = stackalloc byte[SceneContentFingerprint.CanonicalTextLength];
             item.ContentFingerprint.WriteCanonicalText(fingerprint);
             AppendRaw(ref buffer, ref position, fingerprint);
-            Append(ref buffer, ref position, lodSelection.PolicyVersion);
-            AppendInt(ref buffer, ref position, (int)lodSelection.Level);
-            Append(ref buffer, ref position, lodSelection.RepresentationVersion);
-            Append(ref buffer, ref position, ClipAlgorithmVersion);
+            Append(ref buffer, ref position, policyVersion);
+            AppendInt(ref buffer, ref position, (int)level);
+            Append(ref buffer, ref position, representationVersion);
+            Append(ref buffer, ref position, clipAlgorithmVersion);
             AppendInt(ref buffer, ref position, ordinal);
             if (isLargeFeature)
             {

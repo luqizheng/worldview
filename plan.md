@@ -2497,3 +2497,11 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`pra05-baseline-v2`，`generatedAtUtc=2026-12-28T18:28:18.0670566+08:00`）：8 合成夹具全部完成，总运行 1m19s；`authoredDenseCity` 说明同步为 `DEFERRED at P05-00 (2026-12-28 product decision)`。实现报告新增 §8，参数决策 §2 表/§2.2/§2.3/§3 同步。
 - 验证：Presentation 493 通过；Desktop `Pra05PreparedRenderingTests` 5 通过；Debug 全解决方案 **2,474 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,470 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
 - 未决：500k 最大单帧 6.78 s 仍非可交互低缩放全图预算，剩余主因是 identity full-detail 下约 515k fragment/draw item 的 chunk 构建（5.46 s）；进一步降低需产品决定 LOD 简化/可见集策略/分批预算。默认运行时仍未接入 Prepared 路径、参数未冻结、独立审查未进行、authored 包延后未变；本记录不构成独立审查或生产验收。
+
+## 10.127 PRA-05 lazy FragmentId — 2026-12-28
+
+- 继续在 `master` 优化（不建 PR）：`RenderFragment.FragmentId` 从构造时预计算 SHA-256/hex 字符串改为基于不可变字段的懒计算 getter；`ComputeFragmentId` 调整为 `RenderFragmentFactory` internal 供 getter 使用。缓存旁路帧不再为 515k fragment 逐个计算 Fragment ID；任何读取身份的调用方仍得到相同 `pra05.fragment.v1/<sha256>`（精确 SHA-256 回归测试通过），identity full-detail 语义、分块/裁剪、缓存容量与失效边界不变。
+- 复测（同配置 Debug 单次运行）：`formal-vectors-500k` 缩放总/最大 12,354.2/6,781.87 → **11,109.2/5,572.92 ms**（相对 `9a78640c` 的 49,457.5/28,700.83 ms 约 4.45×/5.15× 降低），分阶段最大 candidate/chunk/drawBatch 888.51/4,668.54/563.93 ms；`formal-vectors-100k` 总/最大 1,247.3/1,115.42 ms，`300k` 3,510.2/3,070.88 ms，`dense-urban-20k` 2,184.1/77.63 ms，`mixed-vector-raster-25k` 1,005.7/230.80 ms。
+- 重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc=2026-12-28T19:06:58.0798251+08:00`，8 合成夹具，总运行约 1m14s）；实现报告新增 §9，参数决策 §2/§2.2/§2.3/§3 同步。
+- 验证：Presentation 493 通过；Desktop `Pra05PreparedRenderingTests` 5 通过；Debug 全解决方案 **2,474 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,470 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
+- 未决：500k 最大单帧 5.57 s 仍非可交互低缩放全图预算，剩余主因是 identity full-detail 下约 515k fragment/draw item 的 chunk 构建（4.67 s）；进一步降低需产品决定 LOD 简化/可见集策略/分批预算。默认运行时仍未接入 Prepared 路径、参数未冻结、独立审查未进行、authored 包延后未变；本记录不构成独立审查或生产验收。

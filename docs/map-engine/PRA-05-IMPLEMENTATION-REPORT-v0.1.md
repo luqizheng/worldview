@@ -130,3 +130,26 @@
 - 已重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`pra05-baseline-v2`，`generatedAtUtc = 2026-12-28T18:28:18.0670566+08:00`）：8 个合成夹具全部完成（含 100k/300k/500k 的 5 zoom + 2 pan Prepared 采样），总运行约 1m19s；`authoredDenseCity` 说明同步更新为 `DEFERRED at P05-00 (2026-12-28 product decision)`，`authored-dense-city-1200` 仍未物化且不在证据中（理由见 §7）。
 - Presentation 全量 **493 通过 / 0 失败**；Desktop `Pra05PreparedRenderingTests` **5 通过 / 0 失败**；Debug 全解决方案 **2,474 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,470 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
 - **仍未完成/风险**：500k 最大单帧 6.78 s 仍非可交互低缩放全图预算，主因剩余为 identity full-detail 下约 515k fragment/draw item 构建（chunk build 5.46 s）；进一步下降需要可见集/LOD/简化策略或缓存预算调整，属于产品/契约决策，本轮未改变语义。默认运行时未接入、参数未冻结、独立审查未进行、authored 包延后均保持未变；本报告不构成独立审查或生产验收。
+
+## 9. 后续修订：FragmentId 懒计算（2026-12-28）
+
+**范围**：仅消除缓存旁路帧上不必要的 Fragment ID 计算；identity full-detail、canonical `pra05.fragment.v1/<sha256>` 值、分块归属/裁剪、缓存容量与失效边界均不变。
+
+**实现**：`RenderFragment.FragmentId` 从构造时预计算字符串改为基于不可变字段（地址、源 item、LOD policy/level/representation、clip 算法版本、identity clip bounds、large-feature 标记、ordinal）的懒计算 getter，并把 `ComputeFragmentId` 调整为 `RenderFragmentFactory` internal 供 getter 使用。`FragmentCacheKey`/缓存路径、chunk 诊断、绘制批与命中测试都不依赖预计算 ID；缓存旁路帧不再为每个 fragment 计算 SHA-256/十六进制字符串，任何读取 `FragmentId` 的调用方仍得到同一 canonical ID（`Fragment_Identity_MatchesPra05V1CanonicalSha256Format_ForContainedAndClippedItems` 精确 SHA-256 回归保持通过）。
+
+**复测（同配置 Debug 单次运行，替换 §8 数字为最新证据）**：
+
+| 指标 | §8（`d5568de1` 证据） | 本轮（懒计算 ID） | 累计相对 `9a78640c` |
+|---|---:|---:|---:|
+| formal-vectors-500k 缩放总准备 | 12,354.2 ms | **11,109.2 ms** | 49,457.5 ms → 11,109.2 ms（约 4.45×） |
+| formal-vectors-500k 最大单帧准备 | 6,781.87 ms | **5,572.92 ms** | 28,700.83 ms → 5,572.92 ms（约 5.15×） |
+| 最大阶段 candidate / chunk / drawBatch | 839.98 / 5,464.82 / 536.49 ms | **888.51 / 4,668.54 / 563.93 ms** | chunk 构建约减少 0.8 s |
+| formal-vectors-100k 缩放总 / 最大 | 1,516.6 / 1,358.42 ms | **1,247.3 / 1,115.42 ms** | 3,244.3 / 2,639.19 ms |
+| formal-vectors-300k 缩放总 / 最大 | 4,441.6 / 3,968.98 ms | **3,510.2 / 3,070.88 ms** | 9,360.1 / 7,096.88 ms |
+| dense-urban-20k 缩放总 / 最大 | 2,747.3 / 116.15 ms | **2,184.1 / 77.63 ms** | 5,689.8 / 265.38 ms |
+| mixed-vector-raster-25k 缩放总 / 最大 | 1,242.9 / 307.61 ms | **1,005.7 / 230.80 ms** | 2,690.3 / 519.72 ms |
+| 500k 采样帧渲染最大 | 2,427.19 ms | **2,439.33 ms** | 单次运行波动 |
+
+**证据与验证**：已重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-28T19:06:58.0798251+08:00`，8 个合成夹具，总运行约 1m14s）；参数决策 §2 表/§2.2/§2.3/§3 同步更新。Presentation 全量 **493 通过 / 0 失败**；Desktop `Pra05PreparedRenderingTests` **5 通过 / 0 失败**；Debug 全解决方案 **2,474 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,470 通过 / 0 失败**。
+
+**仍未完成/风险**：500k 最大单帧 5.57 s 仍非可交互低缩放全图预算，剩余主因仍是 identity full-detail 下约 515k fragment/draw item 的 chunk 构建（4.67 s）；继续下降需要可见集/LOD 简化策略或缓存/分批预算决定。默认运行时未接入、参数未冻结、独立审查未进行、authored 包延后均保持未变；本报告不构成独立审查或生产验收。
