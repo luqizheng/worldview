@@ -153,3 +153,33 @@
 **证据与验证**：已重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-28T19:06:58.0798251+08:00`，8 个合成夹具，总运行约 1m14s）；参数决策 §2 表/§2.2/§2.3/§3 同步更新。Presentation 全量 **493 通过 / 0 失败**；Desktop `Pra05PreparedRenderingTests` **5 通过 / 0 失败**；Debug 全解决方案 **2,474 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,470 通过 / 0 失败**。
 
 **仍未完成/风险**：500k 最大单帧 5.57 s 仍非可交互低缩放全图预算，剩余主因仍是 identity full-detail 下约 515k fragment/draw item 的 chunk 构建（4.67 s）；继续下降需要可见集/LOD 简化策略或缓存/分批预算决定。默认运行时未接入、参数未冻结、独立审查未进行、authored 包延后均保持未变；本报告不构成独立审查或生产验收。
+
+## 10. 后续修订：chunk 候选排除 Large Feature 与大跨度条目 unindexed（2026-12-28）
+
+**问题定位**：在 500k 夹具上阶段计时显示 chunk build 的最大耗时不是 fragment 裁剪本身（contained 线约 65 ms、clipped 线约 149 ms），而是每个 chunk 都对同一批跨越整图的 Large Feature 重复做 `IsLargeFeature` 判断和候选遍历——约 37,957 个 Large Feature 候选按 cell 重复出现，使 2,560 个 chunk 累计重复扫描上亿次；同时顶层可见候选查询的 cell 索引把大跨度条目重复计入成百上千 cell。
+
+**实现**：
+
+- `ChunkGridCandidateQuery` 新增 internal `QueryNonLarge(snapshot, bounds, policy)` 与 `NonLargeChunkCandidateQuery`：按 `(snapshot, LargeFeaturePolicy)` 缓存一个独立的非 Large Feature cell 索引；构建该索引时跳过 Large Feature（保留点对象永不分类为 Large Feature 的规则），并复用已解析 `ChunkRange` 通过 `LargeFeaturePolicy.IsLargeFeatureRange` 判断，避免重复解析。结果保持资格过滤、保守 RenderBounds 重叠、ordinal 稳定排序、无重复。
+- `SceneChunkBuilder.BuildChunk` 增加可选参数 `largeFeaturesAlreadyFiltered = false`；默认调用（含既有直接调用测试）行为完全不变；Prepared 路径传入 true，不再逐 chunk 收集随后被丢弃的 Large Feature 列表，Large Feature 仍由 builder 在顶层可见候选上统一收集、去重、按 ItemId 排序并生成 viewport-scoped fragment。
+- `GridCellIndex.Build` 将网格跨度 >256 cell 的大跨度条目放入 `unindexed` 列表（查询时仍做精确 RenderBounds 重叠过滤并参与 ordinal 排序），避免单个 ordinal 在成百上千 cell 重复出现；普通 `Query` 与线性 `SnapshotSpatialIndexQuery` 结果逐项一致。
+- 新增回归测试 `ChunkGridCandidateQuery_HugeUnindexedBounds_StillMatchLinearIndex`；既有 `LargeFeature_UsesDedicatedCandidatePath_NoChunkDuplication` 在实现过程中捕获并修正了“点对象 RenderBounds 因样式 margin 跨多 cell 被误分类为 Large Feature”的问题，最终通过。
+
+**复测（替换 §8/§9 数字为最新证据）**：
+
+| 指标 | §9（`3f6e13ad` 证据） | 本轮 | 累计相对 `9a78640c` |
+|---|---:|---:|---:|
+| formal-vectors-500k 缩放总准备 | 11,109.2 ms | **5,746.7 ms** | 49,457.5 ms → 5,746.7 ms（约 8.6×） |
+| formal-vectors-500k 最大单帧准备 | 5,572.92 ms | **3,575.07 ms** | 28,700.83 ms → 3,575.07 ms（约 8.0×） |
+| 最大阶段 candidate / chunk / drawBatch | 888.51 / 4,668.54 / 563.93 ms | **1,079.92 / 2,026.79 / 472.33 ms** | chunk 构建约降 56% |
+| formal-vectors-500k 最大 fragment / Large Feature 候选数 | 515,442 / 37,957 | **515,442 / 37,957** | 语义与集合不变 |
+| 500k 缓存 hit/miss/evict, fragment miss/evict, peak bytes | 52/5,128/2,881; 1,820/0; 523,920 | **完全一致** | 缓存边界未变 |
+| formal-vectors-100k 缩放总 / 最大 | 1,247.3 / 1,115.42 ms | **728.4 / 593.91 ms** | 3,244.3 / 2,639.19 ms |
+| formal-vectors-300k 缩放总 / 最大 | 3,510.2 / 3,070.88 ms | **2,211.5 / 1,665.55 ms** | 9,360.1 / 7,096.88 ms |
+| dense-urban-20k 缩放总 / 最大 | 2,184.1 / 77.63 ms | **2,321.6 / 88.69 ms** | 5,689.8 / 265.38 ms（较小规模受单次运行波动） |
+| mixed-vector-raster-25k 缩放总 / 最大 | 1,005.7 / 230.80 ms | **1,176.8 / 132.88 ms** | 2,690.3 / 519.72 ms |
+| 500k 采样帧渲染最大 | 2,439.33 ms | **3,177.53 ms** | CPU 软件光栅单次运行波动，本轮未改渲染路径 |
+
+**证据与验证**：已重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-28T23:32:48.1645060+08:00`，8 个合成夹具全部完成，总运行约 1m18s）；参数决策 §2 表/§2.2/§2.3/§3 同步更新。Presentation 全量 **494 通过 / 0 失败**（含新增 unindexed 大边界查询回归）；Desktop `Pra05PreparedRenderingTests` **5 通过 / 0 失败**；Debug 全解决方案 **2,475 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,471 通过 / 0 失败**。
+
+**仍未完成/风险**：500k 最大单帧 3.58 s、总 5.75 s 已比初始降低约一个数量级，但仍非可交互低缩放全图预算；剩余成本主要是首次全量/非 Large 索引构建、identity full-detail 下 515k fragment 构建与对象/缓存内存压力，以及 CPU 软件光栅渲染采样约 3.18 s。继续下降需要可见集/LOD 简化、缓存/分批预算或渲染批处理决策；默认运行时未接入、参数未冻结、独立审查未进行、authored 包延后均保持未变；本报告不构成独立审查或生产验收。

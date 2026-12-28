@@ -235,6 +235,10 @@ public static class PreparedSceneContentBuilder
             && visibleCandidates.Count <= options.FragmentCache.MaxEntries
                 ? options.FragmentCache
                 : null;
+        var chunkCandidatesExcludeLarge = query is ChunkGridCandidateQuery;
+        ISceneCandidateQuery chunkQuery = query is ChunkGridCandidateQuery gridQuery
+            ? new NonLargeChunkCandidateQuery(gridQuery, options.Grid, options.LargeFeaturePolicy)
+            : query;
         var chunkBuildStartedAt = Stopwatch.GetTimestamp();
 
         var chunkProducts = new List<ChunkSceneProduct>(visibleChunks.Count);
@@ -262,7 +266,9 @@ public static class PreparedSceneContentBuilder
             try
             {
                 result = SceneChunkBuilder.BuildChunk(
-                    sourceSnapshot, options.Grid, address, selection, query, options.LargeFeaturePolicy, effectiveFragmentCache);
+                    sourceSnapshot, options.Grid, address, selection, chunkQuery,
+                    options.LargeFeaturePolicy, effectiveFragmentCache,
+                    largeFeaturesAlreadyFiltered: chunkCandidatesExcludeLarge);
             }
             catch (OverflowException exception)
             {
@@ -274,8 +280,11 @@ public static class PreparedSceneContentBuilder
             totalFragments += result.Product.Fragments.Count;
             cacheFragmentHits += result.CachedFragmentHits;
             builtFragments += result.BuiltFragmentCount;
-            foreach (var large in result.LargeFeatureCandidates)
-                largeCandidates[large.ItemId] = large;
+            if (!chunkCandidatesExcludeLarge)
+            {
+                foreach (var large in result.LargeFeatureCandidates)
+                    largeCandidates[large.ItemId] = large;
+            }
             options.ChunkSceneCache?.Set(cacheKey, result.Product);
         }
 

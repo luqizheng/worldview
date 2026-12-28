@@ -2505,3 +2505,13 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc=2026-12-28T19:06:58.0798251+08:00`，8 合成夹具，总运行约 1m14s）；实现报告新增 §9，参数决策 §2/§2.2/§2.3/§3 同步。
 - 验证：Presentation 493 通过；Desktop `Pra05PreparedRenderingTests` 5 通过；Debug 全解决方案 **2,474 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,470 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
 - 未决：500k 最大单帧 5.57 s 仍非可交互低缩放全图预算，剩余主因是 identity full-detail 下约 515k fragment/draw item 的 chunk 构建（4.67 s）；进一步降低需产品决定 LOD 简化/可见集策略/分批预算。默认运行时仍未接入 Prepared 路径、参数未冻结、独立审查未进行、authored 包延后未变；本记录不构成独立审查或生产验收。
+
+## 10.128 PRA-05 chunk candidate Large Feature exclusion + unindexed spans — 2026-12-28
+
+- 基于 `master @ 3f6e13ad` 继续优化 chunk 构建（不建 PR）：定位到 500k 的 chunk build 主因是每个 chunk 重复遍历/分类跨越整图的 Large Feature（约 37,957 个 Large Feature 候选按 cell 重复出现）以及 cell 索引对大跨度条目的重复 ordinal；fragment 裁剪本身仅约 0.2 s。
+- 实现：`ChunkGridCandidateQuery` 新增 internal `QueryNonLarge(snapshot, bounds, policy)` 与 `NonLargeChunkCandidateQuery`，按 `(snapshot, LargeFeaturePolicy)` 缓存非 Large Feature cell 索引，跳过 Large Feature（保留点永不分类为 Large Feature），并用已解析 `ChunkRange` 的 `LargeFeaturePolicy.IsLargeFeatureRange`；`SceneChunkBuilder.BuildChunk` 增加可选 `largeFeaturesAlreadyFiltered = false`（默认行为不变，Prepared 路径传 true，顶层仍统一收集去重并按 ItemId 排序生成 large fragments）；`GridCellIndex.Build` 将网格跨度 >256 cell 的条目放入 `unindexed` 重叠过滤列表，查询结果仍与线性索引逐项一致。
+- 回归：新增 `ChunkGridCandidateQuery_HugeUnindexedBounds_StillMatchLinearIndex`；既有 Large Feature 去重测试验证点对象不被误分类且 chunk/draw 集合不变。
+- 复测（Debug 单次运行，新证据）：`formal-vectors-500k` 缩放总/最大 11,109.2/5,572.92 → **5,746.7/3,575.07 ms**（初始 `9a78640c` 为 49,457.5/28,700.83 ms，约 8.6×/8.0× 降低），最大阶段 candidate/chunk/drawBatch = 1,079.92/2,026.79/472.33 ms；最大 fragment 515,442、Large Feature 37,957、chunk/fragment 缓存 hit/miss/evict/peak 完全不变。`100k` 728.4/593.91 ms，`300k` 2,211.5/1,665.55 ms，`dense-urban-20k` 2,321.6/88.69 ms，`mixed-25k` 1,176.8/132.88 ms。
+- 重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc=2026-12-28T23:32:48.1645060+08:00`，8 合成夹具，约 1m18s）；实现报告新增 §10，参数决策 §2/§2.2/§2.3/§3 同步。
+- 验证：Presentation 全量 **494 通过 / 0 失败**；Desktop `Pra05PreparedRenderingTests` **5 通过 / 0 失败**；Debug 全解决方案 **2,475 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,471 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
+- 未决：500k 最大单帧 3.58 s/总 5.75 s 仍非可交互低缩放全图预算，剩余为首次索引构建、identity full-detail 下 515k fragment 构建/内存压力与 CPU 软件光栅 ~3.18 s；进一步需 LOD 简化/可见集/缓存分批或渲染批处理决定。默认运行时接入 Prepared 路径、参数冻结、独立审查、authored 包延后均未变；本记录不构成独立审查或生产验收。

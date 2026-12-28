@@ -196,6 +196,28 @@ public sealed class Pra05CoreContractTests
         Assert.Equal(2, query.IndexBuildCount);
     }
 
+    [Fact]
+    public void ChunkGridCandidateQuery_HugeUnindexedBounds_StillMatchLinearIndex()
+    {
+        var huge = Line(Source("river", out _), new ScenePoint(-150, -150), new ScenePoint(150, 150));
+        var small = Point(Source("point_of_interest", out _), 5, 5);
+        var source = BuildSnapshot(huge, small);
+        var query = new ChunkGridCandidateQuery(Grid());
+        var boundsToCheck = new SceneBounds[]
+        {
+            SceneBounds.FromCorners(-10, -10, 0, 0),
+            SceneBounds.FromCorners(0, 0, 10, 10),
+            SceneBounds.FromCorners(-160, -160, 160, 160),
+            SceneBounds.FromCorners(100, 100, 120, 120),
+        };
+        foreach (var bounds in boundsToCheck)
+        {
+            Assert.Equal(
+                source.SpatialIndex.Query(source, bounds).Select(static e => e.ItemId),
+                query.Query(source, bounds).Select(static e => e.ItemId));
+        }
+    }
+
     // ---- P05-02 fragments / Large Feature ----
 
     [Fact]

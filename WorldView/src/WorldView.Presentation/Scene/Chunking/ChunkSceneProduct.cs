@@ -43,6 +43,9 @@ public sealed class LargeFeaturePolicy
         return range.SpanExceeds(threshold);
     }
 
+    internal bool IsLargeFeatureRange(ChunkRange range)
+        => ChunkSpanThreshold is { } threshold && range.SpanExceeds(threshold);
+
     public string IdentityKey => ChunkSpanThreshold is { } threshold
         ? $"threshold:{threshold.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
         : "disabled";
@@ -101,7 +104,8 @@ public static class SceneChunkBuilder
         LodSelection lodSelection,
         ISceneCandidateQuery candidateQuery,
         LargeFeaturePolicy largeFeaturePolicy,
-        FragmentCache? fragmentCache = null)
+        FragmentCache? fragmentCache = null,
+        bool largeFeaturesAlreadyFiltered = false)
     {
         ArgumentNullException.ThrowIfNull(sourceSnapshot);
         ArgumentNullException.ThrowIfNull(grid);
@@ -110,16 +114,18 @@ public static class SceneChunkBuilder
         var cellBounds = grid.CellBounds(address);
         var candidates = candidateQuery.Query(sourceSnapshot, cellBounds);
         var fragments = new List<RenderFragment>();
-        var largeFeatures = new List<SceneContentItem>();
-        var largeIds = new HashSet<string>(StringComparer.Ordinal);
+        List<SceneContentItem>? largeFeatures = null;
+        HashSet<string>? largeIds = null;
         var cachedHits = 0;
         var built = 0;
 
         foreach (var entry in candidates)
         {
             var item = entry.Item;
-            if (largeFeaturePolicy.IsLargeFeature(grid, item))
+            if (!largeFeaturesAlreadyFiltered && largeFeaturePolicy.IsLargeFeature(grid, item))
             {
+                largeIds ??= new HashSet<string>(StringComparer.Ordinal);
+                largeFeatures ??= new List<SceneContentItem>();
                 if (largeIds.Add(item.ItemId))
                     largeFeatures.Add(item);
                 continue;
@@ -152,6 +158,10 @@ public static class SceneChunkBuilder
         }
 
         var product = new ChunkSceneProduct(address, cellBounds, fragments, lodSelection, largeFeaturePolicy.IdentityKey);
-        return new ChunkBuildResult(product, largeFeatures, cachedHits, built);
+        return new ChunkBuildResult(
+            product,
+            largeFeatures ?? (IReadOnlyList<SceneContentItem>)Array.Empty<SceneContentItem>(),
+            cachedHits,
+            built);
     }
 }
