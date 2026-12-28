@@ -80,9 +80,10 @@ internal class MapSceneRenderer : IDisposable
             frame.Width,
             frame.Height);
 
+        using var paints = new FramePaintCache();
         if (snapshot.PreparedContent is { } prepared)
         {
-            DrawPreparedContent(canvas, transform, scaling, frame.Zoom, prepared);
+            DrawPreparedContent(canvas, transform, scaling, frame.Zoom, prepared, paints);
             DrawLabels(canvas, frame, snapshot, scaling);
             return;
         }
@@ -118,15 +119,15 @@ internal class MapSceneRenderer : IDisposable
 
         foreach (var item in orderedItems.OfType<ScenePolygonItem>())
             if (visibleItems is null || visibleItems.Contains(item))
-                DrawPolygonItem(canvas, transform, scaling, frame.Zoom, item);
+                DrawPolygonItem(canvas, transform, scaling, frame.Zoom, item, paints);
 
         foreach (var item in orderedItems.OfType<SceneLineItem>())
             if (visibleItems is null || visibleItems.Contains(item))
-                DrawLineItem(canvas, transform, scaling, frame.Zoom, item);
+                DrawLineItem(canvas, transform, scaling, frame.Zoom, item, paints);
 
         foreach (var item in orderedItems.OfType<ScenePointItem>())
             if (visibleItems is null || visibleItems.Contains(item))
-                DrawPointItem(canvas, transform, scaling, frame.Zoom, item);
+                DrawPointItem(canvas, transform, scaling, frame.Zoom, item, paints);
 
         DrawLabels(canvas, frame, snapshot, scaling);
     }
@@ -142,23 +143,24 @@ internal class MapSceneRenderer : IDisposable
         ViewportTransform transform,
         double scaling,
         double zoom,
-        WorldView.Presentation.Scene.Preparation.PreparedSceneContent prepared)
+        WorldView.Presentation.Scene.Preparation.PreparedSceneContent prepared,
+        FramePaintCache paints)
     {
         LastPreparedDrawItemCount = prepared.DrawItems.Count;
         foreach (var drawItem in prepared.DrawItems)
         {
             if (drawItem.Item is ScenePolygonItem polygon)
-                DrawPolygonItem(canvas, transform, scaling, zoom, polygon);
+                DrawPolygonItem(canvas, transform, scaling, zoom, polygon, paints);
         }
         foreach (var drawItem in prepared.DrawItems)
         {
             if (drawItem.Item is SceneLineItem line)
-                DrawLineItem(canvas, transform, scaling, zoom, line);
+                DrawLineItem(canvas, transform, scaling, zoom, line, paints);
         }
         foreach (var drawItem in prepared.DrawItems)
         {
             if (drawItem.Item is ScenePointItem point)
-                DrawPointItem(canvas, transform, scaling, zoom, point);
+                DrawPointItem(canvas, transform, scaling, zoom, point, paints);
         }
     }
 
@@ -210,12 +212,15 @@ internal class MapSceneRenderer : IDisposable
         ViewportTransform transform,
         double scaling,
         double zoom,
-        ScenePolygonItem item)
+        ScenePolygonItem item,
+        FramePaintCache paints)
     {
         var style = item.Style;
+        using var path = new SKPath { FillType = SKPathFillType.EvenOdd };
         foreach (var polygon in item.Polygons)
         {
-            using var path = new SKPath { FillType = SKPathFillType.EvenOdd };
+            path.Reset();
+            path.FillType = SKPathFillType.EvenOdd;
             foreach (var ring in polygon.Rings)
             {
                 if (ring.Vertices.Count < 3)
@@ -228,22 +233,11 @@ internal class MapSceneRenderer : IDisposable
             }
 
             if (style.FillColor is { } fillColor)
-            {
-                using var fill = new SKPaint
-                {
-                    Color = ToSkColor(fillColor),
-                    Style = SKPaintStyle.Fill,
-                    IsAntialias = true
-                };
-                canvas.DrawPath(path, fill);
-            }
+                canvas.DrawPath(path, paints.GetFill(fillColor));
 
             if (style.StrokeColor is { } strokeColor
-                && TryCreateStrokePaint(strokeColor, style.StrokeWidth, zoom, scaling, out var stroke))
-            {
-                using (stroke)
-                    canvas.DrawPath(path, stroke);
-            }
+                && paints.TryGetStroke(strokeColor, style.StrokeWidth, zoom, scaling, out var stroke))
+                canvas.DrawPath(path, stroke);
         }
     }
 
@@ -252,21 +246,22 @@ internal class MapSceneRenderer : IDisposable
         ViewportTransform transform,
         double scaling,
         double zoom,
-        SceneLineItem item)
+        SceneLineItem item,
+        FramePaintCache paints)
     {
         var style = item.Style;
         if (style.StrokeColor is not { } strokeColor)
             return;
 
-        if (!TryCreateStrokePaint(strokeColor, style.StrokeWidth, zoom, scaling, out var stroke))
+        if (!paints.TryGetStroke(strokeColor, style.StrokeWidth, zoom, scaling, out var stroke))
             return;
 
-        using (stroke)
+        using var path = new SKPath();
         foreach (var part in item.Parts)
         {
             if (part.Vertices.Count < 2)
                 continue;
-            using var path = new SKPath();
+            path.Reset();
             path.MoveTo(TransformToDevice(transform, part.Vertices[0], scaling).ToSkPoint());
             for (var index = 1; index < part.Vertices.Count; index++)
                 path.LineTo(TransformToDevice(transform, part.Vertices[index], scaling).ToSkPoint());
@@ -279,54 +274,83 @@ internal class MapSceneRenderer : IDisposable
         ViewportTransform transform,
         double scaling,
         double zoom,
-        ScenePointItem item)
+        ScenePointItem item,
+        FramePaintCache paints)
     {
         if (!TryToDeviceLength(item.Style.MarkerRadius, zoom, scaling, out var radius))
             return;
 
         var center = TransformToDevice(transform, item.Position, scaling).ToSkPoint();
         if (item.Style.FillColor is { } fillColor)
+            canvas.DrawCircle(center, radius, paints.GetFill(fillColor));
+
+        if (item.Style.StrokeColor is { } strokeColor
+            && paints.TryGetStroke(strokeColor, item.Style.StrokeWidth, zoom, scaling, out var stroke))
+            canvas.DrawCircle(center, radius, stroke);
+    }
+
+    /// <summary>
+    /// Per-frame cache of immutable Skia paints shared across all items with the same color and
+    /// device stroke width. Paint construction per feature dominated large-frame allocation;
+    /// caching preserves identical paint state and disposal scope without retaining native
+    /// resources across frames.
+    /// </summary>
+    private sealed class FramePaintCache : IDisposable
+    {
+        private readonly Dictionary<SKColor, SKPaint> _fills = new();
+        private readonly Dictionary<(SKColor Color, float Width), SKPaint> _strokes = new();
+
+        public SKPaint GetFill(SceneColor color)
         {
-            using var fill = new SKPaint
+            var skColor = ToSkColor(color);
+            if (_fills.TryGetValue(skColor, out var paint))
+                return paint;
+            paint = new SKPaint
             {
-                Color = ToSkColor(fillColor),
+                Color = skColor,
                 Style = SKPaintStyle.Fill,
                 IsAntialias = true
             };
-            canvas.DrawCircle(center, radius, fill);
+            _fills.Add(skColor, paint);
+            return paint;
         }
 
-        if (item.Style.StrokeColor is { } strokeColor
-            && TryCreateStrokePaint(strokeColor, item.Style.StrokeWidth, zoom, scaling, out var stroke))
+        public bool TryGetStroke(
+            SceneColor color,
+            double mapWidth,
+            double zoom,
+            double scaling,
+            out SKPaint paint)
         {
-            using (stroke)
-                canvas.DrawCircle(center, radius, stroke);
+            if (!TryToDeviceLength(mapWidth, zoom, scaling, out var strokeWidth))
+            {
+                paint = null!;
+                return false;
+            }
+            var skColor = ToSkColor(color);
+            var key = (skColor, strokeWidth);
+            if (_strokes.TryGetValue(key, out paint!))
+                return true;
+            paint = new SKPaint
+            {
+                Color = skColor,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = strokeWidth,
+                StrokeCap = SKStrokeCap.Round,
+                StrokeJoin = SKStrokeJoin.Round,
+                IsAntialias = true
+            };
+            _strokes.Add(key, paint);
+            return true;
         }
-    }
 
-    private static bool TryCreateStrokePaint(
-        SceneColor color,
-        double mapWidth,
-        double zoom,
-        double scaling,
-        out SKPaint paint)
-    {
-        if (!TryToDeviceLength(mapWidth, zoom, scaling, out var strokeWidth))
+        public void Dispose()
         {
-            paint = null!;
-            return false;
+            foreach (var paint in _fills.Values)
+                paint.Dispose();
+            foreach (var paint in _strokes.Values)
+                paint.Dispose();
         }
-
-        paint = new SKPaint
-        {
-            Color = ToSkColor(color),
-            Style = SKPaintStyle.Stroke,
-            StrokeWidth = strokeWidth,
-            StrokeCap = SKStrokeCap.Round,
-            StrokeJoin = SKStrokeJoin.Round,
-            IsAntialias = true
-        };
-        return true;
     }
 
     private static DevicePixel TransformToDevice(ViewportTransform transform, ScenePoint point, double scaling)

@@ -212,3 +212,27 @@
 **证据与验证**：已重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T01:46:17.5719248+08:00`，总运行约 1m13s，8 个合成夹具全部完成）；参数决策 §2 表/§2.2/§2.3/§3 同步更新。Presentation 全量 **494 通过 / 0 失败**；Desktop `Pra05PreparedRenderingTests` **5 通过 / 0 失败**；Debug 构建 0 错误、全解决方案 **2,475 通过 / 0 失败**；Release 构建 0 错误、全量 **2,471 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
 
 **仍未完成/风险**：500k 最大单帧 2.31 s、总 4.45 s 仍非可交互低缩放全图预算；chunk 1.21 s、candidate 0.90 s、CPU 软件光栅 renderMax 2.38 s。并行受分配/GC 与 128 MiB chunk 缓存保留压力限制，收益为中等；进一步下降需要可见集/LOD 简化、缓存/分批预算或渲染批处理决策。默认运行时未接入、参数未冻结、独立审查未进行、authored 包延后均保持未变；本报告不构成独立审查或生产验收。
+
+## 12. 后续决策与修订：渲染器 paint 缓存与 path 复用（2026-12-29）
+
+**决策**：在 PRA-05 V1 恒等全细节语义不变的前提下，暂不引入有损 LOD/可见集简化，也不把默认运行时直接切到尚未验证的 Prepared 路径；先消除渲染器中每要素重复创建 `SKPaint`/`SKPath` 的确定性分配开销，该优化对 CPU 软件光栅与后续 GPU 后端均有效且不改变像素契约。
+
+**实现**：`MapSceneRenderer` 在 `DrawSnapshotContent` 单帧创建 `FramePaintCache`（`IDisposable`），按 `SKColor` 缓存填充 paint、按 `(SKColor, 设备线宽)` 缓存描边 paint，帧末统一释放；`DrawPolygonItem`/`DrawLineItem` 将 `SKPath` 提升到要素级循环外，逐 polygon/part `Reset()` 并恢复 EvenOdd 填充；legacy 与 Prepared 路径共用同一渲染辅助路径。像素等价/跨 seam/标签渲染测试均保持通过。
+
+**复测（替换 §11 数字为最新证据）**：
+
+| 指标 | §11（`fadefe85` 证据） | 本轮 | 累计相对 `9a78640c` |
+|---|---:|---:|---:|
+| formal-vectors-500k 缩放总准备 | 4,447.1 ms | **4,266.6 ms** | 49,457.5 ms → 4,266.6 ms（约 11.6×） |
+| formal-vectors-500k 最大单帧准备 | 2,307.77 ms | **2,337.50 ms** | 28,700.83 ms → 2,337.50 ms（约 12.3×） |
+| 最大阶段 candidate / chunk / drawBatch | 900.39 / 1,211.31 / 553.15 ms | **907.56 / 1,025.79 / 543.63 ms** | chunk 继续下降 |
+| 500k 采样帧 renderMax | 2,376.48 ms | **2,686.53 ms**（定向 500k 单次 2,171.87 ms） | CPU 软件光栅单次波动，不以单次值作稳定结论 |
+| formal-vectors-500k 最大 fragment / Large Feature 候选数 / 缓存统计 | 515,442 / 37,957；52/5,128/2,881 | **完全一致** | 语义、集合与缓存边界不变 |
+| formal-vectors-100k 缩放总 / 最大 | 771.9 / 532.81 ms | **851.9 / 633.21 ms** | 单次运行波动 |
+| formal-vectors-300k 缩放总 / 最大 | 1,911.0 / 1,355.62 ms | **1,823.1 / 1,357.87 ms** | — |
+| dense-urban-20k 缩放总 / 最大 | 2,380.1 / 74.10 ms | **2,368.0 / 75.83 ms**（renderMax 142.48 → 117.76 ms） | — |
+| mixed-vector-raster-25k 缩放总 / 最大 | 999.5 / 96.61 ms | **1,008.4 / 103.81 ms**（renderMax 163.88 → 155.63 ms） | — |
+
+**证据与验证**：已重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T01:54:45.2122837+08:00`，总运行约 1m09s，8 个合成夹具全部完成）；参数决策 §2 表/§2.2/§2.3/§3 同步更新。Presentation 全量 **494 通过 / 0 失败**；Desktop 全量 **575 通过 / 0 失败**；Debug 构建 0 错误、全解决方案 **2,475 通过 / 0 失败**；Release 构建 0 错误、全量 **2,471 通过 / 0 失败**。
+
+**仍未完成/风险**：500k 最大单帧约 2.34 s、总 4.27 s；chunk 约 1.03 s、candidate 约 0.91 s，CPU 软件光栅渲染约 2.2–2.7 s。渲染分配复用未改变恒等全细节的几何数量成本；是否引入 GPU 渲染后端、LOD 简化/可见集或接受预算并接入默认运行时仍需后续产品/架构决定。默认运行时未接入、参数未冻结、独立审查未进行、authored 包延后均保持未变；本报告不构成独立审查或生产验收。

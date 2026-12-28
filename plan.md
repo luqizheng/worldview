@@ -2523,3 +2523,12 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc=2026-12-29T01:46:17.5719248+08:00`，8 合成夹具，约 1m13s）；实现报告新增 §11，参数决策 §2/§2.2/§2.3/§3 同步。
 - 验证：Presentation 全量 **494 通过 / 0 失败**；Desktop `Pra05PreparedRenderingTests` **5 通过 / 0 失败**；Debug 全解决方案 **2,475 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,471 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
 - 未决：500k 最大单帧 2.31 s/总 4.45 s 仍非可交互低缩放全图预算，剩余 candidate 0.90 s/chunk 1.21 s/CPU 软件光栅 2.38 s；并行受分配/GC 与 128 MiB 缓存保留限制收益中等；进一步需 LOD 简化/可见集/缓存分批/渲染批处理或 GPU 决策。默认运行时接入、参数冻结、独立审查、authored 包延后均未变；本记录不构成独立审查或生产验收。
+
+## 10.130 PRA-05 渲染器 paint 缓存与 path 复用 — 2026-12-29
+
+- 决策：保持 identity full-detail 语义，暂不引入有损 LOD/可见集简化，也不在未验证前切换默认 Prepared 运行时；先消除渲染阶段每要素重复创建 `SKPaint`/`SKPath` 的确定性分配，对 CPU/GPU 后端都有效。
+- 实现：`MapSceneRenderer` 在 `DrawSnapshotContent` 单帧创建 `FramePaintCache`（按颜色缓存填充 paint、按颜色+设备线宽缓存描边 paint，帧末释放）；polygon/line 的 `SKPath` 提升到要素级并在每个 polygon/part `Reset()`（恢复 EvenOdd）；legacy 与 Prepared 共用。
+- 复测（新证据）：`formal-vectors-500k` 缩放总/最大 **4,266.6 / 2,337.50 ms**（累计相对 `9a78640c` 49,457.5/28,700.83 ms 约 11.6×/12.3×），candidate/chunk/drawBatch 最大 907.56/1,025.79/543.63 ms；fragment 515,442、Large Feature 37,957、缓存 hit/miss/evict/peak 完全不变。定向 500k 渲染 renderMax 2,376→2,172 ms；全量证据因 CPU 软件光栅单次波动 renderMax 2,686.5 ms，不宣称稳定渲染收益。`dense-20k` renderMax 142.48→117.76 ms、`mixed-25k` 163.88→155.63 ms；`300k` 1,823.1/1,357.87 ms、`100k` 851.9/633.21 ms。
+- 重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc=2026-12-29T01:54:45.2122837+08:00`，8 合成夹具，约 1m09s）；实现报告新增 §12，参数决策 §2/§2.2/§2.3/§3 同步。
+- 验证：Presentation 全量 **494 通过 / 0 失败**；Desktop 全量 **575 通过 / 0 失败**；Debug 全解决方案 **2,475 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,471 通过 / 0 失败**。
+- 未决：500k 最大单帧约 2.34 s/总 4.27 s 仍非实时；后续需在 GPU 渲染后端、LOD/可见集简化、缓存/分批预算与默认运行时接入之间做产品/架构决定。默认运行时接入、参数冻结、独立审查、authored 包延后均未变；本记录不构成独立审查或生产验收。
