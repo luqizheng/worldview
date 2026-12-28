@@ -68,7 +68,7 @@
 
 ## 5. 未完成项、阻塞与风险
 
-1. **P05-00 authored dense-city 物化阻塞**：尝试通过生产 Core Domain authoring + 真实 `.wvproject` 加载路径物化 1,000 建筑 + 120 道路 + 3 河流 + 60 POI + 17 大地块时，`landmass` 描述符强制要求非空 `canonical_name`，因此无法同时满足"1,000 个无标签建筑替身 + 总计 77 标签源"的目录配方；而正式的 `building` / `road` 类型未在 `MapSceneContentProjector` 的 V1 投影路径中支持。按任务书"不发明生产格式/不新增产品能力"的约束终止，未提交伪造物化。需产品负责人决定：允许建筑占位命名并更新标签计数、支持 building/road 投影、或调整夹具配方。
+1. **P05-00 authored dense-city 物化阻塞（已复查并决定延后，见 §7）**：尝试通过生产 Core Domain authoring + 真实 `.wvproject` 加载路径物化 1,000 建筑 + 120 道路 + 3 河流 + 60 POI + 17 大地块时，`landmass` 描述符强制要求非空 `canonical_name`，因此无法同时满足"1,000 个无标签建筑替身 + 总计 77 标签源"的目录配方；而正式的 `building` / `road` 类型未在 `MapSceneContentProjector` 的 V1 投影路径中支持。按任务书"不发明生产格式/不新增产品能力"的约束终止，未提交伪造物化。最终取舍：PRA-05 V1 接受 8 个合成夹具证据，authored 稠密城市包延后到具备批量初始内容导入能力后重开，不为了夹具扩展生产 authoring 门或塞入伪对象。
 2. **默认运行时未接入 Prepared 路径**：`ChunkPreparationCoordinator` 已实现并有单测，但没有接入 `MapViewportBinding` / `ViewportPresentationRuntime` / 控件绘制/命中入口；默认地图仍走 legacy 全量快照。因此真实窗口行为未改变，Windows GUI 冒烟不适用（也未被宣称通过）；在性能缺陷与 P05-00 未解决前不建议直接切换默认路径。
 3. **候选查询扩展性**：`SnapshotSpatialIndexCandidateQuery` 仅是设计允许的临时适配器；线性索引按 chunk 重复扫描导致密集夹具冷帧秒级到数十秒，是后续必须替换或增加反向分配的阻塞性能项。
 4. **参数未冻结**：512 网格、4 span 阈值、4096 项/128 MiB 缓存仅为基准注入候选，未固化为生产默认；按参数决策记录保留待复测。
@@ -81,3 +81,18 @@
 - 重新生成 `PRA-05-BASELINE-EVIDENCE-v0.1.json`，完成 8 个合成夹具（含 `formal-vectors-100k/300k/500k`，5 zoom + 2 pan 采样）；`authored-dense-city-1200` 仍因 P05-00 阻塞未包含。
 - 关键复测：dense-urban-20k 最大单帧准备 33,479.5 → 265.4 ms、缩放 162 步总准备 39,432.1 → 5,689.8 ms；mixed-25k 最大单帧 45,625.7 → 519.7 ms、缩放总 49,837.6 → 2,690.3 ms；100k/300k/500k Prepared 基准由 >10 分钟终止变为全部完成（8 夹具总运行 2m21s）。500k 最大单帧仍为 28.7 s，主因变为恒等全细节下约 515k fragment/500k draw item 的构建与缓存驱逐，不是候选扫描；参数仍不冻结。
 - 最新验证：Presentation 492 通过；Debug 全解决方案 **2473 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2469 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
+
+## 7. P05-00 复查与产品取舍：authored dense-city 延后（2026-12-28）
+
+在获得"由助手决定产品取舍"的授权后，对真实 `.wvproject` 物化路径做了端到端试验（未提交探索代码，仓库保持实现状态干净），得到三项可复现结论：
+
+1. **扩投影无法绕过领域/持久化门禁**：即使给 `MapSceneContentProjector` 临时加上 `terrain_region`/`road` 分支，`AuthorFirstSliceGeometryUseCase` 与 `SqliteCoreDomainDatabase` 的 `FirstSliceGeometryRoles.ValidateFirstSliceManifests` 仍会拒绝非首批类型（`terrain_region`/`road`）的任何几何组件。要支持它们必须改 FOUNDATION-01C 接受类型白名单及持久化门禁，属于新的作者化契约能力，不是夹具工作；该临时投影扩展已回滚，不保留死代码。
+2. **首批类型必然全量带标签**：首批可作者化类型只有 `point_of_interest`/`river`/`landmass` 且三者的 `canonical_name` 都是必填非空白字符串，无法构造 1,000 个"无标签"几何建筑替身；改用首批类型真实物化会得到 1,200 个标签源而不是 77 个。
+3. **逐对象生产作者化不适合 1,200 对象夹具**：真实作者化每个对象追加一个完整 Map Initial State revision（含全量历史/指纹重算）。即使采用首批类型和 1,200 标签，实测运行超过 7 分钟未完成、中途 `project.sqlite` 已增长到 215 MB；继续会得到难以入库/在 CI 重复生成的大包，不能作为基准夹具交付。
+
+**决定**：
+
+- P05-00 authored dense-city 包在 PRA-05 V1 **延后**，不宣称物化完成；PRA-05 V1 的实测证据由 8 个合成夹具 + Desktop Prepared 集成测试承担，并明确记录不包含 authored 包真实加载路径。
+- 不为了夹具改 FOUNDATION-01C 作者化类型/持久化门禁，也不提交伪造包或静默改写标签计数。
+- 重开条件：产品提供批量初始内容创建/导入路径（一次修订写入多对象，避免 O(N²) revision 历史），或明确授权扩展首批作者化类型并接受新契约评审后再物化。
+- 这是对夹具范围的取舍，不降低 PRA-05 运行时验收标准；500k fragment 成本、默认运行时接入和独立审查仍是推进默认前的阻塞项。

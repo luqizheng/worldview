@@ -2483,3 +2483,9 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 复测：dense-urban-20k 最大单帧准备 33,479.5 → 265.4 ms、缩放 162 步总 39,432.1 → 5,689.8 ms（平移总 654.7 → 32.9 ms）；mixed-vector-raster-25k 最大单帧 45,625.7 → 519.7 ms、缩放总 49,837.6 → 2,690.3 ms（平移总 891.0 → 48.7 ms）；100k/300k/500k Prepared 基准由 >10 分钟终止变为全部完成（8 夹具总运行 2m21s）。500k 最大单帧仍 28.7 s，主因变为恒等全细节下约 515k fragment/500k draw item 的构建与缓存驱逐，不再是候选扫描。
 - 测试：Debug 全解决方案 **2473 通过 / 0 失败**（Presentation 492）；Release 构建 0 错误、Release 全量 **2469 通过 / 0 失败**（较 Debug 少 4 条既有 `#if DEBUG` 测试）。
 - 状态：候选查询阻塞已解除；参数仍未冻结、Prepared 协调器仍未接入默认窗口运行时、P05-00 仍待产品决定；大夹具低缩放 fragment 生成成本列为下一性能评估项，整体仍待独立审查。
+
+## 10.125 P05-00 authored dense-city 复查与取舍：延后补证 — 2026-12-28
+
+- 按用户授权（"我没有这个能力决定，你来吧"）复查 P05-00 真实 `.wvproject` 物化路径并做端到端试验；探索代码与临时产物均未提交、已回滚，仓库生产代码保持 `9a78640c` 状态。
+- 三项实测结论：① `AuthorFirstSliceGeometryUseCase` 与 `SqliteCoreDomainDatabase` 的 `FirstSliceGeometryRoles` 均按首批 required-roles-only 拒绝 `terrain_region`/`road` 几何组件，即使扩展 `MapSceneContentProjector` 也不可达，需改 FOUNDATION-01C 作者化与持久化契约；② 首批仅 `point_of_interest`/`river`/`landmass` 可作者化且三者 `canonical_name` 必填非空白，无法构造 1,000 个无标签几何建筑替身（会得到 1,200 个标签源而非 77）；③ 逐对象生产 authoring 每个对象追加完整 Map Initial State revision，1,200 对象实测运行超过 7 分钟未完成且中途 `project.sqlite` 已达 215 MB，属于 O(N²) 历史/存储膨胀，不适合作为仓库夹具或 CI 生成路径。
+- 决定：P05-00 authored dense-city 包在 PRA-05 V1 延后，不宣称完成；不扩展作者化门禁、不提交伪造包或静默改标签计数。PRA-05 V1 证据由 8 个合成夹具 + Desktop Prepared 集成测试承担；重开需产品提供批量初始内容导入路径（多对象一次修订）或明确授权扩展首批作者化类型并通过契约评审。实现报告新增 §7，参数记录第 2.2 节/第 3 节同步；该取舍不降低运行时验收，500k fragment 成本、默认运行时接入与独立审查仍是后续阻塞项。
