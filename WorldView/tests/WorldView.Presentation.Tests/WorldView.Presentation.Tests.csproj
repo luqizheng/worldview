@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\WorldView.Presentation\WorldView.Presentation.csproj" />
+    <ProjectReference Include="..\WorldView.TestFixtures\WorldView.TestFixtures.csproj" />
   </ItemGroup>
 
   <ItemGroup>

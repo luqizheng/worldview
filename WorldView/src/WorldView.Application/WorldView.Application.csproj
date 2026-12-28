@@ -14,6 +14,8 @@
     <InternalsVisibleTo Include="WorldView.Application.Tests" />
     <InternalsVisibleTo Include="WorldView.Desktop.Tests" />
     <InternalsVisibleTo Include="WorldView.Presentation.Tests" />
+    <!-- PRA-05 fixture support (test-only): constructs deterministic synthetic SceneSnapshot identities. -->
+    <InternalsVisibleTo Include="WorldView.TestFixtures" />
   </ItemGroup>
 
   <ItemGroup>
