@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    PRA-05-FIXTURES-01：确定性代表性地图夹具支持库（测试/基准基础设施，非生产实现）。
+    只依赖 Presentation/Application 的既有公开与 friend-internal API；不引入 Avalonia、Skia、
+    数据库或任何 PRA-05 Render Chunk/LOD/cache 生产能力。
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WorldView.Presentation\WorldView.Presentation.csproj" />
+  </ItemGroup>
+
+</Project>
