@@ -69,36 +69,41 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
 
     private sealed class GridCellIndex
     {
-        private readonly Dictionary<(long X, long Y), SnapshotSpatialIndexEntry[]> _cells;
-        private readonly SnapshotSpatialIndexEntry[] _unindexed;
+        private readonly IReadOnlyList<SnapshotSpatialIndexEntry> _entries;
+        private readonly Dictionary<(long X, long Y), int[]> _cells;
+        private readonly int[] _unindexed;
 
         private GridCellIndex(
-            Dictionary<(long X, long Y), SnapshotSpatialIndexEntry[]> cells,
-            SnapshotSpatialIndexEntry[] unindexed)
+            IReadOnlyList<SnapshotSpatialIndexEntry> entries,
+            Dictionary<(long X, long Y), int[]> cells,
+            int[] unindexed)
         {
+            _entries = entries;
             _cells = cells;
             _unindexed = unindexed;
         }
 
         public static GridCellIndex Build(SceneSnapshot snapshot, ChunkGridSpec grid)
         {
-            // Entries are already eligible, unique and sorted by ItemId ordinal. Inserting in
-            // that order makes every cell array sorted by ItemId ordinal as well.
+            // Entries are already eligible, unique and sorted by ItemId ordinal. Index positions
+            // preserve that order; query results sort integers and map back, avoiding per-query
+            // string hashing and ordinal string comparisons on large viewports.
             var entries = snapshot.SpatialIndex.Entries;
-            var lists = new Dictionary<(long X, long Y), List<SnapshotSpatialIndexEntry>>();
-            var unindexed = new List<SnapshotSpatialIndexEntry>();
-            foreach (var entry in entries)
+            var lists = new Dictionary<(long X, long Y), List<int>>();
+            var unindexed = new List<int>();
+            for (var ordinal = 0; ordinal < entries.Count; ordinal++)
             {
+                var entry = entries[ordinal];
                 if (!grid.TryGetCandidateRange(entry.RenderBounds, out var range))
                 {
-                    unindexed.Add(entry);
+                    unindexed.Add(ordinal);
                     continue;
                 }
                 if (!TryGetRangeCount(range, out var span) || span > 100_000)
                 {
                     // Pathologically huge bounds stay on the conservative always-included list;
                     // queries still filter them with exact RenderBounds overlap.
-                    unindexed.Add(entry);
+                    unindexed.Add(ordinal);
                     continue;
                 }
                 for (var y = range.MinY; ; y++)
@@ -108,20 +113,20 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
                         var key = (x, y);
                         if (!lists.TryGetValue(key, out var list))
                         {
-                            list = new List<SnapshotSpatialIndexEntry>();
+                            list = new List<int>();
                             lists.Add(key, list);
                         }
-                        list.Add(entry);
+                        list.Add(ordinal);
                         if (x == range.MaxX) break;
                     }
                     if (y == range.MaxY) break;
                 }
             }
 
-            var cells = new Dictionary<(long X, long Y), SnapshotSpatialIndexEntry[]>(lists.Count);
+            var cells = new Dictionary<(long X, long Y), int[]>(lists.Count);
             foreach (var pair in lists)
                 cells.Add(pair.Key, pair.Value.ToArray());
-            return new GridCellIndex(cells, unindexed.ToArray());
+            return new GridCellIndex(entries, cells, unindexed.ToArray());
         }
 
         public IReadOnlyList<SnapshotSpatialIndexEntry> Query(SceneBounds queryBounds, ChunkRange range)
@@ -134,22 +139,22 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
                 List<SnapshotSpatialIndexEntry>? filtered = null;
                 for (var i = 0; i < cell.Length; i++)
                 {
-                    if (cell[i].RenderBounds.Overlaps(queryBounds))
+                    var entry = _entries[cell[i]];
+                    if (entry.RenderBounds.Overlaps(queryBounds))
                     {
                         filtered ??= new List<SnapshotSpatialIndexEntry>(cell.Length);
-                        filtered.Add(cell[i]);
+                        filtered.Add(entry);
                     }
                 }
                 return filtered ?? (IReadOnlyList<SnapshotSpatialIndexEntry>)Array.Empty<SnapshotSpatialIndexEntry>();
             }
 
-            var results = new List<SnapshotSpatialIndexEntry>();
-            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var ordinals = new List<int>();
             for (var i = 0; i < _unindexed.Length; i++)
             {
-                var entry = _unindexed[i];
-                if (entry.RenderBounds.Overlaps(queryBounds) && seen.Add(entry.ItemId))
-                    results.Add(entry);
+                var ordinal = _unindexed[i];
+                if (_entries[ordinal].RenderBounds.Overlaps(queryBounds))
+                    ordinals.Add(ordinal);
             }
             for (var y = range.MinY; ; y++)
             {
@@ -159,16 +164,29 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
                     {
                         for (var i = 0; i < cell.Length; i++)
                         {
-                            var entry = cell[i];
-                            if (entry.RenderBounds.Overlaps(queryBounds) && seen.Add(entry.ItemId))
-                                results.Add(entry);
+                            var ordinal = cell[i];
+                            if (_entries[ordinal].RenderBounds.Overlaps(queryBounds))
+                                ordinals.Add(ordinal);
                         }
                     }
                     if (x == range.MaxX) break;
                 }
                 if (y == range.MaxY) break;
             }
-            results.Sort(static (left, right) => string.CompareOrdinal(left.ItemId, right.ItemId));
+
+            if (ordinals.Count == 0)
+                return Array.Empty<SnapshotSpatialIndexEntry>();
+            ordinals.Sort();
+            var results = new List<SnapshotSpatialIndexEntry>(ordinals.Count);
+            var previous = -1;
+            for (var i = 0; i < ordinals.Count; i++)
+            {
+                var ordinal = ordinals[i];
+                if (ordinal == previous)
+                    continue;
+                previous = ordinal;
+                results.Add(_entries[ordinal]);
+            }
             return results;
         }
     }

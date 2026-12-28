@@ -125,11 +125,22 @@ public static class SceneChunkBuilder
                 continue;
             }
 
-            var cacheKey = FragmentCacheKey.Create(item, address, lodSelection);
-            if (fragmentCache is not null && fragmentCache.TryGet(cacheKey, out var cached))
+            if (fragmentCache is not null)
             {
-                fragments.Add(cached);
-                cachedHits++;
+                var cacheKey = FragmentCacheKey.Create(item, address, lodSelection);
+                if (fragmentCache.TryGet(cacheKey, out var cached))
+                {
+                    fragments.Add(cached);
+                    cachedHits++;
+                    continue;
+                }
+
+                var cachedFragment = RenderFragmentFactory.CreateForChunk(grid, address, item, lodSelection);
+                if (cachedFragment is null)
+                    continue;
+                fragments.Add(cachedFragment);
+                built++;
+                fragmentCache.Set(cacheKey, cachedFragment);
                 continue;
             }
 
@@ -138,7 +149,6 @@ public static class SceneChunkBuilder
                 continue;
             fragments.Add(fragment);
             built++;
-            fragmentCache?.Set(fragment);
         }
 
         var product = new ChunkSceneProduct(address, cellBounds, fragments, lodSelection, largeFeaturePolicy.IdentityKey);

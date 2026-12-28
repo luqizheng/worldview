@@ -161,7 +161,7 @@ public sealed class BoundedLruCache<TKey, TValue>
 }
 
 /// <summary>Fragment cache key: style-independent fragment identity inputs, no viewport identity.</summary>
-public sealed record FragmentCacheKey(
+public readonly record struct FragmentCacheKey(
     string SourceItemId,
     SceneContentFingerprint SourceContentFingerprint,
     Guid MapSpaceId,
@@ -238,8 +238,10 @@ public sealed class FragmentCache
         => _cache.TryGet(key, out value);
 
     public bool Set(RenderFragment fragment) => _cache.Set(FragmentCacheKey.From(fragment), fragment);
+    public bool Set(FragmentCacheKey key, RenderFragment fragment) => _cache.Set(key, fragment);
     public bool Remove(FragmentCacheKey key) => _cache.Remove(key);
     public void Clear() => _cache.Clear();
+    public int MaxEntries => _cache.MaxEntries;
     public int Count => _cache.Count;
     public long RetainedBytes => _cache.RetainedBytes;
     public long PeakRetainedBytes => _cache.PeakRetainedBytes;

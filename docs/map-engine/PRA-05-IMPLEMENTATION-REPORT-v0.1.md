@@ -69,9 +69,9 @@
 ## 5. 未完成项、阻塞与风险
 
 1. **P05-00 authored dense-city 物化阻塞（已复查并决定延后，见 §7）**：尝试通过生产 Core Domain authoring + 真实 `.wvproject` 加载路径物化 1,000 建筑 + 120 道路 + 3 河流 + 60 POI + 17 大地块时，`landmass` 描述符强制要求非空 `canonical_name`，因此无法同时满足"1,000 个无标签建筑替身 + 总计 77 标签源"的目录配方；而正式的 `building` / `road` 类型未在 `MapSceneContentProjector` 的 V1 投影路径中支持。按任务书"不发明生产格式/不新增产品能力"的约束终止，未提交伪造物化。最终取舍：PRA-05 V1 接受 8 个合成夹具证据，authored 稠密城市包延后到具备批量初始内容导入能力后重开，不为了夹具扩展生产 authoring 门或塞入伪对象。
-2. **默认运行时未接入 Prepared 路径**：`ChunkPreparationCoordinator` 已实现并有单测，但没有接入 `MapViewportBinding` / `ViewportPresentationRuntime` / 控件绘制/命中入口；默认地图仍走 legacy 全量快照。因此真实窗口行为未改变，Windows GUI 冒烟不适用（也未被宣称通过）；在性能缺陷与 P05-00 未解决前不建议直接切换默认路径。
-3. **候选查询扩展性**：`SnapshotSpatialIndexCandidateQuery` 仅是设计允许的临时适配器；线性索引按 chunk 重复扫描导致密集夹具冷帧秒级到数十秒，是后续必须替换或增加反向分配的阻塞性能项。
-4. **参数未冻结**：512 网格、4 span 阈值、4096 项/128 MiB 缓存仅为基准注入候选，未固化为生产默认；按参数决策记录保留待复测。
+2. **默认运行时未接入 Prepared 路径**：`ChunkPreparationCoordinator` 已实现并有单测，但没有接入 `MapViewportBinding` / `ViewportPresentationRuntime` / 控件绘制/命中入口；默认地图仍走 legacy 全量快照。因此真实窗口行为未改变，Windows GUI 冒烟不适用（也未被宣称通过）；在默认运行时接入与独立审查完成前不建议直接切换默认路径。
+3. **候选查询扩展性**：`SnapshotSpatialIndexCandidateQuery` 仅是设计允许的临时适配器；线性索引按 chunk 重复扫描导致密集夹具冷帧秒级到数十秒，已由 `ChunkGridCandidateQuery` 替换（见 §6），500k 最终的候选阶段最大约 0.84 s（见 §8）；旧线性适配器保留作兼容/正确性对照。
+4. **参数未冻结**：512 网格、4 span 阈值、4096 项/128 MiB 缓存仅为基准注入候选，未固化为生产默认；按参数决策记录保留待复测（见 §8 优化后数据）。
 5. **字段/范围限制**：mixed 夹具仍仅使用 16×16 raster stand-in 描述符，真实 Field 栅格呈现留待 PRA-07 并重跑；V1 无有损简化、无标签缩放阈值或 declutter；`FragmentCache` 逻辑字节不保证托管/原生总内存；macOS 按产品决定 WAIVED。
 6. **独立审查未进行**：本报告仅是实现者交付与自测验证，不构成独立审查或产品验收。
 ## 6. 后续修订（c951b188）：Prepared 候选查询扩展性修复
@@ -96,3 +96,37 @@
 - 不为了夹具改 FOUNDATION-01C 作者化类型/持久化门禁，也不提交伪造包或静默改写标签计数。
 - 重开条件：产品提供批量初始内容创建/导入路径（一次修订写入多对象，避免 O(N²) revision 历史），或明确授权扩展首批作者化类型并接受新契约评审后再物化。
 - 这是对夹具范围的取舍，不降低 PRA-05 运行时验收标准；500k fragment 成本、默认运行时接入和独立审查仍是推进默认前的阻塞项。
+
+## 8. 后续修订：500k 低缩放 Prepared 帧 fragment 构建优化（2026-12-28）
+
+**范围**：只优化 Prepared 路径的构建/候选查询/缓存与绘制批处理成本，保持 identity full-detail 语义、Fragment ID canonical 规范（`pra05.fragment.v1/<sha256>`）、分块归属/裁剪语义、缓存容量与失效边界不变；不引入几何简化或可见集裁剪，不改默认运行时。
+
+**实现要点**：
+
+- `PreparedSceneContentBuilder.BuildDrawItems`：移除 HashSet 重复去重（源顺序本身保证唯一），预解析每项 `sourceSnapshot.GetSourceOrder(item)` 为整数 rank 后 `Array.Sort(ranks, items)`，避免 `ImmutableArray.Sort` 比较器内重复字典查找。
+- `FragmentCacheKey` 改为 `readonly record struct`；`FragmentCache` 新增 `MaxEntries` 与 `Set(key, fragment)`；`SceneChunkBuilder` 复用同一 key 查询/写入，避免二次构造。
+- 可见候选数超过 fragment 缓存条目上限时，本帧绕过 fragment 缓存（仍保留 chunk 缓存与双上限断言），消除 500k 必然 LRU 抖动但零命中的查询/逐出开销。
+- `ChunkGridCandidateQuery.GridCellIndex`：cell 从保存 `SnapshotSpatialIndexEntry[]`/HashSet/字符串排序改为保存 `_entries` + 每 cell `int[]` ordinal；多 cell 查询收集 ordinal 后 `ordinals.Sort()` 去重映射；单 cell 走快路径；结果与旧查询逐项等价。
+- `PreparedSceneTiming` 新增 `CandidateQueryMilliseconds` / `ChunkBuildMilliseconds` / `DrawBatchMilliseconds` 阶段计时（默认 0 兼容旧构造测试）；基准记录对应 `MaxCandidateQueryMs` / `MaxChunkBuildMs` / `MaxDrawBatchMs`。
+- `RenderFragmentFactory.CreateForBounds`：line/polygon 几何完全落在 clip 矩形内时走无裁剪快路径，复用源 `Parts`/`Polygons` 与 `GeometryBounds`，顶点数直接统计源顶点；`RenderFragment` 派生几何集合由 `ImmutableArray<T>` 改为 `IReadOnlyList<T>`（null 用 `Array.Empty<T>()`），去掉每 fragment 的 `ToImmutableArray()` 拷贝。
+- Fragment ID 无字符串中间分配：`RenderFragment.ComputeFragmentId` 用 `ArrayPool<byte>` 写 UTF-8 canonical 字段 + `SHA256.HashData` + `Convert.ToHexStringLower`；新增 `ChunkAddress.TryWriteCanonicalUtf8` 与 `SceneContentFingerprint.WriteCanonicalText` 直接写地址/指纹字节；修正 header `pra05-fragment-v1` 为无长度前缀的原始字节（与 legacy `StringBuilder` 规范一致），并新增 `Fragment_Identity_MatchesPra05V1CanonicalSha256Format_ForContainedAndClippedItems` 以测试内 legacy 编码器对比 contained point 与 clipped line 的精确 SHA-256 ID。
+
+**500k 复测（`formal-vectors-500k`，同基准配置，Debug，单次运行）**：
+
+| 指标 | 优化前（`9a78640c` 证据） | 优化后（本轮证据） | 变化 |
+|---|---|---|---|
+| 连续缩放 5 步准备总耗时 | 49,457.5 ms | **12,354.2 ms** | 约 4.0× 降低 |
+| 最大单帧准备 | 28,700.83 ms | **6,781.87 ms** | 约 4.2× 降低 |
+| 最大候选查询 / chunk 构建 / draw batch | 未分阶段 | **839.98 / 5,464.82 / 536.49 ms** | 候选与绘制批已非主因，chunk 构建仍为主 |
+| 采样帧渲染最大 | — | **2,427.19 ms** | 仅 3 个采样帧计时，非实时帧 |
+| 单帧最大 fragment / draw item | 515,442 / 500,000 | 515,442 / 500,000 | 语义不变 |
+| fragment 缓存 miss / evict / peak bytes | 1,041,469 / 1,027,026 / 1,206,544 | **1,820 / 0 / 523,920** | 可见候选超 4096 的帧绕过 fragment 缓存；pan 小帧仍正常缓存 |
+| chunk 缓存 hit/miss/evict, peak bytes | 52 / 5,128 / 2,881 / 134,217,680 | 52 / 5,128 / 2,881 / 134,217,680 | 语义与预算不变 |
+
+其他代表夹具同轮复测：`dense-urban-20k` 缩放总 5,689.8 → **2,747.3 ms**、最大 265.38 → **116.15 ms**；`mixed-vector-raster-25k` 2,690.3 → **1,242.9 ms**、最大 519.72 → **307.61 ms**；`formal-vectors-100k` 3,244.3 → **1,516.6 ms**、最大 2,639.19 → **1,358.42 ms**；`formal-vectors-300k` 9,360.1 → **4,441.6 ms**、最大 7,096.88 → **3,968.98 ms**（完整 8 夹具表见 `PRA-05-PARAMETER-DECISION-v0.1.md` §2）。
+
+**证据与验证**：
+
+- 已重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`pra05-baseline-v2`，`generatedAtUtc = 2026-12-28T18:28:18.0670566+08:00`）：8 个合成夹具全部完成（含 100k/300k/500k 的 5 zoom + 2 pan Prepared 采样），总运行约 1m19s；`authoredDenseCity` 说明同步更新为 `DEFERRED at P05-00 (2026-12-28 product decision)`，`authored-dense-city-1200` 仍未物化且不在证据中（理由见 §7）。
+- Presentation 全量 **493 通过 / 0 失败**；Desktop `Pra05PreparedRenderingTests` **5 通过 / 0 失败**；Debug 全解决方案 **2,474 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,470 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
+- **仍未完成/风险**：500k 最大单帧 6.78 s 仍非可交互低缩放全图预算，主因剩余为 identity full-detail 下约 515k fragment/draw item 构建（chunk build 5.46 s）；进一步下降需要可见集/LOD/简化策略或缓存预算调整，属于产品/契约决策，本轮未改变语义。默认运行时未接入、参数未冻结、独立审查未进行、authored 包延后均保持未变；本报告不构成独立审查或生产验收。

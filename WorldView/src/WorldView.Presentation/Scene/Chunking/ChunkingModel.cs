@@ -1,6 +1,8 @@
 using System;
+using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using WorldView.Presentation.Scene;
 
 namespace WorldView.Presentation.Scene.Chunking;
@@ -48,6 +50,38 @@ public readonly record struct ChunkAddress
         => string.Create(
             CultureInfo.InvariantCulture,
             $"{MapSpaceId:D}/{PartitionSchemeId}/v{PartitionSchemeVersion}/L{PartitionLevel}/{ChunkX}/{ChunkY}");
+
+    /// <summary>Writes the exact UTF-8 text of <see cref="ToString"/> without allocating; false if destination is too small.</summary>
+    internal bool TryWriteCanonicalUtf8(Span<byte> destination, out int written)
+    {
+        written = 0;
+        if (!MapSpaceId.TryFormat(destination, out var count, "D"))
+            return false;
+        written += count;
+        if (written >= destination.Length) return false;
+        destination[written++] = (byte)'/';
+        var schemeBytes = Encoding.UTF8.GetByteCount(PartitionSchemeId);
+        if (written + schemeBytes + 1 + 1 + 2 >= destination.Length) return false;
+        written += Encoding.UTF8.GetBytes(PartitionSchemeId, destination[written..]);
+        destination[written++] = (byte)'/';
+        destination[written++] = (byte)'v';
+        if (!Utf8Formatter.TryFormat(PartitionSchemeVersion, destination[written..], out count, default)) return false;
+        written += count;
+        if (written + 2 >= destination.Length) return false;
+        destination[written++] = (byte)'/';
+        destination[written++] = (byte)'L';
+        if (!Utf8Formatter.TryFormat(PartitionLevel, destination[written..], out count, default)) return false;
+        written += count;
+        if (written >= destination.Length) return false;
+        destination[written++] = (byte)'/';
+        if (!Utf8Formatter.TryFormat(ChunkX, destination[written..], out count, default)) return false;
+        written += count;
+        if (written >= destination.Length) return false;
+        destination[written++] = (byte)'/';
+        if (!Utf8Formatter.TryFormat(ChunkY, destination[written..], out count, default)) return false;
+        written += count;
+        return true;
+    }
 }
 
 /// <summary>Inclusive chunk index rectangle (conservative candidate/visible range).</summary>

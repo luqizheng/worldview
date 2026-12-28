@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using WorldView.Application.Abstractions;
@@ -221,6 +224,63 @@ public sealed class Pra05CoreContractTests
             RenderFragmentFactory.CreateForChunk(grid, grid.AddressOf(1, 0), line, selection)?.FragmentId);
         Assert.NotEqual(first.FragmentId,
             RenderFragmentFactory.CreateForChunk(Grid(version: 2), Grid(version: 2).AddressOf(0, 0), line, selection)?.FragmentId);
+    }
+
+    [Fact]
+    public void Fragment_Identity_MatchesPra05V1CanonicalSha256Format_ForContainedAndClippedItems()
+    {
+        var grid = Grid();
+        var selection = FullDetailSelection();
+        var line = Line(Source("river", out _), new ScenePoint(-25, 3), new ScenePoint(25, 7));
+        var clippedAddress = grid.AddressOf(0, 0);
+        var clipped = RenderFragmentFactory.CreateForChunk(grid, clippedAddress, line, selection);
+        Assert.NotNull(clipped);
+        Assert.Equal(ExpectedLegacyFragmentId(clippedAddress, line, selection, isLargeFeature: false), clipped!.FragmentId);
+
+        var point = Point(Source("point_of_interest", out _), 2, 2);
+        var pointAddress = grid.AddressOf(0, 0);
+        var contained = RenderFragmentFactory.CreateForChunk(grid, pointAddress, point, selection);
+        Assert.NotNull(contained);
+        Assert.Equal(ExpectedLegacyFragmentId(pointAddress, point, selection, isLargeFeature: false), contained!.FragmentId);
+    }
+
+    private static string ExpectedLegacyFragmentId(
+        ChunkAddress address,
+        SceneContentItem item,
+        LodSelection selection,
+        bool isLargeFeature,
+        SceneBounds? clipBounds = null)
+    {
+        var builder = new StringBuilder();
+        builder.Append("pra05-fragment-v1");
+        Append(builder, address.ToString());
+        Append(builder, item.ItemId);
+        Append(builder, item.ContentFingerprint.ToString());
+        Append(builder, selection.PolicyVersion);
+        Append(builder, ((int)selection.Level).ToString(CultureInfo.InvariantCulture));
+        Append(builder, selection.RepresentationVersion);
+        Append(builder, RenderFragmentFactory.ClipAlgorithmVersion);
+        Append(builder, "0");
+        if (isLargeFeature)
+        {
+            var bounds = clipBounds!.Value;
+            Append(builder, "large-feature");
+            Append(builder, FormattableString.Invariant($"{bounds.MinX:R},{bounds.MinY:R},{bounds.MaxX:R},{bounds.MaxY:R}"));
+        }
+        else
+        {
+            Append(builder, "chunk");
+        }
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()));
+        return "pra05.fragment.v1/" + Convert.ToHexStringLower(hash);
+
+        static void Append(StringBuilder target, string value)
+        {
+            target.Append('\u001f');
+            target.Append(value.Length.ToString(CultureInfo.InvariantCulture));
+            target.Append(':');
+            target.Append(value);
+        }
     }
 
     [Fact]

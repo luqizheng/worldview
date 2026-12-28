@@ -122,7 +122,7 @@ public sealed class Pra05BaselineHarnessTests
                 QueryWarmup = "One untimed viewport query at extent center, zoom 1.0, 1600x1000, before scripted query timings.",
                 RenderFramePolicy = "Fixtures <= 25,000 objects: all continuous-zoom and repeated-pan steps when renderMode=full; count-sweep fixtures always use deterministic evenly sampled frames. First frame is cold (no warmup removed).",
                 AppliedRenderMode = renderMode,
-                AuthoredDenseCity = "BLOCKED at P05-00: V1 landmass descriptor requires non-blank canonical_name, so the recipe cannot materialize 1,000 unlabeled building stand-ins with exactly 77 label sources; formal building/road types are not projected by MapSceneContentProjector. No product-format workaround was invented.",
+                AuthoredDenseCity = "DEFERRED at P05-00 (2026-12-28 product decision): V1 landmass descriptor requires non-blank canonical_name, so the recipe cannot materialize 1,000 unlabeled building stand-ins with exactly 77 label sources; formal building/road types are not projected by MapSceneContentProjector, and per-object authoring revisions scale too poorly for a 1,200-object fixture. PRA-05 V1 evidence uses the 8 synthetic fixtures plus Prepared integration tests; reopen requires bulk initial content import or an authored-type contract extension.",
                 OverlayPolicy = "Selection and moving-marker script descriptor only; no production overlay renderer exists in V1.",
                 RasterPolicy = "Contract-level stand-in descriptor only; no Field Package decode, sampling, colorization or raster presentation.",
                 PendingPra05Metrics = new[]
@@ -480,6 +480,9 @@ public sealed class Pra05BaselineHarnessTests
         var maxDrawItems = 0;
         var maxVisibleChunks = 0;
         var maxFragmentCount = 0;
+        var maxCandidateQueryMs = 0.0;
+        var maxChunkBuildMs = 0.0;
+        var maxDrawBatchMs = 0.0;
         string? lodLevel = null;
 
         for (var index = 0; index < steps.Count; index++)
@@ -505,6 +508,9 @@ public sealed class Pra05BaselineHarnessTests
             maxDrawItems = Math.Max(maxDrawItems, diagnostics.DrawItemCount);
             maxVisibleChunks = Math.Max(maxVisibleChunks, diagnostics.VisibleChunkCount);
             maxFragmentCount = Math.Max(maxFragmentCount, diagnostics.FragmentCount);
+            maxCandidateQueryMs = Math.Max(maxCandidateQueryMs, diagnostics.Timing.CandidateQueryMilliseconds);
+            maxChunkBuildMs = Math.Max(maxChunkBuildMs, diagnostics.Timing.ChunkBuildMilliseconds);
+            maxDrawBatchMs = Math.Max(maxDrawBatchMs, diagnostics.Timing.DrawBatchMilliseconds);
             lodLevel ??= content.LodSelection.Level.ToString();
             Assert.True(diagnostics.Cache.FragmentEntries <= PreparedCacheMaxEntries);
             Assert.True(diagnostics.Cache.FragmentRetainedBytes <= PreparedCacheMaxLogicalBytes);
@@ -536,6 +542,9 @@ public sealed class Pra05BaselineHarnessTests
             P50PreparationMs = preparationTimes.Count == 0 ? 0 : Percentile(preparationTimes, 0.50),
             P95PreparationMs = preparationTimes.Count == 0 ? 0 : Percentile(preparationTimes, 0.95),
             MaxPreparationMs = preparationTimes.Count == 0 ? 0 : preparationTimes.Max(),
+            MaxCandidateQueryMs = maxCandidateQueryMs,
+            MaxChunkBuildMs = maxChunkBuildMs,
+            MaxDrawBatchMs = maxDrawBatchMs,
             TotalVisibleChunkCount = totalVisibleChunks,
             MaxVisibleChunkCount = maxVisibleChunks,
             TotalFragmentCount = totalFragments,
@@ -699,6 +708,9 @@ public sealed class Pra05BaselineHarnessTests
         public required double P50PreparationMs { get; init; }
         public required double P95PreparationMs { get; init; }
         public required double MaxPreparationMs { get; init; }
+        public required double MaxCandidateQueryMs { get; init; }
+        public required double MaxChunkBuildMs { get; init; }
+        public required double MaxDrawBatchMs { get; init; }
         public required long TotalVisibleChunkCount { get; init; }
         public required int MaxVisibleChunkCount { get; init; }
         public required long TotalFragmentCount { get; init; }

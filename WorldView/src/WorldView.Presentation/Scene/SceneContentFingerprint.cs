@@ -141,6 +141,25 @@ public readonly struct SceneContentFingerprint : IEquatable<SceneContentFingerpr
     public override string ToString()
         => IsValid ? "contentfp:" + Convert.ToHexString(_bytes!).ToLowerInvariant() : "contentfp:invalid";
 
+    internal const int CanonicalTextLength = 74;
+
+    /// <summary>Writes the exact UTF-8 text of the valid canonical <see cref="ToString"/> (74 ASCII bytes).</summary>
+    internal void WriteCanonicalText(Span<byte> destination)
+    {
+        if (!IsValid)
+            throw new InvalidOperationException("Cannot write canonical text for an invalid SceneContentFingerprint.");
+        if (destination.Length < CanonicalTextLength)
+            throw new ArgumentException("Destination is too small for canonical fingerprint text.", nameof(destination));
+        "contentfp:"u8.CopyTo(destination);
+        ReadOnlySpan<byte> hex = "0123456789abcdef"u8;
+        var bytes = _bytes!;
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            destination[10 + i * 2] = hex[bytes[i] >> 4];
+            destination[11 + i * 2] = hex[bytes[i] & 0x0F];
+        }
+    }
+
     public static bool operator ==(SceneContentFingerprint left, SceneContentFingerprint right) => left.Equals(right);
     public static bool operator !=(SceneContentFingerprint left, SceneContentFingerprint right) => !left.Equals(right);
 

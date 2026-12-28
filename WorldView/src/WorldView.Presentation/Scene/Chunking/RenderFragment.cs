@@ -1,7 +1,8 @@
 using System;
+using System.Buffers;
+using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -23,8 +24,8 @@ public enum RenderItemKind
 /// </summary>
 public sealed class RenderFragment
 {
-    private readonly ImmutableArray<ScenePolyline> _derivedLines;
-    private readonly ImmutableArray<ScenePolygonRings> _derivedPolygons;
+    private readonly IReadOnlyList<ScenePolyline> _derivedLines;
+    private readonly IReadOnlyList<ScenePolygonRings> _derivedPolygons;
 
     public string FragmentId { get; }
     public ChunkAddress ChunkAddress { get; }
@@ -60,8 +61,8 @@ public sealed class RenderFragment
         int ordinal,
         bool isLargeFeature,
         ScenePoint? derivedPoint,
-        IEnumerable<ScenePolyline>? derivedLines,
-        IEnumerable<ScenePolygonRings>? derivedPolygons,
+        IReadOnlyList<ScenePolyline>? derivedLines,
+        IReadOnlyList<ScenePolygonRings>? derivedPolygons,
         SceneBounds derivedBounds,
         int derivedVertexCount)
     {
@@ -77,8 +78,8 @@ public sealed class RenderFragment
         Ordinal = ordinal;
         IsLargeFeature = isLargeFeature;
         DerivedPoint = derivedPoint;
-        _derivedLines = derivedLines is null ? ImmutableArray<ScenePolyline>.Empty : derivedLines.ToImmutableArray();
-        _derivedPolygons = derivedPolygons is null ? ImmutableArray<ScenePolygonRings>.Empty : derivedPolygons.ToImmutableArray();
+        _derivedLines = derivedLines ?? Array.Empty<ScenePolyline>();
+        _derivedPolygons = derivedPolygons ?? Array.Empty<ScenePolygonRings>();
         DerivedGeometryBounds = derivedBounds;
         DerivedVertexCount = derivedVertexCount;
     }
@@ -149,6 +150,23 @@ public static class RenderFragmentFactory
             }
             case SceneLineItem line:
             {
+                if (BoundsContainedIn(line.GeometryBounds, clipBounds))
+                {
+                    // Geometry already lies wholly inside the clip rectangle: clipping would be an
+                    // identity transform, so reuse the immutable source parts without copying every
+                    // vertex/list. Derived vertex count stays the exact source vertex count.
+                    var sourceVertices = 0;
+                    foreach (var part in line.Parts)
+                        sourceVertices += part.Vertices.Count;
+                    var containedId = ComputeFragmentId(address, line, lodSelection, isLargeFeature, clipBounds, ordinal: 0);
+                    return new RenderFragment(
+                        containedId, address, SceneLayerIds.MapGeometry, line, RenderItemKind.Line,
+                        lodSelection.PolicyVersion, lodSelection.Level, lodSelection.RepresentationVersion,
+                        ClipAlgorithmVersion, ordinal: 0, isLargeFeature,
+                        derivedPoint: null, derivedLines: line.Parts, derivedPolygons: null,
+                        derivedBounds: line.GeometryBounds, derivedVertexCount: sourceVertices);
+                }
+
                 var clipped = new List<ScenePolyline>();
                 var vertexCount = 0;
                 foreach (var part in line.Parts)
@@ -172,6 +190,21 @@ public static class RenderFragmentFactory
             }
             case ScenePolygonItem polygon:
             {
+                if (BoundsContainedIn(polygon.GeometryBounds, clipBounds))
+                {
+                    var sourceVertices = 0;
+                    foreach (var polygonPart in polygon.Polygons)
+                        foreach (var ring in polygonPart.Rings)
+                            sourceVertices += ring.Vertices.Count;
+                    var containedId = ComputeFragmentId(address, polygon, lodSelection, isLargeFeature, clipBounds, ordinal: 0);
+                    return new RenderFragment(
+                        containedId, address, SceneLayerIds.MapGeometry, polygon, RenderItemKind.Polygon,
+                        lodSelection.PolicyVersion, lodSelection.Level, lodSelection.RepresentationVersion,
+                        ClipAlgorithmVersion, ordinal: 0, isLargeFeature,
+                        derivedPoint: null, derivedLines: null, derivedPolygons: polygon.Polygons,
+                        derivedBounds: polygon.GeometryBounds, derivedVertexCount: sourceVertices);
+                }
+
                 var clippedPolygons = new List<ScenePolygonRings>();
                 var vertexCount = 0;
                 foreach (var sourcePolygon in polygon.Polygons)
@@ -204,6 +237,11 @@ public static class RenderFragmentFactory
         }
     }
 
+    private static bool BoundsContainedIn(SceneBounds inner, SceneBounds outer)
+        => !inner.IsEmpty && !outer.IsEmpty
+            && inner.MinX >= outer.MinX && inner.MaxX <= outer.MaxX
+            && inner.MinY >= outer.MinY && inner.MaxY <= outer.MaxY;
+
     private static string ComputeFragmentId(
         ChunkAddress address,
         SceneContentItem item,
@@ -212,34 +250,93 @@ public static class RenderFragmentFactory
         SceneBounds clipBounds,
         int ordinal)
     {
-        var builder = new StringBuilder();
-        builder.Append("pra05-fragment-v1");
-        Append(builder, address.ToString());
-        Append(builder, item.ItemId);
-        Append(builder, item.ContentFingerprint.ToString());
-        Append(builder, lodSelection.PolicyVersion);
-        Append(builder, ((int)lodSelection.Level).ToString(CultureInfo.InvariantCulture));
-        Append(builder, lodSelection.RepresentationVersion);
-        Append(builder, ClipAlgorithmVersion);
-        Append(builder, ordinal.ToString(CultureInfo.InvariantCulture));
-        if (isLargeFeature)
+        // Same canonical byte sequence as pra05-fragment-v1, written into a pooled UTF-8
+        // buffer to avoid per-fragment StringBuilder/string/byte[] allocations at 500k scale.
+        Span<byte> addressStack = stackalloc byte[256];
+        var hasInlineAddress = address.TryWriteCanonicalUtf8(addressStack, out var addressLength);
+        var buffer = ArrayPool<byte>.Shared.Rent(512);
+        try
         {
-            Append(builder, "large-feature");
-            Append(builder, FormattableString.Invariant($"{clipBounds.MinX:R},{clipBounds.MinY:R},{clipBounds.MaxX:R},{clipBounds.MaxY:R}"));
-        }
-        else
-        {
-            Append(builder, "chunk");
-        }
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()));
-        return "pra05.fragment.v1/" + Convert.ToHexString(hash).ToLowerInvariant();
+            var position = 0;
+            Ensure(ref buffer, ref position, "pra05-fragment-v1"u8.Length);
+            "pra05-fragment-v1"u8.CopyTo(buffer.AsSpan(position));
+            position += "pra05-fragment-v1"u8.Length;
+            if (hasInlineAddress)
+                AppendRaw(ref buffer, ref position, addressStack[..addressLength]);
+            else
+                Append(ref buffer, ref position, address.ToString());
+            Append(ref buffer, ref position, item.ItemId);
+            Span<byte> fingerprint = stackalloc byte[SceneContentFingerprint.CanonicalTextLength];
+            item.ContentFingerprint.WriteCanonicalText(fingerprint);
+            AppendRaw(ref buffer, ref position, fingerprint);
+            Append(ref buffer, ref position, lodSelection.PolicyVersion);
+            AppendInt(ref buffer, ref position, (int)lodSelection.Level);
+            Append(ref buffer, ref position, lodSelection.RepresentationVersion);
+            Append(ref buffer, ref position, ClipAlgorithmVersion);
+            AppendInt(ref buffer, ref position, ordinal);
+            if (isLargeFeature)
+            {
+                Append(ref buffer, ref position, "large-feature");
+                Append(ref buffer, ref position, FormattableString.Invariant($"{clipBounds.MinX:R},{clipBounds.MinY:R},{clipBounds.MaxX:R},{clipBounds.MaxY:R}"));
+            }
+            else
+            {
+                Append(ref buffer, ref position, "chunk");
+            }
 
-        static void Append(StringBuilder target, string value)
+            Span<byte> hash = stackalloc byte[32];
+            SHA256.HashData(buffer.AsSpan(0, position), hash);
+            return "pra05.fragment.v1/" + Convert.ToHexStringLower(hash);
+        }
+        finally
         {
-            target.Append('\u001f');
-            target.Append(value.Length.ToString(CultureInfo.InvariantCulture));
-            target.Append(':');
-            target.Append(value);
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+
+        static void AppendRaw(ref byte[] buffer, ref int position, ReadOnlySpan<byte> value)
+        {
+            // ASCII canonical text: UTF-8 byte count equals UTF-16 char count used by the prefix.
+            Ensure(ref buffer, ref position, 1 + 11 + 1 + value.Length);
+            buffer[position++] = 0x1F;
+            Utf8Formatter.TryFormat(value.Length, buffer.AsSpan(position), out var writtenLength, default);
+            position += writtenLength;
+            buffer[position++] = (byte)':';
+            value.CopyTo(buffer.AsSpan(position));
+            position += value.Length;
+        }
+
+        static void Ensure(ref byte[] buffer, ref int position, int required)
+        {
+            if (position + required <= buffer.Length)
+                return;
+            var replacement = ArrayPool<byte>.Shared.Rent(Math.Max(buffer.Length * 2, position + required));
+            Buffer.BlockCopy(buffer, 0, replacement, 0, position);
+            ArrayPool<byte>.Shared.Return(buffer);
+            buffer = replacement;
+        }
+
+        static void Append(ref byte[] buffer, ref int position, string value)
+        {
+            // Length prefix is the UTF-16 char count, matching the original StringBuilder format.
+            Ensure(ref buffer, ref position, 1 + 11 + 1 + Encoding.UTF8.GetMaxByteCount(value.Length));
+            buffer[position++] = 0x1F;
+            Utf8Formatter.TryFormat(value.Length, buffer.AsSpan(position), out var writtenLength, default);
+            position += writtenLength;
+            buffer[position++] = (byte)':';
+            position += Encoding.UTF8.GetBytes(value, buffer.AsSpan(position));
+        }
+
+        static void AppendInt(ref byte[] buffer, ref int position, int value)
+        {
+            Ensure(ref buffer, ref position, 1 + 11 + 1 + 11);
+            Span<byte> scratch = stackalloc byte[16];
+            Utf8Formatter.TryFormat(value, scratch, out var charLength, default);
+            buffer[position++] = 0x1F;
+            Utf8Formatter.TryFormat(charLength, buffer.AsSpan(position), out var writtenLength, default);
+            position += writtenLength;
+            buffer[position++] = (byte)':';
+            scratch[..charLength].CopyTo(buffer.AsSpan(position));
+            position += charLength;
         }
     }
 

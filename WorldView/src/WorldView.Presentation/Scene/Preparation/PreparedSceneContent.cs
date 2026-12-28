@@ -78,7 +78,15 @@ public sealed record PreparedDrawItem(
     LodLevel LodLevel,
     string RepresentationVersion);
 
-public sealed record PreparedSceneTiming(double PreparationMilliseconds);
+public sealed record PreparedSceneTiming(double PreparationMilliseconds)
+{
+    /// <summary>Visible viewport candidate query phase (subset of PreparationMilliseconds).</summary>
+    public double CandidateQueryMilliseconds { get; init; }
+    /// <summary>Visible chunk build/reuse loop phase (subset of PreparationMilliseconds).</summary>
+    public double ChunkBuildMilliseconds { get; init; }
+    /// <summary>Large-feature + deduplicated draw batch phase (subset of PreparationMilliseconds).</summary>
+    public double DrawBatchMilliseconds { get; init; }
+}
 
 public sealed record PreparedSceneDiagnostics(
     int VisibleChunkCount,
@@ -209,6 +217,7 @@ public static class PreparedSceneContentBuilder
 
         var startedAt = Stopwatch.GetTimestamp();
         var query = options.Query;
+        var queryStartedAt = Stopwatch.GetTimestamp();
         IReadOnlyList<SnapshotSpatialIndexEntry> visibleCandidates;
         try
         {
@@ -218,6 +227,15 @@ public static class PreparedSceneContentBuilder
         {
             return new PreparedSceneBuildResult(null, FailureInvalidViewport, exception.Message);
         }
+        var candidateQueryMilliseconds = Stopwatch.GetElapsedTime(queryStartedAt).TotalMilliseconds;
+        // A frame whose visible candidate count already exceeds the fragment cache entry cap
+        // cannot retain that frame's fragments without certain LRU thrash; bypass the fragment
+        // cache for this build instead of paying lookup/eviction cost with zero reuse.
+        var effectiveFragmentCache = options.FragmentCache is not null
+            && visibleCandidates.Count <= options.FragmentCache.MaxEntries
+                ? options.FragmentCache
+                : null;
+        var chunkBuildStartedAt = Stopwatch.GetTimestamp();
 
         var chunkProducts = new List<ChunkSceneProduct>(visibleChunks.Count);
         var largeCandidates = new Dictionary<string, SceneContentItem>(StringComparer.Ordinal);
@@ -244,7 +262,7 @@ public static class PreparedSceneContentBuilder
             try
             {
                 result = SceneChunkBuilder.BuildChunk(
-                    sourceSnapshot, options.Grid, address, selection, query, options.LargeFeaturePolicy, options.FragmentCache);
+                    sourceSnapshot, options.Grid, address, selection, query, options.LargeFeaturePolicy, effectiveFragmentCache);
             }
             catch (OverflowException exception)
             {
@@ -261,6 +279,8 @@ public static class PreparedSceneContentBuilder
             options.ChunkSceneCache?.Set(cacheKey, result.Product);
         }
 
+        var chunkBuildMilliseconds = Stopwatch.GetElapsedTime(chunkBuildStartedAt).TotalMilliseconds;
+        var drawBatchStartedAt = Stopwatch.GetTimestamp();
         // Dedicated viewport query for Large Features (deduplicated once per source identity).
         foreach (var entry in visibleCandidates)
         {
@@ -281,6 +301,7 @@ public static class PreparedSceneContentBuilder
         // candidates, restored to legacy layer/family source order. Each source item is drawn
         // at most once even if fragments from multiple chunks reference it.
         var drawItems = BuildDrawItems(sourceSnapshot, visibleCandidates, selection);
+        var drawBatchMilliseconds = Stopwatch.GetElapsedTime(drawBatchStartedAt).TotalMilliseconds;
         var elapsed = Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
         var cacheDiagnostics = BuildCacheDiagnostics(options.FragmentCache, options.ChunkSceneCache);
         var diagnostics = new PreparedSceneDiagnostics(
@@ -293,7 +314,12 @@ public static class PreparedSceneContentBuilder
             largeCandidates.Count,
             largeFragments.Count,
             drawItems.Length,
-            new PreparedSceneTiming(elapsed),
+            new PreparedSceneTiming(elapsed)
+            {
+                CandidateQueryMilliseconds = candidateQueryMilliseconds,
+                ChunkBuildMilliseconds = chunkBuildMilliseconds,
+                DrawBatchMilliseconds = drawBatchMilliseconds,
+            },
             cacheDiagnostics);
 
         var content = new PreparedSceneContent(
@@ -345,23 +371,23 @@ public static class PreparedSceneContentBuilder
         IReadOnlyList<SnapshotSpatialIndexEntry> visibleCandidates,
         LodSelection selection)
     {
-        var builder = ImmutableArray.CreateBuilder<PreparedDrawItem>(visibleCandidates.Count);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var entry in visibleCandidates)
+        // ISceneCandidateQuery contract: unique items. Resolve each item's source rank once and
+        // sort integer keys, instead of hashing/deduplicating and doing two dictionary lookups
+        // per comparison (which dominated 500k-object low-zoom frames).
+        var count = visibleCandidates.Count;
+        if (count == 0)
+            return ImmutableArray<PreparedDrawItem>.Empty;
+        var ranks = new int[count];
+        var items = new PreparedDrawItem[count];
+        for (var index = 0; index < count; index++)
         {
-            if (!seen.Add(entry.ItemId))
-                continue;
-            builder.Add(new PreparedDrawItem(entry.Item, selection.Level, selection.RepresentationVersion));
+            var entry = visibleCandidates[index];
+            ranks[index] = sourceSnapshot.GetSourceOrder(entry.Item);
+            items[index] = new PreparedDrawItem(entry.Item, selection.Level, selection.RepresentationVersion);
         }
 
-        builder.Sort((left, right) =>
-        {
-            var leftRank = sourceSnapshot.GetSourceOrder(left.Item);
-            var rightRank = sourceSnapshot.GetSourceOrder(right.Item);
-            var rankCompare = leftRank.CompareTo(rightRank);
-            return rankCompare != 0 ? rankCompare : string.CompareOrdinal(left.Item.ItemId, right.Item.ItemId);
-        });
-        return builder.ToImmutable();
+        Array.Sort(ranks, items);
+        return ImmutableArray.Create(items);
     }
 
     private static ChunkCacheDiagnostics BuildCacheDiagnostics(FragmentCache? fragmentCache, ChunkSceneCache? chunkCache)
