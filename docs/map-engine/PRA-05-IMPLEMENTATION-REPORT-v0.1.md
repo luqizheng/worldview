@@ -1,0 +1,76 @@
+# PRA-05 V1 实现报告 v0.1（P05-01 ~ P05-08，含 P05-00 阻塞）
+
+日期：2026-12-28（Asia/Shanghai）
+工作方式：直接基于 `master`，不建 PR（用户明确指示）。
+基线提交：`7ac1ae46 docs(pra-05): add implementation design mapping and taskbook`
+实现提交：`29e63abb feat(pra-05): implement prepared chunks, LOD, caches and rendering integration`
+本报告提交：`29e63abb` 之后的文档提交。
+
+## 1. 范围与结论
+
+按用户 `go` 对 `docs/map-engine/PRA-05-IMPLEMENTATION-DESIGN-v0.1.md` 与 `PRA-05-DESIGN-01-TASKBOOK-v0.1.md` 的执行授权，完成：
+
+- **P05-01 ~ P05-06、P05-07 参数候选记录**：固定网格分块、确定性 Fragment 与裁剪、Large Feature、纯函数 LOD 选择器、有界 LRU 缓存、Prepared 帧内容与纯构建器、异步准备协调器、`SceneSnapshot` Prepared 帧支持、`MapSceneRenderer` 与 `ViewportHitTest` / `SceneHitRanking` Prepared 分支，以及对应核心/集成/基准测试。
+- **未完成 / 阻塞**：P05-00（authored dense-city `.wvproject` 物化）因仓库既有领域约束与夹具配方冲突而阻塞；Prepared 协调器未接入默认窗口/Binding 运行时；100k/300k/500k prepared 基准因按 chunk 线性候选查询过慢而终止；macOS 豁免。
+
+**状态：IMPLEMENTATION DELIVERED — PARTIAL GATES / PENDING INDEPENDENT REVIEW**。本报告不宣称任务书全部 gate 已满足，也不宣称生产默认行为已切换到 Prepared 路径。
+
+## 2. 变更文件
+
+新增：
+
+- `WorldView/src/WorldView.Presentation/Scene/Chunking/ChunkingModel.cs`：`ChunkAddress`、`ChunkRange`、`ChunkGridSpec`、`ISceneCandidateQuery`、`SnapshotSpatialIndexCandidateQuery`。
+- `WorldView/src/WorldView.Presentation/Scene/Chunking/RenderFragment.cs`：`RenderFragment`、`RenderFragmentFactory`（`pra05-clip-v1` 裁剪与 SHA-256 稳定 FragmentId）。
+- `WorldView/src/WorldView.Presentation/Scene/Chunking/ChunkSceneProduct.cs`：`LargeFeaturePolicy`、`ChunkSceneProduct`、`SceneChunkBuilder`。
+- `WorldView/src/WorldView.Presentation/Scene/Lod/LodPolicy.cs`：`LodLevel`、`LodPolicy`、`LodSelector`、恒等策略。
+- `WorldView/src/WorldView.Presentation/Scene/Caching/SceneCaches.cs`：`BoundedLruCache`、`FragmentCache`、`ChunkSceneCache`、键与诊断。
+- `WorldView/src/WorldView.Presentation/Scene/Preparation/PreparedSceneContent.cs`：`PreparedViewportRequest`、`ChunkPreparationOptions`、`PreparedSceneContentBuilder`、`PreparedSceneContent` 与诊断。
+- `WorldView/src/WorldView.Presentation/Scene/Preparation/ChunkPreparationCoordinator.cs`：最新请求优先、generation 拒绝、后台准备、原子发布、失败保留上一完整帧、Dispose 迟到结果失效。
+- `WorldView/tests/WorldView.Presentation.Tests/Scene/Pra05CoreContractTests.cs`：18 条核心契约测试。
+- `WorldView/tests/WorldView.Desktop.Tests/Rendering/Pra05PreparedRenderingTests.cs`：5 条 Desktop 集成测试。
+- `docs/map-engine/PRA-05-PARAMETER-DECISION-v0.1.md`：基准配置与参数候选/未冻结记录。
+- `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`：`pra05-baseline-v2` 5 个代表夹具含 Prepared 指标（39k 行）。
+
+修改：
+
+- `WorldView/src/WorldView.Presentation/Scene/SceneSnapshot.cs`：新增 internal 构造参数 `PreparedSceneContent? preparedContent = null`、`PreparedContent` 属性、源绘制顺序 rank（Prepared 帧复用源快照 rank），拒绝 Prepared 帧混入 legacy layer，几何/Render bounds 与源快照联合。
+- `WorldView/src/WorldView.Presentation/Scene/HitTesting/SceneHitRanking.cs`：Prepared 帧按源快照 rank 维持与 legacy 相同的同族顺序；拒绝非源内容候选。
+- `WorldView/src/WorldView.Desktop/Rendering/MapSceneRenderer.cs`：Prepared 分支仅消费 `snapshot.PreparedContent.DrawItems`（polygon/line/point 三遍），保留原标签管线与 legacy 路径；`LastPreparedDrawItemCount` 诊断。
+- `WorldView/src/WorldView.Desktop/Rendering/ViewportHitTest.cs`：Prepared 帧 eligible entries 来自 Prepared DrawItems 按 ItemId 去重，query 超出 `VisibleBounds` fail-safe 为 `Indeterminate`，保持窗口守卫、N-01 完整性与窄相/排序逻辑。
+- `WorldView/tests/WorldView.Desktop.Tests/Benchmarks/Pra05BaselineHarnessTests.cs`：扩展 `pra05-baseline-v2`，逐夹具加入 Prepared 准备/渲染/缓存指标与参数配置摘要。
+
+## 3. API 与语义要点
+
+1. **固定分块**：`ChunkGridSpec` 使用半开点归属（`[min,max)`），负坐标数值 floor，候选 chunk 范围闭包向外扩展；非法范围返回 `InvalidViewportQuery` / `VisibleChunkLimitExceeded` / `InvalidPartitionGeometry`。
+2. **确定性 Fragment**：Fragment 保存源对象引用、来源字段/指纹、chunk 地址、LOD 策略/级别/表现版本、裁剪算法版本、序号与 Large Feature 视口范围作用域；FragmentId 为上述稳定输入的 SHA-256，不使用随机值或运行期缓存状态。
+3. **V1 恒等表示**：`LodPolicy.FullDetailIdentity()` 不做几何简化；`LodSelector` 支持初始直接选择、滞回保持、直接跨级与 policy version 变化清空状态，供未来真实 LOD 策略复用。
+4. **集中源连续绘制**：Prepared DrawItems 按源快照源顺序排序且按 ItemId 去重，每个源要素在一帧最多绘制一次；chunk fragment 仍用于缓存/边界，跨 chunk 不双描。
+5. **Large Feature**：`LargeFeaturePolicy` 阈值可空、可禁用，排除 Point；超阈值要素走视口范围专用查询，去重后每源至多一个视口 Fragment 与一次绘制。
+6. **有界缓存**：`BoundedLruCache` 同时受条目数与逻辑载荷字节双上限约束；键包含内容身份、映射空间、分区、chunk、LOD、样式修订、Large Feature 策略等失效维度；字节为确定性逻辑估算，不是进程总内存保证。
+7. **Prepared 快照与失败行为**：Prepared 帧快照保留源快照的标签全局内容和指纹，不按 chunk 生成标签；协调器发布完整帧后原子切换，旧 generation 丢弃，失败/取消保留上一完整帧，关闭后拒绝迟到结果。
+8. **命中与渲染**：renderer 只消费 Prepared DrawItems，不枚举源层、不发现 chunk、不查询候选；hit-test 在 Prepared 覆盖范围外不返回部分/过期 NoHit，而返回 Indeterminate。
+
+## 4. 验证结果
+
+- Presentation 全量：`491` 通过 / 0 失败（含 `Pra05CoreContractTests` 18 条）。
+- Desktop PRA-05 目标测试：`5` 通过 / 0 失败（像素等价/跨 seam 去重、Large Feature 去重、全局标签、命中等价与越界 fail-safe、renderer 纯消费）。
+- **Debug 全解决方案**：`dotnet test WorldView/WorldView.sln -c Debug --no-restore` → **2472 通过 / 0 失败**（Domain 784、Application 200、Presentation 491、Desktop 575、Infrastructure 422）。
+- **Release 全解决方案**：`dotnet build WorldView/WorldView.sln -c Release --no-restore` 0 错误；`dotnet test ... -c Release --no-build` → **2468 通过 / 0 失败**（较 Debug 少 4 条既有 `#if DEBUG` 测试）。
+
+### 4.1 基准证据摘要
+
+完整数字见 `docs/map-engine/PRA-05-PARAMETER-DECISION-v0.1.md` 与 `PRA-05-BASELINE-EVIDENCE-v0.1.json`。要点：
+
+- 5 个 ≤25k 代表夹具执行 Prepared 连续缩放 162 步 + 重复平移 50 步全脚本。
+- 热平移 P95：20k ~32 ms、25k ~35 ms、小夹具 ~0.5–1 ms；缓存条目/字节始终在界内。
+- 冷全图视角暴露严重性能缺陷：`dense-urban-20k` 最大单帧 33.5 s、`mixed-vector-raster-25k` 最大单帧 45.6 s，根因是每个可见 chunk 都通过现有一维线性 `SnapshotSpatialIndex` 做范围扫描。该数字说明当前参数与候选查询边界**不可直接作为生产默认性能结论**。
+- 100k/300k/500k Prepared 基准尝试超过 10 分钟被终止；数量扫描夹具仍在旧基线 v1 证据中有整幅查询/渲染数据，但本次 `pra05-baseline-v2` 未包含其 Prepared 指标。
+
+## 5. 未完成项、阻塞与风险
+
+1. **P05-00 authored dense-city 物化阻塞**：尝试通过生产 Core Domain authoring + 真实 `.wvproject` 加载路径物化 1,000 建筑 + 120 道路 + 3 河流 + 60 POI + 17 大地块时，`landmass` 描述符强制要求非空 `canonical_name`，因此无法同时满足"1,000 个无标签建筑替身 + 总计 77 标签源"的目录配方；而正式的 `building` / `road` 类型未在 `MapSceneContentProjector` 的 V1 投影路径中支持。按任务书"不发明生产格式/不新增产品能力"的约束终止，未提交伪造物化。需产品负责人决定：允许建筑占位命名并更新标签计数、支持 building/road 投影、或调整夹具配方。
+2. **默认运行时未接入 Prepared 路径**：`ChunkPreparationCoordinator` 已实现并有单测，但没有接入 `MapViewportBinding` / `ViewportPresentationRuntime` / 控件绘制/命中入口；默认地图仍走 legacy 全量快照。因此真实窗口行为未改变，Windows GUI 冒烟不适用（也未被宣称通过）；在性能缺陷与 P05-00 未解决前不建议直接切换默认路径。
+3. **候选查询扩展性**：`SnapshotSpatialIndexCandidateQuery` 仅是设计允许的临时适配器；线性索引按 chunk 重复扫描导致密集夹具冷帧秒级到数十秒，是后续必须替换或增加反向分配的阻塞性能项。
+4. **参数未冻结**：512 网格、4 span 阈值、4096 项/128 MiB 缓存仅为基准注入候选，未固化为生产默认；按参数决策记录保留待复测。
+5. **字段/范围限制**：mixed 夹具仍仅使用 16×16 raster stand-in 描述符，真实 Field 栅格呈现留待 PRA-07 并重跑；V1 无有损简化、无标签缩放阈值或 declutter；`FragmentCache` 逻辑字节不保证托管/原生总内存；macOS 按产品决定 WAIVED。
+6. **独立审查未进行**：本报告仅是实现者交付与自测验证，不构成独立审查或产品验收。

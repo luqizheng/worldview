@@ -2465,3 +2465,12 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 新增 `docs/map-engine/PRA-05-DESIGN-01-TASKBOOK-v0.1.md`：P05-00 authored dense-city `.wvproject` 物化前置、P05-01 分区/地址、P05-02 候选查询边界/片段/Large Feature、P05-03 LOD 策略与选择器、P05-04 有界缓存、P05-05 准备协调器/快照/渲染器集成、P05-06 命中测试身份、P05-07 基准扩展与独立参数决策记录、P05-08 文档/验证/Windows 冒烟；列出 12 组强制验收测试门，显式覆盖准入审计第 10 项要求的确定性 LOD 状态、policy invalidation、fragment identity、chunk seam、有界缓存失效，并含 authored 夹具、标签全局性、异步 stale/原子发布、渲染器纯度和命中身份等价门。
 - 状态：设计/任务书 **DELIVERED / PENDING PRODUCT-OWNER ACCEPTANCE**；PRA-05 仍为 **NOT ADMITTED / IMPLEMENTATION BLOCKED**，本包不构成设计通过或实现授权。单维护者自审记录为 `COMMENTED`，不是独立批准；Windows-only V1，macOS 门记录为 WAIVED。
 - 验证：仅文档新增与 `plan.md` 更新，无生产/测试代码变更，无需运行构建/测试。
+
+## 10.123 PRA-05 V1 Prepared 分块/LOD/缓存实现与基准证据（部分 gate，待独立审查）— 2026-12-28
+
+- 按用户对 `PRA-05-DESIGN-01` 的 `go` 授权直接在 `master` 上实现（不建 PR）：基线 `7ac1ae46`，实现提交 `29e63abb`；报告 `docs/map-engine/PRA-05-IMPLEMENTATION-REPORT-v0.1.md`。
+- 已交付 P05-01~P05-07：固定 `ChunkGridSpec`（半开点归属、负坐标 floor、闭包候选、上限/failure 类别）、`RenderFragment` 确定性身份与 `pra05-clip-v1` 裁剪、`LargeFeaturePolicy` 视口专用路径、纯函数 `LodSelector`（identity 策略）、条目+逻辑字节双上限 `FragmentCache`/`ChunkSceneCache`、`PreparedSceneContentBuilder` 与源顺序去重集中绘制、`ChunkPreparationCoordinator`（最新请求/generation 丢弃/失败保留/关闭取消）、`SceneSnapshot` Prepared 帧与 source rank、`MapSceneRenderer` 仅消费 DrawItems 的 Prepared 分支、`ViewportHitTest` Prepared eligible/覆盖范围外 Indeterminate 与 `SceneHitRanking` 源 rank。
+- 测试：新增 Presentation `Pra05CoreContractTests` 18 条、Desktop `Pra05PreparedRenderingTests` 5 条（跨 chunk 像素等价去重、Large Feature 一次绘制、全局标签、命中等价与越界 fail-safe、renderer 纯消费）。Presentation 全量 491 通过；Debug 全解决方案 2472 通过 / 0 失败；Release 构建 0 错误、Release 全量 2468 通过 / 0 失败（少 4 条既有 `#if DEBUG`）。
+- 基准：`Pra05BaselineHarnessTests` 升级 `pra05-baseline-v2`，注入基准专用配置（512 网格、span>4、4096 项/128 MiB 缓存，未冻结为生产默认），5 个 ≤25k 代表夹具全脚本（162 缩放 + 50 平移）生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`；参数候选/未决见 `docs/map-engine/PRA-05-PARAMETER-DECISION-v0.1.md`。
+- 关键发现/阻塞：热平移 Prepared P95 约 0.5–35 ms，但最低缩放全图视角因逐 chunk 调用线性 `SnapshotSpatialIndex` 扫描，dense-urban-20k 最大单帧 33.5 s、mixed-25k 45.6 s；100k/300k/500k Prepared 基准尝试 >10 分钟被终止。P05-00 authored dense-city 尝试物化时被 `landmass` 强制非空 `canonical_name` 与"1,000 无标签建筑 + 77 标签源"配方冲突、且正式 building/road 类型未进入 V1 投影阻断，按任务书不发明格式而停止。Prepared 协调器未接入默认 `MapViewportBinding`/窗口运行时，默认仍走 legacy 路径；真实窗口行为未改变。
+- 状态：**IMPLEMENTATION DELIVERED — PARTIAL GATES / PENDING INDEPENDENT REVIEW**；未完成项需产品决策（P05-00 配方/领域类型）、候选查询扩展性改造与后续复测；Field 栅格真实呈现留 PRA-07，macOS WAIVED。
