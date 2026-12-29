@@ -236,3 +236,25 @@
 **证据与验证**：已重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T01:54:45.2122837+08:00`，总运行约 1m09s，8 个合成夹具全部完成）；参数决策 §2 表/§2.2/§2.3/§3 同步更新。Presentation 全量 **494 通过 / 0 失败**；Desktop 全量 **575 通过 / 0 失败**；Debug 构建 0 错误、全解决方案 **2,475 通过 / 0 失败**；Release 构建 0 错误、全量 **2,471 通过 / 0 失败**。
 
 **仍未完成/风险**：500k 最大单帧约 2.34 s、总 4.27 s；chunk 约 1.03 s、candidate 约 0.91 s，CPU 软件光栅渲染约 2.2–2.7 s。渲染分配复用未改变恒等全细节的几何数量成本；是否引入 GPU 渲染后端、LOD 简化/可见集或接受预算并接入默认运行时仍需后续产品/架构决定。默认运行时未接入、参数未冻结、独立审查未进行、authored 包延后均保持未变；本报告不构成独立审查或生产验收。
+
+## 13. 后续修订：Prepared 路径接入默认桌面运行时（2026-12-29）
+
+**范围**：在 `79d61fae` 基础上把 PRA-05 Prepared 帧接入 Desktop 窗口运行时，作为显式可注入的运行时配置启用，同时保留无配置时的 legacy 行为可回退。保持 identity full-detail 语义、Fragment ID 规范、缓存/裁剪边界、发布器唯一发布权威、关闭子序与既有 `CloseStageLog` 锚点不变；未引入有损 LOD/GPU。
+
+**实现**：
+
+- 新增 `WorldView.Presentation/Scene/Preparation/PreparedViewportSession.cs`：每视口一个 Prepared 会话，按 `MapId` 懒创建 `ChunkPreparationCoordinator`；相同 `(source, request)` 去重，视口变化 latest-request-wins；由发布器 `AllocateCandidateVersion()` 提供单调快照版本；`FramePublished` 从工作线程通知，`ResolveSnapshot(base, request)` 仅当 base 仍等于已调度/已准备的源快照且请求一致时返回 Prepared 帧，否则回退 base（避免新视口借用旧视口裁剪结果或新源借用旧 Prepared 帧）；`Reset`/`Dispose` 释放并拒绝迟到结果。
+- `ChunkPreparationCoordinator` 增加可选 `Func<long>? snapshotVersionProvider` 构造参数（默认 null 保持原内部版本递增语义）；未改变 Prepared 构建、缓存与发布时机。
+- 新增 `WorldView.Desktop/Rendering/PreparedViewportRuntimeConfig.cs`：公开可注入配置 record，`BenchmarkCandidate` 仍采用基准候选值（512 网格、span > 4、identity full-detail、4096 项/128 MiB 双缓存、75 ms 调度防抖；**仍是候选，未冻结为产品默认值**）。
+- `MapViewportBinding`：构造可选传入 `PreparedViewportRuntimeConfig`；在 `RequestSceneAsync` 当前请求完成、`OnViewportChanged`、`SetCamera`、`ClearDemoScene` 与 `CaptureFrame`（默认相机应用后）触发 Prepared 调度；仅在未关闭、无 Demo 场景、宽高有效且源快照为 SCID/2 时调度；`CaptureFrame` 消费与当前请求匹配的 Prepared 帧；`FramePublished` 回调经 `MapViewportControl.NotifyPreparedFrameAvailable()` 从工作线程投递 UI `InvalidateVisual`；关闭时在 coordinator 阶段前释放会话且不新增 `CloseStageLog` 项。
+- `MapViewportControl` 增加工作线程安全的 `NotifyPreparedFrameAvailable`；`ProjectWorkspaceViewModel` 增加可选 `preparedPresentationConfig` 并在有真实内容准备工厂时传给 Binding；`Program` 生产组合根为真实地图工作区显式注入 `PreparedViewportRuntimeConfig.BenchmarkCandidate`。测试/无配置构造仍走 legacy。
+
+**验证**：
+
+- Presentation 新增 3 条 `PreparedViewportSession` 测试（发布/去重/发布器版本单调、请求不匹配回退 base、失败保留上一 Prepared 帧/Reset 回退、Dispose 拒绝调度）；全量 **497 通过 / 0 失败**（较上轮 +3）。
+- Desktop 新增 2 条运行时集成测试（启用 Prepared 后源快照先发布、Prepared 帧发布并随相机更新、关闭顺序日志仍为 `is_closed→coordinator_closed→publisher_disposed→renderer_disposed`、会话释放；无配置时保持 legacy）；全量 **577 通过 / 0 失败**（较上轮 +2）。
+- Debug 全解决方案构建 0 错误、测试 **2,480 通过 / 0 失败**；Release 构建 0 错误、测试 **2,476 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
+- **Windows 真实窗口冒烟（PASS）**：用现有 E2E 测试钩子导出真实 `.wvproject`（`WV_I7_GUI_FIXTURE_OUT`），启动 Debug `WorldView.Desktop.exe`，经“浏览项目包→打开项目→打开地图”打开 `I7 populated map`：默认取景显示 267%，状态栏显示“场景已发布（快照 v1）”，几何与标签（Island/River/Spring/Second spring）正常绘制；点击工具栏 `−` 到 222%、`+` 回 267%，相机读数与画面同步重绘、无异常或空白帧，退出正常。
+- 既有 8 夹具基准证据 `PRA-05-BASELINE-EVIDENCE-v0.1.json` 仍对应 `79d61fae` 的 Prepared 核心路径；本轮仅接入运行时与调度，不改变基准构建/渲染算法与测量口径。
+
+**仍未完成/风险**：运行时配置值仍是未冻结候选；500k 全图最大单帧仍约 2.34 s（非实时），GPU/LOD 简化未启用；Prepared 发布与源快照发布的双版本在发布器单调分配下工作，但真实窗口延迟/内存占用仍需后续性能观测；独立审查未进行，authored dense-city 仍延后。本记录不构成独立审查或生产验收。

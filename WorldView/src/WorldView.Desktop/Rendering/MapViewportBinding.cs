@@ -7,6 +7,8 @@ using WorldView.Application.Sessions;
 using WorldView.Presentation.Identity;
 using WorldView.Presentation.Publication;
 using WorldView.Presentation.Results;
+using WorldView.Presentation.Scene;
+using WorldView.Presentation.Scene.Preparation;
 
 namespace WorldView.Desktop.Rendering;
 
@@ -68,6 +70,7 @@ internal class MapViewportBinding
     private readonly MapSceneRenderer _renderer;
     private readonly WorkspaceViewState _viewState;
     private readonly bool _contentProjectionEnabled;
+    private PreparedViewportSession? _preparedSession;
     private ViewportDemoScene? _demoScene;
     private sealed record DeclaredMapExtentState(
         MapSceneExtentSnapshot? Extent,
@@ -103,12 +106,22 @@ internal class MapViewportBinding
         WorkspaceViewState viewState,
         ViewportPresentationRuntime? runtime = null,
         MapSceneRenderer? renderer = null,
-        ContentScenePreparationFactory? contentPreparationFactory = null)
+        ContentScenePreparationFactory? contentPreparationFactory = null,
+        PreparedViewportRuntimeConfig? preparedPresentationConfig = null)
     {
         _viewState = viewState ?? throw new ArgumentNullException(nameof(viewState));
         _contentProjectionEnabled = contentPreparationFactory is not null || runtime?.SupportsContentProjection == true;
         _runtime = runtime ?? ViewportPresentationRuntime.Create(contentPreparationFactory: contentPreparationFactory);
         _renderer = renderer ?? new MapSceneRenderer();
+        if (preparedPresentationConfig is not null)
+        {
+            var session = new PreparedViewportSession(
+                preparedPresentationConfig.CreateOptions,
+                preparedPresentationConfig.Debounce,
+                () => _runtime.Publisher.AllocateCandidateVersion());
+            session.FramePublished += OnPreparedFramePublished;
+            _preparedSession = session;
+        }
     }
 
     /// <summary>Binding 是否已永久关闭（终态，不可重置）。</summary>
@@ -132,6 +145,9 @@ internal class MapViewportBinding
 
     /// <summary>无状态渲染器（控件构造 draw operation 时引用；不转移所有权）。</summary>
     internal MapSceneRenderer Renderer => _renderer;
+
+    /// <summary>Prepared frame session when runtime presentation is enabled; otherwise null.</summary>
+    internal PreparedViewportSession? PreparedSession => Volatile.Read(ref _preparedSession);
 
     /// <summary>关闭阶段日志（程序序锚点：诊断与生命周期测试的真实顺序证据）。</summary>
     internal IReadOnlyList<string> CloseStageLog
@@ -247,6 +263,7 @@ internal class MapViewportBinding
         {
             try
             {
+                DisposePreparedSession();
                 await CloseCoordinatorStepAsync().ConfigureAwait(false);
                 Volatile.Write(ref _coordinatorClosed, true);
                 RecordStage("coordinator_closed");
@@ -441,6 +458,13 @@ internal class MapViewportBinding
         }
 
         RecordOutcomeIfCurrent(identity, outcome);
+        var isCurrent = false;
+        lock (_stateGate)
+        {
+            isCurrent = !_isClosed && _latestInitiatedRequestIdentity == identity;
+        }
+        if (isCurrent)
+            SchedulePreparedFrame();
         return new SceneRequestResult(outcome, identity);
     }
 
@@ -647,6 +671,7 @@ internal class MapViewportBinding
         _renderScaling = renderScaling;
         _runtime.ViewportGeneration.Advance();
         ApplyDefaultCamera(_runtime.Publisher.Current);
+        SchedulePreparedFrame();
     }
 
     /// <summary>当前工作区的视口相机（UI 线程读取）。</summary>
@@ -669,6 +694,7 @@ internal class MapViewportBinding
         _viewState.Zoom = camera.Zoom;
         _cameraExplicitlyAdjusted = true;
         _runtime.ViewportGeneration.Advance();
+        SchedulePreparedFrame();
     }
 
     /// <summary>
@@ -702,6 +728,7 @@ internal class MapViewportBinding
         _demoScene = null;
         _runtime.ViewportGeneration.Advance();
         ApplyDefaultCamera(_runtime.Publisher.Current);
+        SchedulePreparedFrame();
     }
 
     /// <summary>
@@ -812,8 +839,13 @@ internal class MapViewportBinding
     {
         // Render is invoked by Avalonia on the UI thread. Resolve default framing here so
         // async preparation continuations never mutate WorkspaceViewState off-thread.
-        var snapshot = _runtime.Publisher.Current;
-        ApplyDefaultCamera(snapshot);
+        var baseSnapshot = _runtime.Publisher.Current;
+        ApplyDefaultCamera(baseSnapshot);
+        var preparedRequest = CurrentPreparedRequest();
+        if (preparedRequest is not null)
+            SchedulePreparedFrame(baseSnapshot, preparedRequest);
+        var session = Volatile.Read(ref _preparedSession);
+        var snapshot = session?.ResolveSnapshot(baseSnapshot, preparedRequest) ?? baseSnapshot;
         return new ViewportFrameInput(
             Snapshot: snapshot,
             Width: _width,
@@ -824,6 +856,65 @@ internal class MapViewportBinding
             Zoom: _viewState.Zoom,
             ViewportGeneration: _runtime.ViewportGeneration.Current,
             DemoScene: _demoScene);
+    }
+
+    private PreparedViewportRequest? CurrentPreparedRequest()
+    {
+        if (_isClosed || _demoScene is not null || _width <= 0 || _height <= 0)
+            return null;
+        return new PreparedViewportRequest(
+            _width,
+            _height,
+            _renderScaling,
+            _viewState.CameraX,
+            _viewState.CameraY,
+            _viewState.Zoom,
+            _runtime.ViewportGeneration.Current);
+    }
+
+    private void SchedulePreparedFrame()
+    {
+        var session = Volatile.Read(ref _preparedSession);
+        if (session is null)
+            return;
+        var baseSnapshot = _runtime.Publisher.Current;
+        if (baseSnapshot is null || !PreparedViewportSession.CanPrepare(baseSnapshot))
+            return;
+        var request = CurrentPreparedRequest();
+        if (request is null)
+            return;
+        SchedulePreparedFrame(baseSnapshot, request);
+    }
+
+    private void SchedulePreparedFrame(SceneSnapshot baseSnapshot, PreparedViewportRequest request)
+    {
+        var session = Volatile.Read(ref _preparedSession);
+        if (session is null)
+            return;
+        try
+        {
+            _ = session.ScheduleAsync(baseSnapshot, request);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // Preparation is an opportunistic presentation path; failures keep the base frame.
+        }
+    }
+
+    private void OnPreparedFramePublished(WorldView.Presentation.Scene.SceneSnapshot snapshot)
+    {
+        if (_isClosed)
+            return;
+        Volatile.Read(ref _attachedControl)?.NotifyPreparedFrameAvailable();
+    }
+
+    private void DisposePreparedSession()
+    {
+        var session = Interlocked.Exchange(ref _preparedSession, null);
+        if (session is null)
+            return;
+        session.FramePublished -= OnPreparedFramePublished;
+        session.Dispose();
     }
 
     private void RecordStage(string stage)

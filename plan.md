@@ -2532,3 +2532,11 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 重新生成 `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`generatedAtUtc=2026-12-29T01:54:45.2122837+08:00`，8 合成夹具，约 1m09s）；实现报告新增 §12，参数决策 §2/§2.2/§2.3/§3 同步。
 - 验证：Presentation 全量 **494 通过 / 0 失败**；Desktop 全量 **575 通过 / 0 失败**；Debug 全解决方案 **2,475 通过 / 0 失败**；Release 构建 0 错误、Release 全量 **2,471 通过 / 0 失败**。
 - 未决：500k 最大单帧约 2.34 s/总 4.27 s 仍非实时；后续需在 GPU 渲染后端、LOD/可见集简化、缓存/分批预算与默认运行时接入之间做产品/架构决定。默认运行时接入、参数冻结、独立审查、authored 包延后均未变；本记录不构成独立审查或生产验收。
+
+## 10.131 PRA-05 Prepared 运行时接入 — 2026-12-29
+
+- 基于 `master @ 79d61fae` 接入（不建 PR）：新增 `PreparedViewportSession` 管理每视口 Prepared 调度（相同 source/request 去重、latest-request-wins、发布器 `AllocateCandidateVersion` 单调版本、源/请求匹配才返回 Prepared 帧否则回退 base、失败保留上一帧、Reset/Dispose 失效）；`ChunkPreparationCoordinator` 增加可选版本提供器参数；新增可注入 `PreparedViewportRuntimeConfig`（`BenchmarkCandidate` 仍为候选值 + 75 ms 防抖）。
+- `MapViewportBinding` 在 `RequestSceneAsync` 当前请求完成、`OnViewportChanged`、`SetCamera`、`ClearDemoScene`、`CaptureFrame` 默认相机后调度 Prepared，`CaptureFrame` 消费匹配请求的 Prepared 帧；`FramePublished` 经 `MapViewportControl.NotifyPreparedFrameAvailable` 投递 UI 重绘；关闭阶段先释放 Prepared 会话且不新增 `CloseStageLog` 项；`ProjectWorkspaceViewModel`/`Program` 在真实内容准备工厂下显式注入候选配置，无配置构造保持 legacy。
+- 验证：Presentation 全量 **497 通过**；Desktop 全量 **577 通过**；Debug 全解决方案 0 错误、**2,480 通过 / 0 失败**；Release 0 错误、**2,476 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。Windows 真实窗口冒烟 PASS：导出真实 `I7 populated map` 包，Debug 窗口打开地图显示 267%、场景已发布快照 v1、几何与标签正常；`−`→222%、`+`→267% 画面与读数同步重绘无异常。
+- 文档：实现报告新增 §13，参数决策 §3 更新运行时注入与未冻结说明。
+- 未决：参数未冻结、500k 最大单帧约 2.34 s 仍非实时、LOD/GPU 未启用、Prepared 延迟/内存待后续观测、独立审查未进行、authored 包延后；本记录不构成独立审查或生产验收。

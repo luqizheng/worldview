@@ -73,5 +73,5 @@
 ## 3. 参数处置建议
 
 - **可继续作为基准候选、未冻结**：512 网格、4096 缓存条目/128 MiB 逻辑载荷、span > 4 的 Large Feature 阈值、恒等 LOD。候选查询已改为 `ChunkGridCandidateQuery`，并已完成 Prepared fragment 构建/缓存快速路径优化（§2.2）；数值本身仍需多配置复测/真实负载验证。
-- **明确不采用为产品默认值**：当前数值不得写死到 `MapViewportBinding` 或生产默认配置；默认运行仍走旧全量快照路径，prepared 路径需显式构造 Prepared 帧。
-- **推进默认前的必要条件**：500k 最大单帧仍有 2.34 s（identity full-detail 约 515k fragment/500k draw item），需决定可见集策略/LOD 简化或接受分批预算并复测，再完成默认运行时接入与独立审查；authored 稠密城市包作为延后的补充证据项，不阻塞基于 8 个合成夹具继续推进运行时接入。
+- **当前运行时注入方式**：默认 `MapViewportBinding` 构造仍保持 legacy 行为；`Program` 生产组合根在存在真实内容准备工厂时显式注入 `PreparedViewportRuntimeConfig.BenchmarkCandidate`（与基准候选相同数值 + 75 ms 调度防抖），可由配置替换或移除回退。该注入不代表数值已冻结为产品默认值。
+- **推进冻结前的必要条件**：500k 最大单帧仍有 2.34 s（identity full-detail 约 515k fragment/500k draw item），需决定可见集策略/LOD 简化或接受分批预算并复测，并在真实负载下观测 Prepared 调度延迟/内存与完成独立审查；authored 稠密城市包作为延后的补充证据项，不阻塞基于 8 个合成夹具继续推进运行时接入。

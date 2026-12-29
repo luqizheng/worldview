@@ -674,6 +674,97 @@ public sealed class Pra05CoreContractTests
     }
 
     [Fact]
+    public async Task PreparedSession_PublishesResolvesAndDeduplicates_WithMonotonicAllocator()
+    {
+        var point = Point(Source("point_of_interest", out _), 0, 0);
+        var source = BuildSnapshot(point);
+        var query = new ScriptedQuery();
+        var options = Options(source, query: query);
+        long nextVersion = 40;
+        using var session = new PreparedViewportSession(
+            _ => options,
+            snapshotVersionProvider: () => Interlocked.Increment(ref nextVersion));
+        var published = new List<SceneSnapshot>();
+        session.FramePublished += snapshot => published.Add(snapshot);
+
+        Assert.Same(source, session.ResolveSnapshot(source));
+        var outcome = await session.ScheduleAsync(source, Viewport(generation: 1));
+        Assert.NotNull(outcome);
+        Assert.Equal(PreparedFramePreparationStatus.Published, outcome!.Status);
+        Assert.NotNull(outcome.Snapshot);
+        Assert.Equal(41, outcome.Snapshot!.SnapshotVersion);
+        Assert.Equal(1, published.Count);
+        Assert.Same(outcome.Snapshot, published[0]);
+        Assert.Same(outcome.Snapshot, session.PreparedSnapshot);
+        Assert.Same(outcome.Snapshot, session.ResolveSnapshot(source));
+        Assert.Same(outcome.Snapshot, session.ResolveSnapshot(source, Viewport(generation: 1)));
+
+        // A different viewport request must not reuse a prepared frame clipped for another view.
+        Assert.Same(source, session.ResolveSnapshot(source, Viewport(generation: 2)));
+
+        // Identical (source, request) reuses the completed schedule instead of rebuilding.
+        var duplicate = await session.ScheduleAsync(source, Viewport(generation: 1));
+        Assert.Same(outcome, duplicate);
+        Assert.Single(published);
+
+        // A newer viewport generation publishes a new immutable frame with a publisher-allocated version.
+        var next = await session.ScheduleAsync(source, Viewport(generation: 2));
+        Assert.Equal(PreparedFramePreparationStatus.Published, next!.Status);
+        Assert.True(next.Snapshot!.SnapshotVersion > outcome.Snapshot.SnapshotVersion);
+        Assert.Equal(2, published.Count);
+        Assert.Same(next.Snapshot, session.ResolveSnapshot(source));
+
+        // A new authoritative source never borrows the predecessor's prepared frame.
+        var replacement = BuildSnapshot(Point(Source("point_of_interest", out _), 2, 2));
+        Assert.Same(replacement, session.ResolveSnapshot(replacement));
+        var replacementQuery = new ScriptedQuery();
+        using var replacementSession = new PreparedViewportSession(
+            _ => Options(replacement, query: replacementQuery));
+        var replacementOutcome = await replacementSession.ScheduleAsync(replacement, Viewport(generation: 1));
+        Assert.Equal(PreparedFramePreparationStatus.Published, replacementOutcome!.Status);
+        Assert.Same(replacementOutcome.Snapshot, replacementSession.ResolveSnapshot(replacement));
+    }
+
+    [Fact]
+    public async Task PreparedSession_FailureKeepsLastPreparedFrame_AndResetFallsBackToBase()
+    {
+        var source = BuildSnapshot(Point(Source("point_of_interest", out _), 0, 0));
+        var query = new ScriptedQuery();
+        var options = Options(source, query: query);
+        using var session = new PreparedViewportSession(_ => options);
+        var first = await session.ScheduleAsync(source, Viewport(generation: 1));
+        Assert.Equal(PreparedFramePreparationStatus.Published, first!.Status);
+        var prepared = first.Snapshot!;
+
+        query.FailNext = true;
+        var failed = await session.ScheduleAsync(source, Viewport(generation: 2));
+        Assert.Equal(PreparedFramePreparationStatus.Failed, failed!.Status);
+        Assert.Same(prepared, session.PreparedSnapshot);
+        Assert.Same(prepared, session.ResolveSnapshot(source));
+
+        session.Reset();
+        Assert.Null(session.PreparedSnapshot);
+        Assert.Same(source, session.ResolveSnapshot(source));
+        var afterReset = await session.ScheduleAsync(source, Viewport(generation: 3));
+        Assert.Equal(PreparedFramePreparationStatus.Published, afterReset!.Status);
+        Assert.Same(afterReset.Snapshot, session.ResolveSnapshot(source));
+    }
+
+    [Fact]
+    public async Task PreparedSession_DisposeReleasesAndRejectsScheduling()
+    {
+        var source = BuildSnapshot(Point(Source("point_of_interest", out _), 0, 0));
+        var session = new PreparedViewportSession(_ => Options(source));
+        var first = await session.ScheduleAsync(source, Viewport(generation: 1));
+        Assert.Equal(PreparedFramePreparationStatus.Published, first!.Status);
+        session.Dispose();
+        Assert.Null(session.PreparedSnapshot);
+        Assert.Same(source, session.ResolveSnapshot(source));
+        var rejected = await session.ScheduleAsync(source, Viewport(generation: 2));
+        Assert.Equal(PreparedFramePreparationStatus.RejectedClosed, rejected!.Status);
+    }
+
+    [Fact]
     public void PreparedBuilder_Failures_ReportExplicitCategories()
     {
         var source = BuildSnapshot(Point(Source("point_of_interest", out _), 0, 0));

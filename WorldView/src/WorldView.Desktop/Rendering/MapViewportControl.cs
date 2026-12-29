@@ -63,6 +63,27 @@ internal sealed class MapViewportControl : Control
     /// </summary>
     internal event Action<ScenePoint?>? PointerWorldPositionChanged;
 
+    /// <summary>
+    /// Requests a redraw after a prepared frame becomes available. Safe to call from a worker
+    /// thread; marshals to the UI thread. Ignored once the binding is closed or unbound.
+    /// </summary>
+    internal void NotifyPreparedFrameAvailable()
+    {
+        if (_binding is null || _binding.IsClosed)
+            return;
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            InvalidateVisual();
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_binding is { IsClosed: false })
+                InvalidateVisual();
+        });
+    }
+
     public MapViewportControl()
     {
         Focusable = true;

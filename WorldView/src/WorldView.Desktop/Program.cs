@@ -7,6 +7,7 @@ using WorldView.Application.Bootstrap;
 using WorldView.Application.Sessions;
 using WorldView.Application.Settings;
 using WorldView.Application.UseCases;
+using WorldView.Desktop.Rendering;
 using WorldView.Desktop.Ui;
 using WorldView.Desktop.ViewModels;
 using WorldView.Infrastructure.Assets;
@@ -131,6 +132,16 @@ internal static class Program
 
         var contentPreparationFactory = DesktopContentScenePreparationFactory.Create(session);
 
+        // PRA-05 runtime integration candidate switch. The candidate parameters are not frozen;
+        // setting WV_PRA05_PREPARED_RUNTIME=0 keeps the legacy full-snapshot runtime.
+        var preparedPresentationConfig =
+            string.Equals(
+                Environment.GetEnvironmentVariable("WV_PRA05_PREPARED_RUNTIME"),
+                "0",
+                StringComparison.Ordinal)
+                ? null
+                : PreparedViewportRuntimeConfig.BenchmarkCandidate;
+
         // UI Dispatcher 边界（WP-RA-02-A R1-P1-01）：ContextSwitched 后台路径的
         // ViewModel 属性更新经 Avalonia UI 线程投递（见 ProjectWorkspaceViewModel）。
         return new ProjectWorkspaceViewModel(
@@ -140,6 +151,7 @@ internal static class Program
             createMapUseCase,
             log: sp.GetRequiredService<IAppLog>(),
             uiDispatcher: AvaloniaUiDispatcher.Instance,
-            contentPreparationFactory: contentPreparationFactory);
+            contentPreparationFactory: contentPreparationFactory,
+            preparedPresentationConfig: preparedPresentationConfig);
     }
 }

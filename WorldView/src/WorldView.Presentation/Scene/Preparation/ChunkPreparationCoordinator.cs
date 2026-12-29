@@ -34,6 +34,7 @@ public sealed class ChunkPreparationCoordinator : IDisposable
 {
     private readonly object _gate = new();
     private readonly ChunkPreparationOptions _options;
+    private readonly Func<long>? _snapshotVersionProvider;
     private CancellationTokenSource? _activeCts;
     private SceneSnapshot? _activeSource;
     private long _activeRequestId;
@@ -50,10 +51,13 @@ public sealed class ChunkPreparationCoordinator : IDisposable
     private long _failureCount;
     private PreparedFramePreparationOutcome? _lastOutcome;
 
-    public ChunkPreparationCoordinator(ChunkPreparationOptions options)
+    public ChunkPreparationCoordinator(
+        ChunkPreparationOptions options,
+        Func<long>? snapshotVersionProvider = null)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _options.Validate();
+        _snapshotVersionProvider = snapshotVersionProvider;
     }
 
     public SceneSnapshot? Current => Volatile.Read(ref _current);
@@ -174,10 +178,16 @@ public sealed class ChunkPreparationCoordinator : IDisposable
 
             try
             {
-                _publishedVersion++;
+                var snapshotVersion = _snapshotVersionProvider is null
+                    ? ++_publishedVersion
+                    : _snapshotVersionProvider();
+                if (_snapshotVersionProvider is null)
+                    _publishedVersion = snapshotVersion;
+                else
+                    _publishedVersion = Math.Max(_publishedVersion, snapshotVersion);
                 var frameSnapshot = new SceneSnapshot(
                     sourceSnapshot.Context,
-                    _publishedVersion,
+                    snapshotVersion,
                     Array.Empty<SceneLayer>(),
                     sourceSnapshot.ContentIdentity,
                     sourceSnapshot.MapInitialStateIdentity,

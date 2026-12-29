@@ -44,6 +44,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     private readonly IWorkspaceContextResolver? _contextResolver;
     private readonly IAppLog? _log;
     private readonly ContentScenePreparationFactory? _contentPreparationFactory;
+    private readonly PreparedViewportRuntimeConfig? _preparedPresentationConfig;
 
     /// <summary>
     /// UI Dispatcher 边界（WP-RA-02-A R1-P1-01）：<c>ContextSwitched</c> 由
@@ -86,7 +87,8 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         CreateMapUseCase createMap,
         IAppLog? log = null,
         IUiDispatcher? uiDispatcher = null,
-        ContentScenePreparationFactory? contentPreparationFactory = null)
+        ContentScenePreparationFactory? contentPreparationFactory = null,
+        PreparedViewportRuntimeConfig? preparedPresentationConfig = null)
     {
         Session = session;
         _mapQuery = mapQuery;
@@ -95,6 +97,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         _log = log;
         _uiDispatcher = uiDispatcher ?? AvaloniaUiDispatcher.Instance;
         _contentPreparationFactory = contentPreparationFactory;
+        _preparedPresentationConfig = preparedPresentationConfig;
 
         // WP-30C-UI-TABS-01：集合增删 → 派生布尔属性的可见性通知（空工作区状态）。
         Workspaces.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasOpenWorkspaces));
@@ -698,7 +701,10 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             };
         }
 
-        binding = new MapViewportBinding(workspace.ViewState, contentPreparationFactory: factory);
+        binding = new MapViewportBinding(
+            workspace.ViewState,
+            contentPreparationFactory: factory,
+            preparedPresentationConfig: factory is null ? null : _preparedPresentationConfig);
         return binding;
     }
 
