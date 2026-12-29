@@ -218,6 +218,23 @@ public sealed class Pra05CoreContractTests
         }
     }
 
+    [Fact]
+    public void ChunkGridCandidateQuery_LargeMultiCellResult_UsesBitsetPathAndMatchesLinearIndex()
+    {
+        var items = new List<SceneItem>();
+        for (var i = 0; i < 4_200; i++)
+            items.Add(Point(Source("point_of_interest", out _), (i % 40) * 0.25, (i / 40) * 0.25));
+        // Spans four cells so its ordinal repeats in each intersecting cell and must be deduplicated.
+        items.Add(Polygon(Source("landmass", out _),
+            new ScenePoint(1, 1), new ScenePoint(11, 1), new ScenePoint(11, 11), new ScenePoint(1, 11)));
+        var source = BuildSnapshot(items.ToArray());
+        var bounds = SceneBounds.FromCorners(-1, -1, 12, 12);
+        var query = new ChunkGridCandidateQuery(Grid());
+        Assert.Equal(
+            source.SpatialIndex.Query(source, bounds).Select(static e => e.ItemId),
+            query.Query(source, bounds).Select(static e => e.ItemId));
+    }
+
     // ---- P05-02 fragments / Large Feature ----
 
     [Fact]

@@ -2557,3 +2557,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 基于 `master @ de0b416e` 新增 `docs/map-engine/PRA-05-SELF-REVIEW-v0.1.md`：逐项核对 Gate 1–12 的测试/证据映射，记录 6 条自审评论（Publisher/Prepared 覆盖层权威、运行时参数未冻结、500k 非实时、authored dense-city 按 P05-00 延后、PRA-04 小窗口标签差异说明、测试补强）。
 - 在 `Pra05PreparedRuntimeIntegrationTests` 增加 Prepared 渲染消费后 `Publisher.Current` 仍为源快照的断言（生产代码无改动）；定向 2 条集成测试通过。
 - 状态明确为 **COMMENTED（单维护者自审）**，不构成独立审查、参数冻结或生产验收；独立审查仍待执行。
+
+## 10.135 PRA-05 网格候选查询大结果 bitset 物化 — 2026-12-29
+
+- 基于 `master @ 0024fdf5`：`ChunkGridCandidateQuery.GridCellIndex.Query` 多 cell 查询的 ordinal 收集量超过 4096 时，用 bitset 标记后按 ordinal 升序扫描物化，替代排序+去重；保持与线性索引一致的 ItemId ordinal 顺序与无重复语义，单 cell/小结果路径不变。
+- 新增 `ChunkGridCandidateQuery_LargeMultiCellResult_UsesBitsetPathAndMatchesLinearIndex`（4,200 点 + 跨 cell 多边形去重）。评估过双遍 CSR cell 构建但 candidate 回退，未保留；最终保留 bitset 物化。
+- 重生成 8 夹具证据（`generatedAtUtc=2026-12-29T07:07:18.9049599+00:00`）：500k 缩放总/最大 `3,960.14/2,151.78 ms`（上轮 4,402.5/2,493.77），candidate 最大 `798.42 ms`（上轮 1,011.37），chunk `1,142.31 ms`（单次波动），drawBatch `451.21 ms`，Prepared renderMax `2,033.25 ms`，全帧 renderMax `2,092.05 ms`；fragment/draw/LargeFeature/缓存统计不变。100k `599.33/475.70 ms`，300k `1,650.23/1,234.38 ms`。
+- 验证：Presentation 498、Desktop 577、Debug 全解决方案 2,481 通过 / 0 失败；Release 2,477 通过 / 0 失败。实现报告新增 §15，参数决策 §2 表格/证据时间/候选查询修订同步，自审报告追加本轮更新说明。

@@ -18,18 +18,18 @@
 
 ## 2. 代表夹具测量结果（Windows 10.0.26300 x64 / .NET 11.0.1 / 20 逻辑处理器 / Debug，单次运行）
 
-证据文件：`docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`schemaVersion = pra05-baseline-v2`，`generatedAtUtc = 2026-12-29T01:45:22.2861962+00:00`，8 个合成夹具全部完成；`authored-dense-city-1200` 按 P05-00 决定延后物化，不在本次证据中；本轮仅渲染器帧级 `SKPath` 复用，数值随单次运行波动，最新 500k 为缩放总/最大 4,402.5/2,493.77 ms、Prepared 渲染最大 2,328.23 ms，详见实现报告 §14）。本节数字为 Prepared chunk 并行预构建 + 渲染器逐帧 paint 缓存/路径复用优化后的最新单次运行结果。
+证据文件：`docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`schemaVersion = pra05-baseline-v2`，`generatedAtUtc = 2026-12-29T07:07:18.9049599+00:00`，8 个合成夹具全部完成；`authored-dense-city-1200` 按 P05-00 决定延后物化，不在本次证据中；本轮为 `ChunkGridCandidateQuery.GridCellIndex` 大结果 bitset 物化，最新 500k 为缩放总/最大 3,960.1/2,151.78 ms、Prepared 渲染最大 2,033.25 ms，详见实现报告 §15；数值随单次运行波动）。本节数字为 Prepared chunk 并行预构建 + 渲染器逐帧 paint 缓存/路径复用 + 网格候选查询 bitset 物化后的最新单次运行结果。
 
 | 夹具（对象数） | 缩放准备步数 | 缩放准备总/P95/最大 ms | 平移准备总/P95 ms | 单帧最大 fragment / draw item | chunk 缓存 (hit/miss/evict, peak bytes) | fragment 缓存 (miss/evict, peak bytes) |
 |---|---|---|---|---|---|---|
-| dense-urban-20k (20,000) | 162 | 2,368.0 / 30.67 / 75.83 | 11.3 / 0.35 | 20,552 / 20,000 | 37,083 / 2,560 / 0 / 6,767,424 | 0 / 0 / 0 |
-| long-corridors-1152 (1,152) | 162 | 83.7 / 2.33 / 14.32 | 3.0 / 0.08 | 1,024 / 1,152 | 37,667 / 2,560 / 0 / 606,208 | 1,038 / 0 / 278,528 |
-| large-polygons-sparse-2144 (2,144) | 162 | 66.2 / 1.84 / 18.48 | 1.4 / 0.06 | 2,174 / 2,144 | 37,667 / 2,560 / 0 / 923,872 | 2,215 / 0 / 596,192 |
-| multilingual-labels-2k (2,560) | 162 | 125.1 / 2.15 / 19.87 | 1.0 / 0.05 | 2,842 / 2,560 | 37,099 / 2,560 / 0 / 1,134,528 | 2,886 / 0 / 806,848 |
-| mixed-vector-raster-25k (25,000) | 162 | 1,008.4 / 34.91 / 103.81 | 42.3 / 2.52 | 25,785 / 25,000 | 37,667 / 2,560 / 0 / 7,731,376 | 0 / 0 / 0 |
-| formal-vectors-100k (100,000) | 5 | 851.9 / 633.21 / 633.21 | 1.1 / 0.71 | 103,135 / 100,000 | 2,620 / 2,560 / 0 / 29,951,424 | 0 / 0 / 0 |
-| formal-vectors-300k (300,000) | 5 | 1,823.1 / 1,357.87 / 1,357.87 | 2.0 / 1.06 | 309,246 / 300,000 | 2,620 / 2,560 / 0 / 89,161,184 | 0 / 0 / 0 |
-| formal-vectors-500k (500,000) | 5 | 4,266.6 / 2,337.50 / 2,337.50 | 13.5 / 8.31 | 515,442 / 500,000 | 52 / 5,128 / 2,881 / 134,217,728 | 1,820 / 0 / 523,920 |
+| dense-urban-20k (20,000) | 162 | 2,349.5 / 31.79 / 72.66 | 22.0 / 0.37 | 20,552 / 20,000 | 37,083 / 2,560 / 0 / 6,767,424 | 0 / 0 / 0 |
+| long-corridors-1152 (1,152) | 162 | 82.8 / 1.95 / 13.81 | 3.2 / 0.13 | 1,024 / 1,152 | 37,667 / 2,560 / 0 / 606,208 | 1,038 / 0 / 278,528 |
+| large-polygons-sparse-2144 (2,144) | 162 | 69.2 / 1.95 / 19.32 | 1.5 / 0.06 | 2,174 / 2,144 | 37,667 / 2,560 / 0 / 923,872 | 2,215 / 0 / 596,192 |
+| multilingual-labels-2k (2,560) | 162 | 134.9 / 2.33 / 19.89 | 1.1 / 0.05 | 2,842 / 2,560 | 37,099 / 2,560 / 0 / 1,134,528 | 2,886 / 0 / 806,848 |
+| mixed-vector-raster-25k (25,000) | 162 | 818.3 / 26.05 / 90.70 | 56.9 / 1.24 | 25,785 / 25,000 | 37,667 / 2,560 / 0 / 7,731,376 | 0 / 0 / 0 |
+| formal-vectors-100k (100,000) | 5 | 599.3 / 475.70 / 475.70 | 1.0 / 0.53 | 103,135 / 100,000 | 2,620 / 2,560 / 0 / 29,951,424 | 0 / 0 / 0 |
+| formal-vectors-300k (300,000) | 5 | 1,650.2 / 1,234.38 / 1,234.38 | 2.0 / 1.06 | 309,246 / 300,000 | 2,620 / 2,560 / 0 / 89,161,152 | 0 / 0 / 0 |
+| formal-vectors-500k (500,000) | 5 | 3,960.1 / 2,151.78 / 2,151.78 | 12.8 / 8.23 | 515,442 / 500,000 | 52 / 5,128 / 2,881 / 134,217,728 | 1,820 / 0 / 523,920 |
 
 （除特别说明外 `fragmentHits = 0`：正常重复视口由 `ChunkSceneCache` 命中直接返回整 chunk 产品，不再查 fragment 缓存。所有已执行帧均通过条目/字节双上限断言；500k 的 chunk 峰值恰为 134,217,728 字节上限。3 个数量扫描夹具按基准采样 5 个 zoom 步、2 个 pan 步，非全脚本。可见候选数超过 fragment 缓存条目上限 4096 的帧绕过 fragment 缓存，因此 20k/25k/100k/300k 的 fragment miss/evict/peak 为 0；500k 仅 pan 等小帧进入 fragment 缓存。）
 
@@ -60,7 +60,7 @@
 | dense-urban-20k 缩放总 / 最大单帧 | 5,689.8 / 265.38 ms | 2,321.6 / 88.69 ms | **2,380.1 / 74.10 ms** | — |
 | mixed-vector-raster-25k 缩放总 / 最大单帧 | 2,690.3 / 519.72 ms | 1,176.8 / 132.88 ms | **999.5 / 96.61 ms** | — |
 
-优化项：`BuildDrawItems` 改为整数 rank `Array.Sort` 并去掉冗余 HashSet；`FragmentCacheKey` 改 `readonly record struct` 复用 key 查询/写入；可见候选超 `FragmentCache.MaxEntries` 时本帧绕过 fragment 缓存；`ChunkGridCandidateQuery.GridCellIndex` 改 cell 存 ordinal 数组 + 多 cell 排序去重；`RenderFragmentFactory` 对完全落入 clip 矩形的 line/polygon 走无裁剪快路径；`RenderFragment` 派生集合改 `IReadOnlyList` 去掉 `ToImmutableArray()` 拷贝；Fragment ID 改为 `ArrayPool<byte>` + UTF-8 canonical 字段 + `SHA256.HashData`（新增精确 SHA-256 回归测试锁定 legacy 规范）；`RenderFragment.FragmentId` 改为基于不可变字段的懒计算，缓存旁路的 500k 帧不再逐个计算 SHA-256/十六进制字符串。**本轮新增**：`ChunkGridCandidateQuery` 的 Prepared chunk 构建改用 `QueryNonLarge`，为非 Large Feature 建立独立 cell 索引，chunk 不再在每格重复扫描跨越整图的 Large Feature（37,957 次候选、碎片数与缓存统计完全一致）；`GridCellIndex.Build` 对网格跨度 >256 的大范围条目改放 `unindexed` 重叠检查列表，避免一个 ordinal 在成百上千 cell 重复出现，查询结果仍按 ordinal 排序去重并与线性索引逐项一致；`LargeFeaturePolicy` 增加基于已解析 `ChunkRange` 的快速判断并保留点对象永不分类为 Large Feature 的规则。**本轮并行化修订**：非 Large 索引改为 `Lazy<GridCellIndex>` 单飞并在 chunk 构建前预建，避免并行 worker 重复构建索引；对无 fragment 缓存且候选数 ≥20,000、可见 chunk ≥64 的大帧，用 `TryPeek` 规划未命中的 chunk 在最多 8 个并行工作线程上预构建，再按原顺序回放权威 `TryGet/Set`，保持 chunk 缓存 LRU 顺序、驱逐、命中/未命中计数、失败语义与输出完全一致；`SceneChunkBuilder.BuildChunk` 的 fragment 列表按候选数预分配容量。**渲染路径修订**：`MapSceneRenderer` 在单帧范围内缓存重复颜色/设备线宽的 `SKPaint`，并在多边形/折线要素内复用 `SKPath`（逐要素 `Reset`），消除 500k 帧逐要素创建 paint/path 的分配；像素等价/渲染测试全部通过。单次定向 500k 运行 renderMax 2,376.5 → 2,171.9 ms，但全量证据受 CPU 软件光栅单次波动影响 renderMax 为 2,686.5 ms，因此不将单次渲染值视为稳定收益。identity full-detail 语义、Fragment ID 格式、缓存容量/失效边界、Large Feature 集合与绘制交付均未改变。
+优化项：`BuildDrawItems` 改为整数 rank `Array.Sort` 并去掉冗余 HashSet；`FragmentCacheKey` 改 `readonly record struct` 复用 key 查询/写入；可见候选超 `FragmentCache.MaxEntries` 时本帧绕过 fragment 缓存；`ChunkGridCandidateQuery.GridCellIndex` 改 cell 存 ordinal 数组 + 多 cell 排序去重；`RenderFragmentFactory` 对完全落入 clip 矩形的 line/polygon 走无裁剪快路径；`RenderFragment` 派生集合改 `IReadOnlyList` 去掉 `ToImmutableArray()` 拷贝；Fragment ID 改为 `ArrayPool<byte>` + UTF-8 canonical 字段 + `SHA256.HashData`（新增精确 SHA-256 回归测试锁定 legacy 规范）；`RenderFragment.FragmentId` 改为基于不可变字段的懒计算，缓存旁路的 500k 帧不再逐个计算 SHA-256/十六进制字符串。**本轮新增**：`ChunkGridCandidateQuery` 的 Prepared chunk 构建改用 `QueryNonLarge`，为非 Large Feature 建立独立 cell 索引，chunk 不再在每格重复扫描跨越整图的 Large Feature（37,957 次候选、碎片数与缓存统计完全一致）；`GridCellIndex.Build` 对网格跨度 >256 的大范围条目改放 `unindexed` 重叠检查列表，避免一个 ordinal 在成百上千 cell 重复出现，查询结果仍按 ordinal 排序去重并与线性索引逐项一致；`LargeFeaturePolicy` 增加基于已解析 `ChunkRange` 的快速判断并保留点对象永不分类为 Large Feature 的规则。**本轮并行化修订**：非 Large 索引改为 `Lazy<GridCellIndex>` 单飞并在 chunk 构建前预建，避免并行 worker 重复构建索引；对无 fragment 缓存且候选数 ≥20,000、可见 chunk ≥64 的大帧，用 `TryPeek` 规划未命中的 chunk 在最多 8 个并行工作线程上预构建，再按原顺序回放权威 `TryGet/Set`，保持 chunk 缓存 LRU 顺序、驱逐、命中/未命中计数、失败语义与输出完全一致；`SceneChunkBuilder.BuildChunk` 的 fragment 列表按候选数预分配容量。**渲染路径修订**：`MapSceneRenderer` 在单帧范围内缓存重复颜色/设备线宽的 `SKPaint`，并在多边形/折线要素内复用 `SKPath`（逐要素 `Reset`），消除 500k 帧逐要素创建 paint/path 的分配；像素等价/渲染测试全部通过。单次定向 500k 运行 renderMax 2,376.5 → 2,171.9 ms，但全量证据受 CPU 软件光栅单次波动影响 renderMax 为 2,686.5 ms，因此不将单次渲染值视为稳定收益。**候选查询去重修订**：`GridCellIndex.Query` 在多 cell 查询收集的 ordinal 超过 4096 时，改用 bitset 标记后按 ordinal 顺序扫描物化结果（不再排序），保持与线性索引一致的 ItemId ordinal 顺序和无重复语义；`ChunkGridCandidateQuery_LargeMultiCellResult_UsesBitsetPathAndMatchesLinearIndex` 覆盖大结果 + 跨 cell 多边形去重。单次全量证据 candidate 最大值 500k 从 1,011.37 ms 降至 798.42 ms、100k/300k 分别为 189.93/453.68 ms；chunk 构建与渲染受单次运行波动影响不单独归因（本轮 chunk 最大 1,142.31 ms）。identity full-detail 语义、Fragment ID 格式、缓存容量/失效边界、Large Feature 集合与绘制交付均未改变。
 
 ### 2.3 观察与未决风险
 
@@ -74,4 +74,4 @@
 
 - **可继续作为基准候选、未冻结**：512 网格、4096 缓存条目/128 MiB 逻辑载荷、span > 4 的 Large Feature 阈值、恒等 LOD。候选查询已改为 `ChunkGridCandidateQuery`，并已完成 Prepared fragment 构建/缓存快速路径优化（§2.2）；数值本身仍需多配置复测/真实负载验证。
 - **当前运行时注入方式**：默认 `MapViewportBinding` 构造仍保持 legacy 行为；`Program` 生产组合根在存在真实内容准备工厂时显式注入 `PreparedViewportRuntimeConfig.BenchmarkCandidate`（与基准候选相同数值 + 75 ms 调度防抖），可由配置替换或移除回退。该注入不代表数值已冻结为产品默认值。
-- **推进冻结前的必要条件**：500k 最大单帧仍有 2.34 s（identity full-detail 约 515k fragment/500k draw item），需决定可见集策略/LOD 简化或接受分批预算并复测，并在真实负载下观测 Prepared 调度延迟/内存与完成独立审查；authored 稠密城市包作为延后的补充证据项，不阻塞基于 8 个合成夹具继续推进运行时接入。
+- **推进冻结前的必要条件**：500k 最大单帧仍有约 2.15 s（identity full-detail 约 515k fragment/500k draw item），需决定可见集策略/LOD 简化或接受分批预算并复测，并在真实负载下观测 Prepared 调度延迟/内存与完成独立审查；authored 稠密城市包作为延后的补充证据项，不阻塞基于 8 个合成夹具继续推进运行时接入。

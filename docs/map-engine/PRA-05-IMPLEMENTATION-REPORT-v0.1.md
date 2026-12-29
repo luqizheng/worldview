@@ -271,3 +271,15 @@
 
 **仍未完成/风险**：500k 最大单帧仍约 `2.3–2.5 s`，非实时；参数仍未冻结、GPU/LOD 未启用、独立审查未进行、authored dense-city 延后。本记录不构成独立审查或生产验收。
 
+
+## 15. 后续修订：网格候选查询大结果 bitset 物化（2026-12-29）
+
+**决策**：在不改变 Prepared 候选语义（eligible、保守 RenderBounds 重叠、稳定 ItemId ordinal 顺序、无重复）与 identity full-detail 的前提下，继续降低大视口候选查询的 CPU 成本，不引入 GPU/LOD。
+
+**实现**：`ChunkGridCandidateQuery.GridCellIndex.Query` 在多 cell 查询收集的 ordinal 数量超过 4096 时，走 `MaterializeWithBitset`：用 bitset 标记 ordinal，再按 ordinal 升序扫描 `_entries` 物化结果，替代 `List<int>.Sort()` + 去重循环；单 cell 路径与小结果路径保持原实现和顺序。新增 `Pra05CoreContractTests.ChunkGridCandidateQuery_LargeMultiCellResult_UsesBitsetPathAndMatchesLinearIndex`，覆盖 4,200 点 + 跨 4 cell 多边形（重复 ordinal 去重），结果与 `SnapshotSpatialIndex.Query` 逐项一致。构建/调优过程中评估过双遍 CSR cell 构建，但两遍重算 grid range 使 candidate 阶段回退，未保留；最终只保留 bitset 物化与现有单遍构建。
+
+**复测（单次运行，Debug）**：全 8 夹具证据已重生成，`generatedAtUtc = 2026-12-29T07:07:18.9049599+00:00`，`schemaVersion = pra05-baseline-v2`。`formal-vectors-500k`：缩放准备总/最大 `3,960.14 / 2,151.78 ms`（上轮 `4,402.5 / 2,493.77 ms`），分阶段最大 candidate/chunk/drawBatch `798.42 / 1,142.31 / 451.21 ms`（上轮 `1,011.37 / 1,024.62 / 492.60 ms`；candidate/draw 下降，chunk 单次波动上升），Prepared 渲染采样 `renderTotal/renderMax = 4,032.60 / 2,033.25 ms`（上轮 `4,577.56 / 2,328.23 ms`），全帧渲染最大 `2,092.05 ms`（上轮 `2,507.05 ms`）；最大 fragment `515,442`、Large Feature 候选 `37,957`、最大 draw item `500,000`、chunk 缓存 `52/5,128/2,881/134,217,728`、fragment 缓存 `1,820/0/523,920` 完全不变。`formal-vectors-100k` 缩放总/最大 `599.33 / 475.70 ms`，`300k` `1,650.23 / 1,234.38 ms`，`dense-urban-20k` `2,349.47 / 72.66 ms`（renderMax 124.33 ms），`mixed-vector-raster-25k` `818.29 / 90.70 ms`（renderMax 140.43 ms），`long-corridors` 最大 `13.81 ms`，`large-polygons` 最大 `19.32 ms`，`multilingual` 最大 `19.89 ms`。
+
+**验证**：Presentation `498` 通过（较上轮 +1）、Desktop `577` 通过、Debug 全解决方案构建 0 错误、`2,481` 通过 / 0 失败；Release 构建 0 错误、`2,477` 通过 / 0 失败（少 4 条既有 `#if DEBUG` 测试）。候选查询合同测试与大结果 bitset 路径测试通过。
+
+**仍未完成/风险**：500k 最大单帧约 `2.0–2.15 s`，仍非实时；chunk 构建约 `1.0–1.14 s` 仍是最大准备阶段之一；参数未冻结、GPU/LOD 未启用、独立审查未进行、authored dense-city 延后均未变。本记录不构成独立审查或生产验收。

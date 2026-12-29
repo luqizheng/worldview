@@ -140,6 +140,7 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
 
     internal sealed class GridCellIndex
     {
+        private const int BitsetMaterializeThreshold = 4_096;
         private readonly IReadOnlyList<SnapshotSpatialIndexEntry> _entries;
         private readonly Dictionary<(long X, long Y), int[]> _cells;
         private readonly int[] _unindexed;
@@ -257,6 +258,8 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
 
             if (ordinals.Count == 0)
                 return Array.Empty<SnapshotSpatialIndexEntry>();
+            if (ordinals.Count > BitsetMaterializeThreshold)
+                return MaterializeWithBitset(ordinals);
             ordinals.Sort();
             var results = new List<SnapshotSpatialIndexEntry>(ordinals.Count);
             var previous = -1;
@@ -267,6 +270,33 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
                     continue;
                 previous = ordinal;
                 results.Add(_entries[ordinal]);
+            }
+            return results;
+        }
+
+        private List<SnapshotSpatialIndexEntry> MaterializeWithBitset(List<int> ordinals)
+        {
+            // Large multi-cell viewports collect hundreds of thousands of ordinals (and polygons
+            // repeat across cells). Marking ordinals then scanning in ordinal order gives sorted,
+            // deduplicated output in O(entries + collected) without an O(n log n) sort.
+            var words = new ulong[(_entries.Count + 63) >> 6];
+            for (var i = 0; i < ordinals.Count; i++)
+            {
+                var ordinal = ordinals[i];
+                words[ordinal >> 6] |= 1UL << (ordinal & 63);
+            }
+            var results = new List<SnapshotSpatialIndexEntry>(ordinals.Count);
+            for (var wordIndex = 0; wordIndex < words.Length; wordIndex++)
+            {
+                var bits = words[wordIndex];
+                while (bits != 0)
+                {
+                    var bit = System.Numerics.BitOperations.TrailingZeroCount(bits);
+                    var ordinal = (wordIndex << 6) + bit;
+                    if (ordinal < _entries.Count)
+                        results.Add(_entries[ordinal]);
+                    bits &= bits - 1;
+                }
             }
             return results;
         }

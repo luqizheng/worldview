@@ -46,3 +46,6 @@ dotnet test tests\WorldView.Desktop.Tests\WorldView.Desktop.Tests.csproj --outpu
 ## 4. 结论
 
 **COMMENTED（单维护者自审）**：PRA-05 实现与运行时接入可按上述证据进入独立审查；本报告明确不构成独立批准、参数冻结或生产验收。独立审查尚未执行，authored dense-city 延后与 500k 非实时风险仍开放。
+## 5. 自审后性能修订
+
+`0024fdf5` 自审之后新增 `ChunkGridCandidateQuery.GridCellIndex` bitset 物化（见实现报告 §15）：`Pra05CoreContractTests` 新增 1 条大结果 bitset 路径测试；全量测试计数更新为 Debug `2,481`、Release `2,477`；证据 `generatedAtUtc = 2026-12-29T07:07:18.9049599+00:00`，500k 缩放总/最大 `3,960.14 / 2,151.78 ms`。自审结论与开放风险不变：仍为 **COMMENTED（单维护者自审）**，500k 仍非实时、参数未冻结、独立审查未进行。
