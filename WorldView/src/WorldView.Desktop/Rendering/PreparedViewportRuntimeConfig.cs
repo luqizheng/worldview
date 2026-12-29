@@ -34,7 +34,7 @@ public sealed record PreparedViewportRuntimeConfig(
         CacheMaxLogicalBytes: 128L * 1024 * 1024,
         Debounce: TimeSpan.FromMilliseconds(75));
 
-    internal const string OverviewVisibleSetPolicyVersion = "pra05-overview-visible-set-v1";
+    internal const string OverviewVisibleSetPolicyVersion = "pra05-overview-visible-set-v2";
     internal const int RecommendedOverviewVisibleSetBudget = 50_000;
 
     internal static OverviewVisibleSetPolicy? ParseVisibleSetBudget(string? rawBudget)

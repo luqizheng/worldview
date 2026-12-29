@@ -94,7 +94,7 @@ public sealed class Pra05BaselineHarnessTests
             ("identity", null),
         };
         foreach (var budget in budgets)
-            variants.Add(($"budget-{budget}", new OverviewVisibleSetPolicy("pra05-overview-visible-set-v1", budget)));
+            variants.Add(($"budget-{budget}", new OverviewVisibleSetPolicy("pra05-overview-visible-set-v2", budget)));
 
         foreach (var variant in variants)
         {
@@ -169,7 +169,7 @@ public sealed class Pra05BaselineHarnessTests
             var runs = new List<Dictionary<string, object?>>();
             foreach (var budget in budgets)
             {
-                var policy = new OverviewVisibleSetPolicy("pra05-overview-visible-set-v1", budget);
+                var policy = new OverviewVisibleSetPolicy("pra05-overview-visible-set-v2", budget);
                 var prepared = MeasurePrepared(snapshot, zoomScript, panScript, definition, renderMode, policy);
                 runs.Add(new Dictionary<string, object?>
                 {

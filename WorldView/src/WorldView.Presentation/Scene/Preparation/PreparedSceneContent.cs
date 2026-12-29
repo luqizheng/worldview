@@ -44,6 +44,13 @@ public sealed record PreparedViewportRequest(
 /// </summary>
 public sealed record OverviewVisibleSetPolicy
 {
+    /// <summary>
+    /// Fraction of the draw-item budget reserved for objects that carry a label candidate.
+    /// The selection keeps up to this quota so low-zoom budgets do not drop every label in
+    /// label-bearing point-heavy scenes; remaining slots follow the normal non-point/extent order.
+    /// </summary>
+    public const double ReservedLabelBudgetFraction = 0.10;
+
     public string PolicyVersion { get; }
     public int MaxDrawItems { get; }
 
@@ -302,6 +309,7 @@ public static class PreparedSceneContentBuilder
         }
         var candidateQueryMilliseconds = Stopwatch.GetElapsedTime(queryStartedAt).TotalMilliseconds;
         var selectedCandidates = ApplyOverviewVisibleSet(
+            sourceSnapshot.Labels.Candidates,
             visibleCandidates,
             options.OverviewVisibleSetPolicy,
             out var visibleSetSelectionMilliseconds);
@@ -527,12 +535,14 @@ public static class PreparedSceneContentBuilder
         public readonly bool IsPoint;
         public readonly double Extent;
         public readonly int OrdinalIndex;
+        public readonly bool IsLabeled;
 
-        public VisibleSetSelectionKey(bool isPoint, double extent, int ordinalIndex)
+        public VisibleSetSelectionKey(bool isPoint, double extent, int ordinalIndex, bool isLabeled)
         {
             IsPoint = isPoint;
             Extent = extent;
             OrdinalIndex = ordinalIndex;
+            IsLabeled = isLabeled;
         }
 
         public int CompareTo(VisibleSetSelectionKey other)
@@ -550,6 +560,7 @@ public static class PreparedSceneContentBuilder
     }
 
     private static IReadOnlyList<SnapshotSpatialIndexEntry> ApplyOverviewVisibleSet(
+        IReadOnlyList<LabelCandidate> labelCandidates,
         IReadOnlyList<SnapshotSpatialIndexEntry> visibleCandidates,
         OverviewVisibleSetPolicy? policy,
         out double selectionMilliseconds)
@@ -560,6 +571,14 @@ public static class PreparedSceneContentBuilder
 
         var startedAt = Stopwatch.GetTimestamp();
         var count = visibleCandidates.Count;
+        HashSet<Guid>? labelSourceIds = null;
+        if (labelCandidates.Count > 0)
+        {
+            labelSourceIds = new HashSet<Guid>(labelCandidates.Count);
+            for (var index = 0; index < labelCandidates.Count; index++)
+                labelSourceIds.Add(labelCandidates[index].SourceId);
+        }
+
         var keys = new VisibleSetSelectionKey[count];
         for (var index = 0; index < count; index++)
         {
@@ -571,13 +590,42 @@ public static class PreparedSceneContentBuilder
                 var bounds = entry.RenderBounds;
                 extent = Math.Max(bounds.MaxX - bounds.MinX, bounds.MaxY - bounds.MinY);
             }
-            keys[index] = new VisibleSetSelectionKey(isPoint, extent, index);
+            var isLabeled = labelSourceIds is not null
+                && labelSourceIds.Contains(entry.Item.Source.ObjectIdentityId);
+            keys[index] = new VisibleSetSelectionKey(isPoint, extent, index, isLabeled);
         }
         Array.Sort(keys);
 
-        var chosen = new int[policy.MaxDrawItems];
-        for (var index = 0; index < chosen.Length; index++)
-            chosen[index] = keys[index].OrdinalIndex;
+        var budget = policy.MaxDrawItems;
+        var labelQuota = Math.Min(
+            budget,
+            Math.Max(1, (int)(budget * OverviewVisibleSetPolicy.ReservedLabelBudgetFraction)));
+        var chosen = new int[budget];
+        var chosenFlags = new bool[count];
+        var chosenCount = 0;
+
+        // First pass: keep a bounded share of labeled objects (label-bearing points included).
+        if (labelSourceIds is not null)
+        {
+            for (var index = 0; index < keys.Length && chosenCount < labelQuota; index++)
+            {
+                if (!keys[index].IsLabeled)
+                    continue;
+                var ordinal = keys[index].OrdinalIndex;
+                chosen[chosenCount++] = ordinal;
+                chosenFlags[ordinal] = true;
+            }
+        }
+
+        // Second pass: fill remaining slots in the normal non-point/extent/ordinal order.
+        for (var index = 0; index < keys.Length && chosenCount < budget; index++)
+        {
+            var ordinal = keys[index].OrdinalIndex;
+            if (chosenFlags[ordinal])
+                continue;
+            chosen[chosenCount++] = ordinal;
+            chosenFlags[ordinal] = true;
+        }
         Array.Sort(chosen);
 
         var selected = new List<SnapshotSpatialIndexEntry>(chosen.Length);

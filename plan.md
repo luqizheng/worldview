@@ -2643,3 +2643,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 
 - `Pra05BaselineHarnessTests` 的 Prepared 脚本测量补充标签统计字段（标签渲染帧数、抑制帧标签候选 min/max、最大绘制数、可见集抑制数/标签源数/期望可见标签候选数），并重跑全量可见集 sweep 写入 `PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T13:15:07.8088241+00:00`）。
 - 关键发现：500k 夹具 5000 条标签全在点对象，预算非点优先导致 5k/10k/20k/50k 被抑制帧标签候选均为 0；100k 预算 50k 时被抑制帧仍有 180 条标签候选、最多绘制 91 条；`multilingual-labels-2k` 未超预算保持 2048 条不变。该结果显示标签过滤真实生效，同时暴露 500k 合成夹具低缩放无标签的产品取舍（是否给标签/点保留预算比例待决定）；预算仍未冻结、默认 identity、独立审查未进行。同步更新复核 README、实现报告 §25。验证：Debug 全解决方案 `2,497` 通过 / 0 失败（Desktop `586`、Presentation `505`）；Release 全解决方案 `2,493` 通过 / 0 失败（Desktop `582`、Presentation `505`）。
+
+## 10.148 PRA-05 可见集策略 v2 为带标签对象预留 10% 预算额度 — 2026-12-29
+
+- `OverviewVisibleSetPolicy` 新增 `ReservedLabelBudgetFraction = 0.10`，策略版本升为 `pra05-overview-visible-set-v2`（`PreparedViewportRuntimeConfig` 与 harness 同步）；候选超预算时先按原排序键为带 PRA-04 标签候选的对象保留至多 `max(1, floor(MaxDrawItems × 10%))` 个槽位，再按非点/最大边长/ordinal 填满预算。10% 为保底额度，标签对象在原排序中靠前时仍可额外入选。
+- 新增 `Pra05CoreContractTests.OverviewVisibleSet_ReservesLabelQuota_ForLabeledPoints`：100 个无标签非点 + 20 个带标签点、预算 50，选中 50 项中恰保留 5 个带标签点且其标签源进入可见集。
+- 重跑全 8 夹具 × 4 预算 sweep 并更新证据 `PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T15:16:02.0558000+00:00`）：500k 被抑制帧标签候选数 5k/10k/20k/50k 恢复为 `500/1000/2000/5000`（最多绘制 `162/209/243/266`）；100k `500/1000/1000/1000`；300k `500/1000/2000/3000`；`multilingual-labels-2k` 未超预算保持 2048。500k renderMax `368.6/353.8/481.2/951.1 ms`、prepMax `542.7/554.9/540.4/545.8 ms`。重采 500k headless 复核图（identity 字节未变，5k/20k/50k 更新），与 identity 像素差异 5k `61.87%`、20k `27.28%`、50k `10.01%`。
+- 同步更新复核 README、设计 §3.2、参数决策、自审与实现报告 §26。验证：Debug 全解决方案 `2,498` 通过 / 0 失败（Presentation `506`、Desktop `586`）；Release 全解决方案 `2,494` 通过 / 0 失败（Presentation `506`、Desktop `582`）。预算仍未冻结、默认 identity、真实窗口低缩放截图与独立审查未进行。

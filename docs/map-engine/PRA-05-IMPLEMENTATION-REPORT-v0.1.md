@@ -448,3 +448,20 @@
 **结果与发现**：
 - 预算实际抑制候选的采样帧中，500k 的 5k/10k/20k/50k 标签候选均为 `0`（原全局 5000 条全部挂在点对象上；预算“非点优先”选中 200k 个非点对象，所有点及其标签被抑制）；100k 在 50k 预算下被抑制帧仍有 `180` 条标签候选、最多 `91` 条绘制（40k 非点先入选后保留部分点）；`multilingual-labels-2k` 未超预算，保持 `2048` 条标签候选不变。这证明标签过滤在真实夹具上生效，同时暴露“500k 合成夹具在 ≤50k 预算下无标签”的产品取舍：是否给标签/点保留预算比例仍待产品决定。
 - 本次 sweep 在较低机器负载下运行，500k renderMax 为 `465.5 ms`（50k）/`387.5 ms`（5k），prepMax `607.8 ms`（50k），与上一轮数值仅作同版本对照，不作为冻结依据。默认运行时、预算未冻结、独立审查未进行不变。全量验证：Debug `2,497` 通过 / 0 失败（Desktop `586`、Presentation `505`）、Release `2,493` 通过 / 0 失败（Desktop `582`、Presentation `505`）。
+
+## 26. 后续修订：可见集策略 v2 为带标签对象预留预算额度（2026-12-29）
+
+**背景**：§25 的 sweep 统计显示，500k 合成夹具的 5000 条标签全部挂在点对象上；原“非点优先”策略在 5k–50k 预算下把点全部抑制，导致预算帧没有任何标签。产品决策授权后，为带标签对象保留有限预算额度。
+
+**实现**：
+- `OverviewVisibleSetPolicy` 新增常量 `ReservedLabelBudgetFraction = 0.10`；策略版本升至 `pra05-overview-visible-set-v2`（`PreparedViewportRuntimeConfig` 与基准 harness 同步）。
+- `PreparedSceneContentBuilder.ApplyOverviewVisibleSet` 接收当前快照 `Labels.Candidates` 的源 ID 集合，将候选划分为带标签/不带标签：候选超预算时先按原非点/最大边长/ordinal 排序键选出至多 `max(1, floor(MaxDrawItems × 10%))` 个带标签对象，再按同一排序键填充剩余槽位；10% 是保底额度而非硬上限，若带标签对象在普通顺序中靠前仍可额外入选。
+- 选择结果仍按 ordinal 归位以保持源候选顺序；未超预算/identity 路径完全不变，`VisibleLabelSourceIds` 过滤与全局标签指纹语义不变。`PolicyVersion` 改变使 `ChunkSceneCacheKey` 与标签过滤缓存自动区分旧策略。
+- 新增 `Pra05CoreContractTests.OverviewVisibleSet_ReservesLabelQuota_ForLabeledPoints`：100 个无标签非点 + 20 个带标签点、预算 50，验证选中 50 项中恰有 5 个带标签点且其标签源进入可见集（无预留时会选中 50 个非点、0 个标签对象）。
+
+**最新 sweep 证据**：`PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`，`generatedAtUtc = 2026-12-29T15:16:02.0558000+00:00`，全 8 夹具 × 4 预算，policyKey `pra05-overview-visible-set-v2:max=<budget>`。
+- 500k（5000 条标签）：被抑制帧标签候选数 5k/10k/20k/50k = `500 / 1000 / 2000 / 5000`，最多绘制 `162 / 209 / 243 / 266`；prepMax `542.7 / 554.9 / 540.4 / 545.8 ms`，renderMax `368.6 / 353.8 / 481.2 / 951.1 ms`（机器负载有别，仅作同版本对照）。
+- 100k（1000 条标签）：`500 / 1000 / 1000 / 1000`；300k：`500 / 1000 / 2000 / 3000`；`dense-urban-20k` 在 5k/10k 保留 `500 / 500`，20k/50k 未超预算；`multilingual-labels-2k` 仍为全局 `2048` 条。
+- 重采 500k headless 复核图（identity PNG 字节未变，5k/20k/50k 更新）：与 identity 任意 RGB 不同像素占比 `61.87% / 27.28% / 10.01%`（50k 差异下降来自全部标签恢复）。
+
+**验证**：Debug `2,498` 通过 / 0 失败（Presentation `506`、Desktop `586`）；Release `2,494` 通过 / 0 失败（Presentation `506`、Desktop `582`）。预算未冻结、默认运行时 identity、真实窗口低缩放截图与独立审查仍未进行。

@@ -42,7 +42,7 @@
 
 新增候选策略 `OverviewVisibleSetPolicy`（工作名称，最终类型名以实现为准）：
 
-- `PolicyVersion`：如 `pra05-overview-visible-set-v1`，进入 Prepared 缓存键与诊断；
+- `PolicyVersion`：当前为 `pra05-overview-visible-set-v2`（v2 在 v1 排序基础上增加标签对象预留额度），进入 Prepared 缓存键与诊断；
 - `MaxDrawItems`：单帧允许的最大可见绘制要素数（候选值仅用于 sweep：5,000 / 10,000 / 20,000 / 50,000，均不冻结）；
 - 默认 `null` = 完全保持当前 identity full-detail 路径。
 
@@ -51,7 +51,7 @@
 - `visibleCandidates.Count <= MaxDrawItems`：**完全不选择、不排序、不剔除**，输出与当前 identity full-detail 路径一致；中高缩放（包括 repeated-pan 等小视口）保持现状。
 - `visibleCandidates.Count > MaxDrawItems`：从该帧的全部 eligible 可见候选中选出一个确定性子集，子集大小 = `MaxDrawItems`。
 
-### 3.2 确定性选择规则（建议）
+### 3.2 确定性选择规则
 
 对全部 eligible 可见候选使用与缩放无关的静态排序键（世界坐标下计算，不注入 DPI/RenderScaling，不依赖时间/随机数/字典遍历顺序）：
 
@@ -59,10 +59,15 @@
 2. 非点要素按 `RenderBounds` 的最大世界边长（`max(width, height)`）降序；
 3. 同类且同尺寸按 `ItemId` ordinal 升序（即 `SnapshotSpatialIndex` 的稳定顺序）。
 
+v2 选择分两阶段执行（`OverviewVisibleSetPolicy.ReservedLabelBudgetFraction = 0.10`）：
+
+1. **标签对象预留**：当候选超过预算时，先按上述排序键从带有 PRA-04 标签候选的对象中选出至多 `max(1, floor(MaxDrawItems × 10%))` 个，保证点密集型场景的低缩放画面仍保留标签与对应点符号；
+2. **剩余额度填充**：再按上述排序键填入未入选候选直到 `MaxDrawItems`；若标签对象本身在普通排序中靠前，可能额外入选，因此 10% 是保底额度而不是硬上限。
+
 说明与待评估点：
 
 - 排序键是静态的、与 zoom 无关：同一批候选中已选要素在缩放变化时不会因投影比例改变而重排；只有可见候选集合本身变化（移出视口或数量跌破预算）才改变入选集合。
-- 点要素在预算超限时全部排在非点之后；若可见非点要素不足预算，再按 ordinal 顺序补入点要素。该规则实现最简单、确定性最强；但 500k 夹具中 300k 点为同尺寸零面积，补入阶段会退化为按来源顺序取前 N 个点，**缺少空间均匀采样**。这是 v1 的已知视觉风险，是否需要在 v2 引入按空间网格/确定性哈希分层的点采样需先看低缩放截图评估。
+- 非标签点仍排在非点之后，只有非点不足预算时才按 ordinal 补入；标签点通过预留额度进入，缓解 v1 中 500k 夹具“点与全部标签被抑制”的问题。点集仍缺少空间均匀采样，若后续真实窗口显示分布不均，再评估空间网格/确定性哈希采样。
 - 不引入 zoom 相关的选择阈值（避免预冻结 LOD 数值）；预算 sweep 单独进行。
 
 ### 3.3 选中集合的语义边界
@@ -71,7 +76,7 @@
 - **chunk 构建**：只对选中要素构建 chunk 产品；未选中要素不进入 `SceneChunkBuilder` 的 candidate 列表。Large Feature 从选中集合中按原 `CreateViewportScopedLargeFeature` 路径处理。
 - **Fragment 身份**：选中要素的 Fragment ID、裁剪、LOD/representation 字段完全沿用现有规范，不因选择策略改变；选择只决定哪些源要素进入本帧准备。
 - **命中测试**：可见集是本帧的权威可见集合；未选中要素在该帧不可命中。命中结果必须与绘制集合一致（命中到某个源要素时，其身份、顺序与绘制项一致），不能命中不可见要素。
-- **标签**：保持 PRA-04 视口全局布局语义，不按 chunk 拆分。候选数不超过预算（含 identity）时沿用全局标签；预算实际抑制候选时，渲染管线只保留被选中 draw item 源对象的标签（`PreparedSceneContent.VisibleLabelSourceIds` / `VisibleLabelFilterIdentity`），与可见集绘制及命中保持一致，同时帧快照仍保留全局标签内容指纹。
+- **标签**：保持 PRA-04 视口全局布局语义，不按 chunk 拆分。候选数不超过预算（含 identity）时沿用全局标签；预算实际抑制候选时，渲染管线只保留被选中 draw item 源对象的标签（`PreparedSceneContent.VisibleLabelSourceIds` / `VisibleLabelFilterIdentity`），与可见集绘制及命中保持一致，同时帧快照仍保留全局标签内容指纹。v2 通过 10% 标签对象预留额度让被抑制帧仍保留一部分带标签对象及其标签。
 
 ### 3.4 缓存与诊断
 

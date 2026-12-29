@@ -343,6 +343,53 @@ public sealed class Pra05CoreContractTests
         Assert.Equal(source.LabelSourceFingerprint, source.Labels.LabelSourceFingerprint);
     }
 
+    [Fact]
+    public void OverviewVisibleSet_ReservesLabelQuota_ForLabeledPoints()
+    {
+        var items = new List<SceneItem>();
+        for (var i = 0; i < 100; i++)
+        {
+            items.Add(Polygon(Source("landmass", out _),
+                new ScenePoint(i, 0), new ScenePoint(i + 0.5, 0), new ScenePoint(i + 0.5, 0.5)));
+        }
+
+        var labeledIds = new List<Guid>();
+        var labelEntries = new List<WorldView.Presentation.Text.LabelSourceEntry>();
+        var labelCandidates = new List<WorldView.Presentation.Text.LabelCandidate>();
+        for (var i = 0; i < 20; i++)
+        {
+            var pointSource = Source("point_of_interest", out var objectId);
+            items.Add(Point(pointSource, 100 + i, 4));
+            labeledIds.Add(objectId);
+            labelEntries.Add(new WorldView.Presentation.Text.LabelSourceEntry(objectId, $"P{i}"));
+            labelCandidates.Add(new WorldView.Presentation.Text.LabelCandidate(objectId, $"P{i}", 100 + i, 4));
+        }
+        var labels = new WorldView.Presentation.Text.MapLabelContent(
+            labelEntries,
+            labelCandidates,
+            new WorldView.Presentation.Text.MapLabelSourceDiagnostics(20, 20, 0, 0, 0, 0));
+        var source = BuildSnapshotWithLabels(labels, items.ToArray());
+        var request = Viewport(width: 200, cameraX: 60, cameraY: 4);
+        var policy = new OverviewVisibleSetPolicy("pra05-visible-set-test-v1", 50);
+        var result = PreparedSceneContentBuilder.Build(source, request,
+            Options(source, visibleSetPolicy: policy));
+
+        Assert.True(result.Succeeded);
+        var content = result.Content!;
+        Assert.Equal(50, content.Diagnostics.VisibleSetSelectedCount);
+        Assert.Equal(120, content.Diagnostics.VisibleSetCandidateCount);
+        Assert.Equal(70, content.Diagnostics.VisibleSetSuppressedCount);
+        Assert.NotNull(content.VisibleLabelSourceIds);
+        Assert.Equal(50, content.DrawItems.Count);
+        var selectedLabeled = content.DrawItems
+            .Where(item => labeledIds.Contains(item.Item.Source.ObjectIdentityId))
+            .Select(item => ((ScenePointItem)item.Item).Position.X)
+            .OrderBy(x => x)
+            .ToArray();
+        Assert.Equal(5, selectedLabeled.Length);
+        Assert.All(selectedLabeled, x => Assert.InRange(x, 100, 119));
+    }
+
     private static SceneSnapshot BuildSnapshotWithLabels(WorldView.Presentation.Text.MapLabelContent labels, params SceneItem[] items)
     {
         var context = Context();
