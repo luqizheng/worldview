@@ -258,3 +258,15 @@
 - 既有 8 夹具基准证据 `PRA-05-BASELINE-EVIDENCE-v0.1.json` 仍对应 `79d61fae` 的 Prepared 核心路径；本轮仅接入运行时与调度，不改变基准构建/渲染算法与测量口径。
 
 **仍未完成/风险**：运行时配置值仍是未冻结候选；500k 全图最大单帧仍约 2.34 s（非实时），GPU/LOD 简化未启用；Prepared 发布与源快照发布的双版本在发布器单调分配下工作，但真实窗口延迟/内存占用仍需后续性能观测；独立审查未进行，authored dense-city 仍延后。本记录不构成独立审查或生产验收。
+
+## 14. 后续修订：渲染器帧级复用 SKPath（2026-12-29）
+
+**决策**：在恒等全细节语义与绘制顺序不变的前提下，继续消除渲染热路径的逐要素原生对象分配，不引入 GPU/LOD 或像素行为变化。
+
+**实现**：`MapSceneRenderer.DrawSnapshotContent` 在单帧 `using` 作用域内创建一条 `SKPath scratchPath`，与 `FramePaintCache` 同生命周期；`DrawPreparedContent` 与 legacy 循环把同一 scratch path 传给 `DrawPolygonItem`/`DrawLineItem`，多边形逐 polygon、折线逐 part 前 `Reset()`，并保持多边形 `EvenOdd` 填充类型。像素等价、跨 seam、Prepared 渲染及标签测试全部保持通过。
+
+**复测（单次运行，Debug）**：全 8 夹具证据已重生成，`generatedAtUtc = 2026-12-29T01:45:22.2861962+00:00`，`schemaVersion = pra05-baseline-v2`。`formal-vectors-500k`：缩放准备总/最大 `4,402.5 / 2,493.77 ms`（上轮 `4,266.6 / 2,337.50 ms`，属单次运行波动；分阶段最大 candidate/chunk/drawBatch `1,011.37 / 1,024.62 / 492.60 ms`），Prepared 渲染采样 `renderTotal/renderMax = 4,577.6 / 2,328.23 ms`（上轮 `5,272.2 / 2,686.53 ms`），全帧渲染最大 `2,507.05 ms`（上轮 `2,686.53 ms`）；最大 fragment `515,442`、Large Feature 候选 `37,957`、chunk 缓存 `52/5,128/2,881/134,217,728`、fragment 缓存 `1,820/0/523,920` 完全不变。定向 500k 单帧采样分配：首帧 `323.6 MB → 308.4 MB`、末帧 `120.0 MB → 104.0 MB`（约 `15 MB/帧` 原生路径分配消除），耗时受 CPU 软件光栅波动影响不单独作为稳定收益结论。`formal-vectors-100k` 缩放总/最大 `758.6 / 550.45 ms`，`300k` `1,953.9 / 1,410.69 ms`，`dense-urban-20k` `2,566.9 / 76.94 ms`（renderMax 122.79 ms），`mixed-vector-raster-25k` `1,063.7 / 106.45 ms`（renderMax 161.67 ms），`long-corridors` 最大 `15.15 ms`，`large-polygons` 最大 `20.40 ms`，`multilingual` 最大 `25.76 ms`。
+
+**验证**：Presentation `497` 通过、Desktop `577` 通过、Debug 全解决方案 `2,480` 通过 / 0 失败、Release `2,476` 通过 / 0 失败；构建 0 错误。像素等价与 Prepared 渲染测试通过。
+
+**仍未完成/风险**：500k 最大单帧仍约 `2.3–2.5 s`，非实时；参数仍未冻结、GPU/LOD 未启用、独立审查未进行、authored dense-city 延后。本记录不构成独立审查或生产验收。

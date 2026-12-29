@@ -2540,3 +2540,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 验证：Presentation 全量 **497 通过**；Desktop 全量 **577 通过**；Debug 全解决方案 0 错误、**2,480 通过 / 0 失败**；Release 0 错误、**2,476 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。Windows 真实窗口冒烟 PASS：导出真实 `I7 populated map` 包，Debug 窗口打开地图显示 267%、场景已发布快照 v1、几何与标签正常；`−`→222%、`+`→267% 画面与读数同步重绘无异常。
 - 文档：实现报告新增 §13，参数决策 §3 更新运行时注入与未冻结说明。
 - 未决：参数未冻结、500k 最大单帧约 2.34 s 仍非实时、LOD/GPU 未启用、Prepared 延迟/内存待后续观测、独立审查未进行、authored 包延后；本记录不构成独立审查或生产验收。
+
+## 10.132 PRA-05 渲染器帧级 SKPath 复用 — 2026-12-29
+
+- 基于 `master @ 50c6e699`：`MapSceneRenderer.DrawSnapshotContent` 单帧 `using var scratchPath`，polygon/line 的 `DrawPolygonItem`/`DrawLineItem` 改用共享 scratch path 并在每个 polygon/part 前 `Reset()`（恢复 EvenOdd），消除每要素 `new SKPath()` 原生分配；绘制顺序与像素路径不变。
+- 重生成 8 夹具证据（`generatedAtUtc=2026-12-29T01:45:22.2861962+00:00`）：500k 缩放总/最大 4,402.5/2,493.77 ms，Prepared 采样 renderMax 2,328.23 ms（上轮 2,686.53 ms），全帧 renderMax 2,507.05 ms；定向采样分配首帧 323.6→308.4 MB、末帧 120.0→104.0 MB；最大 fragment 515,442、Large Feature 37,957、chunk/fragment 缓存统计完全不变。
+- 验证：Presentation 497；Desktop 577；Debug 全解决方案 2,480 通过 / 0 失败；Release 0 错误、2,476 通过 / 0 失败。实现报告新增 §14，参数决策 §2 证据时间/说明同步。
+- 未决：500k 最大单帧约 2.3–2.5 s 非实时；参数未冻结、GPU/LOD 未启用、独立审查未进行、authored 包延后均未变。

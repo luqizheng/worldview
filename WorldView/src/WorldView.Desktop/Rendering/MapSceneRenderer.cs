@@ -81,9 +81,10 @@ internal class MapSceneRenderer : IDisposable
             frame.Height);
 
         using var paints = new FramePaintCache();
+        using var scratchPath = new SKPath();
         if (snapshot.PreparedContent is { } prepared)
         {
-            DrawPreparedContent(canvas, transform, scaling, frame.Zoom, prepared, paints);
+            DrawPreparedContent(canvas, transform, scaling, frame.Zoom, prepared, paints, scratchPath);
             DrawLabels(canvas, frame, snapshot, scaling);
             return;
         }
@@ -119,11 +120,11 @@ internal class MapSceneRenderer : IDisposable
 
         foreach (var item in orderedItems.OfType<ScenePolygonItem>())
             if (visibleItems is null || visibleItems.Contains(item))
-                DrawPolygonItem(canvas, transform, scaling, frame.Zoom, item, paints);
+                DrawPolygonItem(canvas, transform, scaling, frame.Zoom, item, paints, scratchPath);
 
         foreach (var item in orderedItems.OfType<SceneLineItem>())
             if (visibleItems is null || visibleItems.Contains(item))
-                DrawLineItem(canvas, transform, scaling, frame.Zoom, item, paints);
+                DrawLineItem(canvas, transform, scaling, frame.Zoom, item, paints, scratchPath);
 
         foreach (var item in orderedItems.OfType<ScenePointItem>())
             if (visibleItems is null || visibleItems.Contains(item))
@@ -144,18 +145,19 @@ internal class MapSceneRenderer : IDisposable
         double scaling,
         double zoom,
         WorldView.Presentation.Scene.Preparation.PreparedSceneContent prepared,
-        FramePaintCache paints)
+        FramePaintCache paints,
+        SKPath scratchPath)
     {
         LastPreparedDrawItemCount = prepared.DrawItems.Count;
         foreach (var drawItem in prepared.DrawItems)
         {
             if (drawItem.Item is ScenePolygonItem polygon)
-                DrawPolygonItem(canvas, transform, scaling, zoom, polygon, paints);
+                DrawPolygonItem(canvas, transform, scaling, zoom, polygon, paints, scratchPath);
         }
         foreach (var drawItem in prepared.DrawItems)
         {
             if (drawItem.Item is SceneLineItem line)
-                DrawLineItem(canvas, transform, scaling, zoom, line, paints);
+                DrawLineItem(canvas, transform, scaling, zoom, line, paints, scratchPath);
         }
         foreach (var drawItem in prepared.DrawItems)
         {
@@ -213,10 +215,10 @@ internal class MapSceneRenderer : IDisposable
         double scaling,
         double zoom,
         ScenePolygonItem item,
-        FramePaintCache paints)
+        FramePaintCache paints,
+        SKPath path)
     {
         var style = item.Style;
-        using var path = new SKPath { FillType = SKPathFillType.EvenOdd };
         foreach (var polygon in item.Polygons)
         {
             path.Reset();
@@ -247,7 +249,8 @@ internal class MapSceneRenderer : IDisposable
         double scaling,
         double zoom,
         SceneLineItem item,
-        FramePaintCache paints)
+        FramePaintCache paints,
+        SKPath path)
     {
         var style = item.Style;
         if (style.StrokeColor is not { } strokeColor)
@@ -256,7 +259,6 @@ internal class MapSceneRenderer : IDisposable
         if (!paints.TryGetStroke(strokeColor, style.StrokeWidth, zoom, scaling, out var stroke))
             return;
 
-        using var path = new SKPath();
         foreach (var part in item.Parts)
         {
             if (part.Vertices.Count < 2)

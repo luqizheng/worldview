@@ -18,7 +18,7 @@
 
 ## 2. 代表夹具测量结果（Windows 10.0.26300 x64 / .NET 11.0.1 / 20 逻辑处理器 / Debug，单次运行）
 
-证据文件：`docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`schemaVersion = pra05-baseline-v2`，`generatedAtUtc = 2026-12-29T01:54:45.2122837+08:00`，8 个合成夹具全部完成；`authored-dense-city-1200` 按 P05-00 决定延后物化，不在本次证据中）。本节数字为 Prepared chunk 并行预构建 + 渲染器逐帧 paint 缓存/路径复用优化后的最新单次运行结果。
+证据文件：`docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`（`schemaVersion = pra05-baseline-v2`，`generatedAtUtc = 2026-12-29T01:45:22.2861962+00:00`，8 个合成夹具全部完成；`authored-dense-city-1200` 按 P05-00 决定延后物化，不在本次证据中；本轮仅渲染器帧级 `SKPath` 复用，数值随单次运行波动，最新 500k 为缩放总/最大 4,402.5/2,493.77 ms、Prepared 渲染最大 2,328.23 ms，详见实现报告 §14）。本节数字为 Prepared chunk 并行预构建 + 渲染器逐帧 paint 缓存/路径复用优化后的最新单次运行结果。
 
 | 夹具（对象数） | 缩放准备步数 | 缩放准备总/P95/最大 ms | 平移准备总/P95 ms | 单帧最大 fragment / draw item | chunk 缓存 (hit/miss/evict, peak bytes) | fragment 缓存 (miss/evict, peak bytes) |
 |---|---|---|---|---|---|---|
