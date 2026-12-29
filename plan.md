@@ -2547,3 +2547,7 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 重生成 8 夹具证据（`generatedAtUtc=2026-12-29T01:45:22.2861962+00:00`）：500k 缩放总/最大 4,402.5/2,493.77 ms，Prepared 采样 renderMax 2,328.23 ms（上轮 2,686.53 ms），全帧 renderMax 2,507.05 ms；定向采样分配首帧 323.6→308.4 MB、末帧 120.0→104.0 MB；最大 fragment 515,442、Large Feature 37,957、chunk/fragment 缓存统计完全不变。
 - 验证：Presentation 497；Desktop 577；Debug 全解决方案 2,480 通过 / 0 失败；Release 0 错误、2,476 通过 / 0 失败。实现报告新增 §14，参数决策 §2 证据时间/说明同步。
 - 未决：500k 最大单帧约 2.3–2.5 s 非实时；参数未冻结、GPU/LOD 未启用、独立审查未进行、authored 包延后均未变。
+
+## 10.133 PRA-05 真实窗口冒烟截图证据归档 — 2026-12-29
+
+- 在 `master @ 4c70e207` 上复跑真实窗口冒烟并用 UI Automation + `Graphics.CopyFromScreen` 捕获真实窗口截图：`docs/map-engine/PRA-05-WINDOWS-REAL-WINDOW-SMOKE-v0.1/README.md` + `artifacts/real-window-zoom267-runtime.png`（实际读数 269%，初始取景）、`artifacts/real-window-zoomout-runtime.png`（224%，一次 `−`）。真实验证 `I7 populated map` 经 Prepared 运行时渲染、场景快照 v1 发布、缩放读数与画面同步重绘；同时记录当前窗口尺寸/DPI 下四标签可见，与 PRA-04 小窗口三标签差异来自视口/DPI 布局而非 PRA-05 标签语义变化。Gate 12 真实窗口截图证据补齐。

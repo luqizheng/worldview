@@ -254,7 +254,7 @@
 - Presentation 新增 3 条 `PreparedViewportSession` 测试（发布/去重/发布器版本单调、请求不匹配回退 base、失败保留上一 Prepared 帧/Reset 回退、Dispose 拒绝调度）；全量 **497 通过 / 0 失败**（较上轮 +3）。
 - Desktop 新增 2 条运行时集成测试（启用 Prepared 后源快照先发布、Prepared 帧发布并随相机更新、关闭顺序日志仍为 `is_closed→coordinator_closed→publisher_disposed→renderer_disposed`、会话释放；无配置时保持 legacy）；全量 **577 通过 / 0 失败**（较上轮 +2）。
 - Debug 全解决方案构建 0 错误、测试 **2,480 通过 / 0 失败**；Release 构建 0 错误、测试 **2,476 通过 / 0 失败**（少 4 条既有 `#if DEBUG` 测试）。
-- **Windows 真实窗口冒烟（PASS）**：用现有 E2E 测试钩子导出真实 `.wvproject`（`WV_I7_GUI_FIXTURE_OUT`），启动 Debug `WorldView.Desktop.exe`，经“浏览项目包→打开项目→打开地图”打开 `I7 populated map`：默认取景显示 267%，状态栏显示“场景已发布（快照 v1）”，几何与标签（Island/River/Spring/Second spring）正常绘制；点击工具栏 `−` 到 222%、`+` 回 267%，相机读数与画面同步重绘、无异常或空白帧，退出正常。
+- **Windows 真实窗口冒烟（PASS，截图证据已归档）**：用现有 E2E 测试钩子导出真实 `.wvproject`（`WV_I7_GUI_FIXTURE_OUT`），启动 Debug `WorldView.Desktop.exe`，经“浏览项目包→打开项目→打开地图”打开 `I7 populated map`：默认取景显示 267%，状态栏显示“场景已发布（快照 v1）”，几何与标签（Island/River/Spring/Second spring）正常绘制；点击工具栏 `−` 到 222%、`+` 回 267%，相机读数与画面同步重绘、无异常或空白帧，退出正常。另在 `4c70e207` 上用 UI Automation + `CopyFromScreen` 捕获真实窗口截图（269% 初始 / 224% 缩小，四个标签均可见），归档于 `docs/map-engine/PRA-05-WINDOWS-REAL-WINDOW-SMOKE-v0.1/`（含 README、环境、步骤与 Windows-only 限制）。
 - 既有 8 夹具基准证据 `PRA-05-BASELINE-EVIDENCE-v0.1.json` 仍对应 `79d61fae` 的 Prepared 核心路径；本轮仅接入运行时与调度，不改变基准构建/渲染算法与测量口径。
 
 **仍未完成/风险**：运行时配置值仍是未冻结候选；500k 全图最大单帧仍约 2.34 s（非实时），GPU/LOD 简化未启用；Prepared 发布与源快照发布的双版本在发布器单调分配下工作，但真实窗口延迟/内存占用仍需后续性能观测；独立审查未进行，authored dense-city 仍延后。本记录不构成独立审查或生产验收。
@@ -270,3 +270,4 @@
 **验证**：Presentation `497` 通过、Desktop `577` 通过、Debug 全解决方案 `2,480` 通过 / 0 失败、Release `2,476` 通过 / 0 失败；构建 0 错误。像素等价与 Prepared 渲染测试通过。
 
 **仍未完成/风险**：500k 最大单帧仍约 `2.3–2.5 s`，非实时；参数仍未冻结、GPU/LOD 未启用、独立审查未进行、authored dense-city 延后。本记录不构成独立审查或生产验收。
+
