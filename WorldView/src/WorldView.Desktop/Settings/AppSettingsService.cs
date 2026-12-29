@@ -25,6 +25,16 @@ public sealed class AppSettingsService
         new LowZoomBudgetOption(20_000, "20,000（更省性能）"),
     };
 
+    internal static bool IsSupportedBudget(int maxDrawItems)
+    {
+        for (var index = 0; index < BudgetOptions.Count; index++)
+        {
+            if (BudgetOptions[index].MaxDrawItems == maxDrawItems)
+                return true;
+        }
+        return false;
+    }
+
     private readonly JsonAppSettingsStore _store;
     private AppSettings _current;
 
@@ -59,6 +69,9 @@ public sealed class AppSettingsService
     {
         if (maxDrawItems < 1)
             throw new ArgumentOutOfRangeException(nameof(maxDrawItems), "MaxDrawItems must be positive.");
+        if (!IsSupportedBudget(maxDrawItems))
+            throw new ArgumentOutOfRangeException(
+                nameof(maxDrawItems), "MaxDrawItems must be one of the supported budget options.");
         if (_current.LowZoomMaxDrawItems == maxDrawItems)
             return;
         _current = _current with { LowZoomMaxDrawItems = maxDrawItems };

@@ -482,3 +482,18 @@
 - 选择等价性验证：对 500k 重新输出 headless 复核图到临时目录，`identity/5000/20000/50000` 4 张 PNG SHA-256 与已提交复核图完全一致；未修改已提交 PNG。
 
 **验证**：Debug `2,499` 通过 / 0 失败（Presentation `507`、Desktop `586`）；Release `2,495` 通过 / 0 失败（Presentation `507`、Desktop `582`）。预算未冻结、默认运行时 identity、真实窗口低缩放截图与独立审查仍未进行。
+
+## 28. 复核 P3 修复：预算规范化、部分选择精确对照与策略缓存身份（2026-12-29）
+
+**背景**：维护者只读复核（`PRA-05-MAINTAINER-REVIEW-v0.1.md`，钉定 `eb9a288c`）结论 `APPROVED_WITH_FOLLOW_UP`，无 P0/P1/P2，发现 3 项 P3。
+
+**修复**：
+- **P3-01（设置预算规范化）**：`AppSettingsService` 新增 `IsSupportedBudget(int)`；`JsonAppSettingsStore.Load` 对不在支持选项列表的预算值规范化为默认 `50,000`，保证设置页下拉显示与实际生效策略一致；`AppSettingsService.SetLowZoomMaxDrawItems` 对不受支持值抛出 `ArgumentOutOfRangeException`。`AppSettingsTests` 新增 `JsonStore_NormalizesUnsupportedBudgetToDefault`、`Service_RejectsUnsupportedBudget`。
+- **P3-02（部分选择精确对照测试）**：`Pra05CoreContractTests` 新增 `OverviewVisibleSet_PartialSelection_MatchesFullSortReference_ForLargeCandidateSet`：40 个不同 extent 多边形 + 40 个点（60 个带标签源），候选数 80 超过 `SelectTopK` 的 `<32` 直接排序阈值；预算 `1/5/25/50` 下用完整排序参考实现计算期望集合，精确断言 `DrawItems` 的 `ItemId` 序列及 `VisibleLabelSourceIds` 一致，覆盖 median-of-three + Lomuto 分区路径与标签预留两阶段逻辑。
+- **P3-03（预留比例纳入缓存身份）**：`OverviewVisibleSetPolicy.IdentityKey` 改为 `"{PolicyVersion}:max={MaxDrawItems}:labelReserve={ReservedLabelBudgetFraction:0.00}"`（invariant 文本），当前为 `pra05-overview-visible-set-v2:max=<budget>:labelReserve=0.10`；今后仅修改预留比例也会使 `ChunkSceneCacheKey` 与 `VisibleLabelFilterIdentity` 失效。设计 §3.1/§3.4 同步更新。
+
+**最新 sweep 证据**：`PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`，`generatedAtUtc = 2026-12-29T15:48:03.1638500+00:00`，全 8 夹具 × 4 预算，policyKey `pra05-overview-visible-set-v2:max=<budget>:labelReserve=0.10`。
+- 500k（5000 条标签）：被抑制帧标签候选 `500/1000/2000/5000`，最多绘制 `162/209/243/266`；prepMax `146.2/182.5/242.7/418.9 ms`，`maxVisibleSetSelectionMs` `113.0/116.0/107.2/168.5 ms`，renderMax `256.2/381.1/458.9/844.1 ms`（渲染与选择语义未变，数值受机器负载波动影响，仅作同版本对照）。
+- 100k：`500/1000/1000/1000`；300k：`500/1000/2000/3000`；`multilingual-labels-2k` 未超预算保持 `2048`。本轮未改选择/渲染逻辑，未重写已跟踪的 4 张 500k 复核 PNG，其 SHA-256 与 §27 验证时一致。
+
+**验证**：全量 Debug `2,502` 通过 / 0 失败（Desktop `588`、Presentation `508`、Domain `784`、Infrastructure `422`、Application `200`）；全量 Release `2,498` 通过 / 0 失败（Desktop `584`、Presentation `508`、Domain `784`、Infrastructure `422`、Application `200`）。3 项 P3 的处理状态已追加到复核报告 §6。预算未冻结、默认运行时 identity、500k 真实窗口低缩放截图与独立第三方审查仍未进行。

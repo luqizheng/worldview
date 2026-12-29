@@ -42,7 +42,7 @@ public sealed class JsonAppSettingsStore
 
                 var dto = JsonSerializer.Deserialize<AppSettingsDto>(File.ReadAllText(_filePath), SerializerOptions)
                     ?? new AppSettingsDto();
-                var budget = dto.LowZoomMaxDrawItems is >= 1
+                var budget = AppSettingsService.IsSupportedBudget(dto.LowZoomMaxDrawItems)
                     ? dto.LowZoomMaxDrawItems
                     : AppSettingsService.DefaultVisibleSetBudget;
                 return new AppSettings(dto.LowZoomPerformanceModeEnabled, budget);

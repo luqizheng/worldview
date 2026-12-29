@@ -406,6 +406,98 @@ public sealed class Pra05CoreContractTests
         Assert.All(selectedLabeled, x => Assert.InRange(x, 100, 119));
     }
 
+    [Fact]
+    public void OverviewVisibleSet_PartialSelection_MatchesFullSortReference_ForLargeCandidateSet()
+    {
+        var items = new List<SceneItem>();
+        var labelEntries = new List<WorldView.Presentation.Text.LabelSourceEntry>();
+        var labelCandidates = new List<WorldView.Presentation.Text.LabelCandidate>();
+        for (var i = 0; i < 40; i++)
+        {
+            var extent = 1 + i * 0.25;
+            var x = i * 0.5;
+            var y = 1;
+            var source = Source("landmass", out var objectId);
+            items.Add(Polygon(source,
+                new ScenePoint(x, y), new ScenePoint(x + extent, y),
+                new ScenePoint(x + extent, y + extent), new ScenePoint(x, y + extent)));
+            labelEntries.Add(new WorldView.Presentation.Text.LabelSourceEntry(objectId, $"Poly{i}"));
+            labelCandidates.Add(new WorldView.Presentation.Text.LabelCandidate(objectId, $"Poly{i}", x, y));
+        }
+        for (var i = 0; i < 40; i++)
+        {
+            var x = 20 + i * 0.5;
+            var source = Source("point_of_interest", out var objectId);
+            items.Add(Point(source, x, 5));
+            if (i % 2 == 0)
+            {
+                labelEntries.Add(new WorldView.Presentation.Text.LabelSourceEntry(objectId, $"Point{i}"));
+                labelCandidates.Add(new WorldView.Presentation.Text.LabelCandidate(objectId, $"Point{i}", x, 5));
+            }
+        }
+        var labels = new WorldView.Presentation.Text.MapLabelContent(
+            labelEntries,
+            labelCandidates,
+            new WorldView.Presentation.Text.MapLabelSourceDiagnostics(
+                labelEntries.Count, labelCandidates.Count, 0, 0, 0, 0));
+        var sourceSnapshot = BuildSnapshotWithLabels(labels, items.ToArray());
+        var request = Viewport(width: 100, height: 40, cameraX: 20, cameraY: 8);
+        Assert.True(PreparedSceneContentBuilder.TryComputeVisibleBounds(request, out var bounds));
+        var query = new ChunkGridCandidateQuery(Grid());
+        var candidates = query.QueryLinearOrAll(sourceSnapshot, bounds);
+        Assert.Equal(80, candidates.Count);
+
+        var labelSourceIds = labelCandidates.Select(static candidate => candidate.SourceId).ToHashSet();
+        var ordered = candidates
+            .Select((entry, ordinal) => new
+            {
+                Ordinal = ordinal,
+                entry.ItemId,
+                entry.Item.Source.ObjectIdentityId,
+                IsPoint = entry.Item is ScenePointItem,
+                Extent = entry.Item is ScenePointItem
+                    ? 0d
+                    : Math.Max(entry.RenderBounds.MaxX - entry.RenderBounds.MinX,
+                        entry.RenderBounds.MaxY - entry.RenderBounds.MinY),
+                IsLabeled = labelSourceIds.Contains(entry.Item.Source.ObjectIdentityId),
+            })
+            .OrderBy(static key => key.IsPoint ? 1 : 0)
+            .ThenByDescending(static key => key.Extent)
+            .ThenBy(static key => key.Ordinal)
+            .ToList();
+
+        foreach (var budget in new[] { 1, 5, 25, 50 })
+        {
+            var policy = new OverviewVisibleSetPolicy("pra05-visible-set-test-v1", budget);
+            var built = PreparedSceneContentBuilder.Build(sourceSnapshot, request,
+                Options(sourceSnapshot, query: new ChunkGridCandidateQuery(Grid()), visibleSetPolicy: policy));
+            Assert.True(built.Succeeded);
+            var content = built.Content!;
+
+            var quota = Math.Min(
+                budget,
+                Math.Max(1, (int)(budget * OverviewVisibleSetPolicy.ReservedLabelBudgetFraction)));
+            var expectedIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var key in ordered.Where(static key => key.IsLabeled).Take(quota))
+                expectedIds.Add(key.ItemId);
+            foreach (var key in ordered)
+            {
+                if (expectedIds.Count >= budget)
+                    break;
+                expectedIds.Add(key.ItemId);
+            }
+
+            Assert.Equal(budget, content.DrawItems.Count);
+            Assert.True(expectedIds.SetEquals(content.DrawItems.Select(static item => item.Item.ItemId)));
+            var expectedSourceIds = ordered
+                .Where(key => expectedIds.Contains(key.ItemId))
+                .Select(static key => key.ObjectIdentityId)
+                .ToHashSet();
+            Assert.NotNull(content.VisibleLabelSourceIds);
+            Assert.True(expectedSourceIds.SetEquals(content.VisibleLabelSourceIds!));
+        }
+    }
+
     private static SceneSnapshot BuildSnapshotWithLabels(WorldView.Presentation.Text.MapLabelContent labels, params SceneItem[] items)
     {
         var context = Context();

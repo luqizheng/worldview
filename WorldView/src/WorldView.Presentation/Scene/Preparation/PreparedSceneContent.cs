@@ -65,7 +65,8 @@ public sealed record OverviewVisibleSetPolicy
     }
 
     public string IdentityKey
-        => $"{PolicyVersion}:max={MaxDrawItems.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+        => $"{PolicyVersion}:max={MaxDrawItems.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
+            + $":labelReserve={ReservedLabelBudgetFraction.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}";
 }
 
 public sealed record ChunkPreparationOptions(

@@ -69,3 +69,13 @@
 1. 处理 P3-01～P3-03 后再安排独立第三方审查（或作为独立审查的已知跟进项）。
 2. 独立审查通过后，再决定是否默认开启低缩放大图性能模式及冻结预算数值。
 3. 真实窗口低缩放验收仍需可打开的大规模 `.wvproject` 夹具路径；当前不阻塞代码独立审查，但不能据此宣称生产验收完成。
+
+## 6. 跟进处理状态（2026-12-29，非独立复审）
+
+复核报告钉定对象为 `eb9a288c`；以下 3 项 P3 已由维护者在后续提交中修复，不改变本报告对 `eb9a288c` 的历史结论，也不构成独立审查通过。
+
+- **P3-01 已修复**：`AppSettingsService` 新增 `IsSupportedBudget`；`JsonAppSettingsStore.Load` 将不在 `BudgetOptions` 中的预算规范化为默认 `50,000`；`SetLowZoomMaxDrawItems` 拒绝不受支持值并抛 `ArgumentOutOfRangeException`。`AppSettingsTests` 新增 `JsonStore_NormalizesUnsupportedBudgetToDefault`、`Service_RejectsUnsupportedBudget`（该类 5 条通过），设置页显示与实际策略一致。
+- **P3-02 已修复**：`Pra05CoreContractTests` 新增 `OverviewVisibleSet_PartialSelection_MatchesFullSortReference_ForLargeCandidateSet`：80 个候选（60 个带标签源、不同 extent 的非点 + 点）超过 `SelectTopK` 的 32 项排序阈值，预算 `1/5/25/50` 下与完整排序参考实现精确对照 `DrawItems` 的 `ItemId` 集合及 `VisibleLabelSourceIds`（Core 35 条通过）。
+- **P3-03 已修复**：`OverviewVisibleSetPolicy.IdentityKey` 改为 `{PolicyVersion}:max={MaxDrawItems}:labelReserve={ReservedLabelBudgetFraction:0.00}`，当前为 `pra05-overview-visible-set-v2:max=<budget>:labelReserve=0.10`；同步更新设计 §3.1/§3.4 与 sweep 证据 `generatedAtUtc = 2026-12-29T15:48:03.1638500+00:00`（500k 标签候选 `500/1000/2000/5000`、最多绘制 `162/209/243/266` 不变，prepMax `146.2/182.5/242.7/418.9 ms`、选择最大 `113.0/116.0/107.2/168.5 ms`）。
+- **验证**：全量 Debug `2,502` 通过 / 0 失败（Desktop `588`、Presentation `508`、Domain `784`、Infrastructure `422`、Application `200`）；全量 Release `2,498` 通过 / 0 失败（Desktop `584`、Presentation `508`、Domain `784`、Infrastructure `422`、Application `200`）。详见实现报告 §28。
+- **仍未完成**：独立第三方审查、500k 真实窗口低缩放截图、预算数值冻结与默认运行时开启；本跟进仅清理复核发现的 3 项 P3，不改变 `APPROVED_WITH_FOLLOW_UP` 的维护者预审定位。

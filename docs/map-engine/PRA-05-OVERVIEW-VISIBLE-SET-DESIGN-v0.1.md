@@ -42,7 +42,7 @@
 
 新增候选策略 `OverviewVisibleSetPolicy`（工作名称，最终类型名以实现为准）：
 
-- `PolicyVersion`：当前为 `pra05-overview-visible-set-v2`（v2 在 v1 排序基础上增加标签对象预留额度），进入 Prepared 缓存键与诊断；
+- `PolicyVersion`：当前为 `pra05-overview-visible-set-v2`（v2 在 v1 排序基础上增加标签对象预留额度），进入 Prepared 缓存键与诊断；`IdentityKey` 由 `{PolicyVersion}:max={MaxDrawItems}:labelReserve={ReservedLabelBudgetFraction:0.00}` 组成（如 `pra05-overview-visible-set-v2:max=5000:labelReserve=0.10`），保证只改预留比例也会改变缓存身份；
 - `MaxDrawItems`：单帧允许的最大可见绘制要素数（候选值仅用于 sweep：5,000 / 10,000 / 20,000 / 50,000，均不冻结）；
 - 默认 `null` = 完全保持当前 identity full-detail 路径。
 
@@ -82,7 +82,7 @@ v2 选择分两阶段执行（`OverviewVisibleSetPolicy.ReservedLabelBudgetFract
 
 ### 3.4 缓存与诊断
 
-- `ChunkPreparationOptions` 增加可选 `OverviewVisibleSetPolicy?`；`ChunkSceneCacheKey` 增加 `VisibleSetPolicyKey`（identity 时固定为 `identity`），`ChunkSceneProduct` 记录对应 key 或通过缓存键隔离；策略版本或 `MaxDrawItems` 改变必须使受影响 chunk 缓存键失效并重建，不能复用按旧预算构建的 chunk 产品。
+- `ChunkPreparationOptions` 增加可选 `OverviewVisibleSetPolicy?`；`ChunkSceneCacheKey` 增加 `VisibleSetPolicyKey`（identity 时固定为 `identity`），`ChunkSceneProduct` 记录对应 key 或通过缓存键隔离；策略版本、`MaxDrawItems` 或 `ReservedLabelBudgetFraction` 改变必须使受影响 chunk 缓存键失效并重建，不能复用按旧预算构建的 chunk 产品。
 - `FragmentCacheKey` 不变（fragment 内容只由源项/块地址/LOD/裁剪决定，与选择策略无关）；同一选中要素在不同预算下可复用同一 fragment。
 - 诊断新增：`PolicyKey`、`CandidateCount`、`SelectedCount`、`SuppressedCount`、`SelectionMilliseconds`；现有 `DrawItemCount`/fragment 计数保持真实选中后的值。
 - 基准证据不得覆盖现有 identity 证据：新增独立证据文件（如 `PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`），现有 `PRA-05-BASELINE-EVIDENCE-v0.1.json` 继续作为 identity full-detail 基线。

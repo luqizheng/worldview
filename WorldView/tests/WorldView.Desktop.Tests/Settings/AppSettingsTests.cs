@@ -34,6 +34,47 @@ public sealed class AppSettingsTests
     }
 
     [Fact]
+    public void JsonStore_NormalizesUnsupportedBudgetToDefault()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "worldview-app-settings-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var preferencesDir = Path.Combine(root, "preferences");
+            Directory.CreateDirectory(preferencesDir);
+            File.WriteAllText(
+                Path.Combine(preferencesDir, "app-settings.json"),
+                "{\"LowZoomPerformanceModeEnabled\":true,\"LowZoomMaxDrawItems\":1234}");
+            var loaded = new JsonAppSettingsStore(root).Load();
+            Assert.True(loaded.LowZoomPerformanceModeEnabled);
+            Assert.Equal(AppSettingsService.DefaultVisibleSetBudget, loaded.LowZoomMaxDrawItems);
+            var service = new AppSettingsService(new JsonAppSettingsStore(root));
+            Assert.Equal(AppSettingsService.DefaultVisibleSetBudget, service.EffectiveVisibleSetPolicy!.MaxDrawItems);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Service_RejectsUnsupportedBudget()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "worldview-app-settings-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var service = new AppSettingsService(new JsonAppSettingsStore(root));
+            Assert.Throws<ArgumentOutOfRangeException>(() => service.SetLowZoomMaxDrawItems(1234));
+            Assert.Equal(AppSettingsService.DefaultVisibleSetBudget, service.LowZoomMaxDrawItems);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Service_TogglesPolicyAndRoundTripsPersistedBudget()
     {
         var root = Path.Combine(Path.GetTempPath(), "worldview-app-settings-" + Guid.NewGuid().ToString("N"));
