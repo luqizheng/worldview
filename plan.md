@@ -2638,3 +2638,8 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 
 - 在真实 Debug `WorldView.Desktop.exe`（Windows 11）通过 UI Automation + 截图观察完成冒烟：Settings 页默认关闭时开关 false、预算下拉禁用显示 50,000、状态文案正确；真实切换开启并选择 20,000 后 AX 与磁盘 `%LOCALAPPDATA%\WorldView\preferences\app-settings.json` 同步为 true/20000；关闭重启重开项目后设置恢复；在开启状态下打开 `I7 populated map` 成功发布场景（快照 v1、267%）无异常。测试后将本机偏好文件删除恢复默认关闭。
 - 记录 `docs/map-engine/PRA-05-SETTINGS-SMOKE-v0.1/README.md`（无二进制截图；验证真实窗口控件/持久化/重启恢复/带设置打开地图，不代表 500k 真实窗口低缩放截图或独立审查）。
+
+## 10.147 PRA-05 sweep 证据补充标签过滤统计 — 2026-12-29
+
+- `Pra05BaselineHarnessTests` 的 Prepared 脚本测量补充标签统计字段（标签渲染帧数、抑制帧标签候选 min/max、最大绘制数、可见集抑制数/标签源数/期望可见标签候选数），并重跑全量可见集 sweep 写入 `PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T13:15:07.8088241+00:00`）。
+- 关键发现：500k 夹具 5000 条标签全在点对象，预算非点优先导致 5k/10k/20k/50k 被抑制帧标签候选均为 0；100k 预算 50k 时被抑制帧仍有 180 条标签候选、最多绘制 91 条；`multilingual-labels-2k` 未超预算保持 2048 条不变。该结果显示标签过滤真实生效，同时暴露 500k 合成夹具低缩放无标签的产品取舍（是否给标签/点保留预算比例待决定）；预算仍未冻结、默认 identity、独立审查未进行。同步更新复核 README、实现报告 §25。验证：Debug 全解决方案 `2,497` 通过 / 0 失败（Desktop `586`、Presentation `505`）；Release 全解决方案 `2,493` 通过 / 0 失败（Desktop `582`、Presentation `505`）。

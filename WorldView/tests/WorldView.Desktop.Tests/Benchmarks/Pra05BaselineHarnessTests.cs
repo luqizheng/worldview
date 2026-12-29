@@ -619,6 +619,18 @@ public sealed class Pra05BaselineHarnessTests
         var maxCandidateQueryMs = 0.0;
         var maxChunkBuildMs = 0.0;
         var maxDrawBatchMs = 0.0;
+        var labelRenderFrames = 0;
+        var totalLabelCandidates = 0L;
+        var maxLabelCandidates = 0;
+        var totalLabelPlaced = 0L;
+        var maxLabelPlaced = 0;
+        var maxVisibleSetSuppressed = 0;
+        var maxVisibleLabelSourceCount = 0;
+        var maxExpectedVisibleLabelCandidates = 0;
+        var labelSuppressedFrames = 0;
+        var minLabelCandidatesWhenSuppressed = int.MaxValue;
+        var maxLabelCandidatesWhenSuppressed = 0;
+        var maxLabelPlacedWhenSuppressed = 0;
         string? lodLevel = null;
 
         for (var index = 0; index < steps.Count; index++)
@@ -647,6 +659,23 @@ public sealed class Pra05BaselineHarnessTests
             maxCandidateQueryMs = Math.Max(maxCandidateQueryMs, diagnostics.Timing.CandidateQueryMilliseconds);
             maxChunkBuildMs = Math.Max(maxChunkBuildMs, diagnostics.Timing.ChunkBuildMilliseconds);
             maxDrawBatchMs = Math.Max(maxDrawBatchMs, diagnostics.Timing.DrawBatchMilliseconds);
+            maxVisibleSetSuppressed = Math.Max(maxVisibleSetSuppressed, diagnostics.VisibleSetSuppressedCount);
+            maxVisibleLabelSourceCount = Math.Max(maxVisibleLabelSourceCount, content.VisibleLabelSourceIds?.Count ?? 0);
+            if (content.VisibleLabelSourceIds is { } visibleLabelIds)
+            {
+                var expectedVisibleLabels = 0;
+                foreach (var candidate in snapshot.Labels.Candidates)
+                {
+                    if (visibleLabelIds.Contains(candidate.SourceId))
+                        expectedVisibleLabels++;
+                }
+                maxExpectedVisibleLabelCandidates = Math.Max(maxExpectedVisibleLabelCandidates, expectedVisibleLabels);
+            }
+            else
+            {
+                maxExpectedVisibleLabelCandidates = Math.Max(
+                    maxExpectedVisibleLabelCandidates, snapshot.Labels.Candidates.Count);
+            }
             lodLevel ??= content.LodSelection.Level.ToString();
             Assert.True(diagnostics.Cache.FragmentEntries <= PreparedCacheMaxEntries);
             Assert.True(diagnostics.Cache.FragmentRetainedBytes <= PreparedCacheMaxLogicalBytes);
@@ -666,6 +695,23 @@ public sealed class Pra05BaselineHarnessTests
             var renderStarted = Stopwatch.GetTimestamp();
             renderer.Draw(surface.Canvas, frame);
             renderTimes.Add(Stopwatch.GetElapsedTime(renderStarted).TotalMilliseconds);
+            if (renderer.LastLabelRenderStats is { } labelStats)
+            {
+                labelRenderFrames++;
+                totalLabelCandidates += labelStats.CandidateCount;
+                maxLabelCandidates = Math.Max(maxLabelCandidates, labelStats.CandidateCount);
+                totalLabelPlaced += labelStats.PlacedCount;
+                maxLabelPlaced = Math.Max(maxLabelPlaced, labelStats.PlacedCount);
+                if (diagnostics.VisibleSetSuppressedCount > 0)
+                {
+                    labelSuppressedFrames++;
+                    minLabelCandidatesWhenSuppressed = Math.Min(
+                        minLabelCandidatesWhenSuppressed, labelStats.CandidateCount);
+                    maxLabelCandidatesWhenSuppressed = Math.Max(
+                        maxLabelCandidatesWhenSuppressed, labelStats.CandidateCount);
+                    maxLabelPlacedWhenSuppressed = Math.Max(maxLabelPlacedWhenSuppressed, labelStats.PlacedCount);
+                }
+            }
         }
 
         return new Pra05PreparedScriptRecord
@@ -697,6 +743,18 @@ public sealed class Pra05BaselineHarnessTests
             RenderP50Ms = renderTimes.Count == 0 ? 0 : Percentile(renderTimes, 0.50),
             RenderP95Ms = renderTimes.Count == 0 ? 0 : Percentile(renderTimes, 0.95),
             RenderMaxMs = renderTimes.Count == 0 ? 0 : renderTimes.Max(),
+            LabelRenderFrameCount = labelRenderFrames,
+            TotalLabelCandidateCount = totalLabelCandidates,
+            MaxLabelCandidateCount = maxLabelCandidates,
+            TotalLabelPlacedCount = totalLabelPlaced,
+            MaxLabelPlacedCount = maxLabelPlaced,
+            MaxVisibleSetSuppressedCount = maxVisibleSetSuppressed,
+            MaxVisibleLabelSourceCount = maxVisibleLabelSourceCount,
+            MaxExpectedVisibleLabelCandidates = maxExpectedVisibleLabelCandidates,
+            LabelSuppressedFrameCount = labelSuppressedFrames,
+            MinLabelCandidateCountWhenSuppressed = labelSuppressedFrames == 0 ? 0 : minLabelCandidatesWhenSuppressed,
+            MaxLabelCandidateCountWhenSuppressed = maxLabelCandidatesWhenSuppressed,
+            MaxLabelPlacedCountWhenSuppressed = maxLabelPlacedWhenSuppressed,
         };
     }
 
@@ -863,6 +921,18 @@ public sealed class Pra05BaselineHarnessTests
         public required double RenderP50Ms { get; init; }
         public required double RenderP95Ms { get; init; }
         public required double RenderMaxMs { get; init; }
+        public required int LabelRenderFrameCount { get; init; }
+        public required long TotalLabelCandidateCount { get; init; }
+        public required int MaxLabelCandidateCount { get; init; }
+        public required long TotalLabelPlacedCount { get; init; }
+        public required int MaxLabelPlacedCount { get; init; }
+        public required int MaxVisibleSetSuppressedCount { get; init; }
+        public required int MaxVisibleLabelSourceCount { get; init; }
+        public required int MaxExpectedVisibleLabelCandidates { get; init; }
+        public required int LabelSuppressedFrameCount { get; init; }
+        public required int MinLabelCandidateCountWhenSuppressed { get; init; }
+        public required int MaxLabelCandidateCountWhenSuppressed { get; init; }
+        public required int MaxLabelPlacedCountWhenSuppressed { get; init; }
     }
 
     private sealed class Pra05PreparedCacheRecord

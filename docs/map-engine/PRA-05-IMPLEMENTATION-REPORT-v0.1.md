@@ -440,3 +440,11 @@
 ## 24. 后续修订：设置页真实桌面窗口验证（2026-12-29）
 
 在真实 `WorldView.Desktop.exe`（Debug，Windows 11）中通过 Windows UI Automation 与真实窗口截图观察完成设置页冒烟，记录见 `docs/map-engine/PRA-05-SETTINGS-SMOKE-v0.1/README.md`：打开测试项目→切到 Settings，观察到开关默认 `false`、预算下拉禁用并显示 50,000、状态文案正确；真实点击开启后下拉可用；选择 20,000 后本机 `app-settings.json` 写入 `LowZoomPerformanceModeEnabled=true`/`LowZoomMaxDrawItems=20000`；关闭并重启应用重新打开项目后设置恢复为开启+20,000；在开启状态下重新打开 `I7 populated map` 成功发布场景（快照 v1、267%），无异常。测试后已删除临时偏好文件恢复默认关闭。该冒烟验证真实窗口控件/持久化/重启恢复/带设置打开地图，不代表 500k 真实窗口低缩放截图或独立审查。
+
+## 25. 后续修订：可见集 sweep 证据补充标签过滤统计（2026-12-29）
+
+**改动**：`Pra05BaselineHarnessTests.MeasurePreparedScript` 增加标签统计采集并写入 `PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T13:15:07.8088241+00:00`）：`labelRenderFrameCount`、`maxLabelCandidateCount`、`labelSuppressedFrameCount`、`min/maxLabelCandidateCountWhenSuppressed`、`maxLabelPlacedCountWhenSuppressed`，以及 `maxVisibleSetSuppressedCount`、`maxVisibleLabelSourceCount`、`maxExpectedVisibleLabelCandidates`。
+
+**结果与发现**：
+- 预算实际抑制候选的采样帧中，500k 的 5k/10k/20k/50k 标签候选均为 `0`（原全局 5000 条全部挂在点对象上；预算“非点优先”选中 200k 个非点对象，所有点及其标签被抑制）；100k 在 50k 预算下被抑制帧仍有 `180` 条标签候选、最多 `91` 条绘制（40k 非点先入选后保留部分点）；`multilingual-labels-2k` 未超预算，保持 `2048` 条标签候选不变。这证明标签过滤在真实夹具上生效，同时暴露“500k 合成夹具在 ≤50k 预算下无标签”的产品取舍：是否给标签/点保留预算比例仍待产品决定。
+- 本次 sweep 在较低机器负载下运行，500k renderMax 为 `465.5 ms`（50k）/`387.5 ms`（5k），prepMax `607.8 ms`（50k），与上一轮数值仅作同版本对照，不作为冻结依据。默认运行时、预算未冻结、独立审查未进行不变。全量验证：Debug `2,497` 通过 / 0 失败（Desktop `586`、Presentation `505`）、Release `2,493` 通过 / 0 失败（Desktop `582`、Presentation `505`）。
