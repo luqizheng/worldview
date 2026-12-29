@@ -140,7 +140,12 @@ internal static class Program
                 "0",
                 StringComparison.Ordinal)
                 ? null
-                : PreparedViewportRuntimeConfig.BenchmarkCandidate;
+                : PreparedViewportRuntimeConfig.BenchmarkCandidate with
+                {
+                    // Opt-in only: without WV_PRA05_VISIBLE_SET_BUDGET the runtime stays identity full-detail.
+                    OverviewVisibleSetPolicy = PreparedViewportRuntimeConfig.ParseVisibleSetBudget(
+                        Environment.GetEnvironmentVariable("WV_PRA05_VISIBLE_SET_BUDGET")),
+                };
 
         // UI Dispatcher 边界（WP-RA-02-A R1-P1-01）：ContextSwitched 后台路径的
         // ViewModel 属性更新经 Avalonia UI 线程投递（见 ProjectWorkspaceViewModel）。

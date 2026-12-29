@@ -372,3 +372,16 @@
 4. 用当前代码重跑 headless 画面复核（`formal-vectors-500k` 四预算 PNG）：已提交的 identity/5k/20k/50k 四张 PNG 字节均未变化（`git status` 无修改），说明本轮查询优化未改变首帧绘制结果；该复核仍只是 headless 单夹具单帧，不是真实窗口截图。
 
 **验证**：`Pra05CoreContractTests` 30 通过；`Pra05BaselineHarnessTests` 2 通过；Debug 全解决方案构建 0 错误、`2,488` 通过 / 0 失败（Presentation `503`、Desktop `579`）；Release 构建 0 错误、`2,484` 通过 / 0 失败（少 4 条 `#if DEBUG` 测试）。
+
+## 18. 后续修订：运行时可见集预算开关与低缩放产品取舍（2026-12-29）
+
+**产品取舍（由实现方代为决定）**：
+- 默认运行时继续使用 identity full-detail；低缩放可见集预算仅通过显式环境变量启用，不影响既有真实窗口/像素等价行为。
+- 若启用低缩放预算，首选候选为 `50,000`（`Pra05OverviewVisibleSetPolicyVersion = pra05-overview-visible-set-v1`）：5k/10k 在 300k/500k 会把所选大形状全部送入 Large Feature 路径并完全抑制点与小几何，不适合作为默认；50k 保留最多细节（500k 下 `maxFragments = 50,127`、renderMax 约 `708.5 ms`），20k 保留为更省性能的备选，5k/10k 仅用于压力测试。
+- 命中语义按已实现的“所见即可点”（只命中 Prepared 帧的 DrawItems）执行；PRA-04 全局标签与可见集一致性仍作为待实现项，不因启用预算而宣称标签已过滤。
+
+**实现**：`PreparedViewportRuntimeConfig` 新增 `ParseVisibleSetBudget(string? rawBudget)`（仅接受正整数，空白/非法/`0`/负数均返回 null = identity）、`OverviewVisibleSetPolicyVersion` 与 `RecommendedOverviewVisibleSetBudget = 50_000`；`Program` 在 Prepared 运行时启用时读取 `WV_PRA05_VISIBLE_SET_BUDGET`，通过 `BenchmarkCandidate with { OverviewVisibleSetPolicy = ... }` 注入。`WV_PRA05_PREPARED_RUNTIME=0` 仍关闭 Prepared 运行时。
+
+**测试**：`PreparedViewportRuntimeConfigTests.RuntimeConfig_VisibleSetBudget_IsOptInAndParsedDefensively` 覆盖默认 null、非法值回退与 `" 50000 "` 解析；全量更新为 Presentation `503`、Desktop `580`、Debug `2,489`、Release `2,485`，均 0 失败。
+
+**限制**：尚未用该开关做 500k 真实窗口截图（现有真实窗口夹具为小场景）；预算数值仍不是冻结生产默认，独立审查仍未进行。

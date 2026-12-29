@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using WorldView.Presentation.Scene.Caching;
 using WorldView.Presentation.Scene.Chunking;
 using WorldView.Presentation.Scene.Lod;
@@ -32,6 +33,22 @@ public sealed record PreparedViewportRuntimeConfig(
         CacheMaxEntries: 4096,
         CacheMaxLogicalBytes: 128L * 1024 * 1024,
         Debounce: TimeSpan.FromMilliseconds(75));
+
+    internal const string OverviewVisibleSetPolicyVersion = "pra05-overview-visible-set-v1";
+    internal const int RecommendedOverviewVisibleSetBudget = 50_000;
+
+    internal static OverviewVisibleSetPolicy? ParseVisibleSetBudget(string? rawBudget)
+    {
+        if (string.IsNullOrWhiteSpace(rawBudget))
+            return null;
+        if (!int.TryParse(rawBudget.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var budget)
+            || budget < 1)
+        {
+            return null;
+        }
+
+        return new OverviewVisibleSetPolicy(OverviewVisibleSetPolicyVersion, budget);
+    }
 
     internal ChunkPreparationOptions CreateOptions(Guid mapSpaceId)
         => new(

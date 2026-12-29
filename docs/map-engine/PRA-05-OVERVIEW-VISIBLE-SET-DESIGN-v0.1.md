@@ -1,6 +1,6 @@
 # PRA-05 低缩放可见集预算设计提案 v0.1
 
-状态：**IMPLEMENTED (opt-in candidate) / 未冻结 / 默认 identity**（实现与证据见 `PRA-05-IMPLEMENTATION-REPORT-v0.1.md` §16–§17、`PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`）
+状态：**IMPLEMENTED (opt-in candidate) / 未冻结 / 默认 identity**（实现与证据见 `PRA-05-IMPLEMENTATION-REPORT-v0.1.md` §16–§18、`PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`）
 日期：2026-12-29
 基线：`master @ b64316b4`
 范围：仅针对 PRA-05 Prepared 帧在低缩放/大视口下的 CPU 准备与渲染成本；不改变中高缩放全量 identity full-detail 语义，不引入有损几何简化，不改变默认运行时配置。

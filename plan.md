@@ -2594,3 +2594,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 重生成证据：identity `generatedAtUtc = 2026-12-29T11:08:03.6629400+00:00`（`appliedRenderMode = full`），500k 缩放总/最大 `3,126.19 / 1,296.60 ms`（上轮 `3,960.14 / 2,151.78`），renderTotal/Max `4,812.64 / 1,826.21 ms`，candidateMax `540.59 ms`，chunkMax `841.93 ms`，maxFragments `515,442`；sweep `generatedAtUtc = 2026-12-29T11:05:15.7895337+00:00`，500k 预算 5k 缩放总/最大 `1,351.8 / 1,054.9 ms`、renderMax `423.8 ms`、chunkMax `6.5 ms`（上轮 `230.32 ms`），50k renderMax `708.5 ms`、maxFragments `50,127`、chunkMax `217.5 ms`；candidateMax 500k 约 `545–591 ms`（连续缩放非全域帧仍会构建一次网格索引）。
 - 用当前代码重跑 headless 画面复核：已提交 4 张 `formal-vectors-500k` PNG 字节未变化，说明查询优化未改变首帧像素；该复核仍为 headless 单夹具单帧，非真实窗口截图。
 - 验证：Presentation 503、Desktop 579；Debug 全解决方案 `2,488` 通过 / 0 失败；Release `2,484` 通过 / 0 失败。默认运行时仍 identity，预算未冻结；5k/10k 全部走 Large Feature、点与细部被抑制及标签/命中产品语义仍待确认；未进行独立审查。
+
+## 10.140 PRA-05 运行时可见集预算开关与产品取舍 — 2026-12-29
+
+- 产品取舍由实现方代为确定：默认运行时保持 identity full-detail；`WV_PRA05_VISIBLE_SET_BUDGET=<正整数>` 显式 opt-in 低缩放预算，首选评估值为 `50,000`（5k/10k 仅压力测试，20k 作为性能备选）；命中语义沿用“所见即可点”，PRA-04 全局标签与可见集一致性仍为待实现项。
+- `PreparedViewportRuntimeConfig` 新增 `ParseVisibleSetBudget`、`OverviewVisibleSetPolicyVersion = pra05-overview-visible-set-v1`、`RecommendedOverviewVisibleSetBudget = 50_000`；`Program` 在 Prepared 运行时启用时读取该环境变量并注入 `BenchmarkCandidate with { OverviewVisibleSetPolicy = ... }`；`WV_PRA05_PREPARED_RUNTIME=0` 仍回退 legacy。
+- 新增 `PreparedViewportRuntimeConfigTests.RuntimeConfig_VisibleSetBudget_IsOptInAndParsedDefensively`（默认 null、非法/零/负数回退、`" 50000 "` 解析）。全量验证：Presentation 503、Desktop 580；Debug `2,489` 通过 / 0 失败；Release `2,485` 通过 / 0 失败。
+- 文档：实现报告新增 §18；参数决策 §3 更新运行时注入方式；设计文档状态引用 §16–§18。限制：尚未用该开关做 500k 真实窗口截图，预算未冻结，独立审查未进行。
