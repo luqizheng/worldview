@@ -383,6 +383,32 @@ public sealed class Pra05CoreContractTests
         Assert.Equal(0, gridQuery.IndexBuildCount);
     }
 
+    [Fact]
+    public void PreparedScene_WithGridQuery_ReusesNonLargeIndexForInteriorFrame()
+    {
+        var line = Line(Source("river", out _), new ScenePoint(-50, 0), new ScenePoint(50, 0));
+        var point = Point(Source("point_of_interest", out _), 0, 0);
+        var source = BuildSnapshot(line, point);
+        var gridQuery = new ChunkGridCandidateQuery(Grid());
+        var options = Options(source, largeFeaturePolicy: new LargeFeaturePolicy(chunkSpanThreshold: 2),
+            query: gridQuery);
+
+        var fullRequest = Viewport(width: 120, height: 40, cameraX: 0, cameraY: 0, zoom: 1);
+        var full = PreparedSceneContentBuilder.Build(
+            source, fullRequest, options, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(full.Succeeded, full.Diagnostic);
+        Assert.Equal(2, full.Content!.DrawItems.Count);
+        Assert.Equal(0, gridQuery.IndexBuildCount);
+
+        var interiorRequest = Viewport(width: 20, height: 20, cameraX: 0, cameraY: 0, zoom: 1);
+        var interior = PreparedSceneContentBuilder.Build(
+            source, interiorRequest, options, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(interior.Succeeded, interior.Diagnostic);
+        Assert.Equal(2, interior.Content!.DrawItems.Count);
+        Assert.Equal(1, interior.Content.Diagnostics.LargeFeatureFragmentCount);
+        Assert.Equal(0, gridQuery.IndexBuildCount);
+    }
+
     // ---- P05-02 fragments / Large Feature ----
 
     [Fact]

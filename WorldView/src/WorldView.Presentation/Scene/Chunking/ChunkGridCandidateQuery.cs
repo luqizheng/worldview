@@ -92,6 +92,36 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
     }
 
     /// <summary>
+    /// Prepared candidate query that merges the cached non-Large cell index with the excluded
+    /// Large Feature entries. Avoids building a second full cell index after a full-map frame
+    /// already built the non-Large index during chunk preparation.
+    /// </summary>
+    internal IReadOnlyList<SnapshotSpatialIndexEntry> QueryWithLargeFeaturesForPolicy(
+        SceneSnapshot sourceSnapshot,
+        SceneBounds queryBounds,
+        LargeFeaturePolicy largeFeaturePolicy)
+    {
+        ArgumentNullException.ThrowIfNull(sourceSnapshot);
+        ArgumentNullException.ThrowIfNull(largeFeaturePolicy);
+        if (queryBounds.IsEmpty)
+            return Array.Empty<SnapshotSpatialIndexEntry>();
+        var allGeometryBounds = sourceSnapshot.SpatialIndex.GeometryBounds;
+        if (allGeometryBounds.HasContent
+            && queryBounds.MinX <= allGeometryBounds.MinX
+            && queryBounds.MaxX >= allGeometryBounds.MaxX
+            && queryBounds.MinY <= allGeometryBounds.MinY
+            && queryBounds.MaxY >= allGeometryBounds.MaxY)
+            return sourceSnapshot.SpatialIndex.QueryAll(sourceSnapshot);
+        if (!_grid.TryGetCandidateRange(queryBounds, out var range))
+            return sourceSnapshot.SpatialIndex.Query(sourceSnapshot, queryBounds);
+        if (TryGetRangeCount(range, out var count) && count > 65_536)
+            return sourceSnapshot.SpatialIndex.Query(sourceSnapshot, queryBounds);
+
+        var index = GetOrCreateNonLargeIndex(sourceSnapshot, largeFeaturePolicy);
+        return index.QueryIncludingExcludedLarge(queryBounds, range);
+    }
+
+    /// <summary>
     /// Builds (once, thread-safely) the non-Large cell index for a snapshot/policy. Prepared
     /// builds call this before parallel chunk work so worker threads never compete to construct
     /// the same index.
@@ -232,15 +262,18 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
         private readonly IReadOnlyList<SnapshotSpatialIndexEntry> _entries;
         private readonly Dictionary<(long X, long Y), int[]> _cells;
         private readonly int[] _unindexed;
+        private readonly int[] _excludedLarge;
 
         private GridCellIndex(
             IReadOnlyList<SnapshotSpatialIndexEntry> entries,
             Dictionary<(long X, long Y), int[]> cells,
-            int[] unindexed)
+            int[] unindexed,
+            int[] excludedLarge)
         {
             _entries = entries;
             _cells = cells;
             _unindexed = unindexed;
+            _excludedLarge = excludedLarge;
         }
 
         public static GridCellIndex Build(
@@ -259,6 +292,7 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
             // string hashing and ordinal string comparisons on large viewports.
             var lists = new Dictionary<(long X, long Y), List<int>>();
             var unindexed = new List<int>();
+            var excludedLarge = new List<int>();
             for (var ordinal = 0; ordinal < entries.Count; ordinal++)
             {
                 var entry = entries[ordinal];
@@ -271,6 +305,7 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
                     && entry.Item is not ScenePointItem
                     && excludeLargeFeaturePolicy.IsLargeFeatureRange(range))
                 {
+                    excludedLarge.Add(ordinal);
                     continue;
                 }
                 if (!TryGetRangeCount(range, out var span) || span > 256)
@@ -301,7 +336,47 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
             var cells = new Dictionary<(long X, long Y), int[]>(lists.Count);
             foreach (var pair in lists)
                 cells.Add(pair.Key, pair.Value.ToArray());
-            return new GridCellIndex(entries, cells, unindexed.ToArray());
+            return new GridCellIndex(entries, cells, unindexed.ToArray(), excludedLarge.ToArray());
+        }
+
+        public IReadOnlyList<SnapshotSpatialIndexEntry> QueryIncludingExcludedLarge(
+            SceneBounds queryBounds,
+            ChunkRange range)
+        {
+            var indexed = Query(queryBounds, range);
+            if (_excludedLarge.Length == 0)
+                return indexed;
+
+            List<SnapshotSpatialIndexEntry>? large = null;
+            for (var i = 0; i < _excludedLarge.Length; i++)
+            {
+                var entry = _entries[_excludedLarge[i]];
+                if (!entry.RenderBounds.Overlaps(queryBounds))
+                    continue;
+                large ??= new List<SnapshotSpatialIndexEntry>(_excludedLarge.Length);
+                large.Add(entry);
+            }
+            if (large is null)
+                return indexed;
+            if (indexed.Count == 0)
+                return large;
+
+            // Both inputs are already ordered by ItemId ordinal; merge without re-sorting.
+            var merged = new List<SnapshotSpatialIndexEntry>(indexed.Count + large.Count);
+            var indexedIndex = 0;
+            var largeIndex = 0;
+            while (indexedIndex < indexed.Count && largeIndex < large.Count)
+            {
+                if (string.CompareOrdinal(indexed[indexedIndex].ItemId, large[largeIndex].ItemId) <= 0)
+                    merged.Add(indexed[indexedIndex++]);
+                else
+                    merged.Add(large[largeIndex++]);
+            }
+            while (indexedIndex < indexed.Count)
+                merged.Add(indexed[indexedIndex++]);
+            while (largeIndex < large.Count)
+                merged.Add(large[largeIndex++]);
+            return merged;
         }
 
         public IReadOnlyList<SnapshotSpatialIndexEntry> Query(SceneBounds queryBounds, ChunkRange range)

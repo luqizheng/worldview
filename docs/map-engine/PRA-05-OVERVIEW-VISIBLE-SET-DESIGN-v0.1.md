@@ -123,3 +123,5 @@
 已按 §7 完成 opt-in 实现与 sweep，默认运行时保持 identity（`OverviewVisibleSetPolicy = null`）；5k/10k/20k/50k 均未冻结。最新 sweep（`generatedAtUtc = 2026-12-29T11:05:15.7895337+00:00`，已完成全域视口跳过网格索引与 selected-subset chunk 查询优化）显示 500k 预算 5k 时缩放总/最大 `1,351.8 / 1,054.9 ms`、renderMax `423.8 ms`、chunkMax `6.5 ms`（最新 identity 基线缩放总/最大 `3,126.19 / 1,296.60 ms`、renderMax `1,826.21 ms`），但 5k/10k 选中项仍全部为 Large Feature、`maxFragmentCount = 0`（点与细部被抑制），候选查询在非全域缩放帧仍约 `0.55–0.60 s`；视觉/标签/命中产品语义与真实低缩放截图尚未确认。详细实现、测试计数与风险见实现报告 §16–§17。
 
 补充 headless 画面复核（`PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1`）显示 500k 最低缩放首帧四预算共享全局标签并主导画面，未出现明显布局崩坏，5k 缺少部分底层填充；该复核不是真实窗口截图，不构成冻结依据。
+
+候选查询后续复用 nonLarge 索引（实现报告 §19）：identity 500k `candidateMax` 降至约 `2.5 ms`；最新 sweep（`2026-12-29T12:05:39.9558709+00:00`）500k 预算 5k 缩放总/最大 `838.7 / 541.3 ms`、renderMax `415.2 ms`，50k renderMax `692.9 ms`、`maxFragments = 50,127`。默认运行时与未冻结状态不变，`WV_PRA05_VISIBLE_SET_BUDGET` 仍为显式 opt-in。

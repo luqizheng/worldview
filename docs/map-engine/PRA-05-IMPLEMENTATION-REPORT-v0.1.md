@@ -385,3 +385,20 @@
 **测试**：`PreparedViewportRuntimeConfigTests.RuntimeConfig_VisibleSetBudget_IsOptInAndParsedDefensively` 覆盖默认 null、非法值回退与 `" 50000 "` 解析；`Pra05PreparedRuntimeIntegrationTests.Binding_WithRuntimeVisibleSetBudget_PublishesReducedDrawItems` 覆盖通过 `BenchmarkCandidate with { OverviewVisibleSetPolicy = ParseVisibleSetBudget("1") }` 的运行时配置发布 Prepared 帧：2 个点只绘制 1 个，诊断 `VisibleSetCandidateCount = 2`、`VisibleSetSelectedCount = 1`、`VisibleSetSuppressedCount = 1`。全量更新为 Presentation `503`、Desktop `581`（Debug）/ `577`（Release）、Debug `2,490`、Release `2,486`，均 0 失败。
 
 **限制**：尚未用该开关做 500k 真实窗口截图（现有真实窗口夹具为小场景）；预算数值仍不是冻结生产默认，独立审查仍未进行。
+
+## 19. 后续修订：候选查询复用 NonLarge 索引（2026-12-29）
+
+**背景**：§17 优化后，identity 首帧（全域）在 chunk 阶段构建了 non-Large 网格索引，但下一帧进入非全域视口时，候选查询仍重新构建一份完整 `GridCellIndex`（500k 下约 0.5–0.7 s）。
+
+**实现**：
+- `ChunkGridCandidateQuery.GridCellIndex` 记录构建时被 Large Feature 策略排除的 ordinal（`_excludedLarge`）；新增 `QueryIncludingExcludedLarge`，将 non-Large 索引查询结果与排除的 Large Feature 条目按 `ItemId` ordinal 归并，不重新排序、不构建第二份索引。
+- `ChunkGridCandidateQuery` 新增 `QueryWithLargeFeaturesForPolicy`：全域视口仍直接 `QueryAll`；非全域可表示范围复用 `GetOrCreateNonLargeIndex` 并合并 Large Feature；范围不可表示或候选 cell 数 > 65,536 时仍回退 `SpatialIndex.Query`。
+- `PreparedSceneContentBuilder.Build` 对 `ChunkGridCandidateQuery` 使用该组合查询；identity 路径与 visible-set 路径的 chunk 查询保持原语义，只是 identity 后续帧不再重建全量网格索引。
+
+**新增测试（1 条，`Pra05CoreContractTests`）**：`PreparedScene_WithGridQuery_ReusesNonLargeIndexForInteriorFrame` — 同一快照连续构建全域帧与内部视口帧，两帧 DrawItems 均为 2、内部帧 LargeFeatureFragment 为 1，且 `ChunkGridCandidateQuery.IndexBuildCount == 0`。
+
+**最新证据**（当前机器负载下单次 Debug 运行）：
+- `PRA-05-BASELINE-EVIDENCE-v0.1.json`：`generatedAtUtc = 2026-12-29T12:05:00.8264579+00:00`，full 模式。500k：prepTotal/Max `2,852.82 / 1,428.14 ms`、`candidateMax = 2.47 ms`（§17 为 `540.59 ms`）、chunkMax `937.79 ms`、drawBatchMax `506.77 ms`、renderTotal/Max `5,548.68 / 2,135.46 ms`、maxFragments `515,442`；100k candidateMax `0.84 ms`、prep `407.97 / 291.56`、render `1,119.78 / 645.01`；300k candidateMax `1.55 ms`、prep `1,154.22 / 835.51`、render `2,999.75 / 1,444.01`。渲染耗时受本轮机器负载影响较上一轮偏高，候选查询下降为结构性效果。
+- `PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`：`generatedAtUtc = 2026-12-29T12:05:39.9558709+00:00`。500k：5k prepTotal/Max `838.7 / 541.3`、renderMax `415.2`、candidateMax `530.1`、chunkMax `7.4`、maxFragments `0`；10k `855.1 / 525.4`、renderMax `464.3`、candidateMax `513.9`、chunkMax `7.7`、fragments `0`；20k `914.0 / 511.4`、renderMax `614.4`、candidateMax `500.7`、chunkMax `6.7`、fragments `6,265`；50k `1,141.9 / 502.5`、renderMax `692.9`、candidateMax `491.9`、chunkMax `69.5`、fragments `50,127`。visible-set 的非全域候选查询仍需首次构建 nonLarge 索引（约 0.49–0.53 s），这是当前 sweep 候选查询仍约 0.5 s 的原因。
+
+**验证**：`Pra05CoreContractTests` 31 通过；Debug 全解决方案构建 0 错误、`2,491` 通过 / 0 失败（Presentation `504`、Desktop `581`）；Release 构建 0 错误、`2,487` 通过 / 0 失败（Presentation `504`、Desktop `577`；首次运行出现 1 条未复现失败，原样重跑全量通过）。

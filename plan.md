@@ -2601,3 +2601,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - `PreparedViewportRuntimeConfig` 新增 `ParseVisibleSetBudget`、`OverviewVisibleSetPolicyVersion = pra05-overview-visible-set-v1`、`RecommendedOverviewVisibleSetBudget = 50_000`；`Program` 在 Prepared 运行时启用时读取该环境变量并注入 `BenchmarkCandidate with { OverviewVisibleSetPolicy = ... }`；`WV_PRA05_PREPARED_RUNTIME=0` 仍回退 legacy。
 - 新增 `PreparedViewportRuntimeConfigTests.RuntimeConfig_VisibleSetBudget_IsOptInAndParsedDefensively`（默认 null、非法/零/负数回退、`" 50000 "` 解析）与 `Pra05PreparedRuntimeIntegrationTests.Binding_WithRuntimeVisibleSetBudget_PublishesReducedDrawItems`（预算 1、2 点仅绘制 1 点，诊断 selected=1/suppressed=1）。全量验证：Presentation 503、Desktop 581（Debug）/577（Release）；Debug `2,490` 通过 / 0 失败；Release `2,486` 通过 / 0 失败。
 - 文档：实现报告新增 §18 并补集成测试说明；参数决策 §3 更新运行时注入方式；设计文档状态引用 §16–§18。限制：尚未用该开关做 500k 真实窗口截图，预算未冻结，独立审查未进行。
+
+## 10.141 PRA-05 候选查询复用 non-Large 索引 — 2026-12-29
+
+- `ChunkGridCandidateQuery.GridCellIndex` 记录 large 策略排除的 ordinal，新增 `QueryIncludingExcludedLarge` 按 ItemId ordinal 归并 non-Large 索引结果与 excluded Large 条目；`ChunkGridCandidateQuery.QueryWithLargeFeaturesForPolicy` 在全域捷径之外复用 `GetOrCreateNonLargeIndex`；`PreparedSceneContentBuilder.Build` 对 grid query 使用该组合查询。identity 后续非全域帧不再重建完整网格索引。
+- 新增 1 条 `Pra05CoreContractTests`：`PreparedScene_WithGridQuery_ReusesNonLargeIndexForInteriorFrame`（全域帧后内部视口帧仍绘制 2 项、LargeFeatureFragment 1、`IndexBuildCount == 0`）。
+- 证据：identity `generatedAtUtc = 2026-12-29T12:05:00.8264579+00:00`（full），500k prepTotal/Max `2,852.82 / 1,428.14 ms`、candidateMax `2.47 ms`（上轮 `540.59 ms`）、chunkMax `937.79 ms`、renderTotal/Max `5,548.68 / 2,135.46 ms`；sweep `generatedAtUtc = 2026-12-29T12:05:39.9558709+00:00`，500k 5k `838.7 / 541.3 ms`、renderMax `415.2 ms`、candidateMax `530.1 ms`、chunkMax `7.4 ms`；50k `1,141.9 / 502.5 ms`、renderMax `692.9 ms`、fragments `50,127`。visible-set 非全域候选查询仍需首次构建 nonLarge 索引（约 0.49–0.53 s）；渲染耗时受当前机器负载影响偏高。
+- 验证：`Pra05CoreContractTests` 31；Presentation 504、Desktop 581（Debug）/577（Release）；Debug 全解决方案 `2,491` 通过 / 0 失败；Release `2,487` 通过 / 0 失败（首次运行有 1 条未复现失败，原样重跑全量通过）。默认运行时 identity、预算未冻结与未独立审查状态不变。

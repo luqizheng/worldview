@@ -258,7 +258,10 @@ public static class PreparedSceneContentBuilder
         IReadOnlyList<SnapshotSpatialIndexEntry> visibleCandidates;
         try
         {
-            visibleCandidates = query.Query(sourceSnapshot, visibleBounds);
+            visibleCandidates = query is ChunkGridCandidateQuery gridCandidateQuery
+                ? gridCandidateQuery.QueryWithLargeFeaturesForPolicy(
+                    sourceSnapshot, visibleBounds, options.LargeFeaturePolicy)
+                : query.Query(sourceSnapshot, visibleBounds);
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or OverflowException)
         {
