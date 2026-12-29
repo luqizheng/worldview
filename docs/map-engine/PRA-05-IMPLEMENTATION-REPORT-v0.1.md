@@ -382,6 +382,6 @@
 
 **实现**：`PreparedViewportRuntimeConfig` 新增 `ParseVisibleSetBudget(string? rawBudget)`（仅接受正整数，空白/非法/`0`/负数均返回 null = identity）、`OverviewVisibleSetPolicyVersion` 与 `RecommendedOverviewVisibleSetBudget = 50_000`；`Program` 在 Prepared 运行时启用时读取 `WV_PRA05_VISIBLE_SET_BUDGET`，通过 `BenchmarkCandidate with { OverviewVisibleSetPolicy = ... }` 注入。`WV_PRA05_PREPARED_RUNTIME=0` 仍关闭 Prepared 运行时。
 
-**测试**：`PreparedViewportRuntimeConfigTests.RuntimeConfig_VisibleSetBudget_IsOptInAndParsedDefensively` 覆盖默认 null、非法值回退与 `" 50000 "` 解析；全量更新为 Presentation `503`、Desktop `580`、Debug `2,489`、Release `2,485`，均 0 失败。
+**测试**：`PreparedViewportRuntimeConfigTests.RuntimeConfig_VisibleSetBudget_IsOptInAndParsedDefensively` 覆盖默认 null、非法值回退与 `" 50000 "` 解析；`Pra05PreparedRuntimeIntegrationTests.Binding_WithRuntimeVisibleSetBudget_PublishesReducedDrawItems` 覆盖通过 `BenchmarkCandidate with { OverviewVisibleSetPolicy = ParseVisibleSetBudget("1") }` 的运行时配置发布 Prepared 帧：2 个点只绘制 1 个，诊断 `VisibleSetCandidateCount = 2`、`VisibleSetSelectedCount = 1`、`VisibleSetSuppressedCount = 1`。全量更新为 Presentation `503`、Desktop `581`（Debug）/ `577`（Release）、Debug `2,490`、Release `2,486`，均 0 失败。
 
 **限制**：尚未用该开关做 500k 真实窗口截图（现有真实窗口夹具为小场景）；预算数值仍不是冻结生产默认，独立审查仍未进行。

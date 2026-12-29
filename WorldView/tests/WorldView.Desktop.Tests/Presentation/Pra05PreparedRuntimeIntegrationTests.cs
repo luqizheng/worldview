@@ -152,6 +152,42 @@ public sealed class Pra05PreparedRuntimeIntegrationTests
     }
 
     [Fact]
+    public async Task Binding_WithRuntimeVisibleSetBudget_PublishesReducedDrawItems()
+    {
+        var mapId = Guid.NewGuid();
+        var viewState = new WorkspaceViewState();
+        var runtime = ContentRuntime(itemCount: 2);
+        var config = PreparedViewportRuntimeConfig.BenchmarkCandidate with
+        {
+            ChunkWidth = 64,
+            ChunkHeight = 64,
+            Debounce = TimeSpan.Zero,
+            OverviewVisibleSetPolicy = PreparedViewportRuntimeConfig.ParseVisibleSetBudget("1"),
+        };
+        Assert.NotNull(config.OverviewVisibleSetPolicy);
+        var binding = new MapViewportBinding(
+            viewState,
+            runtime: runtime,
+            preparedPresentationConfig: config);
+        try
+        {
+            binding.OnViewportChanged(128, 96, 1);
+            var published = await binding.RequestSceneAsync(Context(mapId));
+            Assert.Equal(PresentationRequestState.Published, published.Outcome.State);
+            var preparedFrame = await WaitForPreparedFrameAsync(binding);
+            var prepared = preparedFrame.Snapshot!.PreparedContent!;
+            Assert.Single(prepared.DrawItems);
+            Assert.Equal(2, prepared.Diagnostics.VisibleSetCandidateCount);
+            Assert.Equal(1, prepared.Diagnostics.VisibleSetSelectedCount);
+            Assert.Equal(1, prepared.Diagnostics.VisibleSetSuppressedCount);
+        }
+        finally
+        {
+            await binding.RequestClose();
+        }
+    }
+
+    [Fact]
     public async Task Binding_WithoutPreparedConfig_KeepsLegacySnapshotBehavior()
     {
         var mapId = Guid.NewGuid();

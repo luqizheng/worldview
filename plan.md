@@ -2599,5 +2599,5 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 
 - 产品取舍由实现方代为确定：默认运行时保持 identity full-detail；`WV_PRA05_VISIBLE_SET_BUDGET=<正整数>` 显式 opt-in 低缩放预算，首选评估值为 `50,000`（5k/10k 仅压力测试，20k 作为性能备选）；命中语义沿用“所见即可点”，PRA-04 全局标签与可见集一致性仍为待实现项。
 - `PreparedViewportRuntimeConfig` 新增 `ParseVisibleSetBudget`、`OverviewVisibleSetPolicyVersion = pra05-overview-visible-set-v1`、`RecommendedOverviewVisibleSetBudget = 50_000`；`Program` 在 Prepared 运行时启用时读取该环境变量并注入 `BenchmarkCandidate with { OverviewVisibleSetPolicy = ... }`；`WV_PRA05_PREPARED_RUNTIME=0` 仍回退 legacy。
-- 新增 `PreparedViewportRuntimeConfigTests.RuntimeConfig_VisibleSetBudget_IsOptInAndParsedDefensively`（默认 null、非法/零/负数回退、`" 50000 "` 解析）。全量验证：Presentation 503、Desktop 580；Debug `2,489` 通过 / 0 失败；Release `2,485` 通过 / 0 失败。
-- 文档：实现报告新增 §18；参数决策 §3 更新运行时注入方式；设计文档状态引用 §16–§18。限制：尚未用该开关做 500k 真实窗口截图，预算未冻结，独立审查未进行。
+- 新增 `PreparedViewportRuntimeConfigTests.RuntimeConfig_VisibleSetBudget_IsOptInAndParsedDefensively`（默认 null、非法/零/负数回退、`" 50000 "` 解析）与 `Pra05PreparedRuntimeIntegrationTests.Binding_WithRuntimeVisibleSetBudget_PublishesReducedDrawItems`（预算 1、2 点仅绘制 1 点，诊断 selected=1/suppressed=1）。全量验证：Presentation 503、Desktop 581（Debug）/577（Release）；Debug `2,490` 通过 / 0 失败；Release `2,486` 通过 / 0 失败。
+- 文档：实现报告新增 §18 并补集成测试说明；参数决策 §3 更新运行时注入方式；设计文档状态引用 §16–§18。限制：尚未用该开关做 500k 真实窗口截图，预算未冻结，独立审查未进行。
