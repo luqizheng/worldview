@@ -402,3 +402,13 @@
 - `PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`：`generatedAtUtc = 2026-12-29T12:05:39.9558709+00:00`。500k：5k prepTotal/Max `838.7 / 541.3`、renderMax `415.2`、candidateMax `530.1`、chunkMax `7.4`、maxFragments `0`；10k `855.1 / 525.4`、renderMax `464.3`、candidateMax `513.9`、chunkMax `7.7`、fragments `0`；20k `914.0 / 511.4`、renderMax `614.4`、candidateMax `500.7`、chunkMax `6.7`、fragments `6,265`；50k `1,141.9 / 502.5`、renderMax `692.9`、candidateMax `491.9`、chunkMax `69.5`、fragments `50,127`。visible-set 的非全域候选查询仍需首次构建 nonLarge 索引（约 0.49–0.53 s），这是当前 sweep 候选查询仍约 0.5 s 的原因。
 
 **验证**：`Pra05CoreContractTests` 31 通过；Debug 全解决方案构建 0 错误、`2,491` 通过 / 0 失败（Presentation `504`、Desktop `581`）；Release 构建 0 错误、`2,487` 通过 / 0 失败（Presentation `504`、Desktop `577`；首次运行出现 1 条未复现失败，原样重跑全量通过）。
+
+## 20. 后续修订：可见集候选查询使用线性源索引（2026-12-29）
+
+**背景**：§19 后 identity 候选查询降至约 2.5 ms，但 visible-set 模式下候选查询仍首次构建全量 nonLarge 网格索引（约 0.5 s），而 visible-set 的 chunk 准备只使用选中子集，不会复用该全量索引。
+
+**实现**：`ChunkGridCandidateQuery` 新增 `QueryLinearOrAll`（全域覆盖仍走 `QueryAll`，否则走 `SnapshotSpatialIndex.Query` 线性扫描）；`PreparedSceneContentBuilder.Build` 在 `OverviewVisibleSetPolicy is not null` 时使用该单次查询，不再为候选选择构建不会被 chunk 复用的全量网格索引；identity 路径仍使用 §19 的 nonLarge 索引复用。`OverviewVisibleSet_WithLargeFeature_BuildsSelectedSubsetOnly_WithoutFullGridIndex` 扩展现有断言：额外构建一个内部视口帧，断言仍只选中该 Large Feature 且 `IndexBuildCount == 0`。
+
+**最新 sweep 证据**：`PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`，`generatedAtUtc = 2026-12-29T12:15:45.4244177+00:00`。500k：5k `prepTotal/Max 1,236.0 / 701.5 ms`、`candidateMax 38.2 ms`、`chunkMax 12.5 ms`、renderMax `662.2 ms`、`maxFragments 0`；10k `1,269.9 / 701.0`、candidateMax `35.1`、chunkMax `12.8`、renderMax `732.0`、fragments `0`；20k `1,296.7 / 644.8`、candidateMax `35.4`、chunkMax `17.9`、renderMax `1,043.5`、fragments `6,265`；50k `1,532.3 / 578.1`、candidateMax `33.4`、chunkMax `101.6`、renderMax `1,080.3`、fragments `50,127`。100k/300k candidateMax 分别约 `5.9–9.9 ms` / `19.6–24.0 ms`。与 §19 相比，500k 可见集 candidateMax 从 `491.9–530.1 ms` 降至 `33.4–38.2 ms`；本轮 render/prep 绝对耗时受机器负载影响偏高，不据此比较渲染回归。
+
+**验证**：`Pra05CoreContractTests` 31 通过；Debug 全解决方案 `2,491` 通过 / 0 失败、Release `2,487` 通过 / 0 失败（Presentation `504`、Desktop Debug `581` / Release `577`）。

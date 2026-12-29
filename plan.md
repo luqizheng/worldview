@@ -2608,3 +2608,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 新增 1 条 `Pra05CoreContractTests`：`PreparedScene_WithGridQuery_ReusesNonLargeIndexForInteriorFrame`（全域帧后内部视口帧仍绘制 2 项、LargeFeatureFragment 1、`IndexBuildCount == 0`）。
 - 证据：identity `generatedAtUtc = 2026-12-29T12:05:00.8264579+00:00`（full），500k prepTotal/Max `2,852.82 / 1,428.14 ms`、candidateMax `2.47 ms`（上轮 `540.59 ms`）、chunkMax `937.79 ms`、renderTotal/Max `5,548.68 / 2,135.46 ms`；sweep `generatedAtUtc = 2026-12-29T12:05:39.9558709+00:00`，500k 5k `838.7 / 541.3 ms`、renderMax `415.2 ms`、candidateMax `530.1 ms`、chunkMax `7.4 ms`；50k `1,141.9 / 502.5 ms`、renderMax `692.9 ms`、fragments `50,127`。visible-set 非全域候选查询仍需首次构建 nonLarge 索引（约 0.49–0.53 s）；渲染耗时受当前机器负载影响偏高。
 - 验证：`Pra05CoreContractTests` 31；Presentation 504、Desktop 581（Debug）/577（Release）；Debug 全解决方案 `2,491` 通过 / 0 失败；Release `2,487` 通过 / 0 失败（首次运行有 1 条未复现失败，原样重跑全量通过）。默认运行时 identity、预算未冻结与未独立审查状态不变。
+
+## 10.142 PRA-05 visible-set 候选查询改用线性源索引 — 2026-12-29
+
+- `ChunkGridCandidateQuery` 新增 `QueryLinearOrAll`；`PreparedSceneContentBuilder.Build` 在 `OverviewVisibleSetPolicy is not null` 时走该单次候选查询（全域 `QueryAll`、否则 `SnapshotSpatialIndex.Query` 线性扫描），避免为不会被选中子集 chunk 复用的全量网格索引付费；identity 仍走 §19 的 nonLarge 索引复用。
+- 扩展现有 `OverviewVisibleSet_WithLargeFeature_BuildsSelectedSubsetOnly_WithoutFullGridIndex`：增加内部视口帧断言，仍只绘制 Large Feature 且 `IndexBuildCount == 0`（测试数量不变，core 31）。
+- 重生成 sweep：`generatedAtUtc = 2026-12-29T12:15:45.4244177+00:00`；500k candidateMax 从 `491.9–530.1 ms` 降至 `33.4–38.2 ms`（100k `5.9–9.9 ms`、300k `19.6–24.0 ms`）；500k 5k prepTotal/Max `1,236.0 / 701.5 ms`、renderMax `662.2 ms`、chunkMax `12.5 ms`；50k `1,532.3 / 578.1 ms`、renderMax `1,080.3 ms`、chunkMax `101.6 ms`。本轮绝对渲染耗时受机器负载影响偏高，未作为回归依据。
+- 验证：Debug 全解决方案 `2,491` 通过 / 0 失败；Release `2,487` 通过 / 0 失败（Presentation 504、Desktop 581/577）。默认 identity、预算未冻结、独立审查未进行。

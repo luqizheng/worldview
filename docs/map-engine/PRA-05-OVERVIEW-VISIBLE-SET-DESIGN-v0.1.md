@@ -124,4 +124,4 @@
 
 补充 headless 画面复核（`PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1`）显示 500k 最低缩放首帧四预算共享全局标签并主导画面，未出现明显布局崩坏，5k 缺少部分底层填充；该复核不是真实窗口截图，不构成冻结依据。
 
-候选查询后续复用 nonLarge 索引（实现报告 §19）：identity 500k `candidateMax` 降至约 `2.5 ms`；最新 sweep（`2026-12-29T12:05:39.9558709+00:00`）500k 预算 5k 缩放总/最大 `838.7 / 541.3 ms`、renderMax `415.2 ms`，50k renderMax `692.9 ms`、`maxFragments = 50,127`。默认运行时与未冻结状态不变，`WV_PRA05_VISIBLE_SET_BUDGET` 仍为显式 opt-in。
+候选查询后续复用 nonLarge 索引（实现报告 §19）：identity 500k `candidateMax` 降至约 `2.5 ms`；visible-set 候选查询改为线性源索引/`QueryAll`（实现报告 §20），500k candidateMax 降至约 `33.4–38.2 ms`。最新 sweep（`2026-12-29T12:15:45.4244177+00:00`）500k 预算 5k renderMax `662.2 ms`、candidateMax `38.2 ms`，50k renderMax `1,080.3 ms`、`maxFragments = 50,127`；本轮渲染绝对耗时受机器负载影响偏高。默认运行时与未冻结状态不变，`WV_PRA05_VISIBLE_SET_BUDGET` 仍为显式 opt-in。

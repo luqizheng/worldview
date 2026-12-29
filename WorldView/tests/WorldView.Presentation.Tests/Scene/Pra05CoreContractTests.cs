@@ -381,6 +381,16 @@ public sealed class Pra05CoreContractTests
         Assert.DoesNotContain(chunkFragments, fragment => fragment.SourceItemId == line.ItemId);
         Assert.DoesNotContain(chunkFragments, fragment => fragment.SourceItemId == point.ItemId);
         Assert.Equal(0, gridQuery.IndexBuildCount);
+
+        var interior = PreparedSceneContentBuilder.Build(
+            source,
+            Viewport(width: 40, height: 40, cameraX: 0, cameraY: 0, zoom: 1),
+            options,
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(interior.Succeeded, interior.Diagnostic);
+        Assert.Equal(new[] { line.ItemId }, interior.Content!.DrawItems.Select(static item => item.Item.ItemId).ToArray());
+        Assert.Equal(1, interior.Content.Diagnostics.LargeFeatureFragmentCount);
+        Assert.Equal(0, gridQuery.IndexBuildCount);
     }
 
     [Fact]

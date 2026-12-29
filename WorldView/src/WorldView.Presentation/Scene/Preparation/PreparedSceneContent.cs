@@ -259,8 +259,10 @@ public static class PreparedSceneContentBuilder
         try
         {
             visibleCandidates = query is ChunkGridCandidateQuery gridCandidateQuery
-                ? gridCandidateQuery.QueryWithLargeFeaturesForPolicy(
-                    sourceSnapshot, visibleBounds, options.LargeFeaturePolicy)
+                ? options.OverviewVisibleSetPolicy is null
+                    ? gridCandidateQuery.QueryWithLargeFeaturesForPolicy(
+                        sourceSnapshot, visibleBounds, options.LargeFeaturePolicy)
+                    : gridCandidateQuery.QueryLinearOrAll(sourceSnapshot, visibleBounds)
                 : query.Query(sourceSnapshot, visibleBounds);
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or OverflowException)

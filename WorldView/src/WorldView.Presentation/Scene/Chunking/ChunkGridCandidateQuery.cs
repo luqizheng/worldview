@@ -92,6 +92,28 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
     }
 
     /// <summary>
+    /// Single-shot candidate query for visible-set preparation: uses the linear source index
+    /// (or QueryAll for full-map coverage) instead of building a grid index that selected-subset
+    /// chunk preparation will not use.
+    /// </summary>
+    internal IReadOnlyList<SnapshotSpatialIndexEntry> QueryLinearOrAll(
+        SceneSnapshot sourceSnapshot,
+        SceneBounds queryBounds)
+    {
+        ArgumentNullException.ThrowIfNull(sourceSnapshot);
+        if (queryBounds.IsEmpty)
+            return Array.Empty<SnapshotSpatialIndexEntry>();
+        var allGeometryBounds = sourceSnapshot.SpatialIndex.GeometryBounds;
+        if (allGeometryBounds.HasContent
+            && queryBounds.MinX <= allGeometryBounds.MinX
+            && queryBounds.MaxX >= allGeometryBounds.MaxX
+            && queryBounds.MinY <= allGeometryBounds.MinY
+            && queryBounds.MaxY >= allGeometryBounds.MaxY)
+            return sourceSnapshot.SpatialIndex.QueryAll(sourceSnapshot);
+        return sourceSnapshot.SpatialIndex.Query(sourceSnapshot, queryBounds);
+    }
+
+    /// <summary>
     /// Prepared candidate query that merges the cached non-Large cell index with the excluded
     /// Large Feature entries. Avoids building a second full cell index after a full-map frame
     /// already built the non-Large index during chunk preparation.
