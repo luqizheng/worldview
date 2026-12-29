@@ -10,7 +10,7 @@
 |---|---|
 | 仓库 | `luqizheng/worldview`（本地 `C:\projects\worldview`） |
 | 分支 / 远端 | `master` / `git@github.com:luqizheng/worldview.git` |
-| 当前 HEAD | `c714d7e2cf9d143c660012d6594b7e1eb1d02982`（文档：在复核报告钉定 P3 修复提交） |
+| 审查钉定对象 | `c714d7e2cf9d143c660012d6594b7e1eb1d02982`（在复核报告钉定 P3 修复提交；本交接说明在其后单独加入，不改变被审内容） |
 | 被审代码提交 | `67cc1e2f9ce90f625d6791baa561212973e78c7a`（`fix(pra-05): resolve review P3 follow-ups for budget policy`） |
 | 维护者复核钉定对象 | `eb9a288c`（报告 `c1c55d06`；其 3 项 P3 已在 `67cc1e2f` 修复） |
 | 工作区 | 干净；审查期间不应修改生产代码、测试或文档 |

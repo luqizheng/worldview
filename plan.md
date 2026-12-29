@@ -2664,3 +2664,7 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - P3-02：`Pra05CoreContractTests` 新增 `OverviewVisibleSet_PartialSelection_MatchesFullSortReference_ForLargeCandidateSet`（80 候选/60 带标签源，预算 `1/5/25/50`），覆盖 `SelectTopK` 分区路径，与完整排序参考实现精确断言 `DrawItems` 的 `ItemId` 序列和 `VisibleLabelSourceIds` 一致（Core 35 条通过）。
 - P3-03：`OverviewVisibleSetPolicy.IdentityKey` 改为 `{PolicyVersion}:max={MaxDrawItems}:labelReserve={ReservedLabelBudgetFraction:0.00}`，当前 `pra05-overview-visible-set-v2:max=<budget>:labelReserve=0.10`；同步设计 §3.1/§3.4、复核 README、参数决策、自审与实现报告 §28，复核报告追加 §6 处理状态。
 - 重跑全 8 夹具 × 4 预算 sweep 更新证据 `PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T15:48:03.1638500+00:00`）：500k 标签候选/最多绘制 `500/1000/2000/5000`、`162/209/243/266` 不变；prepMax `146.2/182.5/242.7/418.9 ms`，选择最大 `113.0/116.0/107.2/168.5 ms`，renderMax `256.2/381.1/458.9/844.1 ms`。验证：全量 Debug `2,502` 通过 / 0 失败（Desktop 588、Presentation 508）；Release `2,498` 通过 / 0 失败（Desktop 584、Presentation 508）。预算仍未冻结、默认 identity、500k 真实窗口低缩放截图与独立审查仍未进行。
+## 10.151 PRA-05 独立第三方审查交接说明 — 2026-12-30
+
+- 新增 `docs/map-engine/PRA-05-INDEPENDENT-REVIEW-HANDOFF-v0.1.md`：钉定审查对象 `c714d7e2`（被审代码 `67cc1e2f`），汇总审查范围、核心实现位置、现有验证/证据快照、只读核验命令（sweep 输出到仓库外临时目录）、重点审查问题、已知限制（独立审查未执行、500k 真实窗口低缩放截图未做、authored dense-city 延后、GPU 暂缓、预算未冻结/默认 identity）与期望交付格式。
+- 用途：交给独立第三方审查者执行只读审查；本交接说明不构成审查通过、参数冻结或生产验收，工作区干净，提交推送 `master`。
