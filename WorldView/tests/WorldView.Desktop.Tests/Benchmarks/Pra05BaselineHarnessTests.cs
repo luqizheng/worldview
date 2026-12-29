@@ -80,6 +80,62 @@ public sealed class Pra05BaselineHarnessTests
         return Session.Value.Dispatch(() => RunVisibleSetSweep(fullPath), CancellationToken.None);
     }
 
+    private static void CaptureVisibleSetReviewImages(
+        string directory,
+        Pra05FixtureDefinition definition,
+        Pra05BuiltFixture built,
+        Pra05ViewportStep step,
+        int[] budgets)
+    {
+        Directory.CreateDirectory(directory);
+        var snapshot = built.Snapshot;
+        var variants = new List<(string Name, OverviewVisibleSetPolicy? Policy)>
+        {
+            ("identity", null),
+        };
+        foreach (var budget in budgets)
+            variants.Add(($"budget-{budget}", new OverviewVisibleSetPolicy("pra05-overview-visible-set-v1", budget)));
+
+        foreach (var variant in variants)
+        {
+            var grid = new ChunkGridSpec(
+                snapshot.Context.MapId, "pra05-review-grid", 1, 0, 0, PreparedChunkSize, PreparedChunkSize);
+            var options = new ChunkPreparationOptions(
+                grid,
+                LodPolicy.FullDetailIdentity(),
+                new LargeFeaturePolicy(PreparedLargeFeatureSpanThreshold),
+                PreparedStyleRevision,
+                PreparedMaxVisibleChunks,
+                CandidateQuery: null,
+                FragmentCache: new FragmentCache(PreparedCacheMaxEntries, PreparedCacheMaxLogicalBytes),
+                ChunkSceneCache: new ChunkSceneCache(PreparedCacheMaxEntries, PreparedCacheMaxLogicalBytes),
+                OverviewVisibleSetPolicy: variant.Policy);
+            var request = new PreparedViewportRequest(
+                step.WidthLogicalPx, step.HeightLogicalPx, step.RenderScaling,
+                step.CenterX, step.CenterY, step.Zoom, ViewportGeneration: 1);
+            var result = PreparedSceneContentBuilder.Build(snapshot, request, options);
+            Assert.True(result.Succeeded, result.Diagnostic);
+            var content = result.Content!;
+            var frameSnapshot = new WorldView.Presentation.Scene.SceneSnapshot(
+                snapshot.Context, 2, Array.Empty<WorldView.Presentation.Scene.SceneLayer>(),
+                snapshot.ContentIdentity, snapshot.MapInitialStateIdentity, snapshot.SpatialReferenceIdentity,
+                snapshot.Labels, content);
+            using var surface = SKSurface.Create(new SKImageInfo(
+                (int)step.WidthLogicalPx, (int)step.HeightLogicalPx,
+                SKColorType.Bgra8888, SKAlphaType.Premul));
+            Assert.NotNull(surface);
+            surface.Canvas.Clear(new SKColor(0, 0, 0, 255));
+            using var renderer = new MapSceneRenderer();
+            renderer.Draw(surface.Canvas, new ViewportFrameInput(
+                frameSnapshot, step.WidthLogicalPx, step.HeightLogicalPx, step.RenderScaling,
+                step.CenterX, step.CenterY, step.Zoom, ViewportGeneration: 1));
+            using var image = surface.Snapshot();
+            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            Assert.NotNull(data);
+            File.WriteAllBytes(Path.Combine(directory, $"{definition.Id}-{variant.Name}.png"), data.ToArray());
+        }
+    }
+
     private static void RunVisibleSetSweep(string outputPath)
     {
         var filter = ParseFixtureFilter(Environment.GetEnvironmentVariable("WV_PRA05_VISIBLE_SET_FIXTURES"));
@@ -94,6 +150,7 @@ public sealed class Pra05BaselineHarnessTests
             .ToArray();
         Assert.NotEmpty(budgets);
         var renderMode = (Environment.GetEnvironmentVariable("WV_PRA05_BASELINE_RENDER_MODE") ?? "full").Trim().ToLowerInvariant();
+        var imageDirectory = Environment.GetEnvironmentVariable("WV_PRA05_VISIBLE_SET_IMAGE_DIR");
         var results = new List<Dictionary<string, object?>>();
 
         foreach (var definition in Pra05FixtureCatalog.AllDefinitions)
@@ -107,6 +164,8 @@ public sealed class Pra05BaselineHarnessTests
             var snapshot = built.Snapshot;
             var zoomScript = Pra05FixtureScripts.CreateContinuousZoomScript(definition);
             var panScript = Pra05FixtureScripts.CreateRepeatedPanScript(definition);
+            if (!string.IsNullOrWhiteSpace(imageDirectory))
+                CaptureVisibleSetReviewImages(imageDirectory!, definition, built, zoomScript.Steps[0], budgets);
             var runs = new List<Dictionary<string, object?>>();
             foreach (var budget in budgets)
             {

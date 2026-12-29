@@ -90,6 +90,8 @@
 
 对照 identity 基线 500k（`PRA-05-BASELINE-EVIDENCE-v0.1.json`）：缩放最大 `2,151.78 ms`、renderMax `2,033.25 ms`、maxFragments `515,442`、maxDrawItems `500,000`、candidateMax `798.42 ms`、chunkMax `1,142.31 ms`。预算 5k 时 renderMax 降低约 82%、缩放最大降低约 24%；候选查询几乎不变（约 0.75–0.78 s），成为下一主瓶颈。所有预算下 chunk 缓存命中/未命中数一致，5k/10k 仍需构建 2,560 个空 chunk（chunkMax 230–246 ms）；500k/300k 最低预算选中大形状全部走 Large Feature，`maxFragments = 0`，说明点与细部被完全抑制，视觉/标签/命中产品语义待确认。
 
+**低缩放 headless 画面复核**（`PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1/README.md`，`formal-vectors-500k`、`zoom=0.05`、`1600×1000` 首帧）：四帧共享 5,000 条 PRA-04 全局标签并主导画面；5k 帧部分 `landmass` 填充缺失、点与小几何被抑制，但无布局崩坏或明显空白；与 identity 任意 RGB 不同像素占比 5k `60.39%`、20k `20.75%`、50k `9.46%`（含文字抗锯齿混色影响）。该复核不是真实窗口截图，不能替代产品确认、真实窗口验证或独立审查。
+
 ## 3. 参数处置建议
 
 - **可继续作为基准候选、未冻结**：512 网格、4096 缓存条目/128 MiB 逻辑载荷、span > 4 的 Large Feature 阈值、恒等 LOD。候选查询已改为 `ChunkGridCandidateQuery`，并已完成 Prepared fragment 构建/缓存快速路径优化（§2.2）；数值本身仍需多配置复测/真实负载验证。

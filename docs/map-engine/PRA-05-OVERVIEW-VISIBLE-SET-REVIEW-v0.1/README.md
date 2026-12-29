@@ -1,0 +1,34 @@
+# PRA-05 低缩放可见集画面复核记录 v0.1（headless，2026-12-29）
+
+状态：**HEADLESS REVIEW / 非真实窗口 / 不构成产品验收或参数冻结**
+
+本目录记录对 opt-in 低缩放可见集策略（提交 `00b4b22b`）的首轮画面复核。复核使用现有基准 harness 对 `formal-vectors-500k` 的首个连续缩放采样帧（`zoom = 0.05`、`1600×1000`、`renderScaling = 1`、视口中心为地图范围中心）直接 Prepared 渲染到 PNG；**不是真实桌面窗口截图**，也没有经过 Windows UI Automation。低缩放真实窗口复核仍待后续接入运行时策略开关后执行。
+
+## 复现方式
+
+```powershell
+$env:WV_PRA05_VISIBLE_SET_OUT = "WorldView\TestResults\visible-set-review-scratch.json"
+$env:WV_PRA05_VISIBLE_SET_FIXTURES = "formal-vectors-500k"
+$env:WV_PRA05_VISIBLE_SET_BUDGETS = "5000,20000,50000"
+$env:WV_PRA05_VISIBLE_SET_IMAGE_DIR = "docs\map-engine\PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1\artifacts"
+dotnet test tests\WorldView.Desktop.Tests\WorldView.Desktop.Tests.csproj --filter-class "*Pra05BaselineHarnessTests" --output normal
+```
+
+`Pra05BaselineHarnessTests` 在 `WV_PRA05_VISIBLE_SET_IMAGE_DIR` 设置时，额外对每个匹配夹具渲染 `identity` 与各预算帧；`WV_PRA05_VISIBLE_SET_OUT` 本次指向临时 scratch，未覆盖正式 sweep 证据 `PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`。
+
+## 产物
+
+- `artifacts/formal-vectors-500k-identity.png`
+- `artifacts/formal-vectors-500k-budget-5000.png`
+- `artifacts/formal-vectors-500k-budget-20000.png`
+- `artifacts/formal-vectors-500k-budget-50000.png`
+
+四个 PNG 均为 harness 直接输出的 1600×1000 画面，无人工编辑。
+
+## 观察结果
+
+1. **标签是画面主导**：四张图包含相同的 5,000 条 PRA-04 全局标签；标签布局与可见集策略无关，因此即使 5k/10k 预算下点要素全部被抑制，点对象的标签仍按原规则显示。
+2. **几何差异主要是底层填充/细线纹理**：并排查看时四张图整体布局和文字几乎一致；放大中心区域可见 identity/20k/50k 有较连续的淡绿色 `landmass` 多边形填充，5k 帧部分填充缺失，长线走廊纹理也有差异。5k/10k 全部进入 Large Feature 路径、`maxFragmentCount = 0` 的现象在画面上表现为普通小几何与点符号被抑制，而不是整屏纯色或明显空白。
+3. **与 identity 的逐像素差异（任意 RGB 不同的像素占比）**：budget 5k `60.39%`、20k `20.75%`、50k `9.46%`。该指标包含底层不同导致文字抗锯齿混色差异，不等于语义/视觉严重度；仅用于说明底层几何确实发生变化。
+4. **结论倾向**：在 `formal-vectors-500k` 这个合成夹具的最低缩放帧上，5k/20k/50k 的可见集画面没有出现明显的布局崩坏；因标签主导，画面可辨识性主要由 PRA-04 标签决定。但点符号、小面/细线被抑制、以及未选中要素不可命中的产品语义仍需产品确认，不能据此冻结预算或接入默认运行时。
+5. **限制**：仅 1 个夹具、1 个缩放帧、headless 输出；未覆盖平移、中高缩放、其它 5 个夹具；未覆盖真实桌面窗口、DPI 差异和命中交互；未替代独立审查。真实窗口现有证据仍为 `PRA-05-WINDOWS-REAL-WINDOW-SMOKE-v0.1`（默认 identity 小场景；本轮代码未改变默认运行时，但本轮未重新采集窗口截图）。

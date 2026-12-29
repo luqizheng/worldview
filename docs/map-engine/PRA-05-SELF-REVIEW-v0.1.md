@@ -51,3 +51,5 @@ dotnet test tests\WorldView.Desktop.Tests\WorldView.Desktop.Tests.csproj --outpu
 `0024fdf5` 自审之后新增 `ChunkGridCandidateQuery.GridCellIndex` bitset 物化（见实现报告 §15）：`Pra05CoreContractTests` 新增 1 条大结果 bitset 路径测试；全量测试计数更新为 Debug `2,481`、Release `2,477`；证据 `generatedAtUtc = 2026-12-29T07:07:18.9049599+00:00`，500k 缩放总/最大 `3,960.14 / 2,151.78 ms`。自审结论与开放风险不变：仍为 **COMMENTED（单维护者自审）**，500k 仍非实时、参数未冻结、独立审查未进行。
 
 后续又实现 opt-in 低缩放可见集预算（见实现报告 §16，默认运行时仍 identity，不改变本自审结论）：新增 5 条测试（core +3、prepared hit +1、harness sweep +1），全量更新为 Presentation `501`、Desktop `579`、Debug `2,486`、Release `2,482`；独立 sweep 证据 `PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T10:33:25.1034269+00:00`）500k 预算 5k 时缩放最大 `1,633.92 ms`、renderMax `366.09 ms`，但 5k/10k 全部走 Large Feature 且点与细部被抑制、候选查询仍约 0.78 s，预算未冻结。V7 真实窗口手工截图本轮未重采，默认 identity 路径由既有像素等价测试与全量回归覆盖。
+
+补充 headless 画面复核（`PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1`）：`formal-vectors-500k` 最低缩放首帧四张 PNG 显示 5,000 条全局标签主导画面，5k/20k/50k 未出现布局崩坏，5k 缺少部分底层填充；不是真实窗口截图，不改变 COMMENTED 结论与开放风险。

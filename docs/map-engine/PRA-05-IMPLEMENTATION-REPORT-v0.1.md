@@ -328,3 +328,5 @@
 6. 预算数值、点抽样策略、标签与命中产品语义均未冻结；默认运行时仍为 identity full-detail；本实现不构成独立审查或生产验收。
 
 **验证**：Presentation `501` 通过、Desktop `579` 通过；Debug 全解决方案构建 0 错误、`2,486` 通过 / 0 失败；Release 构建 0 错误、`2,482` 通过 / 0 失败（少 4 条既有 `#if DEBUG` 测试）。
+
+**低缩放画面复核（headless，补充于提交 `00b4b22b` 后）**：基准 harness 新增可选 `WV_PRA05_VISIBLE_SET_IMAGE_DIR` 输出，对 `formal-vectors-500k` 首个连续缩放帧（`zoom=0.05`、`1600×1000`）直接渲染 identity 与 5k/20k/50k 四张 PNG，记录见 `docs/map-engine/PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1/README.md` 与 `artifacts/`。观察：四帧共享相同 5,000 条 PRA-04 全局标签，标签主导画面；5k/10k 全部走 Large Feature、`maxFragments=0` 在画面上表现为小几何与点符号被抑制、部分淡绿色 `landmass` 填充缺失，并未出现布局崩坏或明显空白。与 identity 任意 RGB 不同像素占比为 5k `60.39%`、20k `20.75%`、50k `9.46%`（含底层不同引起的文字抗锯齿混色差异，不等于语义严重度）。该复核为 headless 单夹具单帧，不是真实窗口截图；预算与默认运行时仍未冻结/未接入，真实低缩放窗口与产品语义确认仍待执行。

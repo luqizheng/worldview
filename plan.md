@@ -2579,3 +2579,9 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 证据：`docs/map-engine/PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T10:33:25.1034269+00:00`，3 夹具 × 4 预算，identity 基线未覆盖）。500k 预算 5k：缩放总/最大 `1,966.01/1,633.92 ms`（identity `3,960.14/2,151.78`），Prepared renderMax `366.09 ms`（identity `2,033.25`），maxFragments `0`、maxDraw `5,000`；预算 50k：renderMax `707.01 ms`、maxFragments `50,127`。候选查询仍约 `0.75–0.78 s` 为主瓶颈；chunkMax 5k/10k 仍 `230–246 ms`（构建 2,560 个空 chunk）。
 - 风险/未决：5k/10k 在 300k/500k 选中的全部大形状走 Large Feature，点与细部被完全抑制、标签仍按全局源布局的视觉与产品语义未确认；点按 ordinal 补入分布不均；预算未冻结、默认运行时 identity；V7 真实窗口截图本轮未重采（默认 identity 由像素等价与全量回归覆盖）；独立审查未进行，本记录不构成独立审查或生产验收。
 - 文档：实现报告新增 §16；参数决策新增 §2.4 并更新 §2.3/§3；自审报告 §5 追加更新说明（结论仍 COMMENTED）；设计文档状态更新为 IMPLEMENTED (opt-in candidate)/未冻结/默认 identity。
+
+## 10.138 PRA-05 低缩放可见集 headless 画面复核 — 2026-12-29
+
+- 基于 `master @ 00b4b22b`：基准 harness 的 `VisibleSetSweep_WhenEnabled_WritesSeparateEvidenceJson` 增加可选 `WV_PRA05_VISIBLE_SET_IMAGE_DIR`，对匹配夹具额外渲染 identity 与各预算首帧 PNG；不改变测试数量（仍 2 条 harness 定向测试）与默认证据 JSON 输出。
+- 新增 `docs/map-engine/PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1/README.md` 与 4 张 `formal-vectors-500k` headless PNG（`zoom=0.05`、`1600×1000`、identity/5k/20k/50k）。观察：四帧共享 5,000 条 PRA-04 全局标签并主导画面；5k 缺少部分淡绿色 `landmass` 填充、点与小几何被抑制，但无明显布局崩坏/空白；与 identity 任意 RGB 不同像素占比 5k `60.39%`、20k `20.75%`、50k `9.46%`（含底层差异导致的文字抗锯齿混色影响）。
+- 该复核明确标注为 headless 单夹具单帧，不是真实窗口截图；未改变默认运行时 identity 与未冻结预算，未替代独立审查/产品验收。下一步可做：接入可配置运行时预算开关后做真实窗口低缩放验证，或继续优化候选查询（约 0.78 s 主瓶颈）/空 chunk 构建（5k 约 230 ms）。

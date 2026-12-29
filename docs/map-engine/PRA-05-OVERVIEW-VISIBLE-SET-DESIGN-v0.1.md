@@ -121,3 +121,5 @@
 ## 8. 实现状态（2026-12-29）
 
 已按 §7 完成 opt-in 实现与 sweep，默认运行时保持 identity（`OverviewVisibleSetPolicy = null`）；5k/10k/20k/50k 均未冻结。sweep 证据显示 500k 预算 5k 时缩放最大 `1,633.92 ms`、renderMax `366.09 ms`（identity `2,151.78 / 2,033.25 ms`），但 5k/10k 选中项全部为 Large Feature、`maxFragmentCount = 0`（点与细部被抑制），候选查询仍约 `0.78 s`；视觉/标签/命中产品语义与真实低缩放截图尚未确认。详细实现、测试计数与风险见实现报告 §16。
+
+补充 headless 画面复核（`PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1`）显示 500k 最低缩放首帧四预算共享全局标签并主导画面，未出现明显布局崩坏，5k 缺少部分底层填充；该复核不是真实窗口截图，不构成冻结依据。
