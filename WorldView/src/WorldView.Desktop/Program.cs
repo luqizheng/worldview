@@ -8,6 +8,7 @@ using WorldView.Application.Sessions;
 using WorldView.Application.Settings;
 using WorldView.Application.UseCases;
 using WorldView.Desktop.Rendering;
+using WorldView.Desktop.Settings;
 using WorldView.Desktop.Ui;
 using WorldView.Desktop.ViewModels;
 using WorldView.Infrastructure.Assets;
@@ -79,6 +80,8 @@ internal static class Program
         services.AddSingleton<IAppLog, FileAppLog>();
         services.AddSingleton<IFileSystem, FileSystem>();
         services.AddSingleton<IRecentProjectsStore, JsonRecentProjectsStore>();
+        services.AddSingleton<JsonAppSettingsStore>();
+        services.AddSingleton<AppSettingsService>();
         services.AddSingleton<IPackageDatabaseFactory, SqlitePackageDatabaseFactory>();
         services.AddSingleton<IAssetStoreFactory, FileAssetStoreFactory>();
 
@@ -134,6 +137,10 @@ internal static class Program
 
         // PRA-05 runtime integration candidate switch. The candidate parameters are not frozen;
         // setting WV_PRA05_PREPARED_RUNTIME=0 keeps the legacy full-snapshot runtime.
+        // WV_PRA05_VISIBLE_SET_BUDGET stays as an explicit development/test override over the
+        // persisted Settings-page preference (valid env value wins; absent/invalid falls back).
+        var envVisibleSetPolicy = PreparedViewportRuntimeConfig.ParseVisibleSetBudget(
+            Environment.GetEnvironmentVariable("WV_PRA05_VISIBLE_SET_BUDGET"));
         var preparedPresentationConfig =
             string.Equals(
                 Environment.GetEnvironmentVariable("WV_PRA05_PREPARED_RUNTIME"),
@@ -142,9 +149,7 @@ internal static class Program
                 ? null
                 : PreparedViewportRuntimeConfig.BenchmarkCandidate with
                 {
-                    // Opt-in only: without WV_PRA05_VISIBLE_SET_BUDGET the runtime stays identity full-detail.
-                    OverviewVisibleSetPolicy = PreparedViewportRuntimeConfig.ParseVisibleSetBudget(
-                        Environment.GetEnvironmentVariable("WV_PRA05_VISIBLE_SET_BUDGET")),
+                    OverviewVisibleSetPolicy = envVisibleSetPolicy,
                 };
 
         // UI Dispatcher 边界（WP-RA-02-A R1-P1-01）：ContextSwitched 后台路径的
@@ -157,6 +162,7 @@ internal static class Program
             log: sp.GetRequiredService<IAppLog>(),
             uiDispatcher: AvaloniaUiDispatcher.Instance,
             contentPreparationFactory: contentPreparationFactory,
-            preparedPresentationConfig: preparedPresentationConfig);
+            preparedPresentationConfig: preparedPresentationConfig,
+            appSettings: sp.GetRequiredService<AppSettingsService>());
     }
 }

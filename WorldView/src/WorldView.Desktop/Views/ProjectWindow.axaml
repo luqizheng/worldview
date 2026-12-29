@@ -331,12 +331,34 @@
             <Border Classes="surface-card" Margin="16,12,16,16" MaxWidth="640" VerticalAlignment="Top"
                     HorizontalAlignment="Stretch"
                     IsVisible="{Binding IsSettingsActive, FallbackValue=False}">
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="eyebrow" Text="SETTINGS" />
-                    <TextBlock Classes="section-title" Text="设置" />
+                <StackPanel Spacing="14">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="eyebrow" Text="SETTINGS" />
+                        <TextBlock Classes="section-title" Text="设置" />
+                    </StackPanel>
+
+                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="8" Padding="14,12">
+                        <StackPanel Spacing="8">
+                            <CheckBox IsChecked="{Binding IsLowZoomPerformanceModeEnabled, Mode=TwoWay}"
+                                      Content="低缩放大图性能模式" FontWeight="SemiBold" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                                       TextWrapping="Wrap"
+                                       Text="开启后，地图在低缩放显示大图时最多绘制指定数量的要素，以降低卡顿；关闭时完整显示全部内容（默认关闭）。" />
+                            <StackPanel Spacing="4" Margin="0,4,0,0"
+                                        IsEnabled="{Binding IsLowZoomPerformanceModeEnabled, FallbackValue=False}">
+                                <TextBlock FontSize="12" Text="最大绘制要素数" />
+                                <ComboBox Width="250"
+                                          HorizontalAlignment="Left"
+                                          ItemsSource="{Binding LowZoomBudgetOptions}"
+                                          SelectedItem="{Binding SelectedLowZoomBudget, Mode=TwoWay}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
                                TextWrapping="Wrap"
-                               Text="设置页尚未实现。当前版本没有需要用户配置的选项。" />
+                               Text="{Binding SettingsStatusText, FallbackValue=''}" />
                 </StackPanel>
             </Border>
         </Grid>

@@ -412,3 +412,11 @@
 **最新 sweep 证据**：`PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`，`generatedAtUtc = 2026-12-29T12:15:45.4244177+00:00`。500k：5k `prepTotal/Max 1,236.0 / 701.5 ms`、`candidateMax 38.2 ms`、`chunkMax 12.5 ms`、renderMax `662.2 ms`、`maxFragments 0`；10k `1,269.9 / 701.0`、candidateMax `35.1`、chunkMax `12.8`、renderMax `732.0`、fragments `0`；20k `1,296.7 / 644.8`、candidateMax `35.4`、chunkMax `17.9`、renderMax `1,043.5`、fragments `6,265`；50k `1,532.3 / 578.1`、candidateMax `33.4`、chunkMax `101.6`、renderMax `1,080.3`、fragments `50,127`。100k/300k candidateMax 分别约 `5.9–9.9 ms` / `19.6–24.0 ms`。与 §19 相比，500k 可见集 candidateMax 从 `491.9–530.1 ms` 降至 `33.4–38.2 ms`；本轮 render/prep 绝对耗时受机器负载影响偏高，不据此比较渲染回归。
 
 **验证**：`Pra05CoreContractTests` 31 通过；Debug 全解决方案 `2,491` 通过 / 0 失败、Release `2,487` 通过 / 0 失败（Presentation `504`、Desktop Debug `581` / Release `577`）。
+
+## 21. 后续修订：低缩放性能模式加入设置页（2026-12-29）
+
+**产品行为**：默认关闭“低缩放大图性能模式”，保持 identity 完整显示；开启后（推荐预算 `50,000`，备选 `20,000` 更省性能）由设置页持久化，无需手工环境变量。偏好保存在 `%LOCALAPPDATA%/WorldView/preferences/app-settings.json`；重新打开地图或新开地图工作区时生效，当前已打开 Binding 不热重建。`WV_PRA05_VISIBLE_SET_BUDGET` 作为开发/测试临时覆盖仍优先于设置页（仅合法正整数值生效），`WV_PRA05_PREPARED_RUNTIME=0` 仍回退 legacy。
+
+**实现**：新增 `WorldView.Desktop.Settings.JsonAppSettingsStore`、`AppSettingsService` 与 `LowZoomBudgetOption`；`Program` 注册服务并注入 `ProjectWorkspaceViewModel`；ViewModel 暴露开关/预算/状态文案的双向绑定属性，`CreateViewportBinding` 在每次新建地图 Binding 时合成当前设置与环境变量覆盖；`ProjectWindow.axaml` 设置页由占位卡片替换为开关、预算下拉与持久化说明。既有 PRA-04 全局标签与可见集一致性问题不受本次设置页接入影响。
+
+**测试**：新增 `AppSettingsTests` 3 条，覆盖默认关闭/损坏文件回退、持久化往返与策略开关、设置页 ViewModel 变更持久化并驱动新建地图配置且环境变量覆盖优先；Debug 全解决方案 `2,494` 通过 / 0 失败（Desktop `584`、Presentation `504`；首次全量运行有 1 条既有 `Pra05PreparedRuntimeIntegrationTests` 发布超时，原样定向重跑通过后再全量通过）；Release 全解决方案 `2,490` 通过 / 0 失败（Desktop `580`、Presentation `504`）。

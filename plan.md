@@ -2615,3 +2615,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 扩展现有 `OverviewVisibleSet_WithLargeFeature_BuildsSelectedSubsetOnly_WithoutFullGridIndex`：增加内部视口帧断言，仍只绘制 Large Feature 且 `IndexBuildCount == 0`（测试数量不变，core 31）。
 - 重生成 sweep：`generatedAtUtc = 2026-12-29T12:15:45.4244177+00:00`；500k candidateMax 从 `491.9–530.1 ms` 降至 `33.4–38.2 ms`（100k `5.9–9.9 ms`、300k `19.6–24.0 ms`）；500k 5k prepTotal/Max `1,236.0 / 701.5 ms`、renderMax `662.2 ms`、chunkMax `12.5 ms`；50k `1,532.3 / 578.1 ms`、renderMax `1,080.3 ms`、chunkMax `101.6 ms`。本轮绝对渲染耗时受机器负载影响偏高，未作为回归依据。
 - 验证：Debug 全解决方案 `2,491` 通过 / 0 失败；Release `2,487` 通过 / 0 失败（Presentation 504、Desktop 581/577）。默认 identity、预算未冻结、独立审查未进行。
+
+## 10.143 PRA-05 低缩放性能模式加入设置页并持久化 — 2026-12-29
+
+- 新增应用级设置存储 `WorldView.Desktop.Settings`：`JsonAppSettingsStore` 将偏好保存到 `%LOCALAPPDATA%/WorldView/preferences/app-settings.json`（与最近项目同一应用级根目录，损坏/不可用时静默回退默认值）；`AppSettingsService` 提供默认关闭的低缩放大图性能模式开关、50000/20000 预算选项与 `EffectiveVisibleSetPolicy`。
+- 设置页 `ProjectWindow.axaml` 替换占位卡片：加入“低缩放大图性能模式”开关、最大绘制要素数下拉（50,000 推荐 / 20,000 更省性能）与“设置已保存在本机；重新打开地图后生效。”说明；ViewModel 暴露双向绑定属性并同步持久化。
+- `Program` 注册 `JsonAppSettingsStore`/`AppSettingsService` 并传入 `ProjectWorkspaceViewModel`；每次创建新地图视口 Binding 时按当前设置生成 Prepared 运行时配置。显式有效的 `WV_PRA05_VISIBLE_SET_BUDGET` 仍优先于设置页偏好（开发/测试覆盖），`WV_PRA05_PREPARED_RUNTIME=0` 仍回退 legacy。
+- 新增 3 条 Desktop 测试（`AppSettingsTests`）：JSON 默认值与损坏文件回退；服务持久化往返与策略开关；设置页 ViewModel 更改持久化并驱动新地图配置，且环境变量覆盖优先。验证：Debug 全解决方案 `2,494` 通过 / 0 失败（Desktop `584`，首次全量有一条既有运行时集成测试发布超时，定向重跑通过后全量通过）；Release 全解决方案 `2,490` 通过 / 0 失败（Desktop `580`）。提交推送 master（不建 PR）。

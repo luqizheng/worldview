@@ -11,6 +11,7 @@ using WorldView.Application.Abstractions;
 using WorldView.Application.Sessions;
 using WorldView.Application.UseCases;
 using WorldView.Desktop.Rendering;
+using WorldView.Desktop.Settings;
 using WorldView.Desktop.Ui;
 using WorldView.Presentation.Publication;
 
@@ -45,6 +46,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     private readonly IAppLog? _log;
     private readonly ContentScenePreparationFactory? _contentPreparationFactory;
     private readonly PreparedViewportRuntimeConfig? _preparedPresentationConfig;
+    private readonly AppSettingsService? _appSettings;
 
     /// <summary>
     /// UI Dispatcher 边界（WP-RA-02-A R1-P1-01）：<c>ContextSwitched</c> 由
@@ -88,7 +90,8 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         IAppLog? log = null,
         IUiDispatcher? uiDispatcher = null,
         ContentScenePreparationFactory? contentPreparationFactory = null,
-        PreparedViewportRuntimeConfig? preparedPresentationConfig = null)
+        PreparedViewportRuntimeConfig? preparedPresentationConfig = null,
+        AppSettingsService? appSettings = null)
     {
         Session = session;
         _mapQuery = mapQuery;
@@ -98,6 +101,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         _uiDispatcher = uiDispatcher ?? AvaloniaUiDispatcher.Instance;
         _contentPreparationFactory = contentPreparationFactory;
         _preparedPresentationConfig = preparedPresentationConfig;
+        _appSettings = appSettings;
 
         // WP-30C-UI-TABS-01：集合增删 → 派生布尔属性的可见性通知（空工作区状态）。
         Workspaces.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasOpenWorkspaces));
@@ -704,9 +708,67 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         binding = new MapViewportBinding(
             workspace.ViewState,
             contentPreparationFactory: factory,
-            preparedPresentationConfig: factory is null ? null : _preparedPresentationConfig);
+            preparedPresentationConfig: factory is null ? null : CreateEffectivePreparedConfig());
         return binding;
     }
+
+    /// <summary>
+    /// PRA-05 runtime configuration for a newly opened map. Explicit env override
+    /// (already captured in <see cref="_preparedPresentationConfig"/>) wins; otherwise the
+    /// persisted Settings-page preference decides whether low-zoom visible-set budget is on.
+    /// </summary>
+    internal PreparedViewportRuntimeConfig? CreateEffectivePreparedConfig()
+    {
+        if (_preparedPresentationConfig is null)
+            return null;
+        if (_preparedPresentationConfig.OverviewVisibleSetPolicy is not null)
+            return _preparedPresentationConfig;
+        var settingsPolicy = _appSettings?.EffectiveVisibleSetPolicy;
+        return settingsPolicy is null
+            ? _preparedPresentationConfig
+            : _preparedPresentationConfig with { OverviewVisibleSetPolicy = settingsPolicy };
+    }
+
+    /// <summary>低缩放大图性能模式（设置页开关；默认关闭，完整显示）。</summary>
+    public bool IsLowZoomPerformanceModeEnabled
+    {
+        get => _appSettings?.LowZoomPerformanceModeEnabled ?? false;
+        set
+        {
+            if (_appSettings is null || _appSettings.LowZoomPerformanceModeEnabled == value)
+                return;
+            _appSettings.SetLowZoomPerformanceModeEnabled(value);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SettingsStatusText));
+        }
+    }
+
+    /// <summary>设置页可选预算项（50,000 推荐 / 20,000 更省性能）。</summary>
+    public IReadOnlyList<LowZoomBudgetOption> LowZoomBudgetOptions => AppSettingsService.BudgetOptions;
+
+    /// <summary>当前选中的低缩放大图绘制预算。</summary>
+    public LowZoomBudgetOption SelectedLowZoomBudget
+    {
+        get
+        {
+            var current = _appSettings?.LowZoomMaxDrawItems ?? AppSettingsService.DefaultVisibleSetBudget;
+            return LowZoomBudgetOptions.FirstOrDefault(option => option.MaxDrawItems == current)
+                ?? LowZoomBudgetOptions[0];
+        }
+        set
+        {
+            if (_appSettings is null || value is null || _appSettings.LowZoomMaxDrawItems == value.MaxDrawItems)
+                return;
+            _appSettings.SetLowZoomMaxDrawItems(value.MaxDrawItems);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SettingsStatusText));
+        }
+    }
+
+    /// <summary>设置页持久化状态说明。</summary>
+    public string SettingsStatusText => _appSettings is null
+        ? "设置存储尚未接入。"
+        : "设置已保存在本机；重新打开地图后生效。";
 
     /// <summary>
     /// 订阅工作区的语义上下文切换事件（WP-RA-02-A §3.4）：SwitchContextAsync 成功替换
