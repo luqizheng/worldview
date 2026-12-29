@@ -61,6 +61,7 @@ public sealed class ChunkSceneProduct
     public IReadOnlyList<RenderFragment> Fragments => _fragments;
     public LodSelection LodSelection { get; }
     public string LargeFeaturePolicyKey { get; }
+    public string VisibleSetPolicyKey { get; }
     public long LogicalBytes { get; }
 
     public ChunkSceneProduct(
@@ -68,7 +69,8 @@ public sealed class ChunkSceneProduct
         SceneBounds cellBounds,
         IEnumerable<RenderFragment> fragments,
         LodSelection lodSelection,
-        string largeFeaturePolicyKey)
+        string largeFeaturePolicyKey,
+        string visibleSetPolicyKey = "identity")
     {
         Address = address;
         CellBounds = cellBounds;
@@ -77,6 +79,9 @@ public sealed class ChunkSceneProduct
         LargeFeaturePolicyKey = string.IsNullOrWhiteSpace(largeFeaturePolicyKey)
             ? throw new ArgumentException("Large feature policy key must be non-empty.", nameof(largeFeaturePolicyKey))
             : largeFeaturePolicyKey;
+        VisibleSetPolicyKey = string.IsNullOrWhiteSpace(visibleSetPolicyKey)
+            ? throw new ArgumentException("Visible set policy key must be non-empty.", nameof(visibleSetPolicyKey))
+            : visibleSetPolicyKey;
         _fragments = fragments.ToImmutableArray();
         long bytes = 128;
         foreach (var fragment in _fragments)
@@ -105,7 +110,8 @@ public static class SceneChunkBuilder
         ISceneCandidateQuery candidateQuery,
         LargeFeaturePolicy largeFeaturePolicy,
         FragmentCache? fragmentCache = null,
-        bool largeFeaturesAlreadyFiltered = false)
+        bool largeFeaturesAlreadyFiltered = false,
+        string visibleSetPolicyKey = "identity")
     {
         ArgumentNullException.ThrowIfNull(sourceSnapshot);
         ArgumentNullException.ThrowIfNull(grid);
@@ -157,7 +163,7 @@ public static class SceneChunkBuilder
             built++;
         }
 
-        var product = new ChunkSceneProduct(address, cellBounds, fragments, lodSelection, largeFeaturePolicy.IdentityKey);
+        var product = new ChunkSceneProduct(address, cellBounds, fragments, lodSelection, largeFeaturePolicy.IdentityKey, visibleSetPolicyKey);
         return new ChunkBuildResult(
             product,
             largeFeatures ?? (IReadOnlyList<SceneContentItem>)Array.Empty<SceneContentItem>(),

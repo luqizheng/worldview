@@ -72,9 +72,10 @@ public sealed class Pra05CoreContractTests
     private static ChunkPreparationOptions Options(SceneSnapshot source, int maxChunks = 128,
         FragmentCache? fragmentCache = null, ChunkSceneCache? chunkCache = null,
         LargeFeaturePolicy? largeFeaturePolicy = null, LodPolicy? lodPolicy = null,
-        ISceneCandidateQuery? query = null, string styleRevision = "pra05-neutral-style-v1")
+        ISceneCandidateQuery? query = null, string styleRevision = "pra05-neutral-style-v1",
+        OverviewVisibleSetPolicy? visibleSetPolicy = null)
         => new(Grid(), lodPolicy ?? LodPolicy.FullDetailIdentity(), largeFeaturePolicy ?? LargeFeaturePolicy.Disabled,
-            styleRevision, maxChunks, query, fragmentCache, chunkCache);
+            styleRevision, maxChunks, query, fragmentCache, chunkCache, visibleSetPolicy);
 
     private static PreparedViewportRequest Viewport(long generation = 1,
         double width = 10, double height = 10, double renderScaling = 10,
@@ -233,6 +234,101 @@ public sealed class Pra05CoreContractTests
         Assert.Equal(
             source.SpatialIndex.Query(source, bounds).Select(static e => e.ItemId),
             query.Query(source, bounds).Select(static e => e.ItemId));
+    }
+
+    [Fact]
+    public void OverviewVisibleSet_UnderBudget_IsIdentityEquivalent_AndPolicyValidates()
+    {
+        var items = new List<SceneItem>();
+        for (var i = 0; i < 6; i++)
+            items.Add(Point(Source("point_of_interest", out _), 1 + i, 4));
+        var source = BuildSnapshot(items.ToArray());
+        var request = Viewport(cameraX: 4, cameraY: 4);
+        var identity = PreparedSceneContentBuilder.Build(source, request, Options(source));
+        var policy = new OverviewVisibleSetPolicy("pra05-visible-set-test-v1", 100);
+        var budgeted = PreparedSceneContentBuilder.Build(source, request,
+            Options(source, visibleSetPolicy: policy));
+        Assert.True(identity.Succeeded);
+        Assert.True(budgeted.Succeeded);
+        Assert.Equal(identity.Content!.DrawItems.Select(static item => item.Item.ItemId),
+            budgeted.Content!.DrawItems.Select(static item => item.Item.ItemId));
+        Assert.Equal(identity.Content.Diagnostics.FragmentCount, budgeted.Content.Diagnostics.FragmentCount);
+        Assert.Equal("identity", identity.Content.Diagnostics.VisibleSetPolicyKey);
+        Assert.Equal(policy.IdentityKey, budgeted.Content.Diagnostics.VisibleSetPolicyKey);
+        Assert.Equal(6, budgeted.Content.Diagnostics.VisibleSetCandidateCount);
+        Assert.Equal(6, budgeted.Content.Diagnostics.VisibleSetSelectedCount);
+        Assert.Equal(0, budgeted.Content.Diagnostics.VisibleSetSuppressedCount);
+        Assert.Throws<ArgumentException>(() => new OverviewVisibleSetPolicy(" ", 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OverviewVisibleSetPolicy("v1", 0));
+    }
+
+    [Fact]
+    public void OverviewVisibleSet_SelectsNonPointsByExtentThenOrdinal_AndBuildsOnlySelectedFragments()
+    {
+        var point1 = Point(Source("point_of_interest", out _), 1, 1);
+        var point2 = Point(Source("point_of_interest", out _), 2, 1);
+        var polygon = Polygon(Source("landmass", out _),
+            new ScenePoint(1, 2), new ScenePoint(8, 2), new ScenePoint(8, 8), new ScenePoint(1, 8));
+        var shortLine = Line(Source("river", out _), new ScenePoint(1, 6), new ScenePoint(2, 6));
+        var longLine = Line(Source("river", out _), new ScenePoint(1, 4), new ScenePoint(7, 4));
+        var source = BuildSnapshot(point1, point2, polygon, shortLine, longLine);
+        var request = Viewport(cameraX: 4.5, cameraY: 4.5);
+        var policy = new OverviewVisibleSetPolicy("pra05-visible-set-test-v1", 2);
+        var first = PreparedSceneContentBuilder.Build(source, request, Options(source, visibleSetPolicy: policy));
+        var second = PreparedSceneContentBuilder.Build(source, request, Options(source, visibleSetPolicy: policy));
+        Assert.True(first.Succeeded);
+        Assert.True(second.Succeeded);
+        var content = first.Content!;
+        Assert.Equal(new[] { polygon.ItemId, longLine.ItemId },
+            content.DrawItems.Select(static item => item.Item.ItemId).ToArray());
+        Assert.Equal(content.DrawItems.Select(static item => item.Item.ItemId),
+            second.Content!.DrawItems.Select(static item => item.Item.ItemId));
+        Assert.Equal(5, content.Diagnostics.VisibleSetCandidateCount);
+        Assert.Equal(2, content.Diagnostics.VisibleSetSelectedCount);
+        Assert.Equal(3, content.Diagnostics.VisibleSetSuppressedCount);
+        var selectedIds = new HashSet<string>(new[] { polygon.ItemId, longLine.ItemId }, StringComparer.Ordinal);
+        var fragmentSourceIds = content.Chunks.SelectMany(static chunk => chunk.Fragments)
+            .Concat(content.LargeFeatureFragments)
+            .Select(static fragment => fragment.SourceItemId)
+            .ToArray();
+        Assert.NotEmpty(fragmentSourceIds);
+        Assert.All(fragmentSourceIds, id => Assert.Contains(id, selectedIds));
+        Assert.DoesNotContain(point1.ItemId, fragmentSourceIds);
+        Assert.DoesNotContain(point2.ItemId, fragmentSourceIds);
+        Assert.DoesNotContain(shortLine.ItemId, fragmentSourceIds);
+    }
+
+    [Fact]
+    public void OverviewVisibleSet_ChunkCacheKeySeparatesBudgets_AndRebuildsAffectedChunks()
+    {
+        var items = new List<SceneItem>();
+        for (var i = 0; i < 6; i++)
+            items.Add(Point(Source("point_of_interest", out _), 1 + i, 4));
+        var source = BuildSnapshot(items.ToArray());
+        var request = Viewport(cameraX: 4, cameraY: 4);
+        var cache = new ChunkSceneCache(64, 1024 * 1024);
+        var budget2 = new OverviewVisibleSetPolicy("pra05-visible-set-test-v1", 2);
+        var budget3 = new OverviewVisibleSetPolicy("pra05-visible-set-test-v1", 3);
+        var first = PreparedSceneContentBuilder.Build(source, request,
+            Options(source, chunkCache: cache, visibleSetPolicy: budget2));
+        var second = PreparedSceneContentBuilder.Build(source, request,
+            Options(source, chunkCache: cache, visibleSetPolicy: budget3));
+        Assert.True(first.Succeeded);
+        Assert.True(second.Succeeded);
+        Assert.Equal(2, first.Content!.DrawItems.Count);
+        Assert.Equal(3, second.Content!.DrawItems.Count);
+        Assert.Equal(first.Content.Chunks.Count * 2, cache.Misses);
+        Assert.Equal(0, cache.Hits);
+        Assert.NotEqual(
+            ChunkSceneCacheKey.Create(source.ContentIdentity, Grid().AddressOf(0, 0), FullDetailSelection(),
+                "style", LargeFeaturePolicy.Disabled.IdentityKey, budget2.IdentityKey),
+            ChunkSceneCacheKey.Create(source.ContentIdentity, Grid().AddressOf(0, 0), FullDetailSelection(),
+                "style", LargeFeaturePolicy.Disabled.IdentityKey, budget3.IdentityKey));
+        Assert.Equal(
+            ChunkSceneCacheKey.Create(source.ContentIdentity, Grid().AddressOf(0, 0), FullDetailSelection(),
+                "style", LargeFeaturePolicy.Disabled.IdentityKey),
+            ChunkSceneCacheKey.Create(source.ContentIdentity, Grid().AddressOf(0, 0), FullDetailSelection(),
+                "style", LargeFeaturePolicy.Disabled.IdentityKey, "identity"));
     }
 
     // ---- P05-02 fragments / Large Feature ----

@@ -74,14 +74,16 @@ public sealed class Pra05PreparedRenderingTests
         double cameraY = 0,
         double zoom = 4,
         long generation = 1,
-        LargeFeaturePolicy? largePolicy = null)
+        LargeFeaturePolicy? largePolicy = null,
+        OverviewVisibleSetPolicy? visibleSetPolicy = null)
     {
         var options = new ChunkPreparationOptions(
             new ChunkGridSpec(MapSpaceId, "pra05-desktop-grid", 1, 0, 0, 10, 10),
             LodPolicy.FullDetailIdentity(),
             largePolicy ?? LargeFeaturePolicy.Disabled,
             "pra05-neutral-style-v1",
-            MaxVisibleChunks: 256);
+            MaxVisibleChunks: 256,
+            OverviewVisibleSetPolicy: visibleSetPolicy);
         var result = PreparedSceneContentBuilder.Build(
             source,
             new PreparedViewportRequest(width, height, renderScaling, cameraX, cameraY, zoom, generation),
@@ -273,5 +275,55 @@ public sealed class Pra05PreparedRenderingTests
         var edgePointer = new ViewportLogicalPixel(63.5, 32);
         var edge = ViewportHitTest.Query(in framePrepared, prepared.SpatialIndex, edgePointer);
         Assert.Equal(SceneHitTestStatus.Indeterminate, edge.Status);
+    }
+
+    [Fact]
+    public void HitTest_PreparedFrame_WithOverviewVisibleSet_OnlySelectedDrawItemsAreHittable()
+    {
+        var bigPolygon = new ScenePolygonItem(
+            Source("landmass", out _),
+            new[]
+            {
+                new ScenePolygonRings(new[]
+                {
+                    new SceneRing(new[]
+                    {
+                        new ScenePoint(-7, -1), new ScenePoint(-1, -1),
+                        new ScenePoint(-1, 1), new ScenePoint(-7, 1),
+                    }),
+                }),
+            },
+            BuiltinNeutralSceneStyles.LandmassPolygon);
+        var smallPolygon = new ScenePolygonItem(
+            Source("landmass", out _),
+            new[]
+            {
+                new ScenePolygonRings(new[]
+                {
+                    new SceneRing(new[]
+                    {
+                        new ScenePoint(1, -1), new ScenePoint(3, -1),
+                        new ScenePoint(3, 1), new ScenePoint(1, 1),
+                    }),
+                }),
+            },
+            BuiltinNeutralSceneStyles.LandmassPolygon);
+        var source = BuildSource(bigPolygon, smallPolygon);
+        var prepared = BuildPreparedFrame(
+            source, width: 64, height: 64, zoom: 4,
+            visibleSetPolicy: new OverviewVisibleSetPolicy("pra05-overview-visible-set-v1", 1));
+        var drawItems = prepared.PreparedContent!.DrawItems;
+        Assert.Equal(new[] { bigPolygon.ItemId }, drawItems.Select(static d => d.Item.ItemId));
+
+        var framePrepared = new ViewportFrameInput(prepared, 64, 64, 1, 0, 0, 4, ViewportGeneration: 1);
+        var selectedPointer = new ViewportLogicalPixel(32 + (-4) * 4, 32);
+        var suppressedPointer = new ViewportLogicalPixel(32 + 2 * 4, 32);
+        var selectedResult = ViewportHitTest.Query(in framePrepared, prepared.SpatialIndex, selectedPointer);
+        Assert.Equal(SceneHitTestStatus.Candidates, selectedResult.Status);
+        Assert.Equal(new[] { bigPolygon.ItemId }, selectedResult.Candidates.Select(static c => c.ItemId));
+
+        var suppressedResult = ViewportHitTest.Query(in framePrepared, prepared.SpatialIndex, suppressedPointer);
+        Assert.Equal(SceneHitTestStatus.NoHit, suppressedResult.Status);
+        Assert.Empty(suppressedResult.Candidates);
     }
 }

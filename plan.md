@@ -2570,3 +2570,12 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 新增 `docs/map-engine/PRA-05-OVERVIEW-VISIBLE-SET-DESIGN-v0.1.md`（PROPOSAL / 未冻结 / 未实现）：针对 500k 低缩放下 515k fragment / 500k draw item 的 CPU 准备与渲染成本，比较继续 CPU 微优化、渐进部分帧、低缩放确定性可见集预算、GPU 四个方向，推荐 opt-in 的确定性可见集预算。
 - 建议语义：仅当 `visibleCandidates.Count > MaxDrawItems` 时触发；静态世界空间排序（非点优先、RenderBounds 最大边长降序、ItemId ordinal 升序），候选 ≤ 预算时与 identity full-detail 逐项一致；预算候选值仅 5k/10k/20k/50k sweep，不冻结；选中集合同时作为 chunk 构建、绘制与命中权威；策略 key 进入 chunk 缓存键；标签保持 PRA-04 全局语义并记录待决项。
 - 列出实现触点、V1–V7 验收门、预期与风险（点要素抽样分布、标签一致性、命中语义、候选查询 0.8s 仍可能为主瓶颈）。实现前默认运行时保持 identity；本记录不构成独立审查或生产验收。
+
+## 10.137 PRA-05 低缩放可见集预算 opt-in 实现与 sweep — 2026-12-29
+
+- 基于 `master @ 4bb446d3` 实现 `OverviewVisibleSetPolicy(PolicyVersion, MaxDrawItems)`、`ChunkPreparationOptions.OverviewVisibleSetPolicy?`、`PreparedSceneDiagnostics` 可见集字段（PolicyKey/Candidate/Selected/Suppressed/Selection ms）、`SelectedCandidateQuery` 与 `PreparedSceneContentBuilder.ApplyOverviewVisibleSet`：仅当候选超过预算时按“非点优先 → RenderBounds 最大边长降序 → ItemId ordinal 升序”选前 N 并按源顺序输出；候选 ≤ 预算直接返回原引用与 identity 一致。
+- `ChunkSceneCacheKey` / `ChunkSceneProduct` / `SceneChunkBuilder.BuildChunk` 增加 `VisibleSetPolicyKey`（默认 `identity`）；选中集合同时作为 chunk 构建、Large Feature 收集、BuildDrawItems 与 Prepared 命中权威（`ViewportHitTest` 只枚举 DrawItems）；`PreparedViewportRuntimeConfig` 可注入但默认 `BenchmarkCandidate` / `Program` 仍 null = identity。
+- 测试 +5：`Pra05CoreContractTests` 3 条（identity 等价与校验、确定性选择/仅选中 fragment、缓存按预算隔离）、`Pra05PreparedRenderingTests` 1 条（仅选中要素可命中、抑制要素 NoHit）、`Pra05BaselineHarnessTests` 1 条 env-gated sweep。验证：Presentation 501、Desktop 579；Debug 全解决方案 2,486 通过 / 0 失败；Release 2,482 通过 / 0 失败。
+- 证据：`docs/map-engine/PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T10:33:25.1034269+00:00`，3 夹具 × 4 预算，identity 基线未覆盖）。500k 预算 5k：缩放总/最大 `1,966.01/1,633.92 ms`（identity `3,960.14/2,151.78`），Prepared renderMax `366.09 ms`（identity `2,033.25`），maxFragments `0`、maxDraw `5,000`；预算 50k：renderMax `707.01 ms`、maxFragments `50,127`。候选查询仍约 `0.75–0.78 s` 为主瓶颈；chunkMax 5k/10k 仍 `230–246 ms`（构建 2,560 个空 chunk）。
+- 风险/未决：5k/10k 在 300k/500k 选中的全部大形状走 Large Feature，点与细部被完全抑制、标签仍按全局源布局的视觉与产品语义未确认；点按 ordinal 补入分布不均；预算未冻结、默认运行时 identity；V7 真实窗口截图本轮未重采（默认 identity 由像素等价与全量回归覆盖）；独立审查未进行，本记录不构成独立审查或生产验收。
+- 文档：实现报告新增 §16；参数决策新增 §2.4 并更新 §2.3/§3；自审报告 §5 追加更新说明（结论仍 COMMENTED）；设计文档状态更新为 IMPLEMENTED (opt-in candidate)/未冻结/默认 identity。

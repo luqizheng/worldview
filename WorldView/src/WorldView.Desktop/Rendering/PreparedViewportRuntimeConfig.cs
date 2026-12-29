@@ -20,7 +20,8 @@ public sealed record PreparedViewportRuntimeConfig(
     int MaxVisibleChunks,
     int CacheMaxEntries,
     long CacheMaxLogicalBytes,
-    TimeSpan Debounce)
+    TimeSpan Debounce,
+    OverviewVisibleSetPolicy? OverviewVisibleSetPolicy = null)
 {
     internal static PreparedViewportRuntimeConfig BenchmarkCandidate { get; } = new(
         ChunkWidth: 512,
@@ -48,5 +49,6 @@ public sealed record PreparedViewportRuntimeConfig(
             MaxVisibleChunks,
             CandidateQuery: null,
             FragmentCache: new FragmentCache(CacheMaxEntries, CacheMaxLogicalBytes),
-            ChunkSceneCache: new ChunkSceneCache(CacheMaxEntries, CacheMaxLogicalBytes));
+            ChunkSceneCache: new ChunkSceneCache(CacheMaxEntries, CacheMaxLogicalBytes),
+            OverviewVisibleSetPolicy: OverviewVisibleSetPolicy);
 }

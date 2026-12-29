@@ -283,3 +283,48 @@
 **验证**：Presentation `498` 通过（较上轮 +1）、Desktop `577` 通过、Debug 全解决方案构建 0 错误、`2,481` 通过 / 0 失败；Release 构建 0 错误、`2,477` 通过 / 0 失败（少 4 条既有 `#if DEBUG` 测试）。候选查询合同测试与大结果 bitset 路径测试通过。
 
 **仍未完成/风险**：500k 最大单帧约 `2.0–2.15 s`，仍非实时；chunk 构建约 `1.0–1.14 s` 仍是最大准备阶段之一；参数未冻结、GPU/LOD 未启用、独立审查未进行、authored dense-city 延后均未变。本记录不构成独立审查或生产验收。
+
+## 16. 后续修订：低缩放确定性可见集预算 opt-in 实现（2026-12-29）
+
+**决策**：按 `PRA-05-OVERVIEW-VISIBLE-SET-DESIGN-v0.1.md` §7，以 **opt-in 候选策略**实现确定性可见集预算；默认运行时保持 identity full-detail（`OverviewVisibleSetPolicy = null`），不冻结 5k/10k/20k/50k 数值，不改变 Fragment ID、裁剪边界、LOD/representation、标签布局规则或源快照/发布器权威。
+
+**实现**：
+- 新增 `OverviewVisibleSetPolicy(PolicyVersion, MaxDrawItems)`：校验策略版本非空、预算 ≥1；`IdentityKey = "{PolicyVersion}:max={MaxDrawItems}"`。`ChunkPreparationOptions` 末尾新增可选 `OverviewVisibleSetPolicy?`。
+- `PreparedSceneContentBuilder.Build` 在 `visibleCandidates` 候选查询后执行 `ApplyOverviewVisibleSet`：候选数 ≤ 预算时直接返回原引用（与 identity 逐项一致，不排序不剔除）；超预算时按“非点优先 → `RenderBounds` 最大世界边长降序 → `ItemId` ordinal 升序”选择前 N，再按源候选顺序输出。
+- 选中集合作为后续唯一权威：`SelectedCandidateQuery` 过滤 chunk 构建候选；Large Feature 仅从选中集合走原路径；`BuildDrawItems` 只消费选中集合。未选中要素不生成 fragment、不绘制。
+- 诊断新增 `VisibleSetPolicyKey`（默认 `identity`）、`VisibleSetCandidateCount`、`VisibleSetSelectedCount`、`VisibleSetSuppressedCount`、`VisibleSetSelectionMilliseconds`；既有 positional 字段保持不变。
+- `ChunkSceneCacheKey` / `ChunkSceneProduct` / `SceneChunkBuilder.BuildChunk` 增加 `VisibleSetPolicyKey`（默认 `identity`）；策略版本或 `MaxDrawItems` 改变产生不同缓存键并重建；`FragmentCacheKey` 不变。并行 chunk 预构建阈值跟随实际选中集合大小。
+- `PreparedViewportRuntimeConfig` 末尾新增可选 `OverviewVisibleSetPolicy?`，`BenchmarkCandidate` 与 `Program` 默认仍为 null/identity。
+- 基准 harness 新增 env-gated `VisibleSetSweep_WhenEnabled_WritesSeparateEvidenceJson`（`WV_PRA05_VISIBLE_SET_OUT` / `WV_PRA05_VISIBLE_SET_FIXTURES` / `WV_PRA05_VISIBLE_SET_BUDGETS`），输出独立 `schemaVersion = pra05-visible-set-sweep-v1` 证据，不覆盖 identity 基线 `PRA-05-BASELINE-EVIDENCE-v0.1.json`。
+
+**新增测试（共 5 条）**：
+- `Pra05CoreContractTests` +3：预算内 identity 等价与策略校验；非点/边长/ordinal 选择、跨构建确定性、仅选中生成 fragment/source id；chunk 缓存按预算 key 隔离并重建。
+- `Pra05PreparedRenderingTests` +1：可见集 Prepared 帧命中只返回选中要素，被抑制要素点击返回 `NoHit`。
+- `Pra05BaselineHarnessTests` +1：未设置环境变量时 no-op，设置后写出独立 sweep JSON。
+
+**Sweep 证据**：`docs/map-engine/PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`，`schemaVersion = pra05-visible-set-sweep-v1`，`generatedAtUtc = 2026-12-29T10:33:25.1034269+00:00`，`renderMode = full`，单次 Debug 运行，范围为 `formal-vectors-100k/300k/500k` × 预算 `5000/10000/20000/50000`（`policyVersion = pra05-overview-visible-set-v1`；其余 5 个夹具未在本轮 sweep 中重复，identity 基线仍为全 8 夹具）：
+
+| 夹具 | 预算 | 缩放总 / 最大 (ms) | Prepared renderTotal / renderMax (ms) | maxFragments | maxDrawItems | candidateMax / chunkMax (ms) | LargeFeature 候选合计 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 100k | 5,000 | 546.68 / 434.34 | 608.81 / 493.94 | 2,940 | 5,000 | 187.35 / 58.42 | 7,688 |
+| 100k | 10,000 | 506.30 / 392.37 | 409.48 / 295.96 | 10,004 | 10,000 | 142.16 / 78.88 | 7,688 |
+| 100k | 20,000 | 467.22 / 335.26 | 496.37 / 324.86 | 21,870 | 20,000 | 146.24 / 39.77 | 7,688 |
+| 100k | 50,000 | 564.37 / 384.81 | 537.13 / 304.17 | 53,135 | 50,000 | 161.87 / 49.21 | 7,688 |
+| 300k | 5,000 | 1,231.01 / 990.34 | 445.50 / 282.16 | 0 | 5,000 | 497.82 / 131.51 | 13,514 |
+| 300k | 10,000 | 1,164.50 / 960.41 | 705.41 / 452.90 | 651 | 10,000 | 436.94 / 106.51 | 22,672 |
+| 300k | 20,000 | 1,262.16 / 978.06 | 731.11 / 444.94 | 16,701 | 20,000 | 459.12 / 52.70 | 22,672 |
+| 300k | 50,000 | 1,308.05 / 1,021.03 | 891.09 / 531.33 | 54,002 | 50,000 | 468.72 / 101.31 | 22,672 |
+| 500k | 5,000 | 1,966.01 / 1,633.92 | 791.80 / 366.09 | 0 | 5,000 | 777.21 / 230.32 | 15,769 |
+| 500k | 10,000 | 2,054.69 / 1,677.10 | 1,077.73 / 618.63 | 0 | 10,000 | 771.56 / 245.71 | 25,769 |
+| 500k | 20,000 | 1,902.37 / 1,538.38 | 1,204.21 / 611.25 | 6,265 | 20,000 | 760.61 / 55.32 | 37,957 |
+| 500k | 50,000 | 2,075.63 / 1,594.49 | 1,451.24 / 707.01 | 50,127 | 50,000 | 747.76 / 117.46 | 37,957 |
+
+**观察与风险**：
+1. 500k 对比 identity 基线（缩放最大 `2,151.78 ms`、renderMax `2,033.25 ms`、maxFragments `515,442`、maxDraw `500,000`）：预算 5k 时缩放最大降至 `1,633.92 ms`、renderMax 降至 `366.09 ms`、draw 限为 `5,000`；预算 50k 时 renderMax `707.01 ms`、maxFragments `50,127`。候选查询仍约 `0.75–0.78 s`，是当前最大单阶段；所有预算下 chunk 缓存命中/未命中与可见 chunk 数相同（每轮 `2,560` 次构建），5k/10k 即使 chunk fragment 为 0 仍构建空 chunk 产品，chunkMax `230–246 ms` 仍有优化空间，本轮不扩展。
+2. 500k 在 5k/10k 预算下按最大边长优先选中的全部是大型多边形，走 Large Feature 路径，`maxFragmentCount = 0`、逐帧全部小几何与点被抑制；300k/500k 最低预算均出现 `maxFragmentCount = 0` 的同类现象。该极端预算的视觉覆盖效果与标签一致性（PRA-04 全局标签仍可能显示被抑制点源的标签）尚未经低缩放真实截图与产品确认。
+3. 点要素仅在非点不足预算时按 ordinal 补入，仍存在空间分布不均风险；未选中要素不可命中是本实现的帧内权威语义（V4 测试覆盖），产品是否接受低缩放“不可见不可点”待确认。
+4. `Pra05CoreContractTests` 对预算内 identity 等价与超预算确定性已有覆盖，但本轮未为“Large Feature 选中项仅绘制一次”单列新测试；该路径沿用既有 Large Feature 测试与“selectedCandidates → LargeFeature”过滤实现。
+5. V7 真实窗口手工冒烟截图本轮未重新采集；默认运行时 `OverviewVisibleSetPolicy = null` 与原路径一致，既有 Prepared 像素等价/跨 seam/标签/真实窗口证据与全量回归测试保持通过。若后续把预算接入默认运行时，需补低缩放真实窗口截图与独立审查。
+6. 预算数值、点抽样策略、标签与命中产品语义均未冻结；默认运行时仍为 identity full-detail；本实现不构成独立审查或生产验收。
+
+**验证**：Presentation `501` 通过、Desktop `579` 通过；Debug 全解决方案构建 0 错误、`2,486` 通过 / 0 失败；Release 构建 0 错误、`2,482` 通过 / 0 失败（少 4 条既有 `#if DEBUG` 测试）。

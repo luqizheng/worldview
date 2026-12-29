@@ -35,6 +35,31 @@ public sealed record PreparedViewportRequest(
     }
 }
 
+/// <summary>
+/// Candidate opt-in low-zoom visible-set budget policy. It only applies when the viewport's
+/// eligible candidate count exceeds <see cref="MaxDrawItems"/>; null (identity) keeps the
+/// full-detail identity path unchanged. Numeric budget values are not frozen production
+/// defaults until measured and accepted by a parameter decision record.
+/// </summary>
+public sealed record OverviewVisibleSetPolicy
+{
+    public string PolicyVersion { get; }
+    public int MaxDrawItems { get; }
+
+    public OverviewVisibleSetPolicy(string policyVersion, int maxDrawItems)
+    {
+        if (string.IsNullOrWhiteSpace(policyVersion))
+            throw new ArgumentException("Overview visible-set policy version must be non-empty.", nameof(policyVersion));
+        if (maxDrawItems < 1)
+            throw new ArgumentOutOfRangeException(nameof(maxDrawItems), "MaxDrawItems must be positive.");
+        PolicyVersion = policyVersion;
+        MaxDrawItems = maxDrawItems;
+    }
+
+    public string IdentityKey
+        => $"{PolicyVersion}:max={MaxDrawItems.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+}
+
 public sealed record ChunkPreparationOptions(
     ChunkGridSpec Grid,
     LodPolicy LodPolicy,
@@ -43,7 +68,8 @@ public sealed record ChunkPreparationOptions(
     int MaxVisibleChunks,
     ISceneCandidateQuery? CandidateQuery = null,
     FragmentCache? FragmentCache = null,
-    ChunkSceneCache? ChunkSceneCache = null)
+    ChunkSceneCache? ChunkSceneCache = null,
+    OverviewVisibleSetPolicy? OverviewVisibleSetPolicy = null)
 {
     private ISceneCandidateQuery? _defaultQuery;
 
@@ -100,7 +126,15 @@ public sealed record PreparedSceneDiagnostics(
     int LargeFeatureFragmentCount,
     int DrawItemCount,
     PreparedSceneTiming Timing,
-    ChunkCacheDiagnostics Cache);
+    ChunkCacheDiagnostics Cache)
+{
+    /// <summary>"identity" or the active overview visible-set policy identity key.</summary>
+    public string VisibleSetPolicyKey { get; init; } = "identity";
+    public int VisibleSetCandidateCount { get; init; }
+    public int VisibleSetSelectedCount { get; init; }
+    public int VisibleSetSuppressedCount { get; init; }
+    public double VisibleSetSelectionMilliseconds { get; init; }
+}
 
 /// <summary>
 /// Immutable prepared frame payload attached to a frame-level <see cref="SceneSnapshot"/>.
@@ -231,17 +265,24 @@ public static class PreparedSceneContentBuilder
             return new PreparedSceneBuildResult(null, FailureInvalidViewport, exception.Message);
         }
         var candidateQueryMilliseconds = Stopwatch.GetElapsedTime(queryStartedAt).TotalMilliseconds;
-        // A frame whose visible candidate count already exceeds the fragment cache entry cap
+        var selectedCandidates = ApplyOverviewVisibleSet(
+            visibleCandidates,
+            options.OverviewVisibleSetPolicy,
+            out var visibleSetSelectionMilliseconds);
+        var visibleSetPolicyKey = options.OverviewVisibleSetPolicy?.IdentityKey ?? "identity";
+        // A frame whose built candidate count already exceeds the fragment cache entry cap
         // cannot retain that frame's fragments without certain LRU thrash; bypass the fragment
         // cache for this build instead of paying lookup/eviction cost with zero reuse.
         var effectiveFragmentCache = options.FragmentCache is not null
-            && visibleCandidates.Count <= options.FragmentCache.MaxEntries
+            && selectedCandidates.Count <= options.FragmentCache.MaxEntries
                 ? options.FragmentCache
                 : null;
         var chunkCandidatesExcludeLarge = query is ChunkGridCandidateQuery;
         ISceneCandidateQuery chunkQuery = query is ChunkGridCandidateQuery gridQuery
             ? new NonLargeChunkCandidateQuery(gridQuery, options.Grid, options.LargeFeaturePolicy)
             : query;
+        if (!ReferenceEquals(selectedCandidates, visibleCandidates))
+            chunkQuery = new SelectedCandidateQuery(chunkQuery, selectedCandidates);
         if (query is ChunkGridCandidateQuery preparedGridQuery)
             preparedGridQuery.GetOrCreateNonLargeIndex(sourceSnapshot, options.LargeFeaturePolicy);
         var chunkBuildStartedAt = Stopwatch.GetTimestamp();
@@ -253,7 +294,7 @@ public static class PreparedSceneContentBuilder
         ChunkBuildResult?[]? prebuiltResults = null;
         if (effectiveFragmentCache is null
             && visibleChunks.Count >= ParallelChunkBuildThreshold
-            && visibleCandidates.Count >= ParallelChunkCandidateThreshold)
+            && selectedCandidates.Count >= ParallelChunkCandidateThreshold)
         {
             if (options.ChunkSceneCache is not null)
                 cacheKeys = new ChunkSceneCacheKey?[visibleChunks.Count];
@@ -265,7 +306,7 @@ public static class PreparedSceneContentBuilder
                 {
                     cacheKey = ChunkSceneCacheKey.Create(
                         sourceSnapshot.ContentIdentity, visibleChunks[index], selection,
-                        options.StyleRevision, options.LargeFeaturePolicy.IdentityKey);
+                        options.StyleRevision, options.LargeFeaturePolicy.IdentityKey, visibleSetPolicyKey);
                     cacheKeys![index] = cacheKey;
                     if (options.ChunkSceneCache.TryPeek(cacheKey, out _))
                         continue;
@@ -291,7 +332,8 @@ public static class PreparedSceneContentBuilder
                             prebuiltResults[index] = SceneChunkBuilder.BuildChunk(
                                 sourceSnapshot, options.Grid, visibleChunks[index], selection, chunkQuery,
                                 options.LargeFeaturePolicy, effectiveFragmentCache,
-                                largeFeaturesAlreadyFiltered: chunkCandidatesExcludeLarge);
+                                largeFeaturesAlreadyFiltered: chunkCandidatesExcludeLarge,
+                                visibleSetPolicyKey: visibleSetPolicyKey);
                         }
                         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                         {
@@ -328,7 +370,8 @@ public static class PreparedSceneContentBuilder
             cancellationToken.ThrowIfCancellationRequested();
             var address = visibleChunks[index];
             var cacheKey = cacheKeys?[index] ?? ChunkSceneCacheKey.Create(
-                sourceSnapshot.ContentIdentity, address, selection, options.StyleRevision, options.LargeFeaturePolicy.IdentityKey);
+                sourceSnapshot.ContentIdentity, address, selection, options.StyleRevision,
+                options.LargeFeaturePolicy.IdentityKey, visibleSetPolicyKey);
             if (options.ChunkSceneCache is not null && options.ChunkSceneCache.TryGet(cacheKey, out var cachedProduct))
             {
                 chunkProducts.Add(cachedProduct);
@@ -343,7 +386,8 @@ public static class PreparedSceneContentBuilder
                 result = prebuiltResults?[index] ?? SceneChunkBuilder.BuildChunk(
                     sourceSnapshot, options.Grid, address, selection, chunkQuery,
                     options.LargeFeaturePolicy, effectiveFragmentCache,
-                    largeFeaturesAlreadyFiltered: chunkCandidatesExcludeLarge);
+                    largeFeaturesAlreadyFiltered: chunkCandidatesExcludeLarge,
+                    visibleSetPolicyKey: visibleSetPolicyKey);
             }
             catch (OverflowException exception)
             {
@@ -366,7 +410,7 @@ public static class PreparedSceneContentBuilder
         var chunkBuildMilliseconds = Stopwatch.GetElapsedTime(chunkBuildStartedAt).TotalMilliseconds;
         var drawBatchStartedAt = Stopwatch.GetTimestamp();
         // Dedicated viewport query for Large Features (deduplicated once per source identity).
-        foreach (var entry in visibleCandidates)
+        foreach (var entry in selectedCandidates)
         {
             if (options.LargeFeaturePolicy.IsLargeFeature(options.Grid, entry.Item))
                 largeCandidates[entry.Item.ItemId] = entry.Item;
@@ -384,7 +428,7 @@ public static class PreparedSceneContentBuilder
         // Source-continuous deduplicated draw batch: exactly the conservative visible source
         // candidates, restored to legacy layer/family source order. Each source item is drawn
         // at most once even if fragments from multiple chunks reference it.
-        var drawItems = BuildDrawItems(sourceSnapshot, visibleCandidates, selection);
+        var drawItems = BuildDrawItems(sourceSnapshot, selectedCandidates, selection);
         var drawBatchMilliseconds = Stopwatch.GetElapsedTime(drawBatchStartedAt).TotalMilliseconds;
         var elapsed = Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
         var cacheDiagnostics = BuildCacheDiagnostics(options.FragmentCache, options.ChunkSceneCache);
@@ -404,7 +448,14 @@ public static class PreparedSceneContentBuilder
                 ChunkBuildMilliseconds = chunkBuildMilliseconds,
                 DrawBatchMilliseconds = drawBatchMilliseconds,
             },
-            cacheDiagnostics);
+            cacheDiagnostics)
+        {
+            VisibleSetPolicyKey = visibleSetPolicyKey,
+            VisibleSetCandidateCount = visibleCandidates.Count,
+            VisibleSetSelectedCount = selectedCandidates.Count,
+            VisibleSetSuppressedCount = visibleCandidates.Count - selectedCandidates.Count,
+            VisibleSetSelectionMilliseconds = visibleSetSelectionMilliseconds,
+        };
 
         var content = new PreparedSceneContent(
             sourceSnapshot,
@@ -418,6 +469,106 @@ public static class PreparedSceneContentBuilder
             drawItems,
             diagnostics);
         return new PreparedSceneBuildResult(content, null, null);
+    }
+
+    private readonly struct VisibleSetSelectionKey : IComparable<VisibleSetSelectionKey>
+    {
+        public readonly bool IsPoint;
+        public readonly double Extent;
+        public readonly int OrdinalIndex;
+
+        public VisibleSetSelectionKey(bool isPoint, double extent, int ordinalIndex)
+        {
+            IsPoint = isPoint;
+            Extent = extent;
+            OrdinalIndex = ordinalIndex;
+        }
+
+        public int CompareTo(VisibleSetSelectionKey other)
+        {
+            if (IsPoint != other.IsPoint)
+                return IsPoint ? 1 : -1;
+            if (!IsPoint)
+            {
+                var extentOrder = other.Extent.CompareTo(Extent);
+                if (extentOrder != 0)
+                    return extentOrder;
+            }
+            return OrdinalIndex.CompareTo(other.OrdinalIndex);
+        }
+    }
+
+    private static IReadOnlyList<SnapshotSpatialIndexEntry> ApplyOverviewVisibleSet(
+        IReadOnlyList<SnapshotSpatialIndexEntry> visibleCandidates,
+        OverviewVisibleSetPolicy? policy,
+        out double selectionMilliseconds)
+    {
+        selectionMilliseconds = 0;
+        if (policy is null || visibleCandidates.Count <= policy.MaxDrawItems)
+            return visibleCandidates;
+
+        var startedAt = Stopwatch.GetTimestamp();
+        var count = visibleCandidates.Count;
+        var keys = new VisibleSetSelectionKey[count];
+        for (var index = 0; index < count; index++)
+        {
+            var entry = visibleCandidates[index];
+            var isPoint = entry.Item is ScenePointItem;
+            var extent = 0d;
+            if (!isPoint)
+            {
+                var bounds = entry.RenderBounds;
+                extent = Math.Max(bounds.MaxX - bounds.MinX, bounds.MaxY - bounds.MinY);
+            }
+            keys[index] = new VisibleSetSelectionKey(isPoint, extent, index);
+        }
+        Array.Sort(keys);
+
+        var chosen = new int[policy.MaxDrawItems];
+        for (var index = 0; index < chosen.Length; index++)
+            chosen[index] = keys[index].OrdinalIndex;
+        Array.Sort(chosen);
+
+        var selected = new List<SnapshotSpatialIndexEntry>(chosen.Length);
+        for (var index = 0; index < chosen.Length; index++)
+            selected.Add(visibleCandidates[chosen[index]]);
+        selectionMilliseconds = Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
+        return selected;
+    }
+
+    private sealed class SelectedCandidateQuery : ISceneCandidateQuery
+    {
+        private readonly ISceneCandidateQuery _inner;
+        private readonly HashSet<SnapshotSpatialIndexEntry> _selected;
+
+        public SelectedCandidateQuery(
+            ISceneCandidateQuery inner,
+            IReadOnlyList<SnapshotSpatialIndexEntry> selected)
+        {
+            _inner = inner;
+            _selected = new HashSet<SnapshotSpatialIndexEntry>(
+                selected, System.Collections.Generic.ReferenceEqualityComparer.Instance);
+        }
+
+        public IReadOnlyList<SnapshotSpatialIndexEntry> Query(SceneSnapshot sourceSnapshot, SceneBounds queryBounds)
+            => Filter(_inner.Query(sourceSnapshot, queryBounds));
+
+        public IReadOnlyList<SnapshotSpatialIndexEntry> QueryAll(SceneSnapshot sourceSnapshot)
+            => Filter(_inner.QueryAll(sourceSnapshot));
+
+        private IReadOnlyList<SnapshotSpatialIndexEntry> Filter(IReadOnlyList<SnapshotSpatialIndexEntry> entries)
+        {
+            List<SnapshotSpatialIndexEntry>? filtered = null;
+            for (var index = 0; index < entries.Count; index++)
+            {
+                var entry = entries[index];
+                if (!_selected.Contains(entry))
+                    continue;
+                filtered ??= new List<SnapshotSpatialIndexEntry>(entries.Count);
+                filtered.Add(entry);
+            }
+            return filtered ?? (IReadOnlyList<SnapshotSpatialIndexEntry>)Array.Empty<SnapshotSpatialIndexEntry>();
+        }
     }
 
     public static bool TryComputeVisibleBounds(PreparedViewportRequest request, out SceneBounds bounds)

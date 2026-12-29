@@ -69,6 +69,81 @@ public sealed class Pra05BaselineHarnessTests
         return Session.Value.Dispatch(() => Run(fullPath), CancellationToken.None);
     }
 
+    [Fact]
+    public Task VisibleSetSweep_WhenEnabled_WritesSeparateEvidenceJson()
+    {
+        var outputPath = Environment.GetEnvironmentVariable("WV_PRA05_VISIBLE_SET_OUT");
+        if (string.IsNullOrWhiteSpace(outputPath))
+            return Task.CompletedTask;
+
+        var fullPath = Path.GetFullPath(outputPath);
+        return Session.Value.Dispatch(() => RunVisibleSetSweep(fullPath), CancellationToken.None);
+    }
+
+    private static void RunVisibleSetSweep(string outputPath)
+    {
+        var filter = ParseFixtureFilter(Environment.GetEnvironmentVariable("WV_PRA05_VISIBLE_SET_FIXTURES"));
+        var rawBudgets = Environment.GetEnvironmentVariable("WV_PRA05_VISIBLE_SET_BUDGETS") ?? "5000,10000,20000,50000";
+        var budgets = rawBudgets.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(static value => int.TryParse(value, System.Globalization.NumberStyles.Integer,
+                CultureInfo.InvariantCulture, out var parsed) && parsed > 0
+                ? parsed
+                : throw new ArgumentException($"Invalid WV_PRA05_VISIBLE_SET_BUDGETS value '{value}'."))
+            .Distinct()
+            .OrderBy(static value => value)
+            .ToArray();
+        Assert.NotEmpty(budgets);
+        var renderMode = (Environment.GetEnvironmentVariable("WV_PRA05_BASELINE_RENDER_MODE") ?? "full").Trim().ToLowerInvariant();
+        var results = new List<Dictionary<string, object?>>();
+
+        foreach (var definition in Pra05FixtureCatalog.AllDefinitions)
+        {
+            if (definition.Kind == Pra05FixtureKind.AuthoredPackageRecipe)
+                continue;
+            if (filter is not null && !filter.Contains(definition.Id))
+                continue;
+
+            var built = Pra05FixtureFactory.Build(definition);
+            var snapshot = built.Snapshot;
+            var zoomScript = Pra05FixtureScripts.CreateContinuousZoomScript(definition);
+            var panScript = Pra05FixtureScripts.CreateRepeatedPanScript(definition);
+            var runs = new List<Dictionary<string, object?>>();
+            foreach (var budget in budgets)
+            {
+                var policy = new OverviewVisibleSetPolicy("pra05-overview-visible-set-v1", budget);
+                var prepared = MeasurePrepared(snapshot, zoomScript, panScript, definition, renderMode, policy);
+                runs.Add(new Dictionary<string, object?>
+                {
+                    ["maxDrawItems"] = budget,
+                    ["policyKey"] = policy.IdentityKey,
+                    ["prepared"] = prepared,
+                });
+            }
+            results.Add(new Dictionary<string, object?>
+            {
+                ["fixtureId"] = definition.Id,
+                ["objectCount"] = definition.ObjectCount,
+                ["runs"] = runs,
+            });
+        }
+
+        Assert.NotEmpty(results);
+        var document = new Dictionary<string, object?>
+        {
+            ["schemaVersion"] = "pra05-visible-set-sweep-v1",
+            ["packet"] = "PRA-05",
+            ["generatedAtUtc"] = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+            ["note"] = "Opt-in candidate sweep only; values are NOT frozen production defaults. Default runtime remains identity full-detail.",
+            ["budgets"] = budgets,
+            ["renderMode"] = renderMode,
+            ["fixtures"] = results,
+        };
+        var directory = Path.GetDirectoryName(outputPath);
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
+        File.WriteAllText(outputPath, JsonSerializer.Serialize(document, JsonOptions));
+    }
+
     private static void Run(string outputPath)
     {
         var filter = ParseFixtureFilter(Environment.GetEnvironmentVariable("WV_PRA05_BASELINE_FIXTURES"));
@@ -405,7 +480,8 @@ public sealed class Pra05BaselineHarnessTests
         Pra05ViewportScript zoomScript,
         Pra05ViewportScript panScript,
         Pra05FixtureDefinition definition,
-        string renderMode)
+        string renderMode,
+        OverviewVisibleSetPolicy? visibleSetPolicy = null)
     {
         var grid = new ChunkGridSpec(
             snapshot.Context.MapId, "pra05-benchmark-grid", 1, 0, 0, PreparedChunkSize, PreparedChunkSize);
@@ -419,7 +495,8 @@ public sealed class Pra05BaselineHarnessTests
             PreparedMaxVisibleChunks,
             CandidateQuery: null,
             FragmentCache: fragmentCache,
-            ChunkSceneCache: chunkCache);
+            ChunkSceneCache: chunkCache,
+            OverviewVisibleSetPolicy: visibleSetPolicy);
 
         var fullScript = renderMode == "full" && definition.ObjectCount <= 25_000;
         var zoomSteps = fullScript ? zoomScript.Steps : SampleEvenly(zoomScript.Steps, definition.ObjectCount <= 25_000 ? 9 : 5);

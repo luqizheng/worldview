@@ -289,20 +289,24 @@ public sealed record ChunkSceneCacheKey(
     LodLevel LodLevel,
     string RepresentationVersion,
     string StyleRevision,
-    string LargeFeaturePolicyKey)
+    string LargeFeaturePolicyKey,
+    string VisibleSetPolicyKey = "identity")
 {
     public static ChunkSceneCacheKey Create(
         SceneContentIdentity sourceContentIdentity,
         ChunkAddress address,
         LodSelection lodSelection,
         string styleRevision,
-        string largeFeaturePolicyKey)
+        string largeFeaturePolicyKey,
+        string visibleSetPolicyKey = "identity")
     {
         ArgumentNullException.ThrowIfNull(lodSelection);
         if (string.IsNullOrWhiteSpace(styleRevision))
             throw new ArgumentException("StyleRevision must be non-empty.", nameof(styleRevision));
         if (string.IsNullOrWhiteSpace(largeFeaturePolicyKey))
             throw new ArgumentException("LargeFeaturePolicyKey must be non-empty.", nameof(largeFeaturePolicyKey));
+        if (string.IsNullOrWhiteSpace(visibleSetPolicyKey))
+            throw new ArgumentException("VisibleSetPolicyKey must be non-empty.", nameof(visibleSetPolicyKey));
         return new ChunkSceneCacheKey(
             sourceContentIdentity,
             address.MapSpaceId,
@@ -315,7 +319,8 @@ public sealed record ChunkSceneCacheKey(
             lodSelection.Level,
             lodSelection.RepresentationVersion,
             styleRevision,
-            largeFeaturePolicyKey);
+            largeFeaturePolicyKey,
+            visibleSetPolicyKey);
     }
 
     public static ChunkSceneCacheKey From(
@@ -338,7 +343,8 @@ public sealed record ChunkSceneCacheKey(
             product.LodSelection.Level,
             product.LodSelection.RepresentationVersion,
             styleRevision,
-            product.LargeFeaturePolicyKey);
+            product.LargeFeaturePolicyKey,
+            product.VisibleSetPolicyKey);
     }
 }
 

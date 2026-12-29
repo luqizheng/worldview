@@ -1,6 +1,6 @@
 # PRA-05 低缩放可见集预算设计提案 v0.1
 
-状态：**PROPOSAL / 未冻结 / 未实现授权落地**
+状态：**IMPLEMENTED (opt-in candidate) / 未冻结 / 默认 identity**（实现与证据见 `PRA-05-IMPLEMENTATION-REPORT-v0.1.md` §16、`PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`）
 日期：2026-12-29
 基线：`master @ b64316b4`
 范围：仅针对 PRA-05 Prepared 帧在低缩放/大视口下的 CPU 准备与渲染成本；不改变中高缩放全量 identity full-detail 语义，不引入有损几何简化，不改变默认运行时配置。
@@ -117,3 +117,7 @@
 ## 7. 建议决策
 
 建议以“**opt-in 候选策略 + 独立 sweep 证据 + 默认仍 identity**”推进实现：先验证 V1–V7 与 500k/100k/300k 的预算收益，再由独立审查和参数决策记录决定是否冻结为低缩放默认策略。若产品不接受点要素抽样丢失或标签不一致，则退回继续 GPU/可见集其他方案讨论，不在本策略上硬推。
+
+## 8. 实现状态（2026-12-29）
+
+已按 §7 完成 opt-in 实现与 sweep，默认运行时保持 identity（`OverviewVisibleSetPolicy = null`）；5k/10k/20k/50k 均未冻结。sweep 证据显示 500k 预算 5k 时缩放最大 `1,633.92 ms`、renderMax `366.09 ms`（identity `2,151.78 / 2,033.25 ms`），但 5k/10k 选中项全部为 Large Feature、`maxFragmentCount = 0`（点与细部被抑制），候选查询仍约 `0.78 s`；视觉/标签/命中产品语义与真实低缩放截图尚未确认。详细实现、测试计数与风险见实现报告 §16。
