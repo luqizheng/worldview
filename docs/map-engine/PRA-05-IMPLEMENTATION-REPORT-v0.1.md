@@ -465,3 +465,20 @@
 - 重采 500k headless 复核图（identity PNG 字节未变，5k/20k/50k 更新）：与 identity 任意 RGB 不同像素占比 `61.87% / 27.28% / 10.01%`（50k 差异下降来自全部标签恢复）。
 
 **验证**：Debug `2,498` 通过 / 0 失败（Presentation `506`、Desktop `586`）；Release `2,494` 通过 / 0 失败（Presentation `506`、Desktop `582`）。预算未冻结、默认运行时 identity、真实窗口低缩放截图与独立审查仍未进行。
+
+## 27. 可见集选择与 under-budget chunk 查询性能修订（2026-12-29）
+
+**背景**：v2 sweep 的计时拆分显示，500k 低缩放准备阶段除候选查询、chunk 构建、draw batch 外仍有较大未计开销：全量排序 500k 选择键约 `210–260 ms`；且可见集策略启用但当前视口候选未超预算（画面应等同 identity）时，chunk 路径仍走 `NonLargeChunkCandidateQuery` 并构建全快照 non-Large 网格索引，导致放大后的少候选帧额外消耗约数百毫秒。
+
+**实现**：
+- `PreparedSceneContentBuilder.ApplyOverviewVisibleSet` 改为确定性原地部分选择 `SelectTopK`（median-of-three 枢轴 + Lomuto 分区，ordinal 键互异故为二分分区；最坏深度回退排序，`k == 1` 线性取最小值），先为带标签候选选前 `quota`，再压缩未选键选剩余 `budget - quota`；最终仍按 ordinal 升序构造 `selectedCandidates`。选择集合与 v2 全排序语义一致。
+- `PreparedSceneContentBuilder` 在 `OverviewVisibleSetPolicy != null` 时，即使 `selectedCandidates` 与 `visibleCandidates` 相同，也使用 `ChunkGridCandidateQuery.CreateSelectedNonLargeQuery(selectedCandidates, ...)` 构建当前子集索引，不再调用 `NonLargeChunkCandidateQuery` / `GetOrCreateNonLargeIndex` 构建全快照网格索引；默认 identity 路径保持不变。Large Feature 仍由 chunk 查询排除、在 draw batch 阶段按原逻辑单独处理。
+- 基准 harness 的 `Pra05PreparedScriptRecord` 新增 `maxVisibleSetSelectionMs`，记录 `Diagnostics.VisibleSetSelectionMilliseconds`。
+- 新增 `Pra05CoreContractTests.OverviewVisibleSet_UnderBudget_DoesNotBuildFullGridIndex`（6 点、预算 100 的 visible-set 帧断言 `IndexBuildCount == 0` 且绘制 6 项）。
+
+**最新 sweep 证据**：`PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`，`generatedAtUtc = 2026-12-29T15:33:26.4952127+00:00`，全 8 夹具 × 4 预算，policyKey 仍为 `pra05-overview-visible-set-v2:max=<budget>`。
+- 500k prepMax 5k/10k/20k/50k：`147.1 / 150.8 / 251.7 / 425.4 ms`（优化前 v2 首轮为 `542.7 / 554.9 / 540.4 / 545.8 ms`）；`maxVisibleSetSelectionMs`：`112.2 / 97.5 / 112.8 / 100.5 ms`（优化前全排序 `240.8 / 260.6 / 209.5 ms` 探针，见记录）。
+- 500k 标签统计保持不变：被抑制帧候选 `500 / 1000 / 2000 / 5000`，最多绘制 `162 / 209 / 243 / 266`；当前 renderMax `365.1 / 324.8 / 556.1 / 699.7 ms`（渲染代码未变，数值受机器负载波动影响，仅作同版本对照）。
+- 选择等价性验证：对 500k 重新输出 headless 复核图到临时目录，`identity/5000/20000/50000` 4 张 PNG SHA-256 与已提交复核图完全一致；未修改已提交 PNG。
+
+**验证**：Debug `2,499` 通过 / 0 失败（Presentation `507`、Desktop `586`）；Release `2,495` 通过 / 0 失败（Presentation `507`、Desktop `582`）。预算未冻结、默认运行时 identity、真实窗口低缩放截图与独立审查仍未进行。

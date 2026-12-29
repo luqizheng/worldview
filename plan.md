@@ -2650,3 +2650,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 新增 `Pra05CoreContractTests.OverviewVisibleSet_ReservesLabelQuota_ForLabeledPoints`：100 个无标签非点 + 20 个带标签点、预算 50，选中 50 项中恰保留 5 个带标签点且其标签源进入可见集。
 - 重跑全 8 夹具 × 4 预算 sweep 并更新证据 `PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T15:16:02.0558000+00:00`）：500k 被抑制帧标签候选数 5k/10k/20k/50k 恢复为 `500/1000/2000/5000`（最多绘制 `162/209/243/266`）；100k `500/1000/1000/1000`；300k `500/1000/2000/3000`；`multilingual-labels-2k` 未超预算保持 2048。500k renderMax `368.6/353.8/481.2/951.1 ms`、prepMax `542.7/554.9/540.4/545.8 ms`。重采 500k headless 复核图（identity 字节未变，5k/20k/50k 更新），与 identity 像素差异 5k `61.87%`、20k `27.28%`、50k `10.01%`。
 - 同步更新复核 README、设计 §3.2、参数决策、自审与实现报告 §26。验证：Debug 全解决方案 `2,498` 通过 / 0 失败（Presentation `506`、Desktop `586`）；Release 全解决方案 `2,494` 通过 / 0 失败（Presentation `506`、Desktop `582`）。预算仍未冻结、默认 identity、真实窗口低缩放截图与独立审查未进行。
+
+## 10.149 PRA-05 可见集 v2 部分选择与 under-budget 子集查询优化 — 2026-12-29
+
+- `PreparedSceneContentBuilder.ApplyOverviewVisibleSet` 用确定性原地部分选择 `SelectTopK`（median-of-three + 深度回退排序 + `k==1` 最小值）替代全量 `Array.Sort(keys)`：先选带标签前 `quota`，再压缩未选键选剩余槽位，最终按 ordinal 归位；选择集合语义不变。
+- 可见集策略启用（含候选未超预算/画面等同 identity 的帧）时，chunk 路径使用 `ChunkGridCandidateQuery.CreateSelectedNonLargeQuery(selectedCandidates, ...)` 构建当前可见子集网格索引，不再经 `NonLargeChunkCandidateQuery` 调用 `GetOrCreateNonLargeIndex` 构建全快照 non-Large 索引；默认 identity 路径不变。基准记录新增 `maxVisibleSetSelectionMs`；新增 `OverviewVisibleSet_UnderBudget_DoesNotBuildFullGridIndex`（6 点、预算 100，断言 `IndexBuildCount == 0`）。
+- 重跑全 8 夹具 × 4 预算 sweep 更新 `PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`（`generatedAtUtc = 2026-12-29T15:33:26.4952127+00:00`）：500k prepMax 5k/10k/20k/50k 降至 `147.1/150.8/251.7/425.4 ms`（此前 `542.7/554.9/540.4/545.8 ms`），选择最大 `112.2/97.5/112.8/100.5 ms`；标签候选/绘制统计保持 `500/1000/2000/5000`、`162/209/243/266`；renderMax `365.1/324.8/556.1/699.7 ms`（渲染未变）。重生成 500k 复核图到临时目录，4 张 PNG SHA-256 与已提交图完全一致。
+- 同步更新设计 §3.2、复核 README、参数决策、自审与实现报告 §27。验证：Debug 全解决方案 `2,499` 通过 / 0 失败（Presentation `507`、Desktop `586`）；Release 全解决方案 `2,495` 通过 / 0 失败（Presentation `507`、Desktop `582`）。预算仍未冻结、默认 identity、真实窗口低缩放截图与独立审查未进行。

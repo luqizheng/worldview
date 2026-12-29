@@ -619,6 +619,7 @@ public sealed class Pra05BaselineHarnessTests
         var maxCandidateQueryMs = 0.0;
         var maxChunkBuildMs = 0.0;
         var maxDrawBatchMs = 0.0;
+        var maxVisibleSetSelectionMs = 0.0;
         var labelRenderFrames = 0;
         var totalLabelCandidates = 0L;
         var maxLabelCandidates = 0;
@@ -659,6 +660,7 @@ public sealed class Pra05BaselineHarnessTests
             maxCandidateQueryMs = Math.Max(maxCandidateQueryMs, diagnostics.Timing.CandidateQueryMilliseconds);
             maxChunkBuildMs = Math.Max(maxChunkBuildMs, diagnostics.Timing.ChunkBuildMilliseconds);
             maxDrawBatchMs = Math.Max(maxDrawBatchMs, diagnostics.Timing.DrawBatchMilliseconds);
+            maxVisibleSetSelectionMs = Math.Max(maxVisibleSetSelectionMs, diagnostics.VisibleSetSelectionMilliseconds);
             maxVisibleSetSuppressed = Math.Max(maxVisibleSetSuppressed, diagnostics.VisibleSetSuppressedCount);
             maxVisibleLabelSourceCount = Math.Max(maxVisibleLabelSourceCount, content.VisibleLabelSourceIds?.Count ?? 0);
             if (content.VisibleLabelSourceIds is { } visibleLabelIds)
@@ -727,6 +729,7 @@ public sealed class Pra05BaselineHarnessTests
             MaxCandidateQueryMs = maxCandidateQueryMs,
             MaxChunkBuildMs = maxChunkBuildMs,
             MaxDrawBatchMs = maxDrawBatchMs,
+            MaxVisibleSetSelectionMs = maxVisibleSetSelectionMs,
             TotalVisibleChunkCount = totalVisibleChunks,
             MaxVisibleChunkCount = maxVisibleChunks,
             TotalFragmentCount = totalFragments,
@@ -905,6 +908,7 @@ public sealed class Pra05BaselineHarnessTests
         public required double MaxCandidateQueryMs { get; init; }
         public required double MaxChunkBuildMs { get; init; }
         public required double MaxDrawBatchMs { get; init; }
+        public required double MaxVisibleSetSelectionMs { get; init; }
         public required long TotalVisibleChunkCount { get; init; }
         public required int MaxVisibleChunkCount { get; init; }
         public required long TotalFragmentCount { get; init; }

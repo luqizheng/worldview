@@ -263,6 +263,22 @@ public sealed class Pra05CoreContractTests
     }
 
     [Fact]
+    public void OverviewVisibleSet_UnderBudget_DoesNotBuildFullGridIndex()
+    {
+        var items = new List<SceneItem>();
+        for (var i = 0; i < 6; i++)
+            items.Add(Point(Source("point_of_interest", out _), 1 + i, 4));
+        var source = BuildSnapshot(items.ToArray());
+        var query = new ChunkGridCandidateQuery(Grid());
+        var policy = new OverviewVisibleSetPolicy("pra05-visible-set-test-v1", 100);
+        var budgeted = PreparedSceneContentBuilder.Build(source, Viewport(cameraX: 4, cameraY: 4),
+            Options(source, query: query, visibleSetPolicy: policy));
+        Assert.True(budgeted.Succeeded);
+        Assert.Equal(6, budgeted.Content!.DrawItems.Count);
+        Assert.Equal(0, query.IndexBuildCount);
+    }
+
+    [Fact]
     public void OverviewVisibleSet_SelectsNonPointsByExtentThenOrdinal_AndBuildsOnlySelectedFragments()
     {
         var point1 = Point(Source("point_of_interest", out _), 1, 1);

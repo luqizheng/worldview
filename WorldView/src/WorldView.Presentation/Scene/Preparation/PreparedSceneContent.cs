@@ -325,15 +325,19 @@ public static class PreparedSceneContentBuilder
         ISceneCandidateQuery chunkQuery;
         if (query is ChunkGridCandidateQuery gridQuery)
         {
-            if (ReferenceEquals(selectedCandidates, visibleCandidates))
+            if (ReferenceEquals(selectedCandidates, visibleCandidates)
+                && options.OverviewVisibleSetPolicy is null)
             {
                 chunkQuery = new NonLargeChunkCandidateQuery(gridQuery, options.Grid, options.LargeFeaturePolicy);
                 gridQuery.GetOrCreateNonLargeIndex(sourceSnapshot, options.LargeFeaturePolicy);
             }
             else
             {
-                // Visible-set frames build chunk candidates from the selected subset only; the
-                // full-snapshot non-Large grid index is never built for a suppressed viewport.
+                // Visible-set frames build chunk candidates from the selected subset only, even
+                // when the candidate count is under budget (scene-visible == identity). This
+                // avoids building the full-snapshot non-Large grid index for a zoomed-in frame
+                // that needs only a small subset; the visible-set candidate query itself already
+                // used the linear/all path.
                 chunkQuery = ChunkGridCandidateQuery.CreateSelectedNonLargeQuery(
                     selectedCandidates, options.Grid, options.LargeFeaturePolicy);
             }
@@ -580,6 +584,7 @@ public static class PreparedSceneContentBuilder
         }
 
         var keys = new VisibleSetSelectionKey[count];
+        List<VisibleSetSelectionKey>? labeledKeys = labelSourceIds is null ? null : new List<VisibleSetSelectionKey>();
         for (var index = 0; index < count; index++)
         {
             var entry = visibleCandidates[index];
@@ -592,9 +597,11 @@ public static class PreparedSceneContentBuilder
             }
             var isLabeled = labelSourceIds is not null
                 && labelSourceIds.Contains(entry.Item.Source.ObjectIdentityId);
-            keys[index] = new VisibleSetSelectionKey(isPoint, extent, index, isLabeled);
+            var key = new VisibleSetSelectionKey(isPoint, extent, index, isLabeled);
+            keys[index] = key;
+            if (isLabeled)
+                labeledKeys!.Add(key);
         }
-        Array.Sort(keys);
 
         var budget = policy.MaxDrawItems;
         var labelQuota = Math.Min(
@@ -605,26 +612,35 @@ public static class PreparedSceneContentBuilder
         var chosenCount = 0;
 
         // First pass: keep a bounded share of labeled objects (label-bearing points included).
-        if (labelSourceIds is not null)
+        if (labeledKeys is { Count: > 0 })
         {
-            for (var index = 0; index < keys.Length && chosenCount < labelQuota; index++)
+            var quota = Math.Min(labelQuota, labeledKeys.Count);
+            SelectTopK(labeledKeys, quota);
+            for (var index = 0; index < quota; index++)
             {
-                if (!keys[index].IsLabeled)
-                    continue;
-                var ordinal = keys[index].OrdinalIndex;
+                var ordinal = labeledKeys[index].OrdinalIndex;
                 chosen[chosenCount++] = ordinal;
                 chosenFlags[ordinal] = true;
             }
         }
 
         // Second pass: fill remaining slots in the normal non-point/extent/ordinal order.
-        for (var index = 0; index < keys.Length && chosenCount < budget; index++)
+        var remaining = budget - chosenCount;
+        if (remaining > 0)
         {
-            var ordinal = keys[index].OrdinalIndex;
-            if (chosenFlags[ordinal])
-                continue;
-            chosen[chosenCount++] = ordinal;
-            chosenFlags[ordinal] = true;
+            var unselectedCount = 0;
+            for (var index = 0; index < count; index++)
+            {
+                if (!chosenFlags[keys[index].OrdinalIndex])
+                    keys[unselectedCount++] = keys[index];
+            }
+            SelectTopK(keys, remaining, unselectedCount);
+            for (var index = 0; index < remaining; index++)
+            {
+                var ordinal = keys[index].OrdinalIndex;
+                chosen[chosenCount++] = ordinal;
+                chosenFlags[ordinal] = true;
+            }
         }
         Array.Sort(chosen);
 
@@ -633,6 +649,106 @@ public static class PreparedSceneContentBuilder
             selected.Add(visibleCandidates[chosen[index]]);
         selectionMilliseconds = Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
         return selected;
+    }
+
+    /// <summary>
+    /// Deterministic in-place partial selection: after return, keys[0..k) are the k smallest
+    /// keys and keys[0..count) remain a permutation of the input. Avoids sorting all visible
+    /// candidates when the budget is only a small fraction of a 500k-feature viewport.
+    /// </summary>
+    private static void SelectTopK(List<VisibleSetSelectionKey> keys, int k)
+    {
+        if (k <= 0 || k >= keys.Count)
+            return;
+        var array = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(keys);
+        SelectTopK(array, k, array.Length);
+    }
+
+    private static void SelectTopK(Span<VisibleSetSelectionKey> keys, int k, int count)
+    {
+        if (k <= 0)
+            return;
+        if (k == 1)
+        {
+            var minIndex = 0;
+            for (var index = 1; index < count; index++)
+            {
+                if (keys[index].CompareTo(keys[minIndex]) < 0)
+                    minIndex = index;
+            }
+            Swap(keys, 0, minIndex);
+            return;
+        }
+        if (k >= count)
+        {
+            keys.Slice(0, count).Sort();
+            return;
+        }
+
+        var left = 0;
+        var right = count - 1;
+        var depth = 0;
+        var maxDepth = 2 * (System.Numerics.BitOperations.Log2((uint)Math.Max(1, count)) + 1);
+        while (left < right)
+        {
+            if (right - left < 32)
+            {
+                keys.Slice(left, right - left + 1).Sort();
+                return;
+            }
+            if (depth++ > maxDepth)
+            {
+                keys.Slice(left, right - left + 1).Sort();
+                return;
+            }
+
+            var middle = left + ((right - left) >> 1);
+            var pivotIndex = MedianOfThree(keys, left, middle, right);
+            var pivot = keys[pivotIndex];
+            Swap(keys, pivotIndex, right);
+            var store = left;
+            for (var index = left; index < right; index++)
+            {
+                if (keys[index].CompareTo(pivot) < 0)
+                    Swap(keys, index, store++);
+            }
+            Swap(keys, store, right);
+
+            var lessCount = store - left;
+            if (k <= lessCount)
+            {
+                right = store - 1;
+            }
+            else if (k == lessCount + 1)
+            {
+                return;
+            }
+            else
+            {
+                k -= lessCount + 1;
+                left = store + 1;
+            }
+        }
+    }
+
+    private static int MedianOfThree(Span<VisibleSetSelectionKey> keys, int left, int middle, int right)
+    {
+        if (keys[middle].CompareTo(keys[left]) < 0)
+            Swap(keys, left, middle);
+        if (keys[right].CompareTo(keys[left]) < 0)
+            Swap(keys, left, right);
+        if (keys[right].CompareTo(keys[middle]) < 0)
+            Swap(keys, middle, right);
+        return middle;
+    }
+
+    private static void Swap(Span<VisibleSetSelectionKey> keys, int a, int b)
+    {
+        if (a == b)
+            return;
+        var temporary = keys[a];
+        keys[a] = keys[b];
+        keys[b] = temporary;
     }
 
     private sealed class SelectedCandidateQuery : ISceneCandidateQuery
