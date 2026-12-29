@@ -340,7 +340,8 @@
                     <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                             CornerRadius="8" Padding="14,12">
                         <StackPanel Spacing="8">
-                            <CheckBox IsChecked="{Binding IsLowZoomPerformanceModeEnabled, Mode=TwoWay}"
+                            <CheckBox x:Name="LowZoomPerformanceModeCheckBox"
+                                      IsChecked="{Binding IsLowZoomPerformanceModeEnabled, Mode=TwoWay}"
                                       Content="低缩放大图性能模式" FontWeight="SemiBold" />
                             <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
                                        TextWrapping="Wrap"
@@ -348,7 +349,8 @@
                             <StackPanel Spacing="4" Margin="0,4,0,0"
                                         IsEnabled="{Binding IsLowZoomPerformanceModeEnabled, FallbackValue=False}">
                                 <TextBlock FontSize="12" Text="最大绘制要素数" />
-                                <ComboBox Width="250"
+                                <ComboBox x:Name="LowZoomBudgetComboBox"
+                                          Width="250"
                                           HorizontalAlignment="Left"
                                           ItemsSource="{Binding LowZoomBudgetOptions}"
                                           SelectedItem="{Binding SelectedLowZoomBudget, Mode=TwoWay}" />
@@ -356,7 +358,8 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                    <TextBlock x:Name="SettingsStatusText"
+                               FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
                                TextWrapping="Wrap"
                                Text="{Binding SettingsStatusText, FallbackValue=''}" />
                 </StackPanel>

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,6 +12,7 @@ using WorldView.Application.Abstractions;
 using WorldView.Application.Sessions;
 using WorldView.Application.UseCases;
 using WorldView.Desktop.Tests.Testing;
+using WorldView.Desktop.Settings;
 using WorldView.Desktop.ViewModels;
 using WorldView.Desktop.Views;
 using Xunit;
@@ -307,6 +309,70 @@ public class ProjectWindowLayoutTests
             finally
             {
                 window.Close();
+            }
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task SettingsPage_BindsLowZoomControls_AndPersistsChanges() =>
+        _session.Value.Dispatch(() =>
+        {
+            var root = Path.Combine(Path.GetTempPath(), "worldview-settings-ui-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var query = new FakeMapQueryService();
+                var session = TestSessions.CreateReadySession();
+                var settings = new AppSettingsService(new JsonAppSettingsStore(root));
+                var vm = new ProjectWorkspaceViewModel(
+                    session,
+                    mapQuery: query,
+                    contextResolver: new StubContextResolver(),
+                    createMap: new CreateMapUseCase(session, new FakeMapCreationService(query)),
+                    appSettings: settings);
+                vm.SelectedProjectTabIndex = (int)ProjectWorkspaceTab.Settings;
+
+                var window = new ProjectWindow();
+                try
+                {
+                    window.DataContext = vm;
+                    window.Width = 1440;
+                    window.Height = 900;
+                    window.Show();
+                    Dispatcher.UIThread.RunJobs();
+
+                    var toggle = window.FindControl<CheckBox>("LowZoomPerformanceModeCheckBox");
+                    var budget = window.FindControl<ComboBox>("LowZoomBudgetComboBox");
+                    var status = window.FindControl<TextBlock>("SettingsStatusText");
+                    Assert.NotNull(toggle);
+                    Assert.NotNull(budget);
+                    Assert.NotNull(status);
+                    Assert.True(toggle!.IsEffectivelyVisible);
+                    Assert.True(budget!.IsEffectivelyVisible);
+                    Assert.False(toggle.IsChecked == true);
+                    Assert.False(budget.IsEffectivelyEnabled);
+
+                    toggle.IsChecked = true;
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.True(vm.IsLowZoomPerformanceModeEnabled);
+                    Assert.True(budget.IsEffectivelyEnabled);
+
+                    budget.SelectedItem = vm.LowZoomBudgetOptions.Single(option => option.MaxDrawItems == 20_000);
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.Equal(20_000, settings.LowZoomMaxDrawItems);
+                    Assert.Contains("重新打开地图后生效", status!.Text);
+
+                    var persisted = new JsonAppSettingsStore(root).Load();
+                    Assert.True(persisted.LowZoomPerformanceModeEnabled);
+                    Assert.Equal(20_000, persisted.LowZoomMaxDrawItems);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                    Directory.Delete(root, recursive: true);
             }
         }, CancellationToken.None);
 

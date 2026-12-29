@@ -432,3 +432,7 @@
 - 重采 headless 复核图：`formal-vectors-500k` 的 5k/20k/50k PNG 已更新（identity PNG 字节未变）；与 identity 任意 RGB 不同像素占比变为 5k `61.86%`、20k `26.00%`、50k `15.57%`（修订前 `60.39%/20.75%/9.46%`，上升来自标签同步过滤）。
 
 **测试**：新增 2 条：`Pra05CoreContractTests.OverviewVisibleSet_LabelsFilterToSelectedObjectsOnlyWhenSuppressionOccurs` 覆盖 identity/未超预算不过滤、预算抑制时仅保留选中源对象；`Pra05PreparedRenderingTests.PreparedRenderer_VisibleSetBudget_FiltersLabelsToSelectedDrawItems` 覆盖预算 1 时 2 条标签只布局绘制 1 条、identity 仍为 2 条。标签内容指纹、点击/命中语义与默认运行时未改变。全量验证：Debug `2,496` 通过 / 0 失败（Presentation `505`、Desktop `585`）、Release `2,492` 通过 / 0 失败（Desktop `581`）；另将 `Pra05PreparedRuntimeIntegrationTests` 的 Prepared 帧等待截止时间从 10 s 放宽到 30 s，避免全量并行高负载下再次出现偶发超时误报。预算数值仍未冻结，真实窗口低缩放截图与独立审查仍未进行。
+
+## 23. 后续修订：设置页真实控件绑定 headless 验证（2026-12-29）
+
+**实现**：为设置页控件补充稳定名称 `LowZoomPerformanceModeCheckBox`、`LowZoomBudgetComboBox`、`SettingsStatusText`，不改变视觉与产品行为。新增 `ProjectWindowLayoutTests.SettingsPage_BindsLowZoomControls_AndPersistsChanges`：在真实 `ProjectWindow`（Avalonia headless）中切到 Settings 页，验证开关与预算下拉可见、默认关闭时预算下拉不可用、通过真实控件 `IsChecked`/`SelectedItem` 修改后 ViewModel 状态与 JSON 偏好文件同步持久化，状态文案包含“重新打开地图后生效”。该测试补齐设置页 XAML 控件到 `AppSettingsService` 持久化的绑定链路；真实桌面窗口手工截图仍未执行。全量验证：Debug `2,497` 通过 / 0 失败（Desktop `586`、Presentation `505`）、Release `2,493` 通过 / 0 失败（Desktop `582`、Presentation `505`）。

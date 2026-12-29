@@ -2628,3 +2628,8 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - `PreparedSceneContent` 新增 `VisibleLabelSourceIds` 与 `VisibleLabelFilterIdentity`：仅当预算实际抑制候选时，由选中 draw item 源对象的 `ObjectIdentityId` 生成不可变过滤集合与布局缓存判别；identity/未超预算保持 null/`global` 与全局标签像素等价。`SceneSnapshot` 继续保留全局 `Labels` 与 `LabelSourceFingerprint` 不变式。
 - `MapLabelRenderPipeline.Draw` 在渲染消费边界按可见集源 ID 过滤标签候选；`ViewportLayoutCacheKey` 增加 `LabelFilterIdentity` 避免缓存串用。重采 500k headless 复核图（identity 字节未变，5k/20k/50k 更新），与 identity 任意 RGB 差异 5k `61.86%`、20k `26.00%`、50k `15.57%`（标签过滤后差异上升）；文档同步复核 README、设计 §8、参数决策、自审、实现报告 §22。
 - 新增核心与桌面测试各 1 条：预算抑制时只保留选中源对象标签、identity 仍为全局；预算 1 时 2 条标签仅布局绘制 1 条。另将 `Pra05PreparedRuntimeIntegrationTests` Prepared 帧等待截止时间 10 s 放宽为 30 s（此前全量并行高负载下反复偶发超时）。验证：Debug 全解决方案 `2,496` 通过 / 0 失败（Presentation `505`、Desktop `585`）；Release 全解决方案 `2,492` 通过 / 0 失败（Presentation `505`、Desktop `581`）。
+
+## 10.145 PRA-05 设置页真实控件绑定验证 — 2026-12-29
+
+- 设置页控件补充 `x:Name`：`LowZoomPerformanceModeCheckBox`、`LowZoomBudgetComboBox`、`SettingsStatusText`，视觉与行为不变。
+- 新增 `ProjectWindowLayoutTests.SettingsPage_BindsLowZoomControls_AndPersistsChanges`：在 headless 真实 `ProjectWindow` 中切到 Settings 页，验证控件可见、默认关闭时预算下拉 `IsEffectivelyEnabled=false`、通过真实 CheckBox/ComboBox 修改后 ViewModel 状态与 JSON 偏好持久化同步，状态文案包含“重新打开地图后生效”。验证：Debug 全解决方案 `2,497` 通过 / 0 失败（Desktop `586`、Presentation `505`）；Release 全解决方案 `2,493` 通过 / 0 失败（Desktop `582`、Presentation `505`）。真实桌面窗口截图仍未执行。
