@@ -1,6 +1,6 @@
 # PRA-05 低缩放可见集预算设计提案 v0.1
 
-状态：**IMPLEMENTED (opt-in candidate) / 未冻结 / 默认 identity**（实现与证据见 `PRA-05-IMPLEMENTATION-REPORT-v0.1.md` §16、`PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`）
+状态：**IMPLEMENTED (opt-in candidate) / 未冻结 / 默认 identity**（实现与证据见 `PRA-05-IMPLEMENTATION-REPORT-v0.1.md` §16–§17、`PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`）
 日期：2026-12-29
 基线：`master @ b64316b4`
 范围：仅针对 PRA-05 Prepared 帧在低缩放/大视口下的 CPU 准备与渲染成本；不改变中高缩放全量 identity full-detail 语义，不引入有损几何简化，不改变默认运行时配置。
@@ -120,6 +120,6 @@
 
 ## 8. 实现状态（2026-12-29）
 
-已按 §7 完成 opt-in 实现与 sweep，默认运行时保持 identity（`OverviewVisibleSetPolicy = null`）；5k/10k/20k/50k 均未冻结。sweep 证据显示 500k 预算 5k 时缩放最大 `1,633.92 ms`、renderMax `366.09 ms`（identity `2,151.78 / 2,033.25 ms`），但 5k/10k 选中项全部为 Large Feature、`maxFragmentCount = 0`（点与细部被抑制），候选查询仍约 `0.78 s`；视觉/标签/命中产品语义与真实低缩放截图尚未确认。详细实现、测试计数与风险见实现报告 §16。
+已按 §7 完成 opt-in 实现与 sweep，默认运行时保持 identity（`OverviewVisibleSetPolicy = null`）；5k/10k/20k/50k 均未冻结。最新 sweep（`generatedAtUtc = 2026-12-29T11:05:15.7895337+00:00`，已完成全域视口跳过网格索引与 selected-subset chunk 查询优化）显示 500k 预算 5k 时缩放总/最大 `1,351.8 / 1,054.9 ms`、renderMax `423.8 ms`、chunkMax `6.5 ms`（最新 identity 基线缩放总/最大 `3,126.19 / 1,296.60 ms`、renderMax `1,826.21 ms`），但 5k/10k 选中项仍全部为 Large Feature、`maxFragmentCount = 0`（点与细部被抑制），候选查询在非全域缩放帧仍约 `0.55–0.60 s`；视觉/标签/命中产品语义与真实低缩放截图尚未确认。详细实现、测试计数与风险见实现报告 §16–§17。
 
 补充 headless 画面复核（`PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1`）显示 500k 最低缩放首帧四预算共享全局标签并主导画面，未出现明显布局崩坏，5k 缺少部分底层填充；该复核不是真实窗口截图，不构成冻结依据。

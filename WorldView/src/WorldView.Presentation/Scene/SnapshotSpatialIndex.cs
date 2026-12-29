@@ -68,7 +68,8 @@ public sealed class SnapshotSpatialIndex
 
         var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         var startedAt = Stopwatch.GetTimestamp();
-        _entries = BuildEligibleEntries(SourceSnapshot);
+        _entries = BuildEligibleEntries(SourceSnapshot, out var geometryBounds);
+        GeometryBounds = geometryBounds;
         BuildDuration = Stopwatch.GetElapsedTime(startedAt);
         BuildAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
     }
@@ -87,13 +88,19 @@ public sealed class SnapshotSpatialIndex
     public static IReadOnlyList<SnapshotSpatialIndexEntry> GetEligibleEntries(SceneSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        return BuildEligibleEntries(snapshot);
+        return BuildEligibleEntries(snapshot, out _);
     }
 
     /// <summary>索引资格候选构建（索引与 Fail-Open 路径共用的单一规则权威）。</summary>
-    private static ImmutableArray<SnapshotSpatialIndexEntry> BuildEligibleEntries(SceneSnapshot snapshot)
+    private static ImmutableArray<SnapshotSpatialIndexEntry> BuildEligibleEntries(
+        SceneSnapshot snapshot,
+        out SceneBounds geometryBounds)
     {
         var builder = ImmutableArray.CreateBuilder<SnapshotSpatialIndexEntry>();
+        var minX = double.PositiveInfinity;
+        var minY = double.PositiveInfinity;
+        var maxX = double.NegativeInfinity;
+        var maxY = double.NegativeInfinity;
         foreach (var layer in snapshot.Layers)
         {
             if (!string.Equals(layer.LayerId, SceneLayerIds.MapGeometry, StringComparison.Ordinal))
@@ -106,13 +113,28 @@ public sealed class SnapshotSpatialIndex
                 if (renderBounds.IsEmpty)
                     continue;
                 builder.Add(new SnapshotSpatialIndexEntry(contentItem, renderBounds));
+                var geometry = contentItem.GeometryBounds;
+                minX = Math.Min(minX, geometry.MinX);
+                minY = Math.Min(minY, geometry.MinY);
+                maxX = Math.Max(maxX, geometry.MaxX);
+                maxY = Math.Max(maxY, geometry.MaxY);
             }
         }
 
-        // 稳定 ItemId ordinal 排序：查询结果顺序只由该排序决定，与插入顺序无关。
+        // Stable ItemId ordinal sort: query result order depends only on this sort, not insertion order.
         builder.Sort(static (left, right) => string.CompareOrdinal(left.ItemId, right.ItemId));
+        geometryBounds = builder.Count == 0
+            ? SceneBounds.Empty
+            : SceneBounds.FromCorners(minX, minY, maxX, maxY);
         return builder.ToImmutable();
     }
+
+    /// <summary>
+    /// Union of all eligible item GeometryBounds, or Empty when the index has no entries.
+    /// A query rectangle containing this union is guaranteed to overlap every entry's
+    /// RenderBounds conservatively (geometry bounds are contained; render margins only expand).
+    /// </summary>
+    public SceneBounds GeometryBounds { get; }
 
     /// <summary>Measured eager index construction duration (diagnostic; not part of snapshot identity).</summary>
     public TimeSpan BuildDuration { get; }

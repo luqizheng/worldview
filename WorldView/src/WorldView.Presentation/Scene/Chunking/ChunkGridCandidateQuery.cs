@@ -36,6 +36,15 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
         ArgumentNullException.ThrowIfNull(sourceSnapshot);
         if (queryBounds.IsEmpty)
             return Array.Empty<SnapshotSpatialIndexEntry>();
+        // A viewport that fully contains all indexed geometry can skip building the grid index
+        // entirely; every eligible entry's RenderBounds overlaps and ordinal order is preserved.
+        var allGeometryBounds = sourceSnapshot.SpatialIndex.GeometryBounds;
+        if (allGeometryBounds.HasContent
+            && queryBounds.MinX <= allGeometryBounds.MinX
+            && queryBounds.MaxX >= allGeometryBounds.MaxX
+            && queryBounds.MinY <= allGeometryBounds.MinY
+            && queryBounds.MaxY >= allGeometryBounds.MaxY)
+            return sourceSnapshot.SpatialIndex.QueryAll(sourceSnapshot);
         if (!_grid.TryGetCandidateRange(queryBounds, out var range))
             return sourceSnapshot.SpatialIndex.Query(sourceSnapshot, queryBounds);
         if (TryGetRangeCount(range, out var count) && count > 65_536)
@@ -138,6 +147,85 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
         }
     }
 
+    /// <summary>
+    /// Builds a chunk candidate query over only the visible-set selected entries. Used when an
+    /// overview visible set is active so chunk preparation never scans/indexes unselected items.
+    /// Results retain selected ordinal order, Conservative RenderBounds overlap and exclusion of
+    /// Large Features (which are collected separately from the selected set).
+    /// </summary>
+    internal static ISceneCandidateQuery CreateSelectedNonLargeQuery(
+        IReadOnlyList<SnapshotSpatialIndexEntry> selected,
+        ChunkGridSpec grid,
+        LargeFeaturePolicy largeFeaturePolicy)
+        => new SelectedNonLargeQuery(selected, grid, largeFeaturePolicy);
+
+    private sealed class SelectedNonLargeQuery : ISceneCandidateQuery
+    {
+        private readonly IReadOnlyList<SnapshotSpatialIndexEntry> _selected;
+        private readonly ChunkGridSpec _grid;
+        private readonly LargeFeaturePolicy _policy;
+        private readonly GridCellIndex _index;
+
+        public SelectedNonLargeQuery(
+            IReadOnlyList<SnapshotSpatialIndexEntry> selected,
+            ChunkGridSpec grid,
+            LargeFeaturePolicy largeFeaturePolicy)
+        {
+            _selected = selected ?? throw new ArgumentNullException(nameof(selected));
+            _grid = grid ?? throw new ArgumentNullException(nameof(grid));
+            _policy = largeFeaturePolicy ?? throw new ArgumentNullException(nameof(largeFeaturePolicy));
+            _index = GridCellIndex.BuildFromEntries(_selected, _grid, _policy);
+        }
+
+        public IReadOnlyList<SnapshotSpatialIndexEntry> Query(SceneSnapshot sourceSnapshot, SceneBounds queryBounds)
+        {
+            ArgumentNullException.ThrowIfNull(sourceSnapshot);
+            if (queryBounds.IsEmpty)
+                return Array.Empty<SnapshotSpatialIndexEntry>();
+            if (!_grid.TryGetCandidateRange(queryBounds, out var range)
+                || (TryGetRangeCount(range, out var count) && count > 65_536))
+                return FilterSelectedNonLarge(queryBounds);
+            return _index.Query(queryBounds, range);
+        }
+
+        public IReadOnlyList<SnapshotSpatialIndexEntry> QueryAll(SceneSnapshot sourceSnapshot)
+        {
+            ArgumentNullException.ThrowIfNull(sourceSnapshot);
+            return FilterSelected(_selected);
+        }
+
+        private IReadOnlyList<SnapshotSpatialIndexEntry> FilterSelectedNonLarge(SceneBounds queryBounds)
+        {
+            List<SnapshotSpatialIndexEntry>? filtered = null;
+            for (var index = 0; index < _selected.Count; index++)
+            {
+                var entry = _selected[index];
+                if (_policy.IsLargeFeature(_grid, entry.Item))
+                    continue;
+                if (!entry.RenderBounds.Overlaps(queryBounds))
+                    continue;
+                filtered ??= new List<SnapshotSpatialIndexEntry>(_selected.Count);
+                filtered.Add(entry);
+            }
+            return filtered ?? (IReadOnlyList<SnapshotSpatialIndexEntry>)Array.Empty<SnapshotSpatialIndexEntry>();
+        }
+
+        private IReadOnlyList<SnapshotSpatialIndexEntry> FilterSelected(
+            IReadOnlyList<SnapshotSpatialIndexEntry> entries)
+        {
+            List<SnapshotSpatialIndexEntry>? filtered = null;
+            for (var index = 0; index < entries.Count; index++)
+            {
+                var entry = entries[index];
+                if (_policy.IsLargeFeature(_grid, entry.Item))
+                    continue;
+                filtered ??= new List<SnapshotSpatialIndexEntry>(entries.Count);
+                filtered.Add(entry);
+            }
+            return filtered ?? (IReadOnlyList<SnapshotSpatialIndexEntry>)Array.Empty<SnapshotSpatialIndexEntry>();
+        }
+    }
+
     internal sealed class GridCellIndex
     {
         private const int BitsetMaterializeThreshold = 4_096;
@@ -159,11 +247,16 @@ public sealed class ChunkGridCandidateQuery : ISceneCandidateQuery
             SceneSnapshot snapshot,
             ChunkGridSpec grid,
             LargeFeaturePolicy? excludeLargeFeaturePolicy = null)
+            => BuildFromEntries(snapshot.SpatialIndex.Entries, grid, excludeLargeFeaturePolicy);
+
+        internal static GridCellIndex BuildFromEntries(
+            IReadOnlyList<SnapshotSpatialIndexEntry> entries,
+            ChunkGridSpec grid,
+            LargeFeaturePolicy? excludeLargeFeaturePolicy = null)
         {
             // Entries are already eligible, unique and sorted by ItemId ordinal. Index positions
             // preserve that order; query results sort integers and map back, avoiding per-query
             // string hashing and ordinal string comparisons on large viewports.
-            var entries = snapshot.SpatialIndex.Entries;
             var lists = new Dictionary<(long X, long Y), List<int>>();
             var unindexed = new List<int>();
             for (var ordinal = 0; ordinal < entries.Count; ordinal++)

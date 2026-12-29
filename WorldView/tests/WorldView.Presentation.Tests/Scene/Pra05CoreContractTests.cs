@@ -331,6 +331,58 @@ public sealed class Pra05CoreContractTests
                 "style", LargeFeaturePolicy.Disabled.IdentityKey, "identity"));
     }
 
+    [Fact]
+    public void ChunkGridCandidateQuery_FullMapBounds_SkipsGridIndexAndMatchesLinearOrder()
+    {
+        var items = new[]
+        {
+            (SceneItem)Point(Source("point_of_interest", out _), -1, 1),
+            Point(Source("point_of_interest", out _), 5, 5),
+            Line(Source("river", out _), new ScenePoint(-3, 2), new ScenePoint(7, 2)),
+        };
+        var source = BuildSnapshot(items);
+        var query = new ChunkGridCandidateQuery(Grid());
+        var allBounds = source.SpatialIndex.GeometryBounds;
+        Assert.True(allBounds.HasContent);
+        var actual = query.Query(source, allBounds).Select(static entry => entry.ItemId).ToArray();
+        var expected = source.SpatialIndex.QueryAll(source).Select(static entry => entry.ItemId).ToArray();
+        Assert.Equal(expected, actual);
+        Assert.Equal(0, query.IndexBuildCount);
+
+        // A non-covering query still builds the index and matches the linear contract.
+        var subset = query.Query(source, SceneBounds.FromCorners(0, 0, 10, 10))
+            .Select(static entry => entry.ItemId).ToArray();
+        Assert.Equal(source.SpatialIndex.Query(source, SceneBounds.FromCorners(0, 0, 10, 10))
+            .Select(static entry => entry.ItemId).ToArray(), subset);
+        Assert.Equal(1, query.IndexBuildCount);
+    }
+
+    [Fact]
+    public void OverviewVisibleSet_WithLargeFeature_BuildsSelectedSubsetOnly_WithoutFullGridIndex()
+    {
+        var line = Line(Source("river", out _), new ScenePoint(-50, 0), new ScenePoint(50, 0));
+        var point = Point(Source("point_of_interest", out _), 0, 0);
+        var source = BuildSnapshot(line, point);
+        var gridQuery = new ChunkGridCandidateQuery(Grid());
+        var policy = new OverviewVisibleSetPolicy("pra05-visible-set-test-v1", 1);
+        var options = Options(source, largeFeaturePolicy: new LargeFeaturePolicy(chunkSpanThreshold: 2),
+            query: gridQuery, visibleSetPolicy: policy);
+        var request = Viewport(width: 110, height: 40, cameraX: 0, cameraY: 0, zoom: 1);
+        var result = PreparedSceneContentBuilder.Build(source, request, options);
+        Assert.True(result.Succeeded, result.Diagnostic);
+        var content = result.Content!;
+        Assert.Equal(new[] { line.ItemId }, content.DrawItems.Select(static item => item.Item.ItemId).ToArray());
+        Assert.Equal(1, content.Diagnostics.VisibleSetSelectedCount);
+        Assert.Equal(1, content.Diagnostics.LargeFeatureCandidateCount);
+        Assert.Equal(1, content.Diagnostics.LargeFeatureFragmentCount);
+        Assert.Single(content.LargeFeatureFragments);
+        Assert.Equal(line.ItemId, content.LargeFeatureFragments[0].SourceItemId);
+        var chunkFragments = content.Chunks.SelectMany(static chunk => chunk.Fragments).ToArray();
+        Assert.DoesNotContain(chunkFragments, fragment => fragment.SourceItemId == line.ItemId);
+        Assert.DoesNotContain(chunkFragments, fragment => fragment.SourceItemId == point.ItemId);
+        Assert.Equal(0, gridQuery.IndexBuildCount);
+    }
+
     // ---- P05-02 fragments / Large Feature ----
 
     [Fact]

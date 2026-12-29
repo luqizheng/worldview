@@ -302,7 +302,7 @@
 - `Pra05PreparedRenderingTests` +1：可见集 Prepared 帧命中只返回选中要素，被抑制要素点击返回 `NoHit`。
 - `Pra05BaselineHarnessTests` +1：未设置环境变量时 no-op，设置后写出独立 sweep JSON。
 
-**Sweep 证据**：`docs/map-engine/PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`，`schemaVersion = pra05-visible-set-sweep-v1`，`generatedAtUtc = 2026-12-29T10:33:25.1034269+00:00`，`renderMode = full`，单次 Debug 运行，范围为 `formal-vectors-100k/300k/500k` × 预算 `5000/10000/20000/50000`（`policyVersion = pra05-overview-visible-set-v1`；其余 5 个夹具未在本轮 sweep 中重复，identity 基线仍为全 8 夹具）：
+**Sweep 证据（首次实现记录，已被 §17 优化后证据取代）**：`docs/map-engine/PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`，`schemaVersion = pra05-visible-set-sweep-v1`，`generatedAtUtc = 2026-12-29T10:33:25.1034269+00:00`，`renderMode = full`，单次 Debug 运行，范围为 `formal-vectors-100k/300k/500k` × 预算 `5000/10000/20000/50000`（`policyVersion = pra05-overview-visible-set-v1`；其余 5 个夹具未在本轮 sweep 中重复，identity 基线仍为全 8 夹具）：
 
 | 夹具 | 预算 | 缩放总 / 最大 (ms) | Prepared renderTotal / renderMax (ms) | maxFragments | maxDrawItems | candidateMax / chunkMax (ms) | LargeFeature 候选合计 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -330,3 +330,45 @@
 **验证**：Presentation `501` 通过、Desktop `579` 通过；Debug 全解决方案构建 0 错误、`2,486` 通过 / 0 失败；Release 构建 0 错误、`2,482` 通过 / 0 失败（少 4 条既有 `#if DEBUG` 测试）。
 
 **低缩放画面复核（headless，补充于提交 `00b4b22b` 后）**：基准 harness 新增可选 `WV_PRA05_VISIBLE_SET_IMAGE_DIR` 输出，对 `formal-vectors-500k` 首个连续缩放帧（`zoom=0.05`、`1600×1000`）直接渲染 identity 与 5k/20k/50k 四张 PNG，记录见 `docs/map-engine/PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1/README.md` 与 `artifacts/`。观察：四帧共享相同 5,000 条 PRA-04 全局标签，标签主导画面；5k/10k 全部走 Large Feature、`maxFragments=0` 在画面上表现为小几何与点符号被抑制、部分淡绿色 `landmass` 填充缺失，并未出现布局崩坏或明显空白。与 identity 任意 RGB 不同像素占比为 5k `60.39%`、20k `20.75%`、50k `9.46%`（含底层不同引起的文字抗锯齿混色差异，不等于语义严重度）。该复核为 headless 单夹具单帧，不是真实窗口截图；预算与默认运行时仍未冻结/未接入，真实低缩放窗口与产品语义确认仍待执行。
+
+## 17. 后续修订：候选查询全域跳过与可见集子集 chunk 查询（2026-12-29）
+
+**背景**：§16 证据显示 visible-set 帧仍会为选中子集构建整张 500k non-Large 网格索引，且 5k/10k 全部选中 Large Feature 时仍构建 2,560 个空 chunk；同时当视口完全覆盖地图几何范围时，构建网格索引本身没有收益。
+
+**实现**：
+- `SnapshotSpatialIndex` 新增 `GeometryBounds` 聚合属性：由 `BuildEligibleEntries` 顺带累积所有 eligible 条目的几何包围盒（空索引为 Empty）；`ChunkGridCandidateQuery.Query` 在 `queryBounds` 完全包含 `GeometryBounds` 时直接调用 `sourceSnapshot.SpatialIndex.QueryAll(sourceSnapshot)`，跳过网格索引构建并保持 ordinal 顺序。
+- `GridCellIndex.Build` 抽出 `BuildFromEntries(IReadOnlyList<SnapshotSpatialIndexEntry>, grid, excludeLargeFeaturePolicy?)`。
+- `ChunkGridCandidateQuery` 新增 `CreateSelectedNonLargeQuery(selected, grid, policy)` 与内部 `SelectedNonLargeQuery`：仅对可见集选中的子集构建 non-Large 网格索引；范围不可表示或过大时线性过滤选中集合。
+- `PreparedSceneContentBuilder.Build`：当候选查询是 `ChunkGridCandidateQuery` 且 visible-set 实际缩减了候选（`selectedCandidates` 与原候选非同一引用）时，chunk 查询改为选中子集的 `SelectedNonLargeQuery`，不再构建全量 non-Large 索引，也不再经 `SelectedCandidateQuery` 包装全量查询；identity 路径仍为 `NonLargeChunkCandidateQuery` + `GetOrCreateNonLargeIndex`。
+
+**新增测试（2 条，均在 `Pra05CoreContractTests`）**：
+- `ChunkGridCandidateQuery_FullMapBounds_SkipsGridIndexAndMatchesLinearOrder`：全 `GeometryBounds` 查询返回 `QueryAll` 结果且 `IndexBuildCount == 0`；子范围查询仍构建索引并匹配线性结果顺序。
+- `OverviewVisibleSet_WithLargeFeature_BuildsSelectedSubsetOnly_WithoutFullGridIndex`：预算 1 选中长线 Large Feature，断言 DrawItems 仅含该线、`LargeFeatureFragment` 1 条、chunk 无 line/point fragment，且 `ChunkGridCandidateQuery.IndexBuildCount == 0`。
+
+**最新证据**（均由当前代码重新生成，Debug 单次运行）：
+- `docs/map-engine/PRA-05-OVERVIEW-VISIBLE-SET-EVIDENCE-v0.1.json`：`generatedAtUtc = 2026-12-29T11:05:15.7895337+00:00`，3 夹具 × 4 预算：
+
+| 夹具 | 预算 | 缩放总 / 最大 (ms) | Prepared renderMax (ms) | maxFragments | maxDrawItems | candidateMax / chunkMax (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| 100k | 5,000 | 353.9 / 255.1 | 157.5 | 2,940 | 5,000 | 151.2 / 15.6 |
+| 100k | 10,000 | 346.2 / 208.2 | 184.3 | 10,004 | 10,000 | 108.6 / 31.4 |
+| 100k | 20,000 | 409.5 / 223.9 | 188.5 | 21,870 | 20,000 | 123.7 / 21.6 |
+| 100k | 50,000 | 522.0 / 207.9 | 308.6 | 53,135 | 50,000 | 110.9 / 47.2 |
+| 300k | 5,000 | 792.9 / 611.5 | 304.7 | 0 | 5,000 | 332.5 / 6.8 |
+| 300k | 10,000 | 849.2 / 624.7 | 405.4 | 651 | 10,000 | 317.7 / 11.1 |
+| 300k | 20,000 | 948.2 / 634.9 | 473.7 | 16,701 | 20,000 | 332.7 / 29.7 |
+| 300k | 50,000 | 1,197.7 / 637.3 | 450.3 | 54,002 | 50,000 | 349.9 / 96.2 |
+| 500k | 5,000 | 1,351.8 / 1,054.9 | 423.8 | 0 | 5,000 | 591.3 / 6.5 |
+| 500k | 10,000 | 1,372.5 / 1,046.5 | 631.9 | 0 | 10,000 | 555.4 / 6.5 |
+| 500k | 20,000 | 1,480.4 / 1,062.5 | 704.4 | 6,265 | 20,000 | 581.1 / 18.2 |
+| 500k | 50,000 | 1,787.1 / 1,035.2 | 708.5 | 50,127 | 50,000 | 545.0 / 217.5 |
+
+- `docs/map-engine/PRA-05-BASELINE-EVIDENCE-v0.1.json`：`generatedAtUtc = 2026-12-29T11:08:03.6629400+00:00`，全 8 夹具 identity（`appliedRenderMode = full`）。500k：prepTotal/Max `3,126.19 / 1,296.60 ms`，candidateMax `540.59 ms`，chunkMax `841.93 ms`，drawBatchMax `422.10 ms`，renderTotal/Max `4,812.64 / 1,826.21 ms`，maxFragments `515,442`，maxDraw `500,000`（上一轮基线为 prepTotal/Max `3,960.14 / 2,151.78 ms`、renderTotal/Max `4,032.60 / 2,033.25 ms`、candidate `798.42`、chunk `1,142.31`）。100k：prep `511.77 / 273.16`、render `1,094.25 / 612.64`、maxFragments `103,135`；300k：`1,305.85 / 718.55`、render `2,555.78 / 1,234.71`、maxFragments `309,246`；dense-urban-20k `2,004.16 / 51.14`、render `5,148.44 / 142.43`；long-corridors-1152 `90.68 / 11.77`、render `305.06 / 32.06`；large-polygons-sparse-2144 `62.35 / 14.71`、render `251.81 / 32.37`；multilingual-labels-2k `107.97 / 17.56`、render `2,213.25 / 122.24`；mixed-vector-raster-25k `696.27 / 54.37`、render `3,255.25 / 157.56`。
+
+**观察与限制**：
+1. 全域查询快捷路径使首个覆盖全图的低缩放帧不再构建 500k 网格索引；但连续缩放脚本后续非全域帧仍会触发一次网格索引构建，因此 `candidateMax` 仍为数百毫秒（500k `545–591 ms`、300k `318–350 ms`），并非仍每帧构建；不同运行存在 GC/机器负载波动。
+2. 可见集子集 chunk 查询使 5k/10k 不再构建全量 non-large 索引，且选中项全部为 Large Feature 时空 chunk 构建量显著减少：500k `chunkMax` 从 §16 的 `230–246 ms` 降至 `6.5 ms`；identity 路径仍须构建全量 non-Large 索引并有 2,560 个 chunk，`chunkMax 841.93 ms`，这是 20k/50k 仍有 chunk 构建成本的原因。
+3. 5k/10k 全部走 Large Feature、`maxFragmentCount = 0`、全局标签一致性与不可见不可命中的产品语义均未改变，仍未冻结；默认运行时仍 identity。
+4. 用当前代码重跑 headless 画面复核（`formal-vectors-500k` 四预算 PNG）：已提交的 identity/5k/20k/50k 四张 PNG 字节均未变化（`git status` 无修改），说明本轮查询优化未改变首帧绘制结果；该复核仍只是 headless 单夹具单帧，不是真实窗口截图。
+
+**验证**：`Pra05CoreContractTests` 30 通过；`Pra05BaselineHarnessTests` 2 通过；Debug 全解决方案构建 0 错误、`2,488` 通过 / 0 失败（Presentation `503`、Desktop `579`）；Release 构建 0 错误、`2,484` 通过 / 0 失败（少 4 条 `#if DEBUG` 测试）。

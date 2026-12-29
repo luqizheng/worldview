@@ -2585,3 +2585,12 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 基于 `master @ 00b4b22b`：基准 harness 的 `VisibleSetSweep_WhenEnabled_WritesSeparateEvidenceJson` 增加可选 `WV_PRA05_VISIBLE_SET_IMAGE_DIR`，对匹配夹具额外渲染 identity 与各预算首帧 PNG；不改变测试数量（仍 2 条 harness 定向测试）与默认证据 JSON 输出。
 - 新增 `docs/map-engine/PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1/README.md` 与 4 张 `formal-vectors-500k` headless PNG（`zoom=0.05`、`1600×1000`、identity/5k/20k/50k）。观察：四帧共享 5,000 条 PRA-04 全局标签并主导画面；5k 缺少部分淡绿色 `landmass` 填充、点与小几何被抑制，但无明显布局崩坏/空白；与 identity 任意 RGB 不同像素占比 5k `60.39%`、20k `20.75%`、50k `9.46%`（含底层差异导致的文字抗锯齿混色影响）。
 - 该复核明确标注为 headless 单夹具单帧，不是真实窗口截图；未改变默认运行时 identity 与未冻结预算，未替代独立审查/产品验收。下一步可做：接入可配置运行时预算开关后做真实窗口低缩放验证，或继续优化候选查询（约 0.78 s 主瓶颈）/空 chunk 构建（5k 约 230 ms）。
+
+## 10.139 PRA-05 候选查询全域跳过与可见集子集 chunk 查询优化 — 2026-12-29
+
+- `SnapshotSpatialIndex` 新增 `GeometryBounds` 聚合属性（由 eligible 条目几何包围盒并集计算）；`ChunkGridCandidateQuery.Query` 在 `queryBounds` 完全包含 `GeometryBounds` 时直接 `QueryAll`，跳过网格索引并保持 ordinal 顺序。
+- `GridCellIndex` 抽出 `BuildFromEntries`；`ChunkGridCandidateQuery` 新增 `CreateSelectedNonLargeQuery`/`SelectedNonLargeQuery`，仅对 visible-set 选中子集构建 non-Large 索引；`PreparedSceneContentBuilder.Build` 在可见集实际缩减候选时改用该查询，不再构建全量 non-Large 索引；identity 路径保持 `NonLargeChunkCandidateQuery` + 全量索引。
+- 测试 +2（均在 `Pra05CoreContractTests`）：全域 GeometryBounds 跳过索引且结果顺序与线性一致；预算 1 选中 Large Feature 时仅选中项参与绘制且 `IndexBuildCount == 0`。定向测试 core 30 通过、harness 2 通过。
+- 重生成证据：identity `generatedAtUtc = 2026-12-29T11:08:03.6629400+00:00`（`appliedRenderMode = full`），500k 缩放总/最大 `3,126.19 / 1,296.60 ms`（上轮 `3,960.14 / 2,151.78`），renderTotal/Max `4,812.64 / 1,826.21 ms`，candidateMax `540.59 ms`，chunkMax `841.93 ms`，maxFragments `515,442`；sweep `generatedAtUtc = 2026-12-29T11:05:15.7895337+00:00`，500k 预算 5k 缩放总/最大 `1,351.8 / 1,054.9 ms`、renderMax `423.8 ms`、chunkMax `6.5 ms`（上轮 `230.32 ms`），50k renderMax `708.5 ms`、maxFragments `50,127`、chunkMax `217.5 ms`；candidateMax 500k 约 `545–591 ms`（连续缩放非全域帧仍会构建一次网格索引）。
+- 用当前代码重跑 headless 画面复核：已提交 4 张 `formal-vectors-500k` PNG 字节未变化，说明查询优化未改变首帧像素；该复核仍为 headless 单夹具单帧，非真实窗口截图。
+- 验证：Presentation 503、Desktop 579；Debug 全解决方案 `2,488` 通过 / 0 失败；Release `2,484` 通过 / 0 失败。默认运行时仍 identity，预算未冻结；5k/10k 全部走 Large Feature、点与细部被抑制及标签/命中产品语义仍待确认；未进行独立审查。

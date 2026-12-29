@@ -278,13 +278,28 @@ public static class PreparedSceneContentBuilder
                 ? options.FragmentCache
                 : null;
         var chunkCandidatesExcludeLarge = query is ChunkGridCandidateQuery;
-        ISceneCandidateQuery chunkQuery = query is ChunkGridCandidateQuery gridQuery
-            ? new NonLargeChunkCandidateQuery(gridQuery, options.Grid, options.LargeFeaturePolicy)
-            : query;
-        if (!ReferenceEquals(selectedCandidates, visibleCandidates))
-            chunkQuery = new SelectedCandidateQuery(chunkQuery, selectedCandidates);
-        if (query is ChunkGridCandidateQuery preparedGridQuery)
-            preparedGridQuery.GetOrCreateNonLargeIndex(sourceSnapshot, options.LargeFeaturePolicy);
+        ISceneCandidateQuery chunkQuery;
+        if (query is ChunkGridCandidateQuery gridQuery)
+        {
+            if (ReferenceEquals(selectedCandidates, visibleCandidates))
+            {
+                chunkQuery = new NonLargeChunkCandidateQuery(gridQuery, options.Grid, options.LargeFeaturePolicy);
+                gridQuery.GetOrCreateNonLargeIndex(sourceSnapshot, options.LargeFeaturePolicy);
+            }
+            else
+            {
+                // Visible-set frames build chunk candidates from the selected subset only; the
+                // full-snapshot non-Large grid index is never built for a suppressed viewport.
+                chunkQuery = ChunkGridCandidateQuery.CreateSelectedNonLargeQuery(
+                    selectedCandidates, options.Grid, options.LargeFeaturePolicy);
+            }
+        }
+        else
+        {
+            chunkQuery = query;
+            if (!ReferenceEquals(selectedCandidates, visibleCandidates))
+                chunkQuery = new SelectedCandidateQuery(chunkQuery, selectedCandidates);
+        }
         var chunkBuildStartedAt = Stopwatch.GetTimestamp();
 
         // Large frames without fragment-cache entries are independent chunk builds. Prebuild
