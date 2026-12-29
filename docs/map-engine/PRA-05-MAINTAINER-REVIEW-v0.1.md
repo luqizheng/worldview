@@ -72,7 +72,7 @@
 
 ## 6. 跟进处理状态（2026-12-29，非独立复审）
 
-复核报告钉定对象为 `eb9a288c`；以下 3 项 P3 已由维护者在后续提交中修复，不改变本报告对 `eb9a288c` 的历史结论，也不构成独立审查通过。
+复核报告钉定对象为 `eb9a288c`；以下 3 项 P3 已由维护者在后续提交 `67cc1e2f` 中修复，不改变本报告对 `eb9a288c` 的历史结论，也不构成独立审查通过。
 
 - **P3-01 已修复**：`AppSettingsService` 新增 `IsSupportedBudget`；`JsonAppSettingsStore.Load` 将不在 `BudgetOptions` 中的预算规范化为默认 `50,000`；`SetLowZoomMaxDrawItems` 拒绝不受支持值并抛 `ArgumentOutOfRangeException`。`AppSettingsTests` 新增 `JsonStore_NormalizesUnsupportedBudgetToDefault`、`Service_RejectsUnsupportedBudget`（该类 5 条通过），设置页显示与实际策略一致。
 - **P3-02 已修复**：`Pra05CoreContractTests` 新增 `OverviewVisibleSet_PartialSelection_MatchesFullSortReference_ForLargeCandidateSet`：80 个候选（60 个带标签源、不同 extent 的非点 + 点）超过 `SelectTopK` 的 32 项排序阈值，预算 `1/5/25/50` 下与完整排序参考实现精确对照 `DrawItems` 的 `ItemId` 集合及 `VisibleLabelSourceIds`（Core 35 条通过）。
