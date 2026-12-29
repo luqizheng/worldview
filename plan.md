@@ -2564,3 +2564,9 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 新增 `ChunkGridCandidateQuery_LargeMultiCellResult_UsesBitsetPathAndMatchesLinearIndex`（4,200 点 + 跨 cell 多边形去重）。评估过双遍 CSR cell 构建但 candidate 回退，未保留；最终保留 bitset 物化。
 - 重生成 8 夹具证据（`generatedAtUtc=2026-12-29T07:07:18.9049599+00:00`）：500k 缩放总/最大 `3,960.14/2,151.78 ms`（上轮 4,402.5/2,493.77），candidate 最大 `798.42 ms`（上轮 1,011.37），chunk `1,142.31 ms`（单次波动），drawBatch `451.21 ms`，Prepared renderMax `2,033.25 ms`，全帧 renderMax `2,092.05 ms`；fragment/draw/LargeFeature/缓存统计不变。100k `599.33/475.70 ms`，300k `1,650.23/1,234.38 ms`。
 - 验证：Presentation 498、Desktop 577、Debug 全解决方案 2,481 通过 / 0 失败；Release 2,477 通过 / 0 失败。实现报告新增 §15，参数决策 §2 表格/证据时间/候选查询修订同步，自审报告追加本轮更新说明。
+
+## 10.136 PRA-05 低缩放可见集预算设计提案 — 2026-12-29
+
+- 新增 `docs/map-engine/PRA-05-OVERVIEW-VISIBLE-SET-DESIGN-v0.1.md`（PROPOSAL / 未冻结 / 未实现）：针对 500k 低缩放下 515k fragment / 500k draw item 的 CPU 准备与渲染成本，比较继续 CPU 微优化、渐进部分帧、低缩放确定性可见集预算、GPU 四个方向，推荐 opt-in 的确定性可见集预算。
+- 建议语义：仅当 `visibleCandidates.Count > MaxDrawItems` 时触发；静态世界空间排序（非点优先、RenderBounds 最大边长降序、ItemId ordinal 升序），候选 ≤ 预算时与 identity full-detail 逐项一致；预算候选值仅 5k/10k/20k/50k sweep，不冻结；选中集合同时作为 chunk 构建、绘制与命中权威；策略 key 进入 chunk 缓存键；标签保持 PRA-04 全局语义并记录待决项。
+- 列出实现触点、V1–V7 验收门、预期与风险（点要素抽样分布、标签一致性、命中语义、候选查询 0.8s 仍可能为主瓶颈）。实现前默认运行时保持 identity；本记录不构成独立审查或生产验收。
