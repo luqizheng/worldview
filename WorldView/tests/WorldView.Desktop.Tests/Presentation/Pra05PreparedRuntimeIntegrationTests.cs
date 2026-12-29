@@ -70,7 +70,7 @@ public sealed class Pra05PreparedRuntimeIntegrationTests
 
     private static async Task<ViewportFrameInput> WaitForPreparedFrameAsync(MapViewportBinding binding)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
         while (DateTime.UtcNow < deadline)
         {
             var frame = binding.CaptureFrame();
@@ -121,7 +121,7 @@ public sealed class Pra05PreparedRuntimeIntegrationTests
 
             // Camera changes schedule a newer generation and replace the prepared frame.
             binding.SetCamera(new ViewportCamera(110, 210, 4));
-            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
             SceneSnapshot? updated = null;
             while (DateTime.UtcNow < deadline)
             {

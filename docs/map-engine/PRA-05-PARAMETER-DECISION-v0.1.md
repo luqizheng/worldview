@@ -90,7 +90,7 @@
 
 对照 identity 基线 500k（`PRA-05-BASELINE-EVIDENCE-v0.1.json`，`generatedAtUtc = 2026-12-29T12:05:00.8264579+00:00`，`appliedRenderMode = full`）：缩放总/最大 `2,852.82 / 1,428.14 ms`、renderTotal/Max `5,548.68 / 2,135.46 ms`、maxFragments `515,442`、maxDrawItems `500,000`、candidateMax `2.47 ms`、chunkMax `937.79 ms`。visible-set 候选查询已改为线性源索引/`QueryAll`（不再为单次候选选择构建全量网格索引），500k candidateMax 从上一轮 `491.9–530.1 ms` 降至 `33.4–38.2 ms`；identity 候选继续复用 nonLarge 索引（`2.47 ms`）。本轮 renderMax 与缩放总耗时受机器负载影响偏高，不作为渲染回归依据。5k/10k 选中大形状全部走 Large Feature，`maxFragments = 0`，点与细部被完全抑制，视觉/标签/命中产品语义待确认。
 
-**低缩放 headless 画面复核**（`PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1/README.md`，`formal-vectors-500k`、`zoom=0.05`、`1600×1000` 首帧）：四帧共享 5,000 条 PRA-04 全局标签并主导画面；5k 帧部分 `landmass` 填充缺失、点与小几何被抑制，但无布局崩坏或明显空白；与 identity 任意 RGB 不同像素占比 5k `60.39%`、20k `20.75%`、50k `9.46%`（含文字抗锯齿混色影响）。该复核不是真实窗口截图，不能替代产品确认、真实窗口验证或独立审查。
+**低缩放 headless 画面复核**（`PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1/README.md`，`formal-vectors-500k`、`zoom=0.05`、`1600×1000` 首帧）：修订后 identity 保留全局标签，budget 帧仅显示被选中 draw item 源对象的标签；5k 帧部分 `landmass` 填充缺失、点与小几何被抑制，但无布局崩坏或明显空白；与 identity 任意 RGB 不同像素占比 5k `61.86%`、20k `26.00%`、50k `15.57%`（含文字抗锯齿混色影响）。该复核不是真实窗口截图，不能替代产品确认、真实窗口验证或独立审查。
 
 ## 3. 参数处置建议
 

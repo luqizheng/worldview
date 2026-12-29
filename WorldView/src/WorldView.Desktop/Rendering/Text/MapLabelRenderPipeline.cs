@@ -126,12 +126,25 @@ internal sealed class MapLabelRenderPipeline : IDisposable
         ThrowIfDisposed();
 
         var labels = snapshot.Labels;
-        if (labels.Candidates.Count == 0 || !viewport.IsValid)
-            return new MapLabelRenderStats(labels.Candidates.Count, 0, 0, 0, 0, 0, false, 0, 0, 0, 0);
+        IReadOnlyList<LabelCandidate> visibleCandidates = labels.Candidates;
+        var labelFilter = snapshot.PreparedContent?.VisibleLabelSourceIds;
+        if (labelFilter is not null)
+        {
+            var filtered = new List<LabelCandidate>(Math.Min(labels.Candidates.Count, labelFilter.Count));
+            foreach (var candidate in labels.Candidates)
+            {
+                if (labelFilter.Contains(candidate.SourceId))
+                    filtered.Add(candidate);
+            }
+            visibleCandidates = filtered;
+        }
+        if (visibleCandidates.Count == 0 || !viewport.IsValid)
+            return new MapLabelRenderStats(visibleCandidates.Count, 0, 0, 0, 0, 0, false, 0, 0, 0, 0);
 
         var effectiveScaling = double.IsFinite(renderScaling) && renderScaling > 0 ? renderScaling : 1.0;
         var layoutKey = ViewportLayoutCacheKey.Create(
-            viewport, labels.LabelSourceFingerprint, labels.LayoutInputsFingerprint, _fonts.FontSetIdentity);
+            viewport, labels.LabelSourceFingerprint, labels.LayoutInputsFingerprint,
+            _fonts.FontSetIdentity, snapshot.PreparedContent?.VisibleLabelFilterIdentity ?? "global");
 
         var shapedHitsBefore = _shapedCache.Statistics.Hits;
         var shapedMissesBefore = _shapedCache.Statistics.Misses;
@@ -142,8 +155,8 @@ internal sealed class MapLabelRenderPipeline : IDisposable
         if (!layoutHit)
         {
             var shapingFailures = 0;
-            var shapedCandidates = new List<ShapedLabelCandidate>(labels.Candidates.Count);
-            foreach (var candidate in labels.Candidates)
+            var shapedCandidates = new List<ShapedLabelCandidate>(visibleCandidates.Count);
+            foreach (var candidate in visibleCandidates)
             {
                 var key = ShapedLabelCacheKey.Create(
                     candidate.SourceId, candidate.Text, _fonts.FontSetIdentity, AvaloniaMapLabelShaper.EngineVersion);
@@ -200,7 +213,7 @@ internal sealed class MapLabelRenderPipeline : IDisposable
         }
 
         return new MapLabelRenderStats(
-            labels.Candidates.Count,
+            visibleCandidates.Count,
             placedLabels.Count,
             layoutEntry.ShapingFailureCount,
             layout!.DuplicateCount,

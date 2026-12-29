@@ -71,7 +71,7 @@
 - **chunk 构建**：只对选中要素构建 chunk 产品；未选中要素不进入 `SceneChunkBuilder` 的 candidate 列表。Large Feature 从选中集合中按原 `CreateViewportScopedLargeFeature` 路径处理。
 - **Fragment 身份**：选中要素的 Fragment ID、裁剪、LOD/representation 字段完全沿用现有规范，不因选择策略改变；选择只决定哪些源要素进入本帧准备。
 - **命中测试**：可见集是本帧的权威可见集合；未选中要素在该帧不可命中。命中结果必须与绘制集合一致（命中到某个源要素时，其身份、顺序与绘制项一致），不能命中不可见要素。
-- **标签**：保持 PRA-04 视口全局布局语义，不按 chunk 拆分。低缩放下被选择的几何要素与标签源可能不完全重合（例如点符号被预算抑制而标签仍由 PRA-04 布局），这是 v1 需要显式记录的视觉/产品待定项；`multilingual-labels-2k` 等标签夹具当前候选数低于预算，不受影响。
+- **标签**：保持 PRA-04 视口全局布局语义，不按 chunk 拆分。候选数不超过预算（含 identity）时沿用全局标签；预算实际抑制候选时，渲染管线只保留被选中 draw item 源对象的标签（`PreparedSceneContent.VisibleLabelSourceIds` / `VisibleLabelFilterIdentity`），与可见集绘制及命中保持一致，同时帧快照仍保留全局标签内容指纹。
 
 ### 3.4 缓存与诊断
 
@@ -109,7 +109,7 @@
 **风险/待决项**：
 
 1. 点要素退化抽样可能造成低缩放分布不均；需低缩放截图对比与可能的 v2 空间分层抽样；
-2. 标签源被抑制但标签仍布局的视觉一致性；
+2. 低缩放预算抑制候选后的标签/命中与可见集一致（标签过滤已在实现报告 §22 补齐）；
 3. 命中测试与“看不见不可点”的产品语义需确认；
 4. 预算 sweep 的数值、是否叠加屏幕尺寸阈值、是否引入切换滞回均不冻结，需测量后单独决策；
 5. 本设计不替代独立审查或生产验收；实现前默认运行时保持 identity。
@@ -122,6 +122,6 @@
 
 已按 §7 完成 opt-in 实现与 sweep，默认运行时保持 identity（`OverviewVisibleSetPolicy = null`）；5k/10k/20k/50k 均未冻结。最新 sweep（`generatedAtUtc = 2026-12-29T11:05:15.7895337+00:00`，已完成全域视口跳过网格索引与 selected-subset chunk 查询优化）显示 500k 预算 5k 时缩放总/最大 `1,351.8 / 1,054.9 ms`、renderMax `423.8 ms`、chunkMax `6.5 ms`（最新 identity 基线缩放总/最大 `3,126.19 / 1,296.60 ms`、renderMax `1,826.21 ms`），但 5k/10k 选中项仍全部为 Large Feature、`maxFragmentCount = 0`（点与细部被抑制），候选查询在非全域缩放帧仍约 `0.55–0.60 s`；视觉/标签/命中产品语义与真实低缩放截图尚未确认。详细实现、测试计数与风险见实现报告 §16–§17。
 
-补充 headless 画面复核（`PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1`）显示 500k 最低缩放首帧四预算共享全局标签并主导画面，未出现明显布局崩坏，5k 缺少部分底层填充；该复核不是真实窗口截图，不构成冻结依据。
+补充 headless 画面复核（`PRA-05-OVERVIEW-VISIBLE-SET-REVIEW-v0.1`）显示 500k 最低缩放首帧 identity 保留全局标签，budget 帧按选中 draw item 过滤标签且未出现明显布局崩坏，5k 缺少部分底层填充；该复核不是真实窗口截图，不构成冻结依据。
 
-候选查询后续复用 nonLarge 索引（实现报告 §19）：identity 500k `candidateMax` 降至约 `2.5 ms`；visible-set 候选查询改为线性源索引/`QueryAll`（实现报告 §20），500k candidateMax 降至约 `33.4–38.2 ms`。最新 sweep（`2026-12-29T12:15:45.4244177+00:00`）500k 预算 5k renderMax `662.2 ms`、candidateMax `38.2 ms`，50k renderMax `1,080.3 ms`、`maxFragments = 50,127`；本轮渲染绝对耗时受机器负载影响偏高。默认运行时与未冻结状态不变，`WV_PRA05_VISIBLE_SET_BUDGET` 仍为显式 opt-in。
+候选查询后续复用 nonLarge 索引（实现报告 §19）：identity 500k `candidateMax` 降至约 `2.5 ms`；visible-set 候选查询改为线性源索引/`QueryAll`（实现报告 §20），500k candidateMax 降至约 `33.4–38.2 ms`。最新 sweep（`2026-12-29T12:15:45.4244177+00:00`）500k 预算 5k renderMax `662.2 ms`、candidateMax `38.2 ms`，50k renderMax `1,080.3 ms`、`maxFragments = 50,127`；本轮渲染绝对耗时受机器负载影响偏高。默认运行时与未冻结状态不变，`WV_PRA05_VISIBLE_SET_BUDGET` 仍为显式 opt-in，设置页已接入（实现报告 §21）；标签在预算实际抑制候选时按选中源对象过滤（实现报告 §22）。

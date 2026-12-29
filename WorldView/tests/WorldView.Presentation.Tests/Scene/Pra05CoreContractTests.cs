@@ -299,6 +299,63 @@ public sealed class Pra05CoreContractTests
     }
 
     [Fact]
+    public void OverviewVisibleSet_LabelsFilterToSelectedObjectsOnlyWhenSuppressionOccurs()
+    {
+        var polygonSource = Source("landmass", out var polygonObjectId);
+        var pointSource = Source("point_of_interest", out var pointObjectId);
+        var polygon = Polygon(polygonSource,
+            new ScenePoint(1, 1), new ScenePoint(8, 1), new ScenePoint(8, 8), new ScenePoint(1, 8));
+        var point = Point(pointSource, 2, 2);
+        var labels = new WorldView.Presentation.Text.MapLabelContent(
+            new[]
+            {
+                new WorldView.Presentation.Text.LabelSourceEntry(polygonObjectId, "Polygon"),
+                new WorldView.Presentation.Text.LabelSourceEntry(pointObjectId, "Point"),
+            },
+            new[]
+            {
+                new WorldView.Presentation.Text.LabelCandidate(polygonObjectId, "Polygon", 4, 4),
+                new WorldView.Presentation.Text.LabelCandidate(pointObjectId, "Point", 2, 2),
+            },
+            new WorldView.Presentation.Text.MapLabelSourceDiagnostics(2, 2, 0, 0, 0, 0));
+        var source = BuildSnapshotWithLabels(labels, polygon, point);
+        var request = Viewport(cameraX: 4.5, cameraY: 4.5);
+        var policy = new OverviewVisibleSetPolicy("pra05-visible-set-test-v1", 1);
+
+        var identity = PreparedSceneContentBuilder.Build(source, request, Options(source));
+        var underBudget = PreparedSceneContentBuilder.Build(source, request,
+            Options(source, visibleSetPolicy: new OverviewVisibleSetPolicy("pra05-visible-set-test-v1", 10)));
+        var budgeted = PreparedSceneContentBuilder.Build(source, request, Options(source, visibleSetPolicy: policy));
+
+        Assert.True(identity.Succeeded);
+        Assert.True(underBudget.Succeeded);
+        Assert.True(budgeted.Succeeded);
+        Assert.Null(identity.Content!.VisibleLabelSourceIds);
+        Assert.Equal("global", identity.Content.VisibleLabelFilterIdentity);
+        Assert.Null(underBudget.Content!.VisibleLabelSourceIds);
+        Assert.Equal("global", underBudget.Content.VisibleLabelFilterIdentity);
+
+        var filtered = budgeted.Content!;
+        Assert.NotNull(filtered.VisibleLabelSourceIds);
+        Assert.Contains(polygonObjectId, filtered.VisibleLabelSourceIds!);
+        Assert.DoesNotContain(pointObjectId, filtered.VisibleLabelSourceIds!);
+        Assert.NotEqual("global", filtered.VisibleLabelFilterIdentity);
+        Assert.Equal(source.LabelSourceFingerprint, source.Labels.LabelSourceFingerprint);
+    }
+
+    private static SceneSnapshot BuildSnapshotWithLabels(WorldView.Presentation.Text.MapLabelContent labels, params SceneItem[] items)
+    {
+        var context = Context();
+        var mapIdentity = MapInitialStateContentIdentity.FromAuthoritativeRead(ProjectId, context.MapId, RevisionId);
+        var spatialIdentity = SpatialReferenceDefinitionIdentity.FromValidatedDefinition(
+            ProjectId, SpatialReferenceId, 1, DefinitionFingerprint);
+        var identity = SceneContentIdentity.Compute(context, mapIdentity, spatialIdentity);
+        return new SceneSnapshot(
+            context, 1, new[] { new SceneLayer(SceneLayerIds.MapGeometry, 1, items) },
+            identity, mapIdentity, spatialIdentity, labels);
+    }
+
+    [Fact]
     public void OverviewVisibleSet_ChunkCacheKeySeparatesBudgets_AndRebuildsAffectedChunks()
     {
         var items = new List<SceneItem>();

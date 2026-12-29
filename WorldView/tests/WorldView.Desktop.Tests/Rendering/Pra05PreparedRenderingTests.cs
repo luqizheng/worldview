@@ -226,6 +226,62 @@ public sealed class Pra05PreparedRenderingTests
         LazyThreadSafetyMode.ExecutionAndPublication);
 
     [Fact]
+    public Task PreparedRenderer_VisibleSetBudget_FiltersLabelsToSelectedDrawItems() =>
+        _session.Value.Dispatch(() =>
+        {
+            var polygonId = Guid.Parse("13131313-1313-4313-8313-131313131313");
+            var pointId = Guid.Parse("14141414-1414-4414-8414-141414141414");
+            var polygon = new ScenePolygonItem(
+                new SceneItemSource(Context().MapId, polygonId, Guid.NewGuid(), RevisionId, "landmass"),
+                new[]
+                {
+                    new ScenePolygonRings(new[]
+                    {
+                        new SceneRing(new[]
+                        {
+                            new ScenePoint(-4, -4), new ScenePoint(4, -4),
+                            new ScenePoint(4, 4), new ScenePoint(-4, 4),
+                        })
+                    })
+                },
+                BuiltinNeutralSceneStyles.LandmassPolygon);
+            var point = new ScenePointItem(
+                new SceneItemSource(Context().MapId, pointId, Guid.NewGuid(), RevisionId, "point_of_interest"),
+                new ScenePoint(1, 1), BuiltinNeutralSceneStyles.PoiPoint);
+            var labels = new MapLabelContent(
+                new[]
+                {
+                    new LabelSourceEntry(polygonId, "Land"),
+                    new LabelSourceEntry(pointId, "Spot"),
+                },
+                new[]
+                {
+                    new LabelCandidate(polygonId, "Land", 0, 0),
+                    new LabelCandidate(pointId, "Spot", 1, 1),
+                },
+                new MapLabelSourceDiagnostics(2, 2, 0, 0, 0, 0));
+            var source = BuildSource(new SceneItem[] { polygon, point }, labels);
+            var policy = new OverviewVisibleSetPolicy("pra05-visible-set-test-v1", 1);
+            var budgeted = BuildPreparedFrame(source, zoom: 4, visibleSetPolicy: policy);
+            Assert.NotNull(budgeted.PreparedContent!.VisibleLabelSourceIds);
+            Assert.Contains(polygonId, budgeted.PreparedContent.VisibleLabelSourceIds!);
+            Assert.DoesNotContain(pointId, budgeted.PreparedContent.VisibleLabelSourceIds!);
+
+            var budgetedRenderer = new MapSceneRenderer();
+            RenderPixels(budgeted, budgetedRenderer, zoom: 4);
+            Assert.NotNull(budgetedRenderer.LastLabelRenderStats);
+            Assert.Equal(1, budgetedRenderer.LastLabelRenderStats!.Value.CandidateCount);
+            Assert.Equal(1, budgetedRenderer.LastLabelRenderStats!.Value.PlacedCount);
+
+            var identity = BuildPreparedFrame(source, zoom: 4);
+            var identityRenderer = new MapSceneRenderer();
+            RenderPixels(identity, identityRenderer, zoom: 4);
+            Assert.Null(identity.PreparedContent!.VisibleLabelSourceIds);
+            Assert.Equal(2, identityRenderer.LastLabelRenderStats!.Value.CandidateCount);
+            Assert.Equal(2, identityRenderer.LastLabelRenderStats!.Value.PlacedCount);
+        }, CancellationToken.None);
+
+    [Fact]
     public Task PreparedRenderer_LabelsStayGlobalViewportWide_NoChunkDuplication() =>
         _session.Value.Dispatch(() =>
         {

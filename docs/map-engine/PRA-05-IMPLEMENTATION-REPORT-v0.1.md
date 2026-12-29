@@ -420,3 +420,15 @@
 **实现**：新增 `WorldView.Desktop.Settings.JsonAppSettingsStore`、`AppSettingsService` 与 `LowZoomBudgetOption`；`Program` 注册服务并注入 `ProjectWorkspaceViewModel`；ViewModel 暴露开关/预算/状态文案的双向绑定属性，`CreateViewportBinding` 在每次新建地图 Binding 时合成当前设置与环境变量覆盖；`ProjectWindow.axaml` 设置页由占位卡片替换为开关、预算下拉与持久化说明。既有 PRA-04 全局标签与可见集一致性问题不受本次设置页接入影响。
 
 **测试**：新增 `AppSettingsTests` 3 条，覆盖默认关闭/损坏文件回退、持久化往返与策略开关、设置页 ViewModel 变更持久化并驱动新建地图配置且环境变量覆盖优先；Debug 全解决方案 `2,494` 通过 / 0 失败（Desktop `584`、Presentation `504`；首次全量运行有 1 条既有 `Pra05PreparedRuntimeIntegrationTests` 发布超时，原样定向重跑通过后再全量通过）；Release 全解决方案 `2,490` 通过 / 0 失败（Desktop `580`、Presentation `504`）。
+
+## 22. 后续修订：可见集预算下的标签与绘制集合一致（2026-12-29）
+
+**背景**：§16 实现可见集预算后，几何与命中只使用选中 draw item，但 PRA-04 标签仍按全局 5,000 条布局，低缩放时会出现“点/小几何已被抑制但标签仍显示”的不一致。
+
+**实现**：
+- `PreparedSceneContent` 新增不可变 `VisibleLabelSourceIds`（仅当 `VisibleSetSuppressedCount > 0` 时由选中 draw item 的源对象 `ObjectIdentityId` 构建）与 `VisibleLabelFilterIdentity`（基于策略 key 与排序后源 ID 的 SHA-256 缓存判别）；identity 或候选数未超预算时两者分别为 null / `"global"`，保持既有全局标签与像素等价。
+- `SceneSnapshot` 仍保留全局标签内容与 `LabelSourceFingerprint` 不变式，不把过滤后的子集伪装为全局标签源；过滤只发生在渲染消费边界。
+- `MapLabelRenderPipeline.Draw` 按 `VisibleLabelSourceIds` 过滤候选后再塑形/布局/绘制，并把 `VisibleLabelFilterIdentity` 纳入 `ViewportLayoutCacheKey`，避免全局布局缓存与过滤布局互相污染；标签统计 `CandidateCount` 为实际参与布局的候选数。
+- 重采 headless 复核图：`formal-vectors-500k` 的 5k/20k/50k PNG 已更新（identity PNG 字节未变）；与 identity 任意 RGB 不同像素占比变为 5k `61.86%`、20k `26.00%`、50k `15.57%`（修订前 `60.39%/20.75%/9.46%`，上升来自标签同步过滤）。
+
+**测试**：新增 2 条：`Pra05CoreContractTests.OverviewVisibleSet_LabelsFilterToSelectedObjectsOnlyWhenSuppressionOccurs` 覆盖 identity/未超预算不过滤、预算抑制时仅保留选中源对象；`Pra05PreparedRenderingTests.PreparedRenderer_VisibleSetBudget_FiltersLabelsToSelectedDrawItems` 覆盖预算 1 时 2 条标签只布局绘制 1 条、identity 仍为 2 条。标签内容指纹、点击/命中语义与默认运行时未改变。全量验证：Debug `2,496` 通过 / 0 失败（Presentation `505`、Desktop `585`）、Release `2,492` 通过 / 0 失败（Desktop `581`）；另将 `Pra05PreparedRuntimeIntegrationTests` 的 Prepared 帧等待截止时间从 10 s 放宽到 30 s，避免全量并行高负载下再次出现偶发超时误报。预算数值仍未冻结，真实窗口低缩放截图与独立审查仍未进行。

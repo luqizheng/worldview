@@ -364,13 +364,15 @@ public readonly record struct ViewportLayoutCacheKey(
     double CameraY,
     double Zoom,
     string StyleVersion,
-    string LayoutAlgorithmVersion)
+    string LayoutAlgorithmVersion,
+    string LabelFilterIdentity)
 {
     public static ViewportLayoutCacheKey Create(
         LabelViewport viewport,
         string labelSourceFingerprint,
         string layoutInputsFingerprint,
-        string fontSetVersion)
+        string fontSetVersion,
+        string labelFilterIdentity = "global")
         => new(
             labelSourceFingerprint,
             layoutInputsFingerprint,
@@ -381,9 +383,10 @@ public readonly record struct ViewportLayoutCacheKey(
             viewport.CameraY,
             viewport.Zoom,
             MapLabelPolicy.StyleVersion,
-            MapLabelPolicy.LayoutAlgorithmVersion);
+            MapLabelPolicy.LayoutAlgorithmVersion,
+            labelFilterIdentity);
 
     public override string ToString()
         => string.Create(CultureInfo.InvariantCulture,
-            $"{LabelSourceFingerprint}|{LayoutInputsFingerprint}|{FontSetVersion}|{Width:R},{Height:R}|{CameraX:R},{CameraY:R}|{Zoom:R}|{StyleVersion}|{LayoutAlgorithmVersion}");
+            $"{LabelSourceFingerprint}|{LayoutInputsFingerprint}|{FontSetVersion}|{Width:R},{Height:R}|{CameraX:R},{CameraY:R}|{Zoom:R}|{StyleVersion}|{LayoutAlgorithmVersion}|{LabelFilterIdentity}");
 }

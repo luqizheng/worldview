@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using WorldView.Presentation.Scene.Caching;
 using WorldView.Presentation.Scene.Chunking;
 using WorldView.Presentation.Scene.Lod;
+using WorldView.Presentation.Text;
 
 namespace WorldView.Presentation.Scene.Preparation;
 
@@ -159,6 +160,16 @@ public sealed class PreparedSceneContent
     public IReadOnlyList<PreparedDrawItem> DrawItems => _drawItems;
     public PreparedSceneDiagnostics Diagnostics { get; }
 
+    /// <summary>
+    /// When an overview visible-set budget actually suppressed candidates, labels drawn for
+    /// this frame are restricted to the selected draw items' source objects; null preserves
+    /// the global PRA-04 label semantics (identity / under-budget frames).
+    /// </summary>
+    public IReadOnlySet<Guid>? VisibleLabelSourceIds { get; }
+
+    /// <summary>Deterministic cache discriminator for the frame's visible label filter.</summary>
+    public string VisibleLabelFilterIdentity { get; }
+
     internal PreparedSceneContent(
         SceneSnapshot sourceSnapshot,
         ChunkGridSpec grid,
@@ -181,6 +192,26 @@ public sealed class PreparedSceneContent
         _largeFeatureFragments = largeFeatureFragments.ToImmutableArray();
         _drawItems = drawItems.ToImmutableArray();
         Diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
+
+        if (diagnostics.VisibleSetSuppressedCount > 0)
+        {
+            var sourceIds = new HashSet<Guid>();
+            foreach (var drawItem in _drawItems)
+                sourceIds.Add(drawItem.Item.Source.ObjectIdentityId);
+            VisibleLabelSourceIds = ImmutableHashSet.CreateRange(sourceIds);
+            var canonicalIds = string.Join(
+                "\n",
+                sourceIds
+                    .Select(static id => id.ToString("D"))
+                    .OrderBy(static id => id, StringComparer.Ordinal));
+            VisibleLabelFilterIdentity = ShapingCanonical.Sha256Hex(
+                "pra05.visible-labels.v1\n" + diagnostics.VisibleSetPolicyKey + "\n" + canonicalIds);
+        }
+        else
+        {
+            VisibleLabelSourceIds = null;
+            VisibleLabelFilterIdentity = "global";
+        }
     }
 }
 
