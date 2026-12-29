@@ -436,3 +436,7 @@
 ## 23. 后续修订：设置页真实控件绑定 headless 验证（2026-12-29）
 
 **实现**：为设置页控件补充稳定名称 `LowZoomPerformanceModeCheckBox`、`LowZoomBudgetComboBox`、`SettingsStatusText`，不改变视觉与产品行为。新增 `ProjectWindowLayoutTests.SettingsPage_BindsLowZoomControls_AndPersistsChanges`：在真实 `ProjectWindow`（Avalonia headless）中切到 Settings 页，验证开关与预算下拉可见、默认关闭时预算下拉不可用、通过真实控件 `IsChecked`/`SelectedItem` 修改后 ViewModel 状态与 JSON 偏好文件同步持久化，状态文案包含“重新打开地图后生效”。该测试补齐设置页 XAML 控件到 `AppSettingsService` 持久化的绑定链路；真实桌面窗口手工截图仍未执行。全量验证：Debug `2,497` 通过 / 0 失败（Desktop `586`、Presentation `505`）、Release `2,493` 通过 / 0 失败（Desktop `582`、Presentation `505`）。
+
+## 24. 后续修订：设置页真实桌面窗口验证（2026-12-29）
+
+在真实 `WorldView.Desktop.exe`（Debug，Windows 11）中通过 Windows UI Automation 与真实窗口截图观察完成设置页冒烟，记录见 `docs/map-engine/PRA-05-SETTINGS-SMOKE-v0.1/README.md`：打开测试项目→切到 Settings，观察到开关默认 `false`、预算下拉禁用并显示 50,000、状态文案正确；真实点击开启后下拉可用；选择 20,000 后本机 `app-settings.json` 写入 `LowZoomPerformanceModeEnabled=true`/`LowZoomMaxDrawItems=20000`；关闭并重启应用重新打开项目后设置恢复为开启+20,000；在开启状态下重新打开 `I7 populated map` 成功发布场景（快照 v1、267%），无异常。测试后已删除临时偏好文件恢复默认关闭。该冒烟验证真实窗口控件/持久化/重启恢复/带设置打开地图，不代表 500k 真实窗口低缩放截图或独立审查。

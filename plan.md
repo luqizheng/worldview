@@ -2633,3 +2633,8 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 
 - 设置页控件补充 `x:Name`：`LowZoomPerformanceModeCheckBox`、`LowZoomBudgetComboBox`、`SettingsStatusText`，视觉与行为不变。
 - 新增 `ProjectWindowLayoutTests.SettingsPage_BindsLowZoomControls_AndPersistsChanges`：在 headless 真实 `ProjectWindow` 中切到 Settings 页，验证控件可见、默认关闭时预算下拉 `IsEffectivelyEnabled=false`、通过真实 CheckBox/ComboBox 修改后 ViewModel 状态与 JSON 偏好持久化同步，状态文案包含“重新打开地图后生效”。验证：Debug 全解决方案 `2,497` 通过 / 0 失败（Desktop `586`、Presentation `505`）；Release 全解决方案 `2,493` 通过 / 0 失败（Desktop `582`、Presentation `505`）。真实桌面窗口截图仍未执行。
+
+## 10.146 PRA-05 设置页真实桌面窗口验证 — 2026-12-29
+
+- 在真实 Debug `WorldView.Desktop.exe`（Windows 11）通过 UI Automation + 截图观察完成冒烟：Settings 页默认关闭时开关 false、预算下拉禁用显示 50,000、状态文案正确；真实切换开启并选择 20,000 后 AX 与磁盘 `%LOCALAPPDATA%\WorldView\preferences\app-settings.json` 同步为 true/20000；关闭重启重开项目后设置恢复；在开启状态下打开 `I7 populated map` 成功发布场景（快照 v1、267%）无异常。测试后将本机偏好文件删除恢复默认关闭。
+- 记录 `docs/map-engine/PRA-05-SETTINGS-SMOKE-v0.1/README.md`（无二进制截图；验证真实窗口控件/持久化/重启恢复/带设置打开地图，不代表 500k 真实窗口低缩放截图或独立审查）。
