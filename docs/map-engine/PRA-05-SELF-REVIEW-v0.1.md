@@ -1,0 +1,48 @@
+# PRA-05 V1 自审与 Gate 核对报告 v0.1（单维护者，不构成独立审查）
+
+状态：**SELF-REVIEWED / COMMENTED — NOT INDEPENDENT APPROVAL**
+基线：`master @ de0b416e`（含 `50c6e699` Prepared 运行时接入、`4c70e207` 渲染器 scratch SKPath 复用、`de0b416e` 真实窗口冒烟截图证据），加本轮 1 条断言测试补强。每项结论均可在对应提交与测试/文档中复查；本报告不替代独立审查、产品验收或 production sign-off。
+
+## 1. Gate 1–12 自审核对
+
+| Gate | 证据 | 自审结论 |
+|---|---|---|
+| 1 确定性 LOD 状态 | `Pra05CoreContractTests`（LOD 选择器、滞回与确定性测试）；identity full-detail 为唯一生产注入策略 | PASS（自审） |
+| 2 Policy 失效 | `Pra05CoreContractTests`（LOD/缓存键失效用例）与 `PreparedSceneContentBuilder` StyleRevision/Policies 键测试 | PASS（自审）；详见 §2 参数未冻结说明 |
+| 3 Fragment 身份 | `Pra05CoreContractTests` 精确 SHA-256 `pra05.fragment.v1/<sha256>` 回归；懒计算不改变身份值 | PASS（自审） |
+| 4 Chunk seam/无重复 | `Pra05PreparedRenderingTests` legacy vs prepared 同视口像素等价、跨 seam、无重复绘制 | PASS（自审） |
+| 5 Large Feature 路径 | `Pra05CoreContractTests` Large Feature 分类/去重/never point；`ChunkGridCandidateQuery` unindexed 大跨度查询；500k 证据 `37,957` 候选与绘制一致 | PASS（自审） |
+| 6 有界缓存失效 | `Pra05CoreContractTests` 条目/字节双上限、驱逐、失效、绕过 fragment cap；证据 peak 字节符合上限 | PASS（自审） |
+| 7 Prepared 快照一致性与异步发布 | `Pra05CoreContractTests` coordinator latest-request-wins/stale-discard/failure/close；`Pra05PreparedRuntimeIntegrationTests` 运行时发布、相机更新、请求匹配回退、失败保留上一帧、关闭顺序 | PASS（自审）；详见 §2 发布/覆盖层架构评论 |
+| 8 标签全局/视口级/无 chunk 重复 | 既有 PRA-04 标签测试 + `Pra05PreparedRenderingTests` 标签 parity；运行时真实窗口冒烟显示标签正常 | PASS（自审） |
+| 9 渲染器纯度与失败诊断 | `Pra05PreparedRenderingTests` 仅消费不可变 PreparedContent；`DrawCore` 对 `ArgumentOutOfRangeException` fail-clear；像素/标签测试 | PASS（自审） |
+| 10 命中/选择身份 parity | 既有 `ViewportHitTest`/`SceneHitRanking` Prepared 分支测试（Presentation 全量套件内） | PASS（自审） |
+| 11 夹具与基准覆盖 | 8 合成夹具全部完成（`PRA-05-BASELINE-EVIDENCE-v0.1.json`，`generatedAtUtc = 2026-12-29T01:45:22.2861962+00:00`）；`mixed-vector-raster-25k` 仅 stand-in；`authored-dense-city-1200` 按 P05-00 决定延后并在证据 JSON 明确说明 | PASS WITH ACCEPTED LIMITATION（自审） |
+| 12 回归/构建与真实窗口冒烟 | Debug `2,480` / Release `2,476` 通过、0 失败、构建 0 错误；`PRA-05-WINDOWS-REAL-WINDOW-SMOKE-v0.1/` 含真实窗口截图（269%/224%）与步骤/限制说明 | PASS（自审） |
+
+## 2. 自审评论（COMMENTED，供独立审查跟进）
+
+1. **发布权威与 Prepared 覆盖层（架构评论）**：`SceneSnapshotPublisher` 仍是源快照唯一发布权威；Prepared 帧是 `PreparedViewportSession` 的视口覆盖层，版本号通过 `Publisher.AllocateCandidateVersion()` 单调分配但不改写 `Publisher.Current`。`Pra05PreparedRuntimeIntegrationTests` 已显式断言 Prepared 帧消费后 `Publisher.Current` 仍为源快照。独立审查应确认该“源快照权威 + 视口 Prepared 覆盖层”边界符合原契约意图；本自审不替代契约裁决。
+2. **运行时参数未冻结**：`Program` 注入的 `PreparedViewportRuntimeConfig.BenchmarkCandidate` 是候选运行时配置，不是冻结默认值；参数决策记录仍标 `PRODUCTION DEFAULTS NOT FROZEN`。冻结前需产品/架构决定与独立审查。
+3. **500k 性能仍非实时**：`formal-vectors-500k` 最新证据缩放准备总/最大 `4,402.5 / 2,493.77 ms`，Prepared 渲染采样最大 `2,328.23 ms`，全帧渲染最大 `2,507.05 ms`；identity full-detail 不做有损 LOD，GPU 未启用。不得宣称 500k 达到实时目标。
+4. **P05-00 authored dense-city 延后**：延后依据见实现报告 §7（领域约束/逐对象 revision 性能）；当前证据仅 8 个合成夹具，不包含 authored 包真实加载路径。
+5. **标签/窗口尺寸差异记录**：PRA-05 真实窗口冒烟截图在本机 `1568×1047` 窗口、`269%/224%` 下四标签均可见；PRA-04 旧证据在较小窗口 `267%` 下 `River` 被碰撞丢弃。差异来自视口/DPI 布局，PRA-05 未改标签规则；独立审查可核对这是否需要单独的标签布局说明。
+6. **测试补强**：本轮在 `Pra05PreparedRuntimeIntegrationTests` 增加“Prepared 消费不改 Publisher.Current”断言；不改变生产代码。
+
+## 3. 可复现验证
+
+在 `C:\projects\worldview\WorldView` 下：
+
+```powershell
+dotnet build WorldView.sln -c Debug --nologo
+dotnet test WorldView.sln -c Debug --no-build --output normal
+dotnet build WorldView.sln -c Release --nologo
+dotnet test WorldView.sln -c Release --no-build --output normal
+dotnet test tests\WorldView.Desktop.Tests\WorldView.Desktop.Tests.csproj --output normal
+```
+
+全量计数见实现报告 §13/§14；截图与步骤见 `docs/map-engine/PRA-05-WINDOWS-REAL-WINDOW-SMOKE-v0.1/README.md`。
+
+## 4. 结论
+
+**COMMENTED（单维护者自审）**：PRA-05 实现与运行时接入可按上述证据进入独立审查；本报告明确不构成独立批准、参数冻结或生产验收。独立审查尚未执行，authored dense-city 延后与 500k 非实时风险仍开放。

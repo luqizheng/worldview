@@ -2551,3 +2551,9 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 ## 10.133 PRA-05 真实窗口冒烟截图证据归档 — 2026-12-29
 
 - 在 `master @ 4c70e207` 上复跑真实窗口冒烟并用 UI Automation + `Graphics.CopyFromScreen` 捕获真实窗口截图：`docs/map-engine/PRA-05-WINDOWS-REAL-WINDOW-SMOKE-v0.1/README.md` + `artifacts/real-window-zoom267-runtime.png`（实际读数 269%，初始取景）、`artifacts/real-window-zoomout-runtime.png`（224%，一次 `−`）。真实验证 `I7 populated map` 经 Prepared 运行时渲染、场景快照 v1 发布、缩放读数与画面同步重绘；同时记录当前窗口尺寸/DPI 下四标签可见，与 PRA-04 小窗口三标签差异来自视口/DPI 布局而非 PRA-05 标签语义变化。Gate 12 真实窗口截图证据补齐。
+
+## 10.134 PRA-05 单维护者自审与 Gate 核对 — 2026-12-29
+
+- 基于 `master @ de0b416e` 新增 `docs/map-engine/PRA-05-SELF-REVIEW-v0.1.md`：逐项核对 Gate 1–12 的测试/证据映射，记录 6 条自审评论（Publisher/Prepared 覆盖层权威、运行时参数未冻结、500k 非实时、authored dense-city 按 P05-00 延后、PRA-04 小窗口标签差异说明、测试补强）。
+- 在 `Pra05PreparedRuntimeIntegrationTests` 增加 Prepared 渲染消费后 `Publisher.Current` 仍为源快照的断言（生产代码无改动）；定向 2 条集成测试通过。
+- 状态明确为 **COMMENTED（单维护者自审）**，不构成独立审查、参数冻结或生产验收；独立审查仍待执行。

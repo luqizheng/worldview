@@ -116,6 +116,8 @@ public sealed class Pra05PreparedRuntimeIntegrationTests
             Assert.Equal(2, prepared.PreparedContent.DrawItems.Count);
             Assert.True(prepared.SnapshotVersion > baseSnapshot.SnapshotVersion);
             Assert.Same(prepared, binding.CaptureFrame().Snapshot);
+            // Prepared frames are a viewport overlay; the publisher's authoritative source snapshot is unchanged.
+            Assert.Same(baseSnapshot, binding.Runtime.Publisher.Current);
 
             // Camera changes schedule a newer generation and replace the prepared frame.
             binding.SetCamera(new ViewportCamera(110, 210, 4));
