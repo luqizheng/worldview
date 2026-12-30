@@ -790,6 +790,32 @@ public sealed class MapEditingEndToEndTests
             Assert.Equal(45d, vertexMovedLine.Parts[0].Vertices[1].X, 6);
             Assert.Equal(25d, vertexMovedLine.Parts[0].Vertices[1].Y, 6);
 
+            await viewModel.InsertSelectedVertexAsync(lineId, 1, new ScenePoint(30d, 15d));
+            Assert.Contains("已添加线顶点", viewModel.WorkspaceStatusText);
+            var insertedLine = Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+            Assert.Equal(4, insertedLine.Parts[0].Vertices.Count);
+            Assert.Equal(30d, insertedLine.Parts[0].Vertices[1].X, 6);
+            Assert.Equal(15d, insertedLine.Parts[0].Vertices[1].Y, 6);
+            Assert.Equal(45d, insertedLine.Parts[0].Vertices[2].X, 6);
+            Assert.Equal(25d, insertedLine.Parts[0].Vertices[2].Y, 6);
+
+            await viewModel.DeleteSelectedVertexAsync(lineId, 1);
+            Assert.Contains("已删除线顶点", viewModel.WorkspaceStatusText);
+            var afterDeleteLine = Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+            Assert.Equal(3, afterDeleteLine.Parts[0].Vertices.Count);
+            Assert.Equal(45d, afterDeleteLine.Parts[0].Vertices[1].X, 6);
+            await viewModel.DeleteSelectedVertexAsync(lineId, 1);
+            Assert.Equal(2, Assert.Single(Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                .SelectMany(layer => layer.Items).OfType<SceneLineItem>()).Parts[0].Vertices.Count);
+            await viewModel.DeleteSelectedVertexAsync(lineId, 0);
+            Assert.Contains("线至少保留 2 个顶点", viewModel.WorkspaceStatusText);
+            Assert.Equal(2, Assert.Single(Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                .SelectMany(layer => layer.Items).OfType<SceneLineItem>()).Parts[0].Vertices.Count);
+
             await viewModel.SaveSelectedObjectNameAsync("  Main River  ");
             Assert.Equal("Main River", viewModel.SelectedObjectName);
             Assert.Equal("Main River", Assert.Single(viewModel.MapObjects).Name);
@@ -800,6 +826,7 @@ public sealed class MapEditingEndToEndTests
             Assert.True(viewModel.HasEditableAttribute);
             Assert.Equal("河流类型", viewModel.SelectedAttributeLabel);
             Assert.Equal("perennial", viewModel.SelectedAttributeValue);
+            Assert.Equal(new[] { "perennial", "seasonal", "intermittent", "other" }, viewModel.EditableAttributeOptions);
             viewModel.EditableObjectAttributeValue = "seasonal";
             await viewModel.SaveSelectedObjectAttributeAsync();
             Assert.Contains("已更新河流类型", viewModel.WorkspaceStatusText);
@@ -856,6 +883,23 @@ public sealed class MapEditingEndToEndTests
                 polygonSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePolygonItem>());
             Assert.Equal(polygonId, polygonItem.Source.ObjectIdentityId);
             Assert.Contains(polygonSnapshot.Labels.Candidates, c => c.SourceId == polygonId && c.Text == "Island 1");
+
+            await viewModel.InsertSelectedVertexAsync(polygonId, 0, new ScenePoint(-30d, -30d));
+            Assert.Contains("已添加面顶点", viewModel.WorkspaceStatusText);
+            var insertedPolygon = Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<ScenePolygonItem>());
+            Assert.Equal(4, insertedPolygon.Polygons[0].Rings[0].Vertices.Count);
+            await viewModel.DeleteSelectedVertexAsync(polygonId, 0);
+            Assert.Contains("已删除面顶点", viewModel.WorkspaceStatusText);
+            Assert.Equal(3, Assert.Single(Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                .SelectMany(layer => layer.Items).OfType<ScenePolygonItem>())
+                .Polygons[0].Rings[0].Vertices.Count);
+            await viewModel.DeleteSelectedVertexAsync(polygonId, 0);
+            Assert.Contains("面至少保留 3 个顶点", viewModel.WorkspaceStatusText);
+            Assert.Equal(3, Assert.Single(Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                .SelectMany(layer => layer.Items).OfType<ScenePolygonItem>())
+                .Polygons[0].Rings[0].Vertices.Count);
 
             viewModel.SelectedMapObjectListItem = restoredLineRow;
             Assert.Equal(lineId, viewModel.SelectedObjectId);

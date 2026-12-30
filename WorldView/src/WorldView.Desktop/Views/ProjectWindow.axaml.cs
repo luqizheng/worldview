@@ -285,6 +285,8 @@ public partial class ProjectWindow : Window
             _viewportControl.MovePointRequested -= OnViewportMovePointRequested;
             _viewportControl.TranslateGeometryRequested -= OnViewportTranslateGeometryRequested;
             _viewportControl.MoveVertexRequested -= OnViewportMoveVertexRequested;
+            _viewportControl.InsertVertexRequested -= OnViewportInsertVertexRequested;
+            _viewportControl.DeleteVertexRequested -= OnViewportDeleteVertexRequested;
             _viewportControl.GeometryDraftCommitRequested -= OnViewportGeometryDraftCommitRequested;
             _viewportControl.DraftChanged -= OnViewportDraftChanged;
         }
@@ -308,6 +310,8 @@ public partial class ProjectWindow : Window
         control.MovePointRequested += OnViewportMovePointRequested;
         control.TranslateGeometryRequested += OnViewportTranslateGeometryRequested;
         control.MoveVertexRequested += OnViewportMoveVertexRequested;
+        control.InsertVertexRequested += OnViewportInsertVertexRequested;
+        control.DeleteVertexRequested += OnViewportDeleteVertexRequested;
         control.GeometryDraftCommitRequested += OnViewportGeometryDraftCommitRequested;
         control.DraftChanged += OnViewportDraftChanged;
         control.Bind(binding);
@@ -442,6 +446,28 @@ public partial class ProjectWindow : Window
         }
 
         await vm.MoveSelectedVertexAsync(objectIdentityId, vertexIndex, world).ConfigureAwait(true);
+        UpdateViewportSelection();
+    }
+
+    private async void OnViewportInsertVertexRequested(Guid objectIdentityId, int insertIndex, ScenePoint world)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        await vm.InsertSelectedVertexAsync(objectIdentityId, insertIndex, world).ConfigureAwait(true);
+        UpdateViewportSelection();
+    }
+
+    private async void OnViewportDeleteVertexRequested(Guid objectIdentityId, int vertexIndex)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        await vm.DeleteSelectedVertexAsync(objectIdentityId, vertexIndex).ConfigureAwait(true);
         UpdateViewportSelection();
     }
 
@@ -624,21 +650,6 @@ public partial class ProjectWindow : Window
 
     private async void OnSaveObjectAttributeClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is ProjectWorkspaceViewModel vm)
-        {
-            await vm.SaveSelectedObjectAttributeAsync().ConfigureAwait(true);
-            UpdateViewportSelection();
-        }
-    }
-
-    private async void OnInspectorAttributeKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter)
-        {
-            return;
-        }
-
-        e.Handled = true;
         if (DataContext is ProjectWorkspaceViewModel vm)
         {
             await vm.SaveSelectedObjectAttributeAsync().ConfigureAwait(true);

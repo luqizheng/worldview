@@ -777,6 +777,9 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     [ObservableProperty]
     private string _selectedAttributeOptionsText = string.Empty;
 
+    [ObservableProperty]
+    private IReadOnlyList<string> _editableAttributeOptions = Array.Empty<string>();
+
     private string? _selectedAttributeKey;
 
     [ObservableProperty]
@@ -1166,7 +1169,103 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             updated[index] = index == vertexIndex ? world : vertices[index];
         }
 
-        var coordinates = new List<MapCoordinate>(updated.Length);
+        await PersistSelectedGeometryVerticesAsync(
+            workspace, projectId, objectIdentityId, updated, "移动", "移动顶点失败", "顶点位置未变化。", cancellationToken)
+            .ConfigureAwait(true);
+    }
+
+    public async Task InsertSelectedVertexAsync(
+        Guid objectIdentityId,
+        int insertIndex,
+        ScenePoint world,
+        CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is not { } workspace
+            || Session.ProjectId is not { } projectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        if (!TryGetSelectedGeometryOverlay(objectIdentityId, out var vertices, out _)
+            || insertIndex < 0 || insertIndex > vertices.Count)
+        {
+            WorkspaceStatusText = "添加顶点失败：找不到可插入的线/面位置。";
+            return;
+        }
+
+        var updated = new ScenePoint[vertices.Count + 1];
+        for (var index = 0; index < insertIndex; index++)
+        {
+            updated[index] = vertices[index];
+        }
+
+        updated[insertIndex] = world;
+        for (var index = insertIndex; index < vertices.Count; index++)
+        {
+            updated[index + 1] = vertices[index];
+        }
+
+        await PersistSelectedGeometryVerticesAsync(
+            workspace, projectId, objectIdentityId, updated, "添加", "添加顶点失败", "顶点未新增。", cancellationToken)
+            .ConfigureAwait(true);
+    }
+
+    public async Task DeleteSelectedVertexAsync(
+        Guid objectIdentityId,
+        int vertexIndex,
+        CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is not { } workspace
+            || Session.ProjectId is not { } projectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        if (!TryGetSelectedGeometryOverlay(objectIdentityId, out var vertices, out var isClosed)
+            || vertexIndex < 0 || vertexIndex >= vertices.Count)
+        {
+            WorkspaceStatusText = "删除顶点失败：找不到选中的线/面顶点。";
+            return;
+        }
+
+        var minimumVertices = isClosed ? 3 : 2;
+        if (vertices.Count <= minimumVertices)
+        {
+            WorkspaceStatusText = isClosed
+                ? "删除顶点失败：面至少保留 3 个顶点。"
+                : "删除顶点失败：线至少保留 2 个顶点。";
+            return;
+        }
+
+        var updated = new ScenePoint[vertices.Count - 1];
+        for (var index = 0; index < vertexIndex; index++)
+        {
+            updated[index] = vertices[index];
+        }
+
+        for (var index = vertexIndex + 1; index < vertices.Count; index++)
+        {
+            updated[index - 1] = vertices[index];
+        }
+
+        await PersistSelectedGeometryVerticesAsync(
+            workspace, projectId, objectIdentityId, updated, "删除", "删除顶点失败", "顶点未删除。", cancellationToken)
+            .ConfigureAwait(true);
+    }
+
+    private async Task PersistSelectedGeometryVerticesAsync(
+        MapWorkspaceSession workspace,
+        Guid projectId,
+        Guid objectIdentityId,
+        IReadOnlyList<ScenePoint> updated,
+        string actionLabel,
+        string failurePrefix,
+        string unchangedMessage,
+        CancellationToken cancellationToken)
+    {
+        var coordinates = new List<MapCoordinate>(updated.Count);
         foreach (var vertex in updated)
         {
             coordinates.Add(new MapCoordinate(ToWorldDecimal(vertex.X), ToWorldDecimal(vertex.Y)));
@@ -1184,12 +1283,12 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             SelectedObjectId = objectIdentityId;
             RefreshEditingState(workspace);
             WorkspaceStatusText = execution.MutationResult
-                ? $"已移动{badge}顶点（已保存）。"
-                : "顶点位置未变化。";
+                ? $"已{actionLabel}{badge}顶点（已保存）。"
+                : unchangedMessage;
         }
         catch (Exception ex)
         {
-            WorkspaceStatusText = $"移动顶点失败：{ex.Message}";
+            WorkspaceStatusText = $"{failurePrefix}：{ex.Message}";
             RefreshEditingState(workspace);
         }
         finally
@@ -1553,6 +1652,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             CanSaveObjectAttribute = HasEditableAttribute;
             SelectedAttributeLabel = info.EditableAttributeLabel ?? "—";
             SelectedAttributeValue = info.EditableAttributeValue ?? string.Empty;
+            EditableAttributeOptions = info.EditableAttributeOptions;
             EditableObjectAttributeValue = info.EditableAttributeValue ?? string.Empty;
             SelectedAttributeOptionsText = info.EditableAttributeOptions.Count > 0
                 ? "可选值：" + string.Join(" / ", info.EditableAttributeOptions)
@@ -1566,7 +1666,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             };
             SelectedObjectHint = info.IsPoint
                 ? "选中点：按住左键拖动可移动；可改名或删除（可撤销）。"
-                : "选中线/面：拖动对象整体平移；拖动顶点手柄可编辑顶点；可改名或删除（可撤销）。";
+                : "选中线/面：拖动对象整体平移；拖动顶点手柄移动顶点；双击边线添加顶点，双击顶点删除顶点；可改名或删除（可撤销）。";
             var point = FindPointInSnapshot(workspace, objectId);
             SelectedObjectWorldPoint = point;
             SelectedObjectCoordinatesText = point is { } p
@@ -1596,6 +1696,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         SelectedAttributeLabel = "—";
         SelectedAttributeValue = string.Empty;
         EditableObjectAttributeValue = string.Empty;
+        EditableAttributeOptions = Array.Empty<string>();
         SelectedAttributeOptionsText = string.Empty;
         SelectedObjectCoordinatesText = "—";
         SelectedObjectHint = "点击画布或内容列表中的对象以查看属性。";

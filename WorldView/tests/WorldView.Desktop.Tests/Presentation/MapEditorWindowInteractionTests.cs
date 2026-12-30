@@ -165,6 +165,44 @@ public sealed class MapEditorWindowInteractionTests
                 Assert.True(lineAfterVertexDrag.Parts[0].Vertices[1].X > vertexBeforeDrag.X);
                 Assert.Equal(lineId, viewModel.SelectedObjectId);
 
+                // Double-click the midpoint of the first segment: insert a vertex there.
+                var currentTransform = new ViewportTransform(
+                    dragBinding.Camera, viewport.Bounds.Width, viewport.Bounds.Height);
+                var segmentStart = lineAfterVertexDrag.Parts[0].Vertices[0];
+                var segmentEnd = lineAfterVertexDrag.Parts[0].Vertices[1];
+                var segmentMid = new ScenePoint(
+                    (segmentStart.X + segmentEnd.X) / 2d, (segmentStart.Y + segmentEnd.Y) / 2d);
+                var segmentMidScreen = currentTransform.WorldToScreen(segmentMid);
+                var segmentMidPoint = viewport.TranslatePoint(
+                    new Point(segmentMidScreen.X, segmentMidScreen.Y), window)!.Value;
+                window.MouseMove(segmentMidPoint);
+                window.MouseDown(segmentMidPoint, MouseButton.Left);
+                window.MouseUp(segmentMidPoint, MouseButton.Left);
+                window.MouseDown(segmentMidPoint, MouseButton.Left);
+                window.MouseUp(segmentMidPoint, MouseButton.Left);
+                await PumpUntilAsync(
+                    () => viewModel.WorkspaceStatusText.Contains("已添加线顶点"), "双击边线后未添加顶点");
+                var lineAfterInsert = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+                Assert.Equal(4, lineAfterInsert.Parts[0].Vertices.Count);
+
+                // Double-click an existing vertex handle (the first vertex, away from the
+                // just-inserted point so the headless pointer starts a fresh click count).
+                var insertedVertex = lineAfterInsert.Parts[0].Vertices[0];
+                var insertedScreen = currentTransform.WorldToScreen(insertedVertex);
+                var insertedPoint = viewport.TranslatePoint(
+                    new Point(insertedScreen.X, insertedScreen.Y), window)!.Value;
+                window.MouseMove(insertedPoint);
+                window.MouseDown(insertedPoint, MouseButton.Left);
+                window.MouseUp(insertedPoint, MouseButton.Left);
+                window.MouseDown(insertedPoint, MouseButton.Left);
+                window.MouseUp(insertedPoint, MouseButton.Left);
+                await PumpUntilAsync(
+                    () => viewModel.WorkspaceStatusText.Contains("已删除线顶点"), "双击顶点后未删除顶点");
+                var lineAfterVertexDelete = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+                Assert.Equal(3, lineAfterVertexDelete.Parts[0].Vertices.Count);
+
                 // Create a polygon through real toolbar + canvas clicks + Enter.
                 ClickControl(window, window.CreatePolygonToolButton);
                 Pump();
@@ -199,15 +237,16 @@ public sealed class MapEditorWindowInteractionTests
                 Assert.Equal("Nile", window.InspectorNameText.Text);
                 Assert.Equal("Nile", viewModel.MapObjects.Single(item => item.ObjectIdentityId == lineId).Name);
 
-                // Edit the type-specific attribute through the real Inspector TextBox + button.
+                // Edit the type-specific attribute through the real Inspector ComboBox + button.
                 Assert.Equal("河流类型", viewModel.SelectedAttributeLabel);
-                Assert.Equal("perennial", window.InspectorAttributeTextBox.Text);
-                window.InspectorAttributeTextBox.Text = "seasonal";
+                Assert.Equal(new[] { "perennial", "seasonal", "intermittent", "other" }, viewModel.EditableAttributeOptions);
+                Assert.Equal("perennial", window.InspectorAttributeComboBox.SelectedItem);
+                window.InspectorAttributeComboBox.SelectedItem = "seasonal";
                 Pump();
                 ClickControl(window, window.SaveAttributeButton);
                 await PumpUntilAsync(() => viewModel.SelectedAttributeValue == "seasonal", "属性保存未刷新");
                 Assert.Contains("已更新河流类型", viewModel.WorkspaceStatusText);
-                Assert.Equal("seasonal", window.InspectorAttributeTextBox.Text);
+                Assert.Equal("seasonal", window.InspectorAttributeComboBox.SelectedItem);
                 var persistedLine = new MapEditingUseCase(
                     new SqliteCoreDomainDatabase(session!.Database),
                     session.AssetStore).ReadObjectInfo(

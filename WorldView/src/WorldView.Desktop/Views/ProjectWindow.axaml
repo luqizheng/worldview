@@ -226,7 +226,7 @@
                         <Border Width="1" Margin="2,3" Background="{DynamicResource BorderBrush}" />
                         <Button x:Name="SelectToolButton" Classes="tool-button" Content="选择"
                                 Click="OnSelectToolClick"
-                                ToolTip.Tip="左键选择对象；拖动点移动，拖动线/面整体平移，拖动线/面的顶点手柄编辑单个顶点" />
+                                ToolTip.Tip="左键选择对象；拖动点移动，拖动线/面整体平移，拖动顶点手柄移动顶点；选中线/面后双击边线加点、双击顶点删点" />
                         <Button x:Name="CreatePointToolButton" Classes="tool-button" Content="＋ 点"
                                 Click="OnCreatePointToolClick"
                                 IsEnabled="{Binding IsEditingReady, FallbackValue=False}"
@@ -420,15 +420,11 @@
                                             IsVisible="{Binding HasEditableAttribute, FallbackValue=False}">
                                     <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
                                                Text="{Binding SelectedAttributeLabel}" />
-                                    <TextBox x:Name="InspectorAttributeTextBox"
-                                             Text="{Binding EditableObjectAttributeValue, Mode=TwoWay}"
-                                             IsEnabled="{Binding CanSaveObjectAttribute, FallbackValue=False}"
-                                             KeyDown="OnInspectorAttributeKeyDown"
-                                             Watermark="属性值" />
-                                    <TextBlock x:Name="InspectorAttributeOptionsText" FontSize="10"
-                                               Foreground="{DynamicResource MutedTextBrush}"
-                                               TextWrapping="Wrap"
-                                               Text="{Binding SelectedAttributeOptionsText}" />
+                                    <ComboBox x:Name="InspectorAttributeComboBox"
+                                              HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding EditableAttributeOptions}"
+                                              SelectedItem="{Binding EditableObjectAttributeValue, Mode=TwoWay}"
+                                              IsEnabled="{Binding CanSaveObjectAttribute, FallbackValue=False}" />
                                     <Button x:Name="SaveAttributeButton" Classes="primary"
                                             HorizontalAlignment="Left" Padding="8,3" FontSize="12"
                                             Content="保存属性" Click="OnSaveObjectAttributeClick"

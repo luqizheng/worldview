@@ -53,6 +53,7 @@ internal sealed class MapViewportControl : Control
     private Guid? _selectedGeometryObjectId;
     private ScenePoint[] _selectedGeometryVertices = Array.Empty<ScenePoint>();
     private bool _selectedGeometryIsClosed;
+    private bool _pressedGeometryWasSelected;
     private IPointer? _primaryPointer;
     private Point _primaryOriginPoint;
     private bool _primaryDragActive;
@@ -81,6 +82,12 @@ internal sealed class MapViewportControl : Control
 
     /// <summary>Confirmed drag of one selected line/polygon vertex to a new world position.</summary>
     internal event Action<Guid, int, ScenePoint>? MoveVertexRequested;
+
+    /// <summary>Double click on a selected line/polygon segment: insert a vertex at the given index.</summary>
+    internal event Action<Guid, int, ScenePoint>? InsertVertexRequested;
+
+    /// <summary>Double click on a selected line/polygon vertex handle: delete that vertex.</summary>
+    internal event Action<Guid, int>? DeleteVertexRequested;
 
     /// <summary>Confirmed line/polygon draft committed by Enter or double click.</summary>
     internal event Action<MapEditTool, IReadOnlyList<ScenePoint>>? GeometryDraftCommitRequested;
@@ -148,6 +155,11 @@ internal sealed class MapViewportControl : Control
 
     internal void SetSelectedGeometry(Guid? objectIdentityId, IReadOnlyList<ScenePoint>? vertices, bool isClosed)
     {
+        if (_selectedGeometryObjectId != objectIdentityId)
+        {
+            _pressedGeometryWasSelected = false;
+        }
+
         _selectedGeometryObjectId = objectIdentityId;
         _selectedGeometryVertices = vertices is null ? Array.Empty<ScenePoint>() : vertices.ToArray();
         _selectedGeometryIsClosed = isClosed && _selectedGeometryVertices.Length >= 3;
@@ -509,6 +521,32 @@ internal sealed class MapViewportControl : Control
                 return;
             }
 
+            if (_editTool == MapEditTool.Select
+                && e.ClickCount >= 2
+                && _pressedGeometryWasSelected
+                && _selectedGeometryObjectId is { } selectedId
+                && _selectedGeometryVertices.Length > 0)
+            {
+                var doubleClickPointer = e.GetPosition(this);
+                if (TryHitSelectedVertex(doubleClickPointer, out var deleteVertexIndex))
+                {
+                    _pressedGeometryWasSelected = false;
+                    e.Handled = true;
+                    DeleteVertexRequested?.Invoke(selectedId, deleteVertexIndex);
+                    return;
+                }
+
+                if (TryHitSelectedGeometrySegment(doubleClickPointer, out var insertIndex, out var insertWorld))
+                {
+                    _pressedGeometryWasSelected = false;
+                    e.Handled = true;
+                    InsertVertexRequested?.Invoke(selectedId, insertIndex, insertWorld);
+                    return;
+                }
+
+                _pressedGeometryWasSelected = false;
+            }
+
             BeginPrimaryGesture(e);
             return;
         }
@@ -570,6 +608,10 @@ internal sealed class MapViewportControl : Control
         _primaryObjectId = null;
         _dragPreviewWorldPoint = null;
         _dragVertexPreviewWorldPoint = null;
+        if (e.ClickCount <= 1)
+        {
+            _pressedGeometryWasSelected = false;
+        }
 
         if (_editTool == MapEditTool.CreatePoint)
         {
@@ -588,6 +630,11 @@ internal sealed class MapViewportControl : Control
             _primaryObjectId = selectedGeometryId;
             _primaryIsVertex = true;
             _primaryVertexIndex = vertexIndex;
+            if (e.ClickCount <= 1)
+            {
+                _pressedGeometryWasSelected = true;
+            }
+
             Focus();
             e.Pointer.Capture(this);
             e.Handled = true;
@@ -617,6 +664,10 @@ internal sealed class MapViewportControl : Control
                 else if (chosen.Item is SceneLineItem or ScenePolygonItem)
                 {
                     _primaryIsGeometry = true;
+                    if (e.ClickCount <= 1)
+                    {
+                        _pressedGeometryWasSelected = _selectedGeometryObjectId == chosen.ObjectIdentityId;
+                    }
                 }
             }
         }
@@ -948,6 +999,57 @@ internal sealed class MapViewportControl : Control
         }
 
         return vertexIndex >= 0;
+    }
+
+    private bool TryHitSelectedGeometrySegment(
+        Point pointer,
+        out int insertIndex,
+        out ScenePoint insertWorld)
+    {
+        insertIndex = -1;
+        insertWorld = default;
+        if (_binding is null || _binding.IsClosed
+            || Bounds.Width <= 0 || Bounds.Height <= 0
+            || _selectedGeometryVertices.Length < 2
+            || (_selectedGeometryIsClosed && _selectedGeometryVertices.Length < 3))
+        {
+            return false;
+        }
+
+        const double hitRadius = 8d;
+        var bestSquared = hitRadius * hitRadius;
+        var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
+        var count = _selectedGeometryVertices.Length;
+        var segmentCount = _selectedGeometryIsClosed ? count : count - 1;
+        for (var index = 0; index < segmentCount; index++)
+        {
+            var start = transform.WorldToScreen(_selectedGeometryVertices[index]);
+            var end = transform.WorldToScreen(_selectedGeometryVertices[(index + 1) % count]);
+            var dx = end.X - start.X;
+            var dy = end.Y - start.Y;
+            var lengthSquared = dx * dx + dy * dy;
+            if (lengthSquared <= double.Epsilon)
+            {
+                continue;
+            }
+
+            var t = ((pointer.X - start.X) * dx + (pointer.Y - start.Y) * dy) / lengthSquared;
+            t = Math.Clamp(t, 0d, 1d);
+            var projectedX = start.X + dx * t;
+            var projectedY = start.Y + dy * t;
+            var offsetX = projectedX - pointer.X;
+            var offsetY = projectedY - pointer.Y;
+            var squared = offsetX * offsetX + offsetY * offsetY;
+            if (squared <= bestSquared)
+            {
+                bestSquared = squared;
+                insertIndex = index + 1;
+                insertWorld = transform.ScreenToWorld(
+                    new ViewportLogicalPixel(projectedX, projectedY));
+            }
+        }
+
+        return insertIndex >= 0;
     }
 
     private void ClearPrimaryGestureState()

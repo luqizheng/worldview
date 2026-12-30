@@ -2723,3 +2723,11 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - Inspector 新增属性编辑区（`HasEditableAttribute`）：`SelectedAttributeLabel`、`EditableObjectAttributeValue`、`SaveAttributeButton`、`InspectorAttributeTextBox` 及只读可选值提示 `InspectorAttributeOptionsText`（可选值由 Application 从 Registry 同源枚举提供）；支持 Enter 提交与“保存属性”按钮，状态栏提示已更新属性并持久化。
 - 测试：`MapEditingEndToEndTests` 新增 `ApplicationWorkflow_UpdatesTypeSpecificAttributes_AndPreservesOtherFields`，覆盖 river/landmass/point 属性更新、保留 canonical_name、无多余字段、cursor/revision 不变、非法 key/非法枚举/超长值拒绝；Desktop VM 与 `ProjectWindow` 真实交互测试补充属性编辑 UI 流程及持久化断言。验证：Debug 全解决方案 `2,514` 通过 / 0 失败（Desktop `600`），Release 全解决方案 `2,510` 通过 / 0 失败（Desktop `596`）；说明：一次全量 Debug 运行出现 1 个未复现失败，随后重跑与 Release 全量均 0 失败。
 - 范围限制：当前每个类型仅暴露一个枚举属性字段，仍为文本框输入加可选值提示，未做下拉选择控件；属性编辑不进入 Undo/Redo；M3 剩余项（大型 `.wvproject` 夹具、500k 低缩放真实窗口验收与预算默认策略决策）仍待完成；未做真实窗口 GUI 冒烟与独立审查。
+
+## 10.160 最小地图编辑器 M4（四）：属性下拉选择与线/面顶点增删 — 2026-12-30
+
+- Inspector 类型属性编辑由文本框改为下拉选择框 `InspectorAttributeComboBox`：`EditableAttributeOptions` 绑定 Application 提供的 Registry 同源枚举白名单，`SelectedItem` 双向绑定待保存属性值，仍由“保存属性”按钮提交并保留原白名单校验与不可变定义更新语义。
+- `MapViewportControl` 选择工具支持选中线/面后双击边线插入顶点（按最近线段投影到屏幕位置并换算世界坐标，返回插入下标）、双击顶点手柄删除顶点；仅当对象在该次双击前已处于选中状态时触发，避免把“双击选择未选中对象”误判为编辑。`MapEditingUseCase` 未新增写入路径，新增/删除仍复用 `UpdateGeometryVerticesAsync`（量化、去重、闭环归一化、最小顶点数与越界校验、发布新几何 Asset、追加 revision，可 Undo/Redo）。
+- `ProjectWorkspaceViewModel` 新增 `InsertSelectedVertexAsync`、`DeleteSelectedVertexAsync` 与共用 `PersistSelectedGeometryVerticesAsync`，按线/面在 UI 层提示最少顶点数限制（线 2、面 3），状态栏提示“已添加/删除线/面顶点（已保存）”；`ProjectWindow` 接线 `InsertVertexRequested`、`DeleteVertexRequested` 并更新选择工具提示。
+- 测试：`MapEditingEndToEndTests` Desktop VM 流程补充线与面的顶点插入、删除、最小顶点数拒绝与快照几何断言；`MapEditorWindowInteractionTests` 在真实 `ProjectWindow` + 真实 SQLite 流程中对选中线执行真实指针双击边线加点、双击顶点手柄删点并验证状态与场景几何；属性编辑改为真实 ComboBox 选择与保存。验证：Debug 全解决方案 `2,514` 通过 / 0 失败，Release 全解决方案 `2,510` 通过 / 0 失败。
+- 范围限制：顶点插入位置由双击边线的投影决定，暂不支持键盘 Delete 删除选中顶点，也不支持多顶点批量编辑；拖动/提交过程仍无整条几何实时预览；M3 剩余项（大型 `.wvproject` 夹具、500k 低缩放真实窗口验收与预算默认策略决策）仍待完成；未做真实窗口 GUI 冒烟与独立审查。
