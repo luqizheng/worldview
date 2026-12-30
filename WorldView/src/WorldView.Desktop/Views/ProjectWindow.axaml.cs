@@ -416,6 +416,30 @@ public partial class ProjectWindow : Window
         }
     }
 
+    private async void OnSaveObjectNameClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ProjectWorkspaceViewModel vm)
+        {
+            await vm.SaveSelectedObjectNameAsync().ConfigureAwait(true);
+            UpdateViewportSelection();
+        }
+    }
+
+    private async void OnInspectorNameKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (DataContext is ProjectWorkspaceViewModel vm)
+        {
+            await vm.SaveSelectedObjectNameAsync().ConfigureAwait(true);
+            UpdateViewportSelection();
+        }
+    }
+
     private async Task UndoFromKeyboardAsync(ProjectWorkspaceViewModel vm)
     {
         await vm.UndoMapEditAsync().ConfigureAwait(true);

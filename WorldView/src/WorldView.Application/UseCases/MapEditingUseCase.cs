@@ -39,6 +39,9 @@ public sealed record MapObjectEditInfo(
 /// <summary>Created point identity and authoritative coordinates.</summary>
 public sealed record CreatedMapPoint(Guid ObjectIdentityId, decimal X, decimal Y);
 
+/// <summary>Renamed object identity and normalized canonical name.</summary>
+public sealed record RenamedMapObject(Guid ObjectIdentityId, string CanonicalName);
+
 /// <summary>
 /// Formal Application boundary for the minimal manual Map Editor vertical slice:
 /// initialize a blank Map for authoring (default extent + precision profile), create points,
@@ -295,6 +298,48 @@ public sealed class MapEditingUseCase(
             writes,
             NowUtcMs);
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Edit the current Object Definition's canonical_name through the formal CAS definition
+    /// service while preserving all unrelated descriptor fields. Definition edits are
+    /// retroactive current-definition changes and therefore are not part of Initial State
+    /// revision Undo/Redo history.
+    /// </summary>
+    public Task<RenamedMapObject> RenameObjectAsync(
+        Guid projectId,
+        Guid mapId,
+        Guid objectIdentityId,
+        string newCanonicalName,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var name = (newCanonicalName ?? string.Empty).Trim();
+        if (name.Length == 0)
+        {
+            throw new CoreDomainConflictException("对象名称不能为空。");
+        }
+
+        var state = MapInitialStateService.ReadActiveState(database, projectId, mapId);
+        if (!state.Snapshot.Members.Any(m => m.ObjectIdentityId == objectIdentityId))
+        {
+            throw new CoreDomainConflictException($"对象 {objectIdentityId} 不在当前地图的初始状态中，无法重命名。");
+        }
+
+        var definition = database.ReadObjectDefinition(projectId, objectIdentityId)
+            ?? throw new CoreDomainConflictException($"对象 {objectIdentityId} 缺少当前定义，无法重命名。");
+        var root = JsonNode.Parse(definition.DefinitionPayloadJson) as JsonObject
+            ?? throw new CoreDomainDataException("Object Definition payload 必须为 JSON object。");
+        root["canonical_name"] = name;
+        ObjectDefinitionService.EditDefinition(
+            database,
+            projectId,
+            objectIdentityId,
+            definition.DefinitionHash,
+            root.ToJsonString(),
+            definition.DefinitionSchemaVersion,
+            NowUtcMs);
+        return Task.FromResult(new RenamedMapObject(objectIdentityId, name));
     }
 
     public Task UndoAsync(

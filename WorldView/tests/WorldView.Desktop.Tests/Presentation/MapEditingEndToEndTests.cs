@@ -67,6 +67,15 @@ public sealed class MapEditingEndToEndTests
             Assert.Equal("Point 1", initialInfo.CanonicalName);
             Assert.True(initialInfo.IsPoint);
 
+            var renamed = await editor.RenameObjectAsync(projectId, mapId, created.ObjectIdentityId, "  Spring  ");
+            Assert.Equal("Spring", renamed.CanonicalName);
+            Assert.Equal("Spring", editor.ReadObjectInfo(projectId, mapId, created.ObjectIdentityId)?.CanonicalName);
+            var renamedDefinition = Assert.IsType<WorldView.Domain.Objects.ObjectDefinitionRecord>(
+                core.ReadObjectDefinition(projectId, created.ObjectIdentityId));
+            Assert.Contains("natural_feature", renamedDefinition.DefinitionPayloadJson);
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.RenameObjectAsync(projectId, mapId, created.ObjectIdentityId, "   "));
+
             var stateAfterCreate = MapInitialStateService.ReadActiveState(core, projectId, mapId);
             var createdMember = Assert.Single(stateAfterCreate.Snapshot.Members);
             var createdManifest = Assert.Single(
@@ -132,6 +141,10 @@ public sealed class MapEditingEndToEndTests
             var reopenedManifest = Assert.Single(GeometryComponentManifestReader.Read(
                 Assert.Single(reopenedState.Snapshot.Members).MembershipPayloadJson));
             Assert.Equal((30m, 40m), await ReadPointCoordinatesAsync(reopened, reopenedManifest.ContentHash));
+            var reopenedEditor = new MapEditingUseCase(reopenedCore, reopened.AssetStore);
+            Assert.Equal(
+                "Spring",
+                reopenedEditor.ReadObjectInfo(projectId, mapId, created.ObjectIdentityId)?.CanonicalName);
         }
         finally
         {
@@ -218,6 +231,23 @@ public sealed class MapEditingEndToEndTests
             Assert.Contains(hit.Candidates, candidate => candidate.ObjectIdentityId == createdPoint.Source.ObjectIdentityId);
 
             var objectId = viewModel.SelectedObjectId!.Value;
+            Assert.True(viewModel.CanSaveObjectName);
+            Assert.Equal("Point 1", viewModel.EditableObjectName);
+
+            await viewModel.SaveSelectedObjectNameAsync("   ");
+            Assert.Equal("对象名称不能为空。", viewModel.WorkspaceStatusText);
+            Assert.Equal("Point 1", viewModel.EditableObjectName);
+
+            await viewModel.SaveSelectedObjectNameAsync("  Spring  ");
+            Assert.Equal("Spring", viewModel.SelectedObjectName);
+            Assert.Equal("Spring", viewModel.EditableObjectName);
+            Assert.Contains("已重命名", viewModel.WorkspaceStatusText);
+            var renamedSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
+            var renamedPoint = Assert.Single(
+                renamedSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePointItem>());
+            Assert.Equal(new ScenePoint(10d, 20d), renamedPoint.Position);
+            Assert.Contains(renamedSnapshot.Labels.Candidates, c => c.SourceId == objectId && c.Text == "Spring");
+
             await viewModel.MoveSelectedPointAsync(objectId, new ScenePoint(25d, 30d));
             var movedSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             var movedPoint = Assert.Single(

@@ -2675,3 +2675,9 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - Desktop 编辑器：`MapViewportControl` 新增左键命中选择、创建点工具标记/预览、点拖动预览与释放提交；`ProjectWorkspaceViewModel` 接入编辑就绪状态、对象 Inspector（名称/类型/坐标）、创建/移动/删除/撤销/重做与状态提示；`ProjectWindow` 增加工具按钮、右侧 Inspector 与空白地图“初始化编辑”入口，支持 Ctrl+Z/Ctrl+Y 与 Delete。
 - 新增 `MapEditingEndToEndTests`（用例级创建/移动/删除/Undo/Redo/关闭重开，以及 Desktop ViewModel/真实快照/命中链路）与 2 条 `MapViewportControlInputTests`（创建点工具左键请求且不平移、选择工具空白点击清除选择）；Debug 全解决方案 `2,506` 通过 / 0 失败（Desktop 592），Release `2,502` 通过 / 0 失败（Desktop 588）。
 - 范围限制：最小切片仅支持点对象移动，创建/移动仅作用于可编辑地图（已有内容但无编辑精度的地图会提示无法初始化）；暂未加入属性编辑、线/面创建、真实窗口 GUI 冒烟与独立审查；初始化会产生正式范围 revision，因此可被 Undo 撤销。提交推送 `master`（不建 PR）。
+
+## 10.153 最小地图编辑器：对象名称属性编辑 — 2026-12-30
+
+- `MapEditingUseCase` 新增 `RenameObjectAsync`：仅重写当前 Object Definition 的 `canonical_name`（trim 后禁止空名），保留其余 descriptor 字段，经 `ObjectDefinitionService.EditDefinition` 的 expected-hash CAS 正式写入；不直接改表。定义编辑属于 retroactive current-definition，不进入 Initial State revision Undo/Redo 历史。
+- Inspector 增加可编辑名称文本框、`保存名称` 按钮与 Enter 提交；`ProjectWorkspaceViewModel.SaveSelectedObjectNameAsync` 校验空名/未变化，保存后刷新 Inspector、场景快照与地图标签，并在失败时恢复权威名称。
+- 扩展 `MapEditingEndToEndTests`：用例级验证重命名、CAS 前空名校验、其他定义字段保留与关闭重开后的名称持久化；Desktop 验证名称保存驱动场景标签更新（`Point 1` → `Spring`）且点位不变。验证：Debug 全解决方案 `2,506` 通过 / 0 失败（Desktop 592），Release `2,502` 通过 / 0 失败（Desktop 588）。限制：名称编辑不进入 Undo/Redo 栈；其他属性字段与线/面创建仍待后续切片。

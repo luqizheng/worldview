@@ -734,6 +734,12 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     private string _selectedObjectName = "未选择对象";
 
     [ObservableProperty]
+    private string _editableObjectName = string.Empty;
+
+    [ObservableProperty]
+    private bool _canSaveObjectName;
+
+    [ObservableProperty]
     private string _selectedObjectTypeText = "—";
 
     [ObservableProperty]
@@ -905,6 +911,57 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         }
     }
 
+    public async Task SaveSelectedObjectNameAsync(
+        string? editedName = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is not { } workspace
+            || Session.ProjectId is not { } projectId
+            || SelectedObjectId is not { } objectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        var candidate = (editedName ?? EditableObjectName ?? string.Empty).Trim();
+        if (candidate.Length == 0)
+        {
+            WorkspaceStatusText = "对象名称不能为空。";
+            EditableObjectName = SelectedObjectName;
+            return;
+        }
+
+        if (string.Equals(candidate, SelectedObjectName, StringComparison.Ordinal))
+        {
+            WorkspaceStatusText = "对象名称未变化。";
+            EditableObjectName = SelectedObjectName;
+            return;
+        }
+
+        IsEditingBusy = true;
+        try
+        {
+            var execution = await ExecuteMapSourceMutationAsync(
+                workspace,
+                token => Editing.RenameObjectAsync(projectId, workspace.Context.MapId, objectId, candidate, token),
+                cancellationToken).ConfigureAwait(true);
+            var renamed = execution.MutationResult;
+            SelectedObjectName = renamed.CanonicalName;
+            EditableObjectName = renamed.CanonicalName;
+            RefreshEditingState(workspace);
+            WorkspaceStatusText = $"已重命名对象为「{SelectedObjectName}」（已保存）。";
+        }
+        catch (Exception ex)
+        {
+            WorkspaceStatusText = $"重命名失败：{ex.Message}";
+            RefreshEditingState(workspace);
+        }
+        finally
+        {
+            IsEditingBusy = false;
+        }
+    }
+
     public async Task UndoMapEditAsync(CancellationToken cancellationToken = default)
     {
         if (SelectedWorkspace is not { } workspace
@@ -1052,7 +1109,9 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             HasSelectedObject = true;
             IsSelectedPoint = info.IsPoint;
             CanDeleteSelectedObject = true;
+            CanSaveObjectName = true;
             SelectedObjectName = info.CanonicalName;
+            EditableObjectName = info.CanonicalName;
             SelectedObjectTypeText = info.TypeKey switch
             {
                 MapEditingUseCase.PointTypeKey => "点（point_of_interest）",
@@ -1077,7 +1136,9 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         HasSelectedObject = false;
         IsSelectedPoint = false;
         CanDeleteSelectedObject = false;
+        CanSaveObjectName = false;
         SelectedObjectName = "未选择对象";
+        EditableObjectName = string.Empty;
         SelectedObjectTypeText = "—";
         SelectedObjectCoordinatesText = "—";
     }

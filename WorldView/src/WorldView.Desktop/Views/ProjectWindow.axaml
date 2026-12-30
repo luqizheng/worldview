@@ -349,9 +349,17 @@
                             </Border>
 
                             <StackPanel Spacing="6" IsVisible="{Binding HasSelectedObject, FallbackValue=False}">
-                                <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Text="名称" />
+                                <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Text="名称（可编辑）" />
                                 <TextBlock x:Name="InspectorNameText" Text="{Binding SelectedObjectName}"
                                            FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBox x:Name="InspectorNameTextBox" Text="{Binding EditableObjectName, Mode=TwoWay}"
+                                         IsEnabled="{Binding CanSaveObjectName, FallbackValue=False}"
+                                         KeyDown="OnInspectorNameKeyDown"
+                                         Watermark="对象名称" />
+                                <Button x:Name="SaveObjectNameButton" Classes="primary"
+                                        HorizontalAlignment="Left" Padding="8,3" FontSize="12"
+                                        Content="保存名称" Click="OnSaveObjectNameClick"
+                                        IsEnabled="{Binding CanSaveObjectName, FallbackValue=False}" />
                                 <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Text="类型" />
                                 <TextBlock x:Name="InspectorTypeText" Text="{Binding SelectedObjectTypeText}"
                                            TextWrapping="Wrap" />
@@ -360,7 +368,7 @@
                                            Text="{Binding SelectedObjectCoordinatesText}" />
                                 <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
                                            TextWrapping="Wrap"
-                                           Text="选中点后按住左键拖动可移动；删除可通过撤销恢复。" />
+                                           Text="选中点后按住左键拖动可移动；删除可通过撤销恢复。名称保存属于当前定义编辑，不进入撤销栈。" />
                             </StackPanel>
 
                             <TextBlock x:Name="InspectorEmptyText"
