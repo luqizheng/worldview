@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -650,6 +651,22 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
                 ? entry.Binding
                 : null;
         }
+    }
+
+    /// <summary>
+    /// Export the selected workspace's current viewport (camera, size, geometry and labels)
+    /// to a PNG file. Must be called on the UI thread because the frame is captured there.
+    /// </summary>
+    internal ViewportPngExportResult ExportSelectedViewportPng(string filePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        var workspace = SelectedWorkspace
+            ?? throw new InvalidOperationException("当前没有打开的地图工作区。");
+        var binding = GetViewportBinding(workspace)
+            ?? throw new InvalidOperationException("当前地图工作区没有可用的地图视口。");
+        var result = MapViewportPngExporter.ExportToFile(binding, filePath);
+        WorkspaceStatusText = $"已导出当前视口 PNG：{Path.GetFileName(filePath)}（{result.PixelWidth}×{result.PixelHeight}）";
+        return result;
     }
 
     /// <summary>

@@ -1,11 +1,13 @@
 using System;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using WorldView.Application.Abstractions;
 using WorldView.Application.Sessions;
 using WorldView.Desktop.Rendering;
@@ -492,6 +494,72 @@ public partial class ProjectWindow : Window
             await vm.DeleteSelectedObjectAsync().ConfigureAwait(true);
             UpdateViewportSelection();
         }
+    }
+
+    private async void OnExportViewportPngClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        if (vm.SelectedWorkspace is not { } workspace)
+        {
+            vm.WorkspaceStatusText = "当前没有打开的地图工作区，无法导出 PNG。";
+            return;
+        }
+
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage is null || !storage.CanSave)
+        {
+            vm.WorkspaceStatusText = "当前环境不支持选择导出文件位置。";
+            return;
+        }
+
+        try
+        {
+            var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "导出当前视口为 PNG",
+                SuggestedFileName = SuggestViewportPngFileName(workspace.MapName),
+                DefaultExtension = "png",
+                ShowOverwritePrompt = true,
+                FileTypeChoices = new[]
+                {
+                    new FilePickerFileType("PNG 图像") { Patterns = new[] { "*.png" } },
+                },
+            }).ConfigureAwait(true);
+            if (file is null)
+            {
+                return;
+            }
+
+            var path = file.TryGetLocalPath();
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                vm.WorkspaceStatusText = "无法获取本地导出路径，导出已取消。";
+                return;
+            }
+
+            vm.ExportSelectedViewportPng(path);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            vm.WorkspaceStatusText = $"导出 PNG 失败：{exception.Message}";
+        }
+    }
+
+    private static string SuggestViewportPngFileName(string mapName)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var builder = new System.Text.StringBuilder(mapName.Length);
+        foreach (var ch in mapName.Trim())
+        {
+            builder.Append(Array.IndexOf(invalid, ch) >= 0 ? '_' : ch);
+        }
+
+        var stem = builder.ToString().Trim().TrimEnd('.');
+        return (stem.Length > 0 ? stem : "map") + ".png";
     }
 
     private async void OnSaveObjectNameClick(object? sender, RoutedEventArgs e)

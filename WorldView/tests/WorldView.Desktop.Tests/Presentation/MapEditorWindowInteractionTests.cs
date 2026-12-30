@@ -9,6 +9,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SkiaSharp;
 using WorldView.Application.Abstractions;
 using WorldView.Application.Bootstrap;
 using WorldView.Application.Packaging;
@@ -176,6 +177,37 @@ public sealed class MapEditorWindowInteractionTests
                 Assert.Contains(viewModel.MapObjects, item => item.ObjectIdentityId == polygonId && item.Name == "Island 1");
                 Assert.Single(binding.CaptureFrame().Snapshot!.Layers
                     .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+
+                // Export the current viewport to PNG through the same ViewModel path the
+                // toolbar "导出 PNG" button uses after the save picker returns a local path.
+                var exportPath = Path.Combine(root, "current-viewport.png");
+                var exportResult = viewModel.ExportSelectedViewportPng(exportPath);
+                Assert.True(File.Exists(exportPath));
+                var pngBytes = File.ReadAllBytes(exportPath);
+                Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, pngBytes[..8]);
+                using (var decoded = SKBitmap.Decode(exportPath))
+                {
+                    Assert.NotNull(decoded);
+                    Assert.Equal(exportResult.PixelWidth, decoded.Width);
+                    Assert.Equal(exportResult.PixelHeight, decoded.Height);
+                    var background = decoded.GetPixel(0, 0);
+                    var foundFeaturePixel = false;
+                    for (var y = 0; y < decoded.Height && !foundFeaturePixel; y += 8)
+                    {
+                        for (var x = 0; x < decoded.Width; x += 8)
+                        {
+                            if (decoded.GetPixel(x, y) != background)
+                            {
+                                foundFeaturePixel = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    Assert.True(foundFeaturePixel, "导出的 PNG 只包含背景色，没有地图内容。");
+                }
+
+                Assert.Contains("已导出当前视口 PNG", viewModel.WorkspaceStatusText);
 
                 await viewModel.CloseProjectLifetimeAsync().ConfigureAwait(true);
                 viewModel = null;

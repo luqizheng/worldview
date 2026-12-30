@@ -2695,3 +2695,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - `ProjectWindow` Inspector 增加“内容”面板（摘要、带类型徽标的 `MapObjectList`、空态提示），对象属性区使用动态 `SelectedObjectHint`，新增 `InspectorDeleteButton`（复用 `OnDeleteSelectedClick`）与空态文案；未改变 `EditorPage` 网格与 `ViewportBorder` 直接子元素关系。
 - 测试：`MapEditingEndToEndTests` 的 Desktop VM 流程补充列表空态、类型徽标/摘要、列表选中同步、改名刷新、删除/Undo/Redo 与列表切换断言；新增 `MapEditorWindowInteractionTests` 一条真实 SQLite + 真实 VM + `ProjectWindow` headless 交互流程：初始化编辑 → `＋ 线` 画布左键加点/Backspace/Enter 提交 → `＋ 面` 提交 → 内容列表选中 → Inspector 改名保存 → Inspector 删除 → 工具栏 Undo，并断言状态、快照与列表。测试宿主无主题/控件模板，按钮通过 `Button.ClickEvent` 触发生产 XAML Click handler、列表在无 `ListBoxItem` 视觉容器时通过 `SelectedItem` 走双向绑定与 VM 选中路径，画布与键盘输入使用真实 headless 指针/键盘事件。验证：Debug 全解决方案 `2,511` 通过 / 0 失败（Desktop `597`），Release 全解决方案 `2,507` 通过 / 0 失败（Desktop `593`）。
 - 范围限制：内容列表暂无分组/搜索/过滤，多选与批量操作未做；线/面移动与顶点编辑仍在 M4；未做真实窗口 GUI 冒烟与独立审查；GPU 继续后置。提交推送 `master`（不建 PR）。
+
+## 10.156 最小地图编辑器 M3（一）：当前视口导出 PNG — 2026-12-30
+
+- 新增 `MapViewportPngExporter`：在 UI 线程经 `MapViewportBinding.CaptureFrame` 捕获当前视口帧，使用离屏 Skia 表面按逻辑尺寸 × `RenderScaling` 绘制（复用 `MapSceneRenderer`，包含几何与标签，不含选择环/草稿等编辑叠加），编码为 PNG 并先写临时文件再原子替换目标，返回像素尺寸与字节数；绑定已关闭或没有可绘制画面时明确报错。
+- `ProjectWorkspaceViewModel.ExportSelectedViewportPng(path)` 复用当前选中工作区的存活 Binding 导出并更新状态栏；`ProjectWindow` 工具栏新增 `导出 PNG` 按钮（`ExportViewportButton`），经系统保存对话框选择本地路径（建议文件名取地图名并清理非法文件名），取消不写文件，失败在状态栏提示，成功提示文件名与像素尺寸。
+- `MapEditorWindowInteractionTests` 扩展：在完成线/面创建、改名、删除与 Undo 后导出当前视口，验证 PNG 签名、解码像素尺寸与导出结果一致且图像包含非背景地图内容，并验证状态提示。验证：Debug 全解决方案 `2,511` 通过 / 0 失败（Desktop `597`），Release 全解决方案 `2,507` 通过 / 0 失败（Desktop `593`）。
+- 范围限制：M3 剩余项（生成可导出的大型 `.wvproject` 夹具、500k 低缩放真实窗口验收与基于证据的预算默认策略决策）尚未完成；真实保存对话框与真实窗口导出未做 GUI 冒烟；预算仍未冻结、默认 identity。

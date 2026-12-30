@@ -251,6 +251,11 @@
                                 Click="OnDeleteSelectedClick"
                                 IsEnabled="{Binding CanDeleteSelectedObject, FallbackValue=False}"
                                 ToolTip.Tip="删除当前选中的对象（Delete；可撤销）" />
+                        <Border Width="1" Margin="2,3" Background="{DynamicResource BorderBrush}" />
+                        <Button x:Name="ExportViewportButton" Classes="tool-button" Content="导出 PNG"
+                                Click="OnExportViewportPngClick"
+                                IsEnabled="{Binding HasOpenWorkspaces, FallbackValue=False}"
+                                ToolTip.Tip="将当前视口（含几何与标签，不含编辑叠加）导出为 PNG 图片" />
                         <Button x:Name="InitializeEditingButton" Classes="primary" Padding="8,3" FontSize="12"
                                 Content="初始化编辑" Click="OnInitializeEditingClick"
                                 IsVisible="{Binding CanInitializeEditing, FallbackValue=False}"
