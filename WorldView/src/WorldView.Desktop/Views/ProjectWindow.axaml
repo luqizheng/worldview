@@ -226,7 +226,7 @@
                         <Border Width="1" Margin="2,3" Background="{DynamicResource BorderBrush}" />
                         <Button x:Name="SelectToolButton" Classes="tool-button" Content="选择"
                                 Click="OnSelectToolClick"
-                                ToolTip.Tip="左键选择对象；点中后按住可拖动点移动，或拖动线/面整体平移" />
+                                ToolTip.Tip="左键选择对象；拖动点移动，拖动线/面整体平移，拖动线/面的顶点手柄编辑单个顶点" />
                         <Button x:Name="CreatePointToolButton" Classes="tool-button" Content="＋ 点"
                                 Click="OnCreatePointToolClick"
                                 IsEnabled="{Binding IsEditingReady, FallbackValue=False}"

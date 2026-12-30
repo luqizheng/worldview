@@ -258,7 +258,8 @@ public partial class ProjectWindow : Window
         {
             RefreshViewportHost();
         }
-        else if (e.PropertyName == nameof(ProjectWorkspaceViewModel.SelectedObjectWorldPoint))
+        else if (e.PropertyName is nameof(ProjectWorkspaceViewModel.SelectedObjectWorldPoint)
+            or nameof(ProjectWorkspaceViewModel.SelectedObjectId))
         {
             UpdateViewportSelection();
         }
@@ -283,6 +284,7 @@ public partial class ProjectWindow : Window
             _viewportControl.CreatePointRequested -= OnViewportCreatePointRequested;
             _viewportControl.MovePointRequested -= OnViewportMovePointRequested;
             _viewportControl.TranslateGeometryRequested -= OnViewportTranslateGeometryRequested;
+            _viewportControl.MoveVertexRequested -= OnViewportMoveVertexRequested;
             _viewportControl.GeometryDraftCommitRequested -= OnViewportGeometryDraftCommitRequested;
             _viewportControl.DraftChanged -= OnViewportDraftChanged;
         }
@@ -305,6 +307,7 @@ public partial class ProjectWindow : Window
         control.CreatePointRequested += OnViewportCreatePointRequested;
         control.MovePointRequested += OnViewportMovePointRequested;
         control.TranslateGeometryRequested += OnViewportTranslateGeometryRequested;
+        control.MoveVertexRequested += OnViewportMoveVertexRequested;
         control.GeometryDraftCommitRequested += OnViewportGeometryDraftCommitRequested;
         control.DraftChanged += OnViewportDraftChanged;
         control.Bind(binding);
@@ -321,8 +324,17 @@ public partial class ProjectWindow : Window
             return;
         }
 
-        _viewportControl.SetSelectedWorldPoint(
-            DataContext is ProjectWorkspaceViewModel vm ? vm.SelectedObjectWorldPoint : null);
+        var vm = DataContext as ProjectWorkspaceViewModel;
+        _viewportControl.SetSelectedWorldPoint(vm?.SelectedObjectWorldPoint);
+        if (vm is not null
+            && vm.TryGetSelectedGeometryOverlay(vm.SelectedObjectId, out var vertices, out var isClosed))
+        {
+            _viewportControl.SetSelectedGeometry(vm.SelectedObjectId, vertices, isClosed);
+        }
+        else
+        {
+            _viewportControl.SetSelectedGeometry(null, null, isClosed: false);
+        }
     }
 
     private void OnViewportSelectionRequested(Guid? objectIdentityId)
@@ -419,6 +431,17 @@ public partial class ProjectWindow : Window
         }
 
         await vm.TranslateSelectedGeometryAsync(objectIdentityId, deltaX, deltaY).ConfigureAwait(true);
+        UpdateViewportSelection();
+    }
+
+    private async void OnViewportMoveVertexRequested(Guid objectIdentityId, int vertexIndex, ScenePoint world)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        await vm.MoveSelectedVertexAsync(objectIdentityId, vertexIndex, world).ConfigureAwait(true);
         UpdateViewportSelection();
     }
 

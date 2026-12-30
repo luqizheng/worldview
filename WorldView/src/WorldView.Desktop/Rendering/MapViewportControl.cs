@@ -50,13 +50,19 @@ internal sealed class MapViewportControl : Control
     private TopLevel? _topLevel;
     private MapEditTool _editTool = MapEditTool.Select;
     private ScenePoint? _selectedWorldPoint;
+    private Guid? _selectedGeometryObjectId;
+    private ScenePoint[] _selectedGeometryVertices = Array.Empty<ScenePoint>();
+    private bool _selectedGeometryIsClosed;
     private IPointer? _primaryPointer;
     private Point _primaryOriginPoint;
     private bool _primaryDragActive;
     private bool _primaryIsPoint;
     private bool _primaryIsGeometry;
+    private bool _primaryIsVertex;
+    private int _primaryVertexIndex = -1;
     private Guid? _primaryObjectId;
     private ScenePoint? _dragPreviewWorldPoint;
+    private ScenePoint? _dragVertexPreviewWorldPoint;
     private Point? _createPreviewPoint;
     private readonly List<ScenePoint> _draftVertices = new();
     private ScenePoint? _draftPreviewWorldPoint;
@@ -72,6 +78,9 @@ internal sealed class MapViewportControl : Control
 
     /// <summary>Confirmed drag translation for a selected line or polygon (world-unit delta).</summary>
     internal event Action<Guid, double, double>? TranslateGeometryRequested;
+
+    /// <summary>Confirmed drag of one selected line/polygon vertex to a new world position.</summary>
+    internal event Action<Guid, int, ScenePoint>? MoveVertexRequested;
 
     /// <summary>Confirmed line/polygon draft committed by Enter or double click.</summary>
     internal event Action<MapEditTool, IReadOnlyList<ScenePoint>>? GeometryDraftCommitRequested;
@@ -134,6 +143,14 @@ internal sealed class MapViewportControl : Control
     internal void SetSelectedWorldPoint(ScenePoint? point)
     {
         _selectedWorldPoint = point;
+        InvalidateVisual();
+    }
+
+    internal void SetSelectedGeometry(Guid? objectIdentityId, IReadOnlyList<ScenePoint>? vertices, bool isClosed)
+    {
+        _selectedGeometryObjectId = objectIdentityId;
+        _selectedGeometryVertices = vertices is null ? Array.Empty<ScenePoint>() : vertices.ToArray();
+        _selectedGeometryIsClosed = isClosed && _selectedGeometryVertices.Length >= 3;
         InvalidateVisual();
     }
 
@@ -212,6 +229,9 @@ internal sealed class MapViewportControl : Control
 
         _binding = binding;
         _selectedWorldPoint = null;
+        _selectedGeometryObjectId = null;
+        _selectedGeometryVertices = Array.Empty<ScenePoint>();
+        _selectedGeometryIsClosed = false;
         CancelDraft();
         CancelPrimaryGesture();
         PushViewportSize();
@@ -356,6 +376,47 @@ internal sealed class MapViewportControl : Control
             var screen = transform.WorldToScreen(selected);
             context.DrawEllipse(null, new Pen(SelectionRingBrush, 2),
                 new Point(screen.X, screen.Y), 9, 9);
+        }
+
+        if (_editTool == MapEditTool.Select && _selectedGeometryObjectId is not null
+            && _selectedGeometryVertices.Length > 0)
+        {
+            var geometryPen = new Pen(PreviewBrush, 1.5);
+            var handlePen = new Pen(SelectionRingBrush, 1.5);
+            Point? previous = null;
+            Point first = default;
+            foreach (var vertex in _selectedGeometryVertices)
+            {
+                var screen = transform.WorldToScreen(vertex);
+                var current = new Point(screen.X, screen.Y);
+                if (previous is { } prev)
+                {
+                    context.DrawLine(geometryPen, prev, current);
+                }
+                else
+                {
+                    first = current;
+                }
+
+                previous = current;
+            }
+
+            if (_selectedGeometryIsClosed && previous is { } last)
+            {
+                context.DrawLine(geometryPen, last, first);
+            }
+
+            foreach (var vertex in _selectedGeometryVertices)
+            {
+                var screen = transform.WorldToScreen(vertex);
+                context.DrawEllipse(Brushes.White, handlePen, new Point(screen.X, screen.Y), 4, 4);
+            }
+
+            if (_dragVertexPreviewWorldPoint is { } vertexPreview)
+            {
+                var screen = transform.WorldToScreen(vertexPreview);
+                context.DrawEllipse(PreviewBrush, handlePen, new Point(screen.X, screen.Y), 5, 5);
+            }
         }
 
         if (_dragPreviewWorldPoint is { } preview)
@@ -504,8 +565,11 @@ internal sealed class MapViewportControl : Control
         _primaryDragActive = false;
         _primaryIsPoint = false;
         _primaryIsGeometry = false;
+        _primaryIsVertex = false;
+        _primaryVertexIndex = -1;
         _primaryObjectId = null;
         _dragPreviewWorldPoint = null;
+        _dragVertexPreviewWorldPoint = null;
 
         if (_editTool == MapEditTool.CreatePoint)
         {
@@ -514,6 +578,19 @@ internal sealed class MapViewportControl : Control
             e.Pointer.Capture(this);
             e.Handled = true;
             InvalidateVisual();
+            return;
+        }
+
+        if (_editTool == MapEditTool.Select
+            && _selectedGeometryObjectId is { } selectedGeometryId
+            && TryHitSelectedVertex(pointer, out var vertexIndex))
+        {
+            _primaryObjectId = selectedGeometryId;
+            _primaryIsVertex = true;
+            _primaryVertexIndex = vertexIndex;
+            Focus();
+            e.Pointer.Capture(this);
+            e.Handled = true;
             return;
         }
 
@@ -617,6 +694,20 @@ internal sealed class MapViewportControl : Control
                         e.Handled = true;
                     }
                 }
+                else if (_primaryIsVertex && _primaryVertexIndex >= 0)
+                {
+                    var dx = pointerNow.X - _primaryOriginPoint.X;
+                    var dy = pointerNow.Y - _primaryOriginPoint.Y;
+                    if (_primaryDragActive || dx * dx + dy * dy >= EditDragThresholdDips * EditDragThresholdDips)
+                    {
+                        _primaryDragActive = true;
+                        var dragTransform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
+                        _dragVertexPreviewWorldPoint = dragTransform.ScreenToWorld(
+                            new ViewportLogicalPixel(pointerNow.X, pointerNow.Y));
+                        InvalidateVisual();
+                        e.Handled = true;
+                    }
+                }
             }
         }
 
@@ -701,6 +792,8 @@ internal sealed class MapViewportControl : Control
         var objectId = _primaryObjectId;
         var isPoint = _primaryIsPoint;
         var isGeometry = _primaryIsGeometry;
+        var isVertex = _primaryIsVertex;
+        var vertexIndex = _primaryVertexIndex;
         var dragActive = _primaryDragActive;
         var originPoint = _primaryOriginPoint;
         var binding = _binding;
@@ -746,6 +839,15 @@ internal sealed class MapViewportControl : Control
                 new ViewportLogicalPixel(pointer.X, pointer.Y));
             InvalidateVisual();
             TranslateGeometryRequested?.Invoke(objectId.Value, end.X - start.X, end.Y - start.Y);
+            return;
+        }
+
+        if (isVertex && dragActive && objectId is not null && vertexIndex >= 0)
+        {
+            var world = ToWorld();
+            _dragVertexPreviewWorldPoint = null;
+            InvalidateVisual();
+            MoveVertexRequested?.Invoke(objectId.Value, vertexIndex, world);
             return;
         }
 
@@ -819,14 +921,46 @@ internal sealed class MapViewportControl : Control
         pointer?.Capture(null);
     }
 
+    private bool TryHitSelectedVertex(Point pointer, out int vertexIndex)
+    {
+        vertexIndex = -1;
+        if (_binding is null || _binding.IsClosed
+            || Bounds.Width <= 0 || Bounds.Height <= 0
+            || _selectedGeometryVertices.Length == 0)
+        {
+            return false;
+        }
+
+        const double hitRadius = 8d;
+        var bestSquared = hitRadius * hitRadius;
+        var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
+        for (var index = 0; index < _selectedGeometryVertices.Length; index++)
+        {
+            var screen = transform.WorldToScreen(_selectedGeometryVertices[index]);
+            var dx = screen.X - pointer.X;
+            var dy = screen.Y - pointer.Y;
+            var squared = dx * dx + dy * dy;
+            if (squared <= bestSquared)
+            {
+                bestSquared = squared;
+                vertexIndex = index;
+            }
+        }
+
+        return vertexIndex >= 0;
+    }
+
     private void ClearPrimaryGestureState()
     {
         _primaryPointer = null;
         _primaryDragActive = false;
         _primaryIsPoint = false;
         _primaryIsGeometry = false;
+        _primaryIsVertex = false;
+        _primaryVertexIndex = -1;
         _primaryObjectId = null;
         _dragPreviewWorldPoint = null;
+        _dragVertexPreviewWorldPoint = null;
         _createPreviewPoint = null;
     }
 

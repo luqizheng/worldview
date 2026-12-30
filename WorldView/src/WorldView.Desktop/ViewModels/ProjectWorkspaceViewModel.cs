@@ -1073,6 +1073,111 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Current selected line/polygon vertices from the published scene snapshot for editor
+    /// overlay handles. Returns false for points, missing selections or absent geometry.
+    /// </summary>
+    internal bool TryGetSelectedGeometryOverlay(
+        Guid? objectIdentityId,
+        out IReadOnlyList<ScenePoint> vertices,
+        out bool isClosed)
+    {
+        vertices = Array.Empty<ScenePoint>();
+        isClosed = false;
+        if (objectIdentityId is not { } id || SelectedWorkspace is not { } workspace)
+        {
+            return false;
+        }
+
+        var snapshot = GetViewportBinding(workspace)?.Runtime.Publisher.Current;
+        if (snapshot is null)
+        {
+            return false;
+        }
+
+        foreach (var layer in snapshot.Layers)
+        {
+            foreach (var item in layer.Items)
+            {
+                if (item is SceneLineItem line && line.Source.ObjectIdentityId == id
+                    && line.Parts.Count > 0)
+                {
+                    vertices = line.Parts[0].Vertices;
+                    isClosed = false;
+                    return true;
+                }
+
+                if (item is ScenePolygonItem polygon && polygon.Source.ObjectIdentityId == id
+                    && polygon.Polygons.Count > 0 && polygon.Polygons[0].Rings.Count > 0)
+                {
+                    vertices = polygon.Polygons[0].Rings[0].Vertices;
+                    isClosed = true;
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    public async Task MoveSelectedVertexAsync(
+        Guid objectIdentityId,
+        int vertexIndex,
+        ScenePoint world,
+        CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is not { } workspace
+            || Session.ProjectId is not { } projectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        if (!TryGetSelectedGeometryOverlay(objectIdentityId, out var vertices, out _)
+            || vertexIndex < 0 || vertexIndex >= vertices.Count)
+        {
+            WorkspaceStatusText = "移动顶点失败：找不到选中的线/面顶点。";
+            return;
+        }
+
+        var updated = new ScenePoint[vertices.Count];
+        for (var index = 0; index < vertices.Count; index++)
+        {
+            updated[index] = index == vertexIndex ? world : vertices[index];
+        }
+
+        var coordinates = new List<MapCoordinate>(updated.Length);
+        foreach (var vertex in updated)
+        {
+            coordinates.Add(new MapCoordinate(ToWorldDecimal(vertex.X), ToWorldDecimal(vertex.Y)));
+        }
+
+        var badge = SelectedMapObjectListItem?.TypeBadge ?? "线/面";
+        IsEditingBusy = true;
+        try
+        {
+            var execution = await ExecuteMapSourceMutationAsync(
+                workspace,
+                token => Editing.UpdateGeometryVerticesAsync(
+                    projectId, workspace.Context.MapId, objectIdentityId, coordinates, token),
+                cancellationToken).ConfigureAwait(true);
+            SelectedObjectId = objectIdentityId;
+            RefreshEditingState(workspace);
+            WorkspaceStatusText = execution.MutationResult
+                ? $"已移动{badge}顶点（已保存）。"
+                : "顶点位置未变化。";
+        }
+        catch (Exception ex)
+        {
+            WorkspaceStatusText = $"移动顶点失败：{ex.Message}";
+            RefreshEditingState(workspace);
+        }
+        finally
+        {
+            IsEditingBusy = false;
+        }
+    }
+
     public async Task TranslateSelectedGeometryAsync(
         Guid objectIdentityId,
         double deltaX,
@@ -1379,7 +1484,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             };
             SelectedObjectHint = info.IsPoint
                 ? "选中点：按住左键拖动可移动；可改名或删除（可撤销）。"
-                : "选中线/面：按住左键拖动可整体平移；可改名或删除（可撤销）；顶点编辑暂未支持。";
+                : "选中线/面：拖动对象整体平移；拖动顶点手柄可编辑顶点；可改名或删除（可撤销）。";
             var point = FindPointInSnapshot(workspace, objectId);
             SelectedObjectWorldPoint = point;
             SelectedObjectCoordinatesText = point is { } p

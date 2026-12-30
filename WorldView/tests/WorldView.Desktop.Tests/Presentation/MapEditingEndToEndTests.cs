@@ -382,6 +382,127 @@ public sealed class MapEditingEndToEndTests
     }
 
     [Fact]
+    public async Task ApplicationWorkflow_UpdatesGeometryVertices_WithNormalizationAndUndo()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"wv-map-vertices-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        ProjectSession? session = null;
+
+        try
+        {
+            (session, _) = await CreateAndOpenProjectAsync(root);
+            var projectId = Assert.IsType<Guid>(session.ProjectId);
+            var core = new SqliteCoreDomainDatabase(session.Database);
+            var mapId = MapService.CreateMap(core, projectId, "Vertex map", nowUtcMs: 100).Map.MapId;
+            var editor = new MapEditingUseCase(core, session.AssetStore);
+            await editor.InitializeForAuthoringAsync(projectId, mapId);
+
+            var line = await editor.CreateLineAsync(
+                projectId,
+                mapId,
+                new[]
+                {
+                    new MapCoordinate(0m, 0m),
+                    new MapCoordinate(10m, 0m),
+                    new MapCoordinate(10m, 5m),
+                });
+            var landmass = await editor.CreateLandmassAsync(
+                projectId,
+                mapId,
+                new[]
+                {
+                    new MapCoordinate(20m, 20m),
+                    new MapCoordinate(30m, 20m),
+                    new MapCoordinate(25m, 30m),
+                });
+
+            Assert.True(await editor.UpdateGeometryVerticesAsync(
+                projectId,
+                mapId,
+                line.ObjectIdentityId,
+                new[]
+                {
+                    new MapCoordinate(1m, 1m),
+                    new MapCoordinate(12m, 2m),
+                    new MapCoordinate(10m, 6m),
+                }));
+            var state = MapInitialStateService.ReadActiveState(core, projectId, mapId);
+            var lineManifest = Assert.Single(GeometryComponentManifestReader.Read(
+                state.Snapshot.Members.Single(m => m.ObjectIdentityId == line.ObjectIdentityId).MembershipPayloadJson));
+            var lineBody = await ReadEnvelopeBodyAsync(session, lineManifest.ContentHash);
+            Assert.Equal(3, lineBody.GetArrayLength());
+            Assert.Equal((1m, 1m), (lineBody[0][0].GetDecimal(), lineBody[0][1].GetDecimal()));
+            Assert.Equal((12m, 2m), (lineBody[1][0].GetDecimal(), lineBody[1][1].GetDecimal()));
+            Assert.Equal((10m, 6m), (lineBody[2][0].GetDecimal(), lineBody[2][1].GetDecimal()));
+
+            Assert.True(await editor.UpdateGeometryVerticesAsync(
+                projectId,
+                mapId,
+                landmass.ObjectIdentityId,
+                new[]
+                {
+                    new MapCoordinate(25m, 25m),
+                    new MapCoordinate(35m, 25m),
+                    new MapCoordinate(30m, 35m),
+                    new MapCoordinate(25m, 25m),
+                }));
+            state = MapInitialStateService.ReadActiveState(core, projectId, mapId);
+            var landmassManifest = Assert.Single(GeometryComponentManifestReader.Read(
+                state.Snapshot.Members.Single(m => m.ObjectIdentityId == landmass.ObjectIdentityId).MembershipPayloadJson));
+            var ring = (await ReadEnvelopeBodyAsync(session, landmassManifest.ContentHash))[0];
+            Assert.Equal(4, ring.GetArrayLength());
+            Assert.Equal((25m, 25m), (ring[0][0].GetDecimal(), ring[0][1].GetDecimal()));
+            Assert.Equal((35m, 25m), (ring[1][0].GetDecimal(), ring[1][1].GetDecimal()));
+            Assert.Equal((30m, 35m), (ring[2][0].GetDecimal(), ring[2][1].GetDecimal()));
+            Assert.Equal((25m, 25m), (ring[3][0].GetDecimal(), ring[3][1].GetDecimal()));
+
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.UpdateGeometryVerticesAsync(
+                    projectId,
+                    mapId,
+                    line.ObjectIdentityId,
+                    new[] { new MapCoordinate(1m, 1m), new MapCoordinate(1m, 1m) }));
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.UpdateGeometryVerticesAsync(
+                    projectId,
+                    mapId,
+                    line.ObjectIdentityId,
+                    new[]
+                    {
+                        new MapCoordinate(1m, 1m),
+                        new MapCoordinate(12m, 2m),
+                        new MapCoordinate(5000m, 6m),
+                    }));
+
+            await editor.UndoAsync(projectId, mapId);
+            state = MapInitialStateService.ReadActiveState(core, projectId, mapId);
+            var undoneLandmassManifest = Assert.Single(GeometryComponentManifestReader.Read(
+                state.Snapshot.Members.Single(m => m.ObjectIdentityId == landmass.ObjectIdentityId).MembershipPayloadJson));
+            var undoneRing = (await ReadEnvelopeBodyAsync(session, undoneLandmassManifest.ContentHash))[0];
+            Assert.Equal((20m, 20m), (undoneRing[0][0].GetDecimal(), undoneRing[0][1].GetDecimal()));
+
+            await editor.RedoAsync(projectId, mapId);
+            state = MapInitialStateService.ReadActiveState(core, projectId, mapId);
+            var redoneLandmassManifest = Assert.Single(GeometryComponentManifestReader.Read(
+                state.Snapshot.Members.Single(m => m.ObjectIdentityId == landmass.ObjectIdentityId).MembershipPayloadJson));
+            var redoneRing = (await ReadEnvelopeBodyAsync(session, redoneLandmassManifest.ContentHash))[0];
+            Assert.Equal((25m, 25m), (redoneRing[0][0].GetDecimal(), redoneRing[0][1].GetDecimal()));
+        }
+        finally
+        {
+            if (session is not null && session.State != ProjectSessionState.Closed)
+            {
+                try { await session.CloseAsync(); } catch { /* preserve the primary failure */ }
+            }
+
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task DesktopViewModel_RefreshesSelectionSnapshotThroughCreateMoveDeleteUndoRedo()
     {
         var root = Path.Combine(Path.GetTempPath(), $"wv-map-editing-vm-{Guid.NewGuid():N}");
@@ -553,6 +674,18 @@ public sealed class MapEditingEndToEndTests
                 translatedLineSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
             Assert.Equal(5d, translatedLine.Parts[0].Vertices[0].X, 6);
             Assert.Equal(2d, translatedLine.Parts[0].Vertices[0].Y, 6);
+            Assert.True(viewModel.TryGetSelectedGeometryOverlay(lineId, out var overlayVertices, out var overlayClosed));
+            Assert.Equal(3, overlayVertices.Count);
+            Assert.False(overlayClosed);
+
+            await viewModel.MoveSelectedVertexAsync(lineId, 1, new ScenePoint(45d, 25d));
+            Assert.Contains("已移动线顶点", viewModel.WorkspaceStatusText);
+            Assert.Equal(lineId, viewModel.SelectedObjectId);
+            var vertexMovedLineSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
+            var vertexMovedLine = Assert.Single(
+                vertexMovedLineSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+            Assert.Equal(45d, vertexMovedLine.Parts[0].Vertices[1].X, 6);
+            Assert.Equal(25d, vertexMovedLine.Parts[0].Vertices[1].Y, 6);
 
             await viewModel.SaveSelectedObjectNameAsync("  Main River  ");
             Assert.Equal("Main River", viewModel.SelectedObjectName);

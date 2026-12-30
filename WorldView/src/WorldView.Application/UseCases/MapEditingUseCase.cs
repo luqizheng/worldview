@@ -487,6 +487,116 @@ public sealed class MapEditingUseCase(
         return true;
     }
 
+    /// <summary>
+    /// Replace the full vertex list of an existing line or landmass. Input is normalized on
+    /// the Map precision grid (adjacent duplicates removed, polygon rings closed), checked
+    /// against the declared extent, published as a new immutable geometry Asset under the same
+    /// component identity, and appended as one complete Initial State revision. Returns false
+    /// when the normalized vertices equal the current geometry body.
+    /// </summary>
+    public async Task<bool> UpdateGeometryVerticesAsync(
+        Guid projectId,
+        Guid mapId,
+        Guid objectIdentityId,
+        IReadOnlyList<MapCoordinate>? vertices,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (state, extent, spatialReference, profile) = RequireAuthoringContext(projectId, mapId);
+
+        var target = state.Snapshot.Members.FirstOrDefault(m => m.ObjectIdentityId == objectIdentityId)
+            ?? throw new CoreDomainConflictException($"对象 {objectIdentityId} 不在当前地图的初始状态中。");
+        var identity = database.FindObject(projectId, objectIdentityId)
+            ?? throw new CoreDomainConflictException($"对象 {objectIdentityId} 不存在。");
+        var type = database.FindObjectType(projectId, identity.ObjectTypeId)
+            ?? throw new CoreDomainDataException($"对象 {objectIdentityId} 引用的 Object Type 不存在。");
+
+        bool isPolygon;
+        string geometryFamily;
+        if (string.Equals(type.TypeKey, RiverTypeKey, StringComparison.Ordinal))
+        {
+            isPolygon = false;
+            geometryFamily = RiverGeometryFamily;
+        }
+        else if (string.Equals(type.TypeKey, LandmassTypeKey, StringComparison.Ordinal))
+        {
+            isPolygon = true;
+            geometryFamily = LandmassGeometryFamily;
+        }
+        else
+        {
+            throw new CoreDomainConflictException("当前最小编辑器仅支持编辑线或面的顶点。");
+        }
+
+        var normalized = NormalizeVertices(
+            vertices,
+            profile,
+            closeRing: isPolygon,
+            minimumVertices: isPolygon ? 3 : 2,
+            label: isPolygon ? "面" : "线");
+        RequireInsideExtent(extent, normalized, isPolygon ? "面" : "线");
+
+        object body;
+        if (isPolygon)
+        {
+            var ring = normalized.Select(p => new[] { p.X, p.Y }).ToList();
+            ring.Add(new[] { normalized[0].X, normalized[0].Y });
+            body = new[] { ring.ToArray() };
+        }
+        else
+        {
+            body = normalized.Select(p => new[] { p.X, p.Y }).ToArray();
+        }
+
+        var manifests = GeometryComponentManifestReader.Read(target.MembershipPayloadJson);
+        var component = manifests.SingleOrDefault(m =>
+            string.Equals(m.GeometryFamily, geometryFamily, StringComparison.Ordinal))
+            ?? throw new CoreDomainConflictException("对象缺少可更新的线/面几何组件。");
+
+        var currentBytes = await ReadAssetBytesAsync(component.ContentHash, cancellationToken).ConfigureAwait(false);
+        if (BodyMatches(currentBytes, body))
+        {
+            return false;
+        }
+
+        var envelopeBytes = BuildEnvelopeBytes(projectId, mapId, geometryFamily, body);
+        var (assetId, contentHash) = await PublishEnvelopeAssetAsync(
+            projectId, envelopeBytes, spatialReference, component, cancellationToken).ConfigureAwait(false);
+        var updatedMembershipJson = RewriteMembershipGeometryComponent(
+            target.MembershipPayloadJson, component.GeometryComponentId, assetId, contentHash);
+        var writes = state.Snapshot.Members.Select(m => new InitialObjectWrite
+        {
+            ObjectIdentityId = m.ObjectIdentityId,
+            MembershipPayloadJson = m.ObjectIdentityId == objectIdentityId
+                ? updatedMembershipJson
+                : m.MembershipPayloadJson,
+            PlacementPayloadJson = m.PlacementPayloadJson,
+            PlacementSchemaVersion = m.PlacementSchemaVersion,
+        }).ToArray();
+
+        MapInitialStateService.AppendRevision(
+            database,
+            projectId,
+            mapId,
+            state.Cursor.ActiveRevisionId,
+            state.Cursor.CursorVersion,
+            writes,
+            NowUtcMs);
+        return true;
+    }
+
+    private static bool BodyMatches(byte[] currentEnvelopeBytes, object newBody)
+    {
+        using var document = JsonDocument.Parse(currentEnvelopeBytes);
+        if (!document.RootElement.TryGetProperty("body", out var currentBody))
+        {
+            return false;
+        }
+
+        var serializedNewBody = JsonSerializer.SerializeToElement(newBody);
+        return JsonElement.DeepEquals(currentBody, serializedNewBody);
+    }
+
     private static decimal[] TranslatePosition(
         JsonElement position,
         decimal deltaX,

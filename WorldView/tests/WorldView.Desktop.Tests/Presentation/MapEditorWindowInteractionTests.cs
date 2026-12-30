@@ -150,6 +150,21 @@ public sealed class MapEditorWindowInteractionTests
                 Assert.True(lineAfterDrag.Parts[0].Vertices[0].X > lineBeforeDrag.Parts[0].Vertices[0].X);
                 Assert.Equal(lineId, viewModel.SelectedObjectId);
 
+                // Drag the second vertex handle of the selected line to edit one vertex.
+                var vertexBeforeDrag = lineAfterDrag.Parts[0].Vertices[1];
+                var vertexScreen = dragTransform.WorldToScreen(vertexBeforeDrag);
+                var vertexStart = viewport.TranslatePoint(new Point(vertexScreen.X, vertexScreen.Y), window)!.Value;
+                var vertexEnd = new Point(vertexStart.X + 18d, vertexStart.Y + 12d);
+                window.MouseMove(vertexStart);
+                window.MouseDown(vertexStart, MouseButton.Left);
+                window.MouseMove(vertexEnd);
+                window.MouseUp(vertexEnd, MouseButton.Left);
+                await PumpUntilAsync(() => viewModel.WorkspaceStatusText.Contains("已移动线顶点"), "拖动顶点后未完成顶点编辑");
+                var lineAfterVertexDrag = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+                Assert.True(lineAfterVertexDrag.Parts[0].Vertices[1].X > vertexBeforeDrag.X);
+                Assert.Equal(lineId, viewModel.SelectedObjectId);
+
                 // Create a polygon through real toolbar + canvas clicks + Enter.
                 ClickControl(window, window.CreatePolygonToolButton);
                 Pump();
