@@ -34,7 +34,23 @@ public sealed record MapObjectEditInfo(
     Guid ObjectIdentityId,
     string TypeKey,
     string CanonicalName,
-    bool IsPoint);
+    bool IsPoint)
+{
+    /// <summary>Type-specific definition field key editable in the inspector, if any.</summary>
+    public string? EditableAttributeKey { get; init; }
+
+    /// <summary>User-facing label of the type-specific definition field.</summary>
+    public string? EditableAttributeLabel { get; init; }
+
+    /// <summary>Current string value of the type-specific definition field.</summary>
+    public string? EditableAttributeValue { get; init; }
+
+    /// <summary>Declared enum values accepted for the editable definition field.</summary>
+    public IReadOnlyList<string> EditableAttributeOptions { get; init; } = Array.Empty<string>();
+}
+
+/// <summary>Updated type-specific definition attribute identity, key and normalized value.</summary>
+public sealed record UpdatedMapObjectAttribute(Guid ObjectIdentityId, string AttributeKey, string AttributeValue);
 
 /// <summary>Created point identity and authoritative coordinates.</summary>
 public sealed record CreatedMapPoint(Guid ObjectIdentityId, decimal X, decimal Y);
@@ -722,6 +738,81 @@ public sealed class MapEditingUseCase(
         return Task.FromResult(new RenamedMapObject(objectIdentityId, name));
     }
 
+    /// <summary>Return the inspector-editable type-specific definition field and enum options.</summary>
+    public static (string Key, string Label, IReadOnlyList<string> Options)? GetEditableAttribute(string typeKey) => typeKey switch
+    {
+        PointTypeKey => ("poi_category", "POI 类别", new[] { "landmark", "natural_feature", "facility", "heritage", "other" }),
+        RiverTypeKey => ("river_class", "河流类型", new[] { "perennial", "seasonal", "intermittent", "other" }),
+        LandmassTypeKey => ("landform_class", "地貌类型", new[] { "continent", "island", "archipelago", "other" }),
+        _ => null,
+    };
+
+    /// <summary>
+    /// Edit one type-specific Object Definition string field (poi_category / river_class /
+    /// landform_class) through the formal CAS definition service, preserving canonical_name
+    /// and all unrelated descriptor fields. Definition edits are not part of Initial State
+    /// revision Undo/Redo history.
+    /// </summary>
+    public Task<UpdatedMapObjectAttribute> UpdateObjectAttributeAsync(
+        Guid projectId,
+        Guid mapId,
+        Guid objectIdentityId,
+        string attributeKey,
+        string? newValue,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var state = MapInitialStateService.ReadActiveState(database, projectId, mapId);
+        if (!state.Snapshot.Members.Any(m => m.ObjectIdentityId == objectIdentityId))
+        {
+            throw new CoreDomainConflictException($"对象 {objectIdentityId} 不在当前地图的初始状态中，无法编辑属性。");
+        }
+
+        var identity = database.FindObject(projectId, objectIdentityId)
+            ?? throw new CoreDomainConflictException($"对象 {objectIdentityId} 不存在。");
+        var type = database.FindObjectType(projectId, identity.ObjectTypeId)
+            ?? throw new CoreDomainDataException($"对象 {objectIdentityId} 引用的 Object Type 不存在。");
+        var editable = GetEditableAttribute(type.TypeKey)
+            ?? throw new CoreDomainConflictException($"对象类型 \"{type.TypeKey}\" 暂无可编辑属性字段。");
+        if (!string.Equals(attributeKey, editable.Key, StringComparison.Ordinal))
+        {
+            throw new CoreDomainConflictException(
+                $"对象类型 \"{type.TypeKey}\" 的属性字段应为 \"{editable.Key}\"，而不是 \"{attributeKey}\"。");
+        }
+
+        var value = (newValue ?? string.Empty).Trim();
+        if (value.Length == 0)
+        {
+            throw new CoreDomainConflictException("属性值不能为空。");
+        }
+
+        if (value.Length > 64)
+        {
+            throw new CoreDomainConflictException("属性值不能超过 64 个字符。");
+        }
+
+        if (!editable.Options.Contains(value, StringComparer.Ordinal))
+        {
+            throw new CoreDomainConflictException(
+                $"属性 \"{editable.Key}\" 必须为以下值之一：{string.Join(" / ", editable.Options)}。");
+        }
+
+        var definition = database.ReadObjectDefinition(projectId, objectIdentityId)
+            ?? throw new CoreDomainConflictException($"对象 {objectIdentityId} 缺少当前定义，无法编辑属性。");
+        var root = JsonNode.Parse(definition.DefinitionPayloadJson) as JsonObject
+            ?? throw new CoreDomainDataException("Object Definition payload 必须为 JSON object。");
+        root[editable.Key] = value;
+        ObjectDefinitionService.EditDefinition(
+            database,
+            projectId,
+            objectIdentityId,
+            definition.DefinitionHash,
+            root.ToJsonString(),
+            definition.DefinitionSchemaVersion,
+            NowUtcMs);
+        return Task.FromResult(new UpdatedMapObjectAttribute(objectIdentityId, editable.Key, value));
+    }
+
     public Task UndoAsync(
         Guid projectId,
         Guid mapId,
@@ -798,12 +889,43 @@ public sealed class MapEditingUseCase(
         var identity = database.FindObject(projectId, objectIdentityId);
         var type = identity is null ? null : database.FindObjectType(projectId, identity.ObjectTypeId);
         var definition = database.ReadObjectDefinition(projectId, objectIdentityId);
-        var name = ReadCanonicalName(definition?.DefinitionPayloadJson);
+        var typeKey = type?.TypeKey ?? "unknown";
+        var editable = GetEditableAttribute(typeKey);
         return new MapObjectEditInfo(
             objectIdentityId,
-            type?.TypeKey ?? "unknown",
-            name ?? "（未命名）",
-            string.Equals(type?.TypeKey, PointTypeKey, StringComparison.Ordinal));
+            typeKey,
+            ReadCanonicalName(definition?.DefinitionPayloadJson) ?? "（未命名）",
+            string.Equals(typeKey, PointTypeKey, StringComparison.Ordinal))
+        {
+            EditableAttributeKey = editable?.Key,
+            EditableAttributeLabel = editable?.Label,
+            EditableAttributeValue = editable is { } field
+                ? ReadStringProperty(definition?.DefinitionPayloadJson, field.Key) ?? string.Empty
+                : null,
+            EditableAttributeOptions = editable?.Options ?? Array.Empty<string>(),
+        };
+    }
+
+    private static string? ReadStringProperty(string? definitionPayloadJson, string propertyName)
+    {
+        if (string.IsNullOrWhiteSpace(definitionPayloadJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(definitionPayloadJson);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty(propertyName, out var value)
+                && value.ValueKind == JsonValueKind.String
+                ? value.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private async Task<Guid> CreateFirstSliceObjectAsync(

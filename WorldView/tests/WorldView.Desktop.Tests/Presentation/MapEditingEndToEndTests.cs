@@ -503,6 +503,109 @@ public sealed class MapEditingEndToEndTests
     }
 
     [Fact]
+    public async Task ApplicationWorkflow_UpdatesTypeSpecificAttributes_AndPreservesOtherFields()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"wv-map-attrs-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        ProjectSession? session = null;
+
+        try
+        {
+            (session, _) = await CreateAndOpenProjectAsync(root);
+            var projectId = Assert.IsType<Guid>(session.ProjectId);
+            var core = new SqliteCoreDomainDatabase(session.Database);
+            var mapId = MapService.CreateMap(core, projectId, "Attribute map", nowUtcMs: 100).Map.MapId;
+            var editor = new MapEditingUseCase(core, session.AssetStore);
+            await editor.InitializeForAuthoringAsync(projectId, mapId);
+
+            var point = await editor.CreatePointAsync(projectId, mapId, 10m, 10m);
+            var line = await editor.CreateLineAsync(
+                projectId,
+                mapId,
+                new[] { new MapCoordinate(0m, 0m), new MapCoordinate(10m, 0m) });
+            var landmass = await editor.CreateLandmassAsync(
+                projectId,
+                mapId,
+                new[]
+                {
+                    new MapCoordinate(20m, 20m),
+                    new MapCoordinate(30m, 20m),
+                    new MapCoordinate(25m, 30m),
+                });
+
+            var pointInfo = Assert.IsType<MapObjectEditInfo>(
+                editor.ReadObjectInfo(projectId, mapId, point.ObjectIdentityId));
+            Assert.Equal("poi_category", pointInfo.EditableAttributeKey);
+            Assert.Equal("POI 类别", pointInfo.EditableAttributeLabel);
+            Assert.Equal("natural_feature", pointInfo.EditableAttributeValue);
+            var lineInfo = Assert.IsType<MapObjectEditInfo>(
+                editor.ReadObjectInfo(projectId, mapId, line.ObjectIdentityId));
+            Assert.Equal("river_class", lineInfo.EditableAttributeKey);
+            Assert.Equal("河流类型", lineInfo.EditableAttributeLabel);
+            Assert.Equal("perennial", lineInfo.EditableAttributeValue);
+            var landmassInfo = Assert.IsType<MapObjectEditInfo>(
+                editor.ReadObjectInfo(projectId, mapId, landmass.ObjectIdentityId));
+            Assert.Equal("landform_class", landmassInfo.EditableAttributeKey);
+            Assert.Equal("地貌类型", landmassInfo.EditableAttributeLabel);
+            Assert.Equal("island", landmassInfo.EditableAttributeValue);
+
+            var cursorBefore = MapInitialStateService.ReadActiveState(core, projectId, mapId).Cursor.CursorVersion;
+            var updatedRiver = await editor.UpdateObjectAttributeAsync(
+                projectId, mapId, line.ObjectIdentityId, "river_class", "  seasonal  ");
+            Assert.Equal("river_class", updatedRiver.AttributeKey);
+            Assert.Equal("seasonal", updatedRiver.AttributeValue);
+            await editor.UpdateObjectAttributeAsync(projectId, mapId, point.ObjectIdentityId, "poi_category", "landmark");
+            await editor.UpdateObjectAttributeAsync(projectId, mapId, landmass.ObjectIdentityId, "landform_class", "archipelago");
+            var cursorAfter = MapInitialStateService.ReadActiveState(core, projectId, mapId).Cursor.CursorVersion;
+            Assert.Equal(cursorBefore, cursorAfter);
+
+            lineInfo = Assert.IsType<MapObjectEditInfo>(
+                editor.ReadObjectInfo(projectId, mapId, line.ObjectIdentityId));
+            Assert.Equal("River 1", lineInfo.CanonicalName);
+            Assert.Equal("seasonal", lineInfo.EditableAttributeValue);
+            Assert.Equal("landmark", editor.ReadObjectInfo(projectId, mapId, point.ObjectIdentityId)?.EditableAttributeValue);
+            Assert.Equal("archipelago", editor.ReadObjectInfo(projectId, mapId, landmass.ObjectIdentityId)?.EditableAttributeValue);
+            var definition = core.ReadObjectDefinition(projectId, line.ObjectIdentityId);
+            Assert.NotNull(definition);
+            using (var document = JsonDocument.Parse(definition!.DefinitionPayloadJson))
+            {
+                var rootElement = document.RootElement;
+                Assert.Equal("River 1", rootElement.GetProperty("canonical_name").GetString());
+                Assert.Equal("seasonal", rootElement.GetProperty("river_class").GetString());
+                Assert.False(rootElement.TryGetProperty("poi_category", out _));
+            }
+
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.UpdateObjectAttributeAsync(
+                    projectId, mapId, line.ObjectIdentityId, "poi_category", "landmark"));
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.UpdateObjectAttributeAsync(
+                    projectId, mapId, line.ObjectIdentityId, "river_class", "   "));
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.UpdateObjectAttributeAsync(
+                    projectId, mapId, line.ObjectIdentityId, "river_class", new string('x', 65)));
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.UpdateObjectAttributeAsync(
+                    projectId, mapId, line.ObjectIdentityId, "river_class", "delta"));
+            Assert.Equal(
+                "seasonal",
+                editor.ReadObjectInfo(projectId, mapId, line.ObjectIdentityId)?.EditableAttributeValue);
+        }
+        finally
+        {
+            if (session is not null && session.State != ProjectSessionState.Closed)
+            {
+                try { await session.CloseAsync(); } catch { /* preserve the primary failure */ }
+            }
+
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task DesktopViewModel_RefreshesSelectionSnapshotThroughCreateMoveDeleteUndoRedo()
     {
         var root = Path.Combine(Path.GetTempPath(), $"wv-map-editing-vm-{Guid.NewGuid():N}");
@@ -694,6 +797,20 @@ public sealed class MapEditingEndToEndTests
             var renamedLineSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             Assert.Contains(renamedLineSnapshot.Labels.Candidates, c => c.SourceId == lineId && c.Text == "Main River");
 
+            Assert.True(viewModel.HasEditableAttribute);
+            Assert.Equal("河流类型", viewModel.SelectedAttributeLabel);
+            Assert.Equal("perennial", viewModel.SelectedAttributeValue);
+            viewModel.EditableObjectAttributeValue = "seasonal";
+            await viewModel.SaveSelectedObjectAttributeAsync();
+            Assert.Contains("已更新河流类型", viewModel.WorkspaceStatusText);
+            Assert.Equal("seasonal", viewModel.SelectedAttributeValue);
+            Assert.Equal("seasonal", viewModel.EditableObjectAttributeValue);
+            Assert.Equal(
+                "seasonal",
+                new MapEditingUseCase(
+                    new SqliteCoreDomainDatabase(session!.Database),
+                    session.AssetStore).ReadObjectInfo(projectId, mapId, lineId)?.EditableAttributeValue);
+
             await viewModel.DeleteSelectedObjectAsync();
             Assert.Empty(viewModel.MapObjects);
             var deletedLineSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
@@ -723,6 +840,8 @@ public sealed class MapEditingEndToEndTests
             Assert.False(viewModel.IsSelectedPoint);
             Assert.Equal("Island 1", viewModel.SelectedObjectName);
             Assert.Equal("面（landmass）", viewModel.SelectedObjectTypeText);
+            Assert.Equal("地貌类型", viewModel.SelectedAttributeLabel);
+            Assert.Equal("island", viewModel.SelectedAttributeValue);
             Assert.Equal("—", viewModel.SelectedObjectCoordinatesText);
             Assert.Contains("已创建面", viewModel.WorkspaceStatusText);
             var polygonId = viewModel.SelectedObjectId!.Value;

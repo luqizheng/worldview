@@ -416,6 +416,24 @@
                                         HorizontalAlignment="Left" Padding="8,3" FontSize="12"
                                         Content="保存名称" Click="OnSaveObjectNameClick"
                                         IsEnabled="{Binding CanSaveObjectName, FallbackValue=False}" />
+                                <StackPanel Spacing="4"
+                                            IsVisible="{Binding HasEditableAttribute, FallbackValue=False}">
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                               Text="{Binding SelectedAttributeLabel}" />
+                                    <TextBox x:Name="InspectorAttributeTextBox"
+                                             Text="{Binding EditableObjectAttributeValue, Mode=TwoWay}"
+                                             IsEnabled="{Binding CanSaveObjectAttribute, FallbackValue=False}"
+                                             KeyDown="OnInspectorAttributeKeyDown"
+                                             Watermark="属性值" />
+                                    <TextBlock x:Name="InspectorAttributeOptionsText" FontSize="10"
+                                               Foreground="{DynamicResource MutedTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Text="{Binding SelectedAttributeOptionsText}" />
+                                    <Button x:Name="SaveAttributeButton" Classes="primary"
+                                            HorizontalAlignment="Left" Padding="8,3" FontSize="12"
+                                            Content="保存属性" Click="OnSaveObjectAttributeClick"
+                                            IsEnabled="{Binding CanSaveObjectAttribute, FallbackValue=False}" />
+                                </StackPanel>
                                 <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Text="类型" />
                                 <TextBlock x:Name="InspectorTypeText" Text="{Binding SelectedObjectTypeText}"
                                            TextWrapping="Wrap" />

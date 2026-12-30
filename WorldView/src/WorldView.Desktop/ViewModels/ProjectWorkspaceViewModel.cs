@@ -760,6 +760,26 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     private string _selectedObjectTypeText = "—";
 
     [ObservableProperty]
+    private string _selectedAttributeLabel = "—";
+
+    [ObservableProperty]
+    private string _selectedAttributeValue = string.Empty;
+
+    [ObservableProperty]
+    private string _editableObjectAttributeValue = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasEditableAttribute;
+
+    [ObservableProperty]
+    private bool _canSaveObjectAttribute;
+
+    [ObservableProperty]
+    private string _selectedAttributeOptionsText = string.Empty;
+
+    private string? _selectedAttributeKey;
+
+    [ObservableProperty]
     private string _selectedObjectCoordinatesText = "—";
 
     [ObservableProperty]
@@ -1309,6 +1329,59 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         }
     }
 
+    public async Task SaveSelectedObjectAttributeAsync(
+        string? editedValue = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is not { } workspace
+            || Session.ProjectId is not { } projectId
+            || SelectedObjectId is not { } objectId
+            || _selectedAttributeKey is not { Length: > 0 } attributeKey
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        var candidate = (editedValue ?? EditableObjectAttributeValue ?? string.Empty).Trim();
+        if (candidate.Length == 0)
+        {
+            WorkspaceStatusText = "属性值不能为空。";
+            EditableObjectAttributeValue = SelectedAttributeValue;
+            return;
+        }
+
+        if (string.Equals(candidate, SelectedAttributeValue, StringComparison.Ordinal))
+        {
+            WorkspaceStatusText = "属性值未变化。";
+            EditableObjectAttributeValue = SelectedAttributeValue;
+            return;
+        }
+
+        IsEditingBusy = true;
+        try
+        {
+            var execution = await ExecuteMapSourceMutationAsync(
+                workspace,
+                token => Editing.UpdateObjectAttributeAsync(
+                    projectId, workspace.Context.MapId, objectId, attributeKey, candidate, token),
+                cancellationToken).ConfigureAwait(true);
+            var updated = execution.MutationResult;
+            SelectedAttributeValue = updated.AttributeValue;
+            EditableObjectAttributeValue = updated.AttributeValue;
+            RefreshEditingState(workspace);
+            WorkspaceStatusText = $"已更新{SelectedAttributeLabel}为「{updated.AttributeValue}」（已保存）。";
+        }
+        catch (Exception ex)
+        {
+            WorkspaceStatusText = $"更新属性失败：{ex.Message}";
+            RefreshEditingState(workspace);
+        }
+        finally
+        {
+            IsEditingBusy = false;
+        }
+    }
+
     public async Task UndoMapEditAsync(CancellationToken cancellationToken = default)
     {
         if (SelectedWorkspace is not { } workspace
@@ -1475,6 +1548,15 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             CanSaveObjectName = true;
             SelectedObjectName = info.CanonicalName;
             EditableObjectName = info.CanonicalName;
+            _selectedAttributeKey = info.EditableAttributeKey;
+            HasEditableAttribute = info.EditableAttributeKey is not null;
+            CanSaveObjectAttribute = HasEditableAttribute;
+            SelectedAttributeLabel = info.EditableAttributeLabel ?? "—";
+            SelectedAttributeValue = info.EditableAttributeValue ?? string.Empty;
+            EditableObjectAttributeValue = info.EditableAttributeValue ?? string.Empty;
+            SelectedAttributeOptionsText = info.EditableAttributeOptions.Count > 0
+                ? "可选值：" + string.Join(" / ", info.EditableAttributeOptions)
+                : string.Empty;
             SelectedObjectTypeText = info.TypeKey switch
             {
                 MapEditingUseCase.PointTypeKey => "点（point_of_interest）",
@@ -1508,6 +1590,13 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         SelectedObjectName = "未选择对象";
         EditableObjectName = string.Empty;
         SelectedObjectTypeText = "—";
+        _selectedAttributeKey = null;
+        HasEditableAttribute = false;
+        CanSaveObjectAttribute = false;
+        SelectedAttributeLabel = "—";
+        SelectedAttributeValue = string.Empty;
+        EditableObjectAttributeValue = string.Empty;
+        SelectedAttributeOptionsText = string.Empty;
         SelectedObjectCoordinatesText = "—";
         SelectedObjectHint = "点击画布或内容列表中的对象以查看属性。";
     }

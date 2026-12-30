@@ -199,6 +199,24 @@ public sealed class MapEditorWindowInteractionTests
                 Assert.Equal("Nile", window.InspectorNameText.Text);
                 Assert.Equal("Nile", viewModel.MapObjects.Single(item => item.ObjectIdentityId == lineId).Name);
 
+                // Edit the type-specific attribute through the real Inspector TextBox + button.
+                Assert.Equal("河流类型", viewModel.SelectedAttributeLabel);
+                Assert.Equal("perennial", window.InspectorAttributeTextBox.Text);
+                window.InspectorAttributeTextBox.Text = "seasonal";
+                Pump();
+                ClickControl(window, window.SaveAttributeButton);
+                await PumpUntilAsync(() => viewModel.SelectedAttributeValue == "seasonal", "属性保存未刷新");
+                Assert.Contains("已更新河流类型", viewModel.WorkspaceStatusText);
+                Assert.Equal("seasonal", window.InspectorAttributeTextBox.Text);
+                var persistedLine = new MapEditingUseCase(
+                    new SqliteCoreDomainDatabase(session!.Database),
+                    session.AssetStore).ReadObjectInfo(
+                        Assert.IsType<Guid>(session.ProjectId),
+                        viewModel.SelectedWorkspace!.Context.MapId,
+                        lineId);
+                Assert.Equal("Nile", persistedLine?.CanonicalName);
+                Assert.Equal("seasonal", persistedLine?.EditableAttributeValue);
+
                 // Delete through the Inspector button, then Undo through the toolbar button.
                 ClickControl(window, window.InspectorDeleteButton);
                 await PumpUntilAsync(() => viewModel.MapObjects.Count == 1, "Inspector 删除未生效");
