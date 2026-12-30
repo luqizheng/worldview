@@ -2668,3 +2668,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 
 - 新增 `docs/map-engine/PRA-05-INDEPENDENT-REVIEW-HANDOFF-v0.1.md`：钉定审查对象 `c714d7e2`（被审代码 `67cc1e2f`），汇总审查范围、核心实现位置、现有验证/证据快照、只读核验命令（sweep 输出到仓库外临时目录）、重点审查问题、已知限制（独立审查未执行、500k 真实窗口低缩放截图未做、authored dense-city 延后、GPU 暂缓、预算未冻结/默认 identity）与期望交付格式。
 - 用途：交给独立第三方审查者执行只读审查；本交接说明不构成审查通过、参数冻结或生产验收，工作区干净，提交推送 `master`。
+
+## 10.152 最小地图编辑垂直切片：选择/检查、创建点、移动、删除与 Undo/Redo — 2026-12-30
+
+- 新增 Application 用例 `MapEditingUseCase`：显式初始化空白地图（声明默认范围 `-1000..1000` 并安装最小要素 `1` 的精度配置）、创建点（自动命名 `Point N`）、移动点（复用几何组件身份发布新的不可变几何 Asset 并追加完整 Initial State revision）、删除对象（从 active revision 移除成员）、Undo/Redo；所有写入均经 Domain 服务与正式 revision/Asset 校验，不直接写表，坐标按精度 profile 的 decimal 网格量化。
+- Desktop 编辑器：`MapViewportControl` 新增左键命中选择、创建点工具标记/预览、点拖动预览与释放提交；`ProjectWorkspaceViewModel` 接入编辑就绪状态、对象 Inspector（名称/类型/坐标）、创建/移动/删除/撤销/重做与状态提示；`ProjectWindow` 增加工具按钮、右侧 Inspector 与空白地图“初始化编辑”入口，支持 Ctrl+Z/Ctrl+Y 与 Delete。
+- 新增 `MapEditingEndToEndTests`（用例级创建/移动/删除/Undo/Redo/关闭重开，以及 Desktop ViewModel/真实快照/命中链路）与 2 条 `MapViewportControlInputTests`（创建点工具左键请求且不平移、选择工具空白点击清除选择）；Debug 全解决方案 `2,506` 通过 / 0 失败（Desktop 592），Release `2,502` 通过 / 0 失败（Desktop 588）。
+- 范围限制：最小切片仅支持点对象移动，创建/移动仅作用于可编辑地图（已有内容但无编辑精度的地图会提示无法初始化）；暂未加入属性编辑、线/面创建、真实窗口 GUI 冒烟与独立审查；初始化会产生正式范围 revision，因此可被 Undo 撤销。提交推送 `master`（不建 PR）。

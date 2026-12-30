@@ -504,6 +504,62 @@ public class MapViewportControlInputTests
         Assert.Equal(0, host.Binding.Camera.CenterY, _precision);
     });
 
+    /// <summary>创建点工具：左键单击释放后按世界坐标发出创建请求，且不改变相机。</summary>
+    [Fact]
+    public Task CreatePointTool_LeftClick_RequestsCreateAtWorldPointWithoutPan() => RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        ScenePoint? created = null;
+        var calls = 0;
+        host.Viewport.CreatePointRequested += world =>
+        {
+            created = world;
+            calls++;
+        };
+        host.Viewport.EditTool = MapEditTool.CreatePoint;
+
+        host.MouseDown(new Point(600, 200), MouseButton.Left);
+        host.MouseMove(new Point(620, 210));
+        host.MouseUp(new Point(620, 210), MouseButton.Left);
+
+        Assert.Equal(1, calls);
+        var expected = ScreenToWorld(host.Binding.Camera, new Point(620, 210), 800, 600);
+        Assert.NotNull(created);
+        Assert.Equal(expected.X, created!.Value.X, _precision);
+        Assert.Equal(expected.Y, created.Value.Y, _precision);
+        Assert.Equal(0, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(0, host.Binding.Camera.CenterY, _precision);
+    });
+
+    /// <summary>选择工具：左键单击空白画布请求清除选择，且不改变相机。</summary>
+    [Fact]
+    public Task SelectTool_LeftClickEmptyCanvas_RequestsClearSelectionWithoutPan() => RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var called = false;
+        Guid? selection = Guid.NewGuid();
+        host.Viewport.SelectionRequested += id =>
+        {
+            called = true;
+            selection = id;
+        };
+        host.Viewport.EditTool = MapEditTool.Select;
+
+        host.MouseDown(new Point(400, 300), MouseButton.Left);
+        host.MouseUp(new Point(400, 300), MouseButton.Left);
+
+        Assert.True(called);
+        Assert.Null(selection);
+        Assert.Equal(0, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(0, host.Binding.Camera.CenterY, _precision);
+    });
+
     /// <summary>把测试体派发到 headless UI 线程（保持测试体全同步、断言在 UI 线程上）。</summary>
     private static Task RunOnHeadlessUiThread(Action testBody) =>
         _session.Value.Dispatch(testBody, CancellationToken.None);

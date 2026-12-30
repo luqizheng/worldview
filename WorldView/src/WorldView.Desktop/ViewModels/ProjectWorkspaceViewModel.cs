@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,7 +14,9 @@ using WorldView.Application.UseCases;
 using WorldView.Desktop.Rendering;
 using WorldView.Desktop.Settings;
 using WorldView.Desktop.Ui;
+using WorldView.Infrastructure.Persistence.CoreDomain;
 using WorldView.Presentation.Publication;
+using WorldView.Presentation.Scene;
 
 namespace WorldView.Desktop.ViewModels;
 
@@ -47,6 +50,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     private readonly ContentScenePreparationFactory? _contentPreparationFactory;
     private readonly PreparedViewportRuntimeConfig? _preparedPresentationConfig;
     private readonly AppSettingsService? _appSettings;
+    private MapEditingUseCase? _mapEditing;
 
     /// <summary>
     /// UI Dispatcher 边界（WP-RA-02-A R1-P1-01）：<c>ContextSwitched</c> 由
@@ -464,6 +468,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
                     : $"工作区「{workspace.MapName}」({workspace.WorkspaceId:N}) 已打开。";
             }
 
+            RefreshEditingState(workspace);
             OpenLoadingState = OpenLoadingState.Idle;
         }
         catch (OperationCanceledException)
@@ -682,6 +687,422 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(mutation);
         cancellationToken.ThrowIfCancellationRequested();
         return ExecuteMapSourceMutationAsync(workspace, _ => Task.FromResult(mutation()), cancellationToken);
+    }
+
+    // ================= Minimal manual Map Editor =================
+
+    private MapEditingUseCase Editing => _mapEditing ??= new MapEditingUseCase(
+        new SqliteCoreDomainDatabase(Session.Database), Session.AssetStore);
+
+    [ObservableProperty]
+    private bool _isEditingReady;
+
+    [ObservableProperty]
+    private bool _isEditingSetupRequired;
+
+    [ObservableProperty]
+    private bool _canInitializeEditing;
+
+    [ObservableProperty]
+    private string _editingSetupHint = "打开地图后可初始化编辑范围。";
+
+    [ObservableProperty]
+    private bool _canUndo;
+
+    [ObservableProperty]
+    private bool _canRedo;
+
+    [ObservableProperty]
+    private bool _isEditingBusy;
+
+    [ObservableProperty]
+    private Guid? _selectedObjectId;
+
+    [ObservableProperty]
+    private ScenePoint? _selectedObjectWorldPoint;
+
+    [ObservableProperty]
+    private bool _hasSelectedObject;
+
+    [ObservableProperty]
+    private bool _isSelectedPoint;
+
+    [ObservableProperty]
+    private bool _canDeleteSelectedObject;
+
+    [ObservableProperty]
+    private string _selectedObjectName = "未选择对象";
+
+    [ObservableProperty]
+    private string _selectedObjectTypeText = "—";
+
+    [ObservableProperty]
+    private string _selectedObjectCoordinatesText = "—";
+
+    partial void OnSelectedWorkspaceChanged(MapWorkspaceSession? value)
+    {
+        SelectedObjectId = null;
+        SelectedObjectWorldPoint = null;
+        RefreshEditingState(value);
+    }
+
+    /// <summary>Select an object from viewport hit testing, or clear the selection with null.</summary>
+    public void SelectObject(Guid? objectIdentityId)
+    {
+        SelectedObjectId = objectIdentityId;
+        RefreshSelectedObject(SelectedWorkspace);
+    }
+
+    public async Task InitializeMapEditingAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is not { } workspace
+            || Session.ProjectId is not { } projectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        IsEditingBusy = true;
+        try
+        {
+            await ExecuteMapSourceMutationAsync(
+                workspace,
+                token => Editing.InitializeForAuthoringAsync(projectId, workspace.Context.MapId, token),
+                cancellationToken).ConfigureAwait(true);
+            RefreshEditingState(workspace);
+            WorkspaceStatusText = "地图编辑范围已初始化（-1000..1000，最小要素 1 单位），可以开始创建点。";
+        }
+        catch (Exception ex)
+        {
+            WorkspaceStatusText = $"初始化编辑范围失败：{ex.Message}";
+            RefreshEditingState(workspace);
+        }
+        finally
+        {
+            IsEditingBusy = false;
+        }
+    }
+
+    public async Task CreatePointAtAsync(ScenePoint world, CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is not { } workspace
+            || Session.ProjectId is not { } projectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        if (!IsEditingReady)
+        {
+            WorkspaceStatusText = "请先初始化地图编辑范围，再创建点。";
+            return;
+        }
+
+        var x = ToWorldDecimal(world.X);
+        var y = ToWorldDecimal(world.Y);
+        IsEditingBusy = true;
+        try
+        {
+            var execution = await ExecuteMapSourceMutationAsync(
+                workspace,
+                token => Editing.CreatePointAsync(projectId, workspace.Context.MapId, x, y, token),
+                cancellationToken).ConfigureAwait(true);
+            var created = execution.MutationResult;
+            SelectedObjectId = created.ObjectIdentityId;
+            SelectedObjectWorldPoint = new ScenePoint((double)created.X, (double)created.Y);
+            RefreshEditingState(workspace);
+            WorkspaceStatusText = $"已创建点「{SelectedObjectName}」（已保存）。";
+        }
+        catch (Exception ex)
+        {
+            WorkspaceStatusText = $"创建点失败：{ex.Message}";
+            RefreshEditingState(workspace);
+        }
+        finally
+        {
+            IsEditingBusy = false;
+        }
+    }
+
+    public async Task MoveSelectedPointAsync(
+        Guid objectIdentityId,
+        ScenePoint world,
+        CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is not { } workspace
+            || Session.ProjectId is not { } projectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        var x = ToWorldDecimal(world.X);
+        var y = ToWorldDecimal(world.Y);
+        IsEditingBusy = true;
+        try
+        {
+            await ExecuteMapSourceMutationAsync(
+                workspace,
+                async token =>
+                {
+                    await Editing.MovePointAsync(projectId, workspace.Context.MapId, objectIdentityId, x, y, token)
+                        .ConfigureAwait(false);
+                    return true;
+                },
+                cancellationToken).ConfigureAwait(true);
+            SelectedObjectId = objectIdentityId;
+            SelectedObjectWorldPoint = new ScenePoint((double)x, (double)y);
+            RefreshEditingState(workspace);
+            WorkspaceStatusText = $"已移动点「{SelectedObjectName}」（已保存）。";
+        }
+        catch (Exception ex)
+        {
+            WorkspaceStatusText = $"移动点失败：{ex.Message}";
+            RefreshEditingState(workspace);
+        }
+        finally
+        {
+            IsEditingBusy = false;
+        }
+    }
+
+    public async Task DeleteSelectedObjectAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is not { } workspace
+            || Session.ProjectId is not { } projectId
+            || SelectedObjectId is not { } objectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        IsEditingBusy = true;
+        try
+        {
+            var deletedName = SelectedObjectName;
+            await ExecuteMapSourceMutationAsync(
+                workspace,
+                async token =>
+                {
+                    await Editing.DeleteObjectAsync(projectId, workspace.Context.MapId, objectId, token)
+                        .ConfigureAwait(false);
+                    return true;
+                },
+                cancellationToken).ConfigureAwait(true);
+            SelectedObjectId = null;
+            SelectedObjectWorldPoint = null;
+            RefreshEditingState(workspace);
+            WorkspaceStatusText = $"已删除「{deletedName}」（可撤销；已保存）。";
+        }
+        catch (Exception ex)
+        {
+            WorkspaceStatusText = $"删除失败：{ex.Message}";
+            RefreshEditingState(workspace);
+        }
+        finally
+        {
+            IsEditingBusy = false;
+        }
+    }
+
+    public async Task UndoMapEditAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is not { } workspace
+            || Session.ProjectId is not { } projectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        IsEditingBusy = true;
+        try
+        {
+            await ExecuteMapSourceMutationAsync(
+                workspace,
+                async token =>
+                {
+                    await Editing.UndoAsync(projectId, workspace.Context.MapId, token).ConfigureAwait(false);
+                    return true;
+                },
+                cancellationToken).ConfigureAwait(true);
+            RefreshEditingState(workspace);
+            WorkspaceStatusText = "已撤销上一步编辑。";
+        }
+        catch (Exception ex)
+        {
+            WorkspaceStatusText = $"撤销失败：{ex.Message}";
+            RefreshEditingState(workspace);
+        }
+        finally
+        {
+            IsEditingBusy = false;
+        }
+    }
+
+    public async Task RedoMapEditAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is not { } workspace
+            || Session.ProjectId is not { } projectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        IsEditingBusy = true;
+        try
+        {
+            await ExecuteMapSourceMutationAsync(
+                workspace,
+                async token =>
+                {
+                    await Editing.RedoAsync(projectId, workspace.Context.MapId, token).ConfigureAwait(false);
+                    return true;
+                },
+                cancellationToken).ConfigureAwait(true);
+            RefreshEditingState(workspace);
+            WorkspaceStatusText = "已重做编辑。";
+        }
+        catch (Exception ex)
+        {
+            WorkspaceStatusText = $"重做失败：{ex.Message}";
+            RefreshEditingState(workspace);
+        }
+        finally
+        {
+            IsEditingBusy = false;
+        }
+    }
+
+    private static decimal ToWorldDecimal(double value)
+    {
+        if (!double.IsFinite(value))
+        {
+            throw new ArgumentOutOfRangeException(nameof(value), "坐标必须为有限数。");
+        }
+
+        return decimal.Round((decimal)value, 3, MidpointRounding.AwayFromZero);
+    }
+
+    private void RefreshEditingState(MapWorkspaceSession? workspace)
+    {
+        if (workspace is null || Session.ProjectId is not { } projectId)
+        {
+            ClearEditingState();
+            return;
+        }
+
+        try
+        {
+            var readiness = Editing.ReadReadiness(projectId, workspace.Context.MapId);
+            IsEditingReady = readiness.IsReady;
+            IsEditingSetupRequired = !readiness.IsReady;
+            CanInitializeEditing = !readiness.IsReady && readiness.MemberCount == 0;
+            EditingSetupHint = readiness.IsReady
+                ? "左键选择对象；选择点后按住拖动可移动。"
+                : readiness.MemberCount == 0
+                    ? "此地图尚未配置编辑范围。点击“初始化编辑”后即可创建点。"
+                    : "此地图已有内容但缺少编辑精度配置，当前无法初始化。";
+            CanUndo = readiness.CanUndo;
+            CanRedo = readiness.CanRedo;
+            RefreshSelectedObject(workspace);
+        }
+        catch (Exception)
+        {
+            // Non-map or synthetic sessions used by shells/lifecycle tests may not expose
+            // the Core Domain port; editing UI simply stays unavailable without touching
+            // the workspace open/close error path.
+            ClearEditingState();
+        }
+    }
+
+    private void ClearEditingState()
+    {
+        IsEditingReady = false;
+        IsEditingSetupRequired = false;
+        CanInitializeEditing = false;
+        EditingSetupHint = "打开地图后可初始化编辑范围。";
+        CanUndo = false;
+        CanRedo = false;
+        SelectedObjectId = null;
+        SelectedObjectWorldPoint = null;
+        ClearSelectedObjectFields();
+    }
+
+    private void RefreshSelectedObject(MapWorkspaceSession? workspace)
+    {
+        if (workspace is null
+            || Session.ProjectId is not { } projectId
+            || SelectedObjectId is not { } objectId)
+        {
+            ClearSelectedObjectFields();
+            return;
+        }
+
+        try
+        {
+            var info = Editing.ReadObjectInfo(projectId, workspace.Context.MapId, objectId);
+            if (info is null)
+            {
+                SelectedObjectId = null;
+                SelectedObjectWorldPoint = null;
+                ClearSelectedObjectFields();
+                return;
+            }
+
+            HasSelectedObject = true;
+            IsSelectedPoint = info.IsPoint;
+            CanDeleteSelectedObject = true;
+            SelectedObjectName = info.CanonicalName;
+            SelectedObjectTypeText = info.TypeKey switch
+            {
+                MapEditingUseCase.PointTypeKey => "点（point_of_interest）",
+                "river" => "线（river）",
+                "landmass" => "面（landmass）",
+                _ => info.TypeKey,
+            };
+            var point = FindPointInSnapshot(workspace, objectId);
+            SelectedObjectWorldPoint = point;
+            SelectedObjectCoordinatesText = point is { } p
+                ? string.Create(CultureInfo.InvariantCulture, $"X {p.X:F1}  Y {p.Y:F1}")
+                : "—";
+        }
+        catch (Exception)
+        {
+            ClearSelectedObjectFields();
+        }
+    }
+
+    private void ClearSelectedObjectFields()
+    {
+        HasSelectedObject = false;
+        IsSelectedPoint = false;
+        CanDeleteSelectedObject = false;
+        SelectedObjectName = "未选择对象";
+        SelectedObjectTypeText = "—";
+        SelectedObjectCoordinatesText = "—";
+    }
+
+    private ScenePoint? FindPointInSnapshot(MapWorkspaceSession workspace, Guid objectIdentityId)
+    {
+        var binding = GetViewportBinding(workspace);
+        var snapshot = binding?.Runtime.Publisher.Current;
+        if (snapshot is null)
+        {
+            return null;
+        }
+
+        foreach (var layer in snapshot.Layers)
+        {
+            foreach (var item in layer.Items)
+            {
+                if (item is ScenePointItem point && point.Source.ObjectIdentityId == objectIdentityId)
+                {
+                    return point.Position;
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>视口 Binding 工厂（创建者唯一：工作区打开时创建，每工作区一个，M1 1:1）。</summary>

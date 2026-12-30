@@ -168,9 +168,9 @@
                  FallbackValue=True：无 DataContext（构造早期/设计态）时保持可见，
                  画布布局契约不依赖 VM 存在。 -->
             <Grid x:Name="EditorPage" IsVisible="{Binding IsMapEditorActive, FallbackValue=True}"
-                  Margin="10,6,10,10" RowDefinitions="Auto,Auto,*" RowSpacing="6">
+                  Margin="10,6,10,10" RowDefinitions="Auto,Auto,*" ColumnDefinitions="*,Auto" RowSpacing="6">
                 <!-- Map Session Tabs（WP-30C-UI-TABS-01 机制原样保留）+「+」快速打开。 -->
-                <Border Grid.Row="0" x:Name="WorkspaceTabBar" Classes="surface-card" Padding="4">
+                <Border Grid.Row="0" Grid.ColumnSpan="2" x:Name="WorkspaceTabBar" Classes="surface-card" Padding="4">
                     <Grid ColumnDefinitions="*,Auto">
                         <ListBox x:Name="WorkspaceTabList" ItemsSource="{Binding Workspaces}"
                                  SelectedItem="{Binding SelectedWorkspace}"
@@ -211,7 +211,7 @@
 
                 <!-- 工具栏（单行分组）：Loading 在途整条禁用（画布覆盖层承担反馈）。
                      保留工具栏内的轻量 Loading 指示器作为第四处反馈（不与视口相交）。 -->
-                <Border Grid.Row="1" x:Name="MapToolbar" Classes="surface-card" Padding="8,5"
+                <Border Grid.Row="1" Grid.ColumnSpan="2" x:Name="MapToolbar" Classes="surface-card" Padding="8,5"
                         IsEnabled="{Binding !IsOpeningMap, FallbackValue=True}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Classes="tool-button" Content="−" Click="OnZoomOutClick"
@@ -223,6 +223,30 @@
                                 ToolTip.Tip="放大（以视口中心为锚点，Ctrl+=）" />
                         <Button Classes="tool-button" Content="适应窗口" Click="OnZoomToFitClick"
                                 ToolTip.Tip="适配当前视口中的 Demo 诊断地图范围（正式地图尚无权威显示范围）" />
+                        <Border Width="1" Margin="2,3" Background="{DynamicResource BorderBrush}" />
+                        <Button x:Name="SelectToolButton" Classes="tool-button" Content="选择"
+                                Click="OnSelectToolClick"
+                                ToolTip.Tip="左键选择对象；点中对象后按住可拖动点" />
+                        <Button x:Name="CreatePointToolButton" Classes="tool-button" Content="＋ 点"
+                                Click="OnCreatePointToolClick"
+                                IsEnabled="{Binding IsEditingReady, FallbackValue=False}"
+                                ToolTip.Tip="在地图上点击创建一个点（需先初始化编辑范围）" />
+                        <Button x:Name="UndoButton" Classes="tool-button" Content="撤销"
+                                Click="OnUndoEditClick"
+                                IsEnabled="{Binding CanUndo, FallbackValue=False}"
+                                ToolTip.Tip="撤销上一步编辑（Ctrl+Z）" />
+                        <Button x:Name="RedoButton" Classes="tool-button" Content="重做"
+                                Click="OnRedoEditClick"
+                                IsEnabled="{Binding CanRedo, FallbackValue=False}"
+                                ToolTip.Tip="重做被撤销的编辑（Ctrl+Y）" />
+                        <Button x:Name="DeleteButton" Classes="tool-button" Content="删除"
+                                Click="OnDeleteSelectedClick"
+                                IsEnabled="{Binding CanDeleteSelectedObject, FallbackValue=False}"
+                                ToolTip.Tip="删除当前选中的对象（Delete；可撤销）" />
+                        <Button x:Name="InitializeEditingButton" Classes="primary" Padding="8,3" FontSize="12"
+                                Content="初始化编辑" Click="OnInitializeEditingClick"
+                                IsVisible="{Binding CanInitializeEditing, FallbackValue=False}"
+                                ToolTip.Tip="声明默认地图范围并安装精度配置，仅针对空白地图" />
                         <Border Width="1" Margin="2,3" Background="{DynamicResource BorderBrush}" />
                         <StackPanel x:Name="OpenMapLoadingIndicator" Orientation="Horizontal"
                                     Spacing="6" VerticalAlignment="Center"
@@ -245,9 +269,8 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 画布：* 行吃掉编辑器页剩余全部空间。Panel 内四层：
-                     视口宿主 / 加载覆盖层 / 失败覆盖层（含重试）/ 空态引导（含动作按钮）。 -->
-                <Border Grid.Row="2" x:Name="ViewportBorder" MinHeight="180" ClipToBounds="True"
+                <!-- 画布 + 对象检查器：* 列吃掉剩余空间，右侧固定检查器面板。 -->
+                <Border Grid.Row="2" Grid.Column="0" x:Name="ViewportBorder" MinHeight="180" ClipToBounds="True"
                         Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
                         BorderBrush="{DynamicResource SystemControlForegroundBaseBrush}" BorderThickness="1"
                         CornerRadius="4" Padding="2">
@@ -302,6 +325,55 @@
                             </StackPanel>
                         </StackPanel>
                     </Panel>
+                </Border>
+
+                <Border Grid.Row="2" Grid.Column="1" Margin="6,0,0,0" x:Name="MapInspector" Width="250"
+                        Background="{DynamicResource CardBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                        CornerRadius="4" Padding="10"
+                        IsVisible="{Binding HasOpenWorkspaces, FallbackValue=False}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="eyebrow" Text="INSPECTOR" />
+                            <TextBlock Classes="section-title" Text="对象属性" FontSize="14" />
+
+                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                    CornerRadius="6" Padding="8" IsVisible="{Binding IsEditingSetupRequired, FallbackValue=False}">
+                                <StackPanel Spacing="6">
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                                               TextWrapping="Wrap" Text="{Binding EditingSetupHint}" />
+                                    <Button Classes="primary" HorizontalAlignment="Left"
+                                            Content="初始化编辑" Click="OnInitializeEditingClick"
+                                            IsVisible="{Binding CanInitializeEditing, FallbackValue=False}" />
+                                </StackPanel>
+                            </Border>
+
+                            <StackPanel Spacing="6" IsVisible="{Binding HasSelectedObject, FallbackValue=False}">
+                                <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Text="名称" />
+                                <TextBlock x:Name="InspectorNameText" Text="{Binding SelectedObjectName}"
+                                           FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Text="类型" />
+                                <TextBlock x:Name="InspectorTypeText" Text="{Binding SelectedObjectTypeText}"
+                                           TextWrapping="Wrap" />
+                                <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Text="坐标" />
+                                <TextBlock x:Name="InspectorCoordinatesText"
+                                           Text="{Binding SelectedObjectCoordinatesText}" />
+                                <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                           TextWrapping="Wrap"
+                                           Text="选中点后按住左键拖动可移动；删除可通过撤销恢复。" />
+                            </StackPanel>
+
+                            <TextBlock x:Name="InspectorEmptyText"
+                                       FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                                       TextWrapping="Wrap"
+                                       IsVisible="{Binding !HasSelectedObject, FallbackValue=True}"
+                                       Text="点击画布上的对象以查看属性。" />
+                            <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                       TextWrapping="Wrap"
+                                       IsVisible="{Binding IsEditingReady, FallbackValue=False}"
+                                       Text="{Binding EditingSetupHint}" />
+                        </StackPanel>
+                    </ScrollViewer>
                 </Border>
             </Grid>
 

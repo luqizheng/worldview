@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Globalization;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -181,11 +182,35 @@ public partial class ProjectWindow : Window
         var commandHeld = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
         if (!commandHeld)
         {
+            if (e.Key == Key.Delete && DataContext is ProjectWorkspaceViewModel deleteVm && deleteVm.CanDeleteSelectedObject)
+            {
+                _ = DeleteSelectedFromKeyboardAsync(deleteVm);
+                e.Handled = true;
+            }
+
             return;
         }
 
         switch (e.Key)
         {
+            case Key.Z:
+                if (DataContext is ProjectWorkspaceViewModel undoVm)
+                {
+                    _ = (e.KeyModifiers & KeyModifiers.Shift) != 0
+                        ? RedoFromKeyboardAsync(undoVm)
+                        : UndoFromKeyboardAsync(undoVm);
+                    e.Handled = true;
+                }
+
+                break;
+            case Key.Y:
+                if (DataContext is ProjectWorkspaceViewModel redoVm)
+                {
+                    _ = RedoFromKeyboardAsync(redoVm);
+                    e.Handled = true;
+                }
+
+                break;
             case Key.P:
                 _ = ShowOpenMapDialogAsync();
                 e.Handled = true;
@@ -231,6 +256,10 @@ public partial class ProjectWindow : Window
         {
             RefreshViewportHost();
         }
+        else if (e.PropertyName == nameof(ProjectWorkspaceViewModel.SelectedObjectWorldPoint))
+        {
+            UpdateViewportSelection();
+        }
     }
 
     /// <summary>
@@ -248,6 +277,9 @@ public partial class ProjectWindow : Window
         {
             _viewportControl.CameraChanged -= OnViewportCameraChanged;
             _viewportControl.PointerWorldPositionChanged -= OnPointerWorldPositionChanged;
+            _viewportControl.SelectionRequested -= OnViewportSelectionRequested;
+            _viewportControl.CreatePointRequested -= OnViewportCreatePointRequested;
+            _viewportControl.MovePointRequested -= OnViewportMovePointRequested;
         }
 
         var workspace = vm.SelectedWorkspace;
@@ -264,10 +296,142 @@ public partial class ProjectWindow : Window
         var control = new MapViewportControl();
         control.CameraChanged += OnViewportCameraChanged;
         control.PointerWorldPositionChanged += OnPointerWorldPositionChanged;
+        control.SelectionRequested += OnViewportSelectionRequested;
+        control.CreatePointRequested += OnViewportCreatePointRequested;
+        control.MovePointRequested += OnViewportMovePointRequested;
         control.Bind(binding);
         _viewportControl = control;
         ViewportHost.Content = control;
+        UpdateViewportSelection();
         UpdateZoomReadout();
+    }
+
+    private void UpdateViewportSelection()
+    {
+        if (_viewportControl is null)
+        {
+            return;
+        }
+
+        _viewportControl.SetSelectedWorldPoint(
+            DataContext is ProjectWorkspaceViewModel vm ? vm.SelectedObjectWorldPoint : null);
+    }
+
+    private void OnViewportSelectionRequested(Guid? objectIdentityId)
+    {
+        if (DataContext is ProjectWorkspaceViewModel vm)
+        {
+            vm.SelectObject(objectIdentityId);
+            UpdateViewportSelection();
+        }
+    }
+
+    private async void OnViewportCreatePointRequested(ScenePoint world)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        await vm.CreatePointAtAsync(world).ConfigureAwait(true);
+        if (vm.HasSelectedObject && _viewportControl is not null)
+        {
+            _viewportControl.EditTool = MapEditTool.Select;
+        }
+
+        UpdateViewportSelection();
+    }
+
+    private async void OnViewportMovePointRequested(Guid objectIdentityId, ScenePoint world)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        await vm.MoveSelectedPointAsync(objectIdentityId, world).ConfigureAwait(true);
+        UpdateViewportSelection();
+    }
+
+    private async void OnSelectToolClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewportControl is not null)
+        {
+            _viewportControl.EditTool = MapEditTool.Select;
+        }
+
+        if (DataContext is ProjectWorkspaceViewModel vm)
+        {
+            vm.WorkspaceStatusText = "选择工具：左键选择对象；选中点后按住左键拖动可移动。";
+        }
+    }
+
+    private void OnCreatePointToolClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewportControl is null)
+        {
+            return;
+        }
+
+        _viewportControl.EditTool = MapEditTool.CreatePoint;
+        if (DataContext is ProjectWorkspaceViewModel vm)
+        {
+            vm.WorkspaceStatusText = "创建点：在地图上单击放置新点。";
+        }
+    }
+
+    private async void OnInitializeEditingClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ProjectWorkspaceViewModel vm)
+        {
+            await vm.InitializeMapEditingAsync().ConfigureAwait(true);
+            UpdateViewportSelection();
+        }
+    }
+
+    private async void OnUndoEditClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ProjectWorkspaceViewModel vm)
+        {
+            await vm.UndoMapEditAsync().ConfigureAwait(true);
+            UpdateViewportSelection();
+        }
+    }
+
+    private async void OnRedoEditClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ProjectWorkspaceViewModel vm)
+        {
+            await vm.RedoMapEditAsync().ConfigureAwait(true);
+            UpdateViewportSelection();
+        }
+    }
+
+    private async void OnDeleteSelectedClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ProjectWorkspaceViewModel vm)
+        {
+            await vm.DeleteSelectedObjectAsync().ConfigureAwait(true);
+            UpdateViewportSelection();
+        }
+    }
+
+    private async Task UndoFromKeyboardAsync(ProjectWorkspaceViewModel vm)
+    {
+        await vm.UndoMapEditAsync().ConfigureAwait(true);
+        UpdateViewportSelection();
+    }
+
+    private async Task RedoFromKeyboardAsync(ProjectWorkspaceViewModel vm)
+    {
+        await vm.RedoMapEditAsync().ConfigureAwait(true);
+        UpdateViewportSelection();
+    }
+
+    private async Task DeleteSelectedFromKeyboardAsync(ProjectWorkspaceViewModel vm)
+    {
+        await vm.DeleteSelectedObjectAsync().ConfigureAwait(true);
+        UpdateViewportSelection();
     }
 
     /// <summary>相机变化（平移/缩放/适应窗口/Demo 生成）→ 同步工具栏与状态栏缩放读数。</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -6,8 +7,16 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using WorldView.Presentation.Scene;
+using WorldView.Presentation.Scene.HitTesting;
 
 namespace WorldView.Desktop.Rendering;
+
+/// <summary>Minimal manual editor pointer tool.</summary>
+internal enum MapEditTool
+{
+    Select,
+    CreatePoint,
+}
 
 /// <summary>
 /// 地图视口控件（WP-30B ADR-07）：只保留 Avalonia 本职——布局、输入/焦点、
@@ -29,9 +38,55 @@ internal sealed class MapViewportControl : Control
     /// 右键单击（死区内按下+释放）不改相机。
     /// </summary>
     private const double PanActivationThresholdDips = 5;
+    private const double EditDragThresholdDips = 4;
+
+    private static readonly IBrush SelectionRingBrush = new SolidColorBrush(Color.Parse("#2563EB"));
+    private static readonly IBrush PreviewBrush = new SolidColorBrush(Color.Parse("#2563EB"), 0.45);
 
     private MapViewportBinding? _binding;
     private TopLevel? _topLevel;
+    private MapEditTool _editTool = MapEditTool.Select;
+    private ScenePoint? _selectedWorldPoint;
+    private IPointer? _primaryPointer;
+    private Point _primaryOriginPoint;
+    private bool _primaryDragActive;
+    private bool _primaryIsPoint;
+    private Guid? _primaryObjectId;
+    private ScenePoint? _dragPreviewWorldPoint;
+    private Point? _createPreviewPoint;
+
+    /// <summary>Primary click on an object or empty canvas; null clears selection.</summary>
+    internal event Action<Guid?>? SelectionRequested;
+
+    /// <summary>Confirmed point creation at world coordinates.</summary>
+    internal event Action<ScenePoint>? CreatePointRequested;
+
+    /// <summary>Confirmed point move at world coordinates.</summary>
+    internal event Action<Guid, ScenePoint>? MovePointRequested;
+
+    internal MapEditTool EditTool
+    {
+        get => _editTool;
+        set
+        {
+            if (_editTool == value)
+            {
+                return;
+            }
+
+            _editTool = value;
+            CancelPrimaryGesture();
+            _createPreviewPoint = null;
+            _dragPreviewWorldPoint = null;
+            InvalidateVisual();
+        }
+    }
+
+    internal void SetSelectedWorldPoint(ScenePoint? point)
+    {
+        _selectedWorldPoint = point;
+        InvalidateVisual();
+    }
 
     /// <summary>右键手势指针：按下即登记（含死区阶段），捕获保证释放事件可达。</summary>
     private IPointer? _panPointer;
@@ -107,6 +162,8 @@ internal sealed class MapViewportControl : Control
         }
 
         _binding = binding;
+        _selectedWorldPoint = null;
+        CancelPrimaryGesture();
         PushViewportSize();
         InvalidateVisual();
         CameraChanged?.Invoke();
@@ -190,6 +247,7 @@ internal sealed class MapViewportControl : Control
         }
 
         EndPanGesture();
+        CancelPrimaryGesture();
         _binding?.Detach();
         base.OnDetachedFromVisualTree(e);
     }
@@ -231,6 +289,47 @@ internal sealed class MapViewportControl : Control
             frame,
             binding.Renderer,
             new Rect(0, 0, frame.Width, frame.Height)));
+
+        DrawEditingOverlay(context, binding);
+    }
+
+    private void DrawEditingOverlay(DrawingContext context, MapViewportBinding binding)
+    {
+        if (Bounds.Width <= 0 || Bounds.Height <= 0)
+        {
+            return;
+        }
+
+        var transform = new ViewportTransform(binding.Camera, Bounds.Width, Bounds.Height);
+        if (_selectedWorldPoint is { } selected)
+        {
+            var screen = transform.WorldToScreen(selected);
+            context.DrawEllipse(null, new Pen(SelectionRingBrush, 2),
+                new Point(screen.X, screen.Y), 9, 9);
+        }
+
+        if (_dragPreviewWorldPoint is { } preview)
+        {
+            var screen = transform.WorldToScreen(preview);
+            if (_selectedWorldPoint is { } origin)
+            {
+                var originScreen = transform.WorldToScreen(origin);
+                context.DrawLine(new Pen(SelectionRingBrush, 1.5),
+                    new Point(originScreen.X, originScreen.Y), new Point(screen.X, screen.Y));
+            }
+
+            context.DrawEllipse(PreviewBrush, new Pen(SelectionRingBrush, 1.5),
+                new Point(screen.X, screen.Y), 7, 7);
+        }
+
+        if (_editTool == MapEditTool.CreatePoint && _createPreviewPoint is { } pointer)
+        {
+            const double arm = 7;
+            var pen = new Pen(SelectionRingBrush, 1.5);
+            context.DrawLine(pen, new Point(pointer.X - arm, pointer.Y), new Point(pointer.X + arm, pointer.Y));
+            context.DrawLine(pen, new Point(pointer.X, pointer.Y - arm), new Point(pointer.X, pointer.Y + arm));
+            context.DrawEllipse(PreviewBrush, pen, pointer, 5, 5);
+        }
     }
 
     /// <summary>
@@ -247,7 +346,19 @@ internal sealed class MapViewportControl : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (_binding is null || _binding.IsClosed || !e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+        if (_binding is null || _binding.IsClosed)
+        {
+            return;
+        }
+
+        var properties = e.GetCurrentPoint(this).Properties;
+        if (properties.IsLeftButtonPressed)
+        {
+            BeginPrimaryGesture(e);
+            return;
+        }
+
+        if (!properties.IsRightButtonPressed)
         {
             return;
         }
@@ -257,6 +368,59 @@ internal sealed class MapViewportControl : Control
         _panOriginPoint = e.GetPosition(this);
         _panActive = false;
         _lastPanPoint = _panOriginPoint;
+        e.Pointer.Capture(this);
+        e.Handled = true;
+    }
+
+    private void BeginPrimaryGesture(PointerPressedEventArgs e)
+    {
+        if (_binding is null || _binding.IsClosed)
+        {
+            return;
+        }
+
+        var pointer = e.GetPosition(this);
+        _primaryOriginPoint = pointer;
+        _primaryPointer = e.Pointer;
+        _primaryDragActive = false;
+        _primaryIsPoint = false;
+        _primaryObjectId = null;
+        _dragPreviewWorldPoint = null;
+
+        if (_editTool == MapEditTool.CreatePoint)
+        {
+            Focus();
+            _createPreviewPoint = pointer;
+            e.Pointer.Capture(this);
+            e.Handled = true;
+            InvalidateVisual();
+            return;
+        }
+
+        var hit = ViewportHitTest.Query(
+            _binding,
+            index: null,
+            new ViewportLogicalPixel(pointer.X, pointer.Y));
+        if (hit.Status is SceneHitTestStatus.Candidates)
+        {
+            var candidates = hit.Candidates;
+            var pointCandidate = candidates.FirstOrDefault(c =>
+                c.Item is ScenePointItem
+                && string.Equals(c.ObjectTypeKey, "point_of_interest", StringComparison.Ordinal));
+            var chosen = pointCandidate ?? candidates.FirstOrDefault();
+            if (chosen is not null)
+            {
+                _primaryObjectId = chosen.ObjectIdentityId;
+                if (chosen.Item is ScenePointItem pointItem)
+                {
+                    _primaryIsPoint = true;
+                    _selectedWorldPoint = pointItem.Position;
+                    InvalidateVisual();
+                }
+            }
+        }
+
+        Focus();
         e.Pointer.Capture(this);
         e.Handled = true;
     }
@@ -276,6 +440,38 @@ internal sealed class MapViewportControl : Control
         else
         {
             PointerWorldPositionChanged?.Invoke(null);
+        }
+
+        if (_primaryPointer is not null && ReferenceEquals(_primaryPointer, e.Pointer))
+        {
+            if (_binding is null || _binding.IsClosed)
+            {
+                CancelPrimaryGesture();
+            }
+            else
+            {
+                var pointerNow = e.GetPosition(this);
+                if (_editTool == MapEditTool.CreatePoint)
+                {
+                    _createPreviewPoint = pointerNow;
+                    InvalidateVisual();
+                    e.Handled = true;
+                }
+                else if (_primaryIsPoint && _primaryObjectId is not null)
+                {
+                    var dx = pointerNow.X - _primaryOriginPoint.X;
+                    var dy = pointerNow.Y - _primaryOriginPoint.Y;
+                    if (_primaryDragActive || dx * dx + dy * dy >= EditDragThresholdDips * EditDragThresholdDips)
+                    {
+                        _primaryDragActive = true;
+                        var dragTransform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
+                        _dragPreviewWorldPoint = dragTransform.ScreenToWorld(
+                            new ViewportLogicalPixel(pointerNow.X, pointerNow.Y));
+                        InvalidateVisual();
+                        e.Handled = true;
+                    }
+                }
+            }
         }
 
         if (_panPointer is null || !ReferenceEquals(_panPointer, e.Pointer))
@@ -338,6 +534,12 @@ internal sealed class MapViewportControl : Control
     /// </summary>
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
+        if (_primaryPointer is not null && ReferenceEquals(_primaryPointer, e.Pointer))
+        {
+            CompletePrimaryGesture(e);
+            e.Handled = true;
+        }
+
         if (_panPointer is not null && ReferenceEquals(_panPointer, e.Pointer))
         {
             EndPanGesture();
@@ -345,6 +547,50 @@ internal sealed class MapViewportControl : Control
         }
 
         base.OnPointerReleased(e);
+    }
+
+    private void CompletePrimaryGesture(PointerReleasedEventArgs e)
+    {
+        var tool = _editTool;
+        var objectId = _primaryObjectId;
+        var isPoint = _primaryIsPoint;
+        var dragActive = _primaryDragActive;
+        var binding = _binding;
+        var pointer = e.GetPosition(this);
+        var pointerToRelease = _primaryPointer;
+        ClearPrimaryGestureState();
+        pointerToRelease?.Capture(null);
+
+        if (binding is null || binding.IsClosed)
+        {
+            InvalidateVisual();
+            return;
+        }
+
+        ScenePoint ToWorld() =>
+            new ViewportTransform(binding.Camera, Bounds.Width, Bounds.Height)
+                .ScreenToWorld(new ViewportLogicalPixel(pointer.X, pointer.Y));
+
+        if (tool == MapEditTool.CreatePoint)
+        {
+            _createPreviewPoint = null;
+            InvalidateVisual();
+            CreatePointRequested?.Invoke(ToWorld());
+            return;
+        }
+
+        _dragPreviewWorldPoint = null;
+        if (isPoint && dragActive && objectId is not null)
+        {
+            var world = ToWorld();
+            _selectedWorldPoint = world;
+            InvalidateVisual();
+            MovePointRequested?.Invoke(objectId.Value, world);
+            return;
+        }
+
+        InvalidateVisual();
+        SelectionRequested?.Invoke(objectId);
     }
 
     /// <summary>指针离开视口：状态栏坐标读数回到 —（null 发布）。</summary>
@@ -357,13 +603,33 @@ internal sealed class MapViewportControl : Control
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         EndPanGesture();
+        CancelPrimaryGesture();
         base.OnLostFocus(e);
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         ClearPanGestureState();
+        ClearPrimaryGestureState();
+        InvalidateVisual();
         base.OnPointerCaptureLost(e);
+    }
+
+    private void CancelPrimaryGesture()
+    {
+        var pointer = _primaryPointer;
+        ClearPrimaryGestureState();
+        pointer?.Capture(null);
+    }
+
+    private void ClearPrimaryGestureState()
+    {
+        _primaryPointer = null;
+        _primaryDragActive = false;
+        _primaryIsPoint = false;
+        _primaryObjectId = null;
+        _dragPreviewWorldPoint = null;
+        _createPreviewPoint = null;
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
