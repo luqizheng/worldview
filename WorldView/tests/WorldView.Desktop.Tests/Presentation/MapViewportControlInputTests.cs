@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -558,6 +559,128 @@ public class MapViewportControlInputTests
         Assert.Null(selection);
         Assert.Equal(0, host.Binding.Camera.CenterX, _precision);
         Assert.Equal(0, host.Binding.Camera.CenterY, _precision);
+    });
+
+    [Fact]
+    public Task CreateLineTool_AddsVertices_BackspaceRemoves_EnterCommitsDraft() => RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        MapEditTool? committedTool = null;
+        IReadOnlyList<ScenePoint>? committedVertices = null;
+        var commitCalls = 0;
+        var draftCounts = new List<int>();
+        host.Viewport.GeometryDraftCommitRequested += (tool, vertices) =>
+        {
+            committedTool = tool;
+            committedVertices = vertices;
+            commitCalls++;
+        };
+        host.Viewport.DraftChanged += (_, count) => draftCounts.Add(count);
+        host.Viewport.EditTool = MapEditTool.CreateLine;
+
+        host.MouseDown(new Point(200, 200), MouseButton.Left);
+        host.MouseUp(new Point(200, 200), MouseButton.Left);
+        host.MouseDown(new Point(400, 200), MouseButton.Left);
+        host.MouseUp(new Point(400, 200), MouseButton.Left);
+        host.MouseDown(new Point(400, 400), MouseButton.Left);
+        host.MouseUp(new Point(400, 400), MouseButton.Left);
+        Assert.Equal(3, host.Viewport.DraftVertexCount);
+
+        host.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
+        Assert.Equal(2, host.Viewport.DraftVertexCount);
+        host.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Assert.Equal(1, commitCalls);
+        Assert.Equal(MapEditTool.CreateLine, committedTool);
+        Assert.NotNull(committedVertices);
+        Assert.Equal(2, committedVertices!.Count);
+        var expectedFirst = ScreenToWorld(host.Binding.Camera, new Point(200, 200), 800, 600);
+        var expectedSecond = ScreenToWorld(host.Binding.Camera, new Point(400, 200), 800, 600);
+        Assert.Equal(expectedFirst.X, committedVertices[0].X, _precision);
+        Assert.Equal(expectedFirst.Y, committedVertices[0].Y, _precision);
+        Assert.Equal(expectedSecond.X, committedVertices[1].X, _precision);
+        Assert.Equal(expectedSecond.Y, committedVertices[1].Y, _precision);
+        Assert.Equal(0, host.Viewport.DraftVertexCount);
+        Assert.Equal(new[] { 1, 2, 3, 2 }, draftCounts);
+        Assert.Equal(0, host.Binding.Camera.CenterX, _precision);
+        Assert.Equal(0, host.Binding.Camera.CenterY, _precision);
+    });
+
+    [Fact]
+    public Task CreatePolygonTool_RequiresThreeVertices_CancelClearsDraft_EnterCommits() =>
+        RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var committed = new List<(MapEditTool Tool, int VertexCount)>();
+        host.Viewport.GeometryDraftCommitRequested += (tool, vertices) =>
+            committed.Add((tool, vertices.Count));
+        host.Viewport.EditTool = MapEditTool.CreatePolygon;
+
+        host.MouseDown(new Point(150, 150), MouseButton.Left);
+        host.MouseUp(new Point(150, 150), MouseButton.Left);
+        host.MouseDown(new Point(450, 150), MouseButton.Left);
+        host.MouseUp(new Point(450, 150), MouseButton.Left);
+        Assert.Equal(2, host.Viewport.DraftVertexCount);
+
+        host.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Assert.Empty(committed);
+        Assert.Equal(2, host.Viewport.DraftVertexCount);
+
+        host.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Assert.Equal(0, host.Viewport.DraftVertexCount);
+        Assert.Empty(committed);
+
+        host.MouseDown(new Point(180, 180), MouseButton.Left);
+        host.MouseUp(new Point(180, 180), MouseButton.Left);
+        host.MouseDown(new Point(480, 180), MouseButton.Left);
+        host.MouseUp(new Point(480, 180), MouseButton.Left);
+        host.MouseDown(new Point(330, 420), MouseButton.Left);
+        host.MouseUp(new Point(330, 420), MouseButton.Left);
+        Assert.Equal(3, host.Viewport.DraftVertexCount);
+        Assert.Empty(committed);
+
+        host.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Assert.Single(committed);
+        Assert.Equal((MapEditTool.CreatePolygon, 3), committed[0]);
+        Assert.Equal(0, host.Viewport.DraftVertexCount);
+    });
+
+    [Fact]
+    public Task CreateLineTool_DoubleClick_CommitsDraftWithoutDuplicatingLastVertex() =>
+        RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        IReadOnlyList<ScenePoint>? committed = null;
+        var commitCalls = 0;
+        host.Viewport.GeometryDraftCommitRequested += (_, vertices) =>
+        {
+            committed = vertices;
+            commitCalls++;
+        };
+        host.Viewport.EditTool = MapEditTool.CreateLine;
+
+        host.MouseDown(new Point(200, 200), MouseButton.Left);
+        host.MouseUp(new Point(200, 200), MouseButton.Left);
+        host.MouseDown(new Point(400, 220), MouseButton.Left);
+        host.MouseUp(new Point(400, 220), MouseButton.Left);
+        host.MouseDown(new Point(500, 350), MouseButton.Left);
+        host.MouseUp(new Point(500, 350), MouseButton.Left);
+        Assert.Equal(3, host.Viewport.DraftVertexCount);
+
+        host.MouseDown(new Point(500, 350), MouseButton.Left);
+        host.MouseUp(new Point(500, 350), MouseButton.Left);
+        Assert.Equal(1, commitCalls);
+        Assert.NotNull(committed);
+        Assert.Equal(3, committed!.Count);
+        Assert.Equal(0, host.Viewport.DraftVertexCount);
     });
 
     /// <summary>把测试体派发到 headless UI 线程（保持测试体全同步、断言在 UI 线程上）。</summary>

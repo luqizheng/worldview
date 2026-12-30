@@ -280,6 +280,8 @@ public partial class ProjectWindow : Window
             _viewportControl.SelectionRequested -= OnViewportSelectionRequested;
             _viewportControl.CreatePointRequested -= OnViewportCreatePointRequested;
             _viewportControl.MovePointRequested -= OnViewportMovePointRequested;
+            _viewportControl.GeometryDraftCommitRequested -= OnViewportGeometryDraftCommitRequested;
+            _viewportControl.DraftChanged -= OnViewportDraftChanged;
         }
 
         var workspace = vm.SelectedWorkspace;
@@ -299,6 +301,8 @@ public partial class ProjectWindow : Window
         control.SelectionRequested += OnViewportSelectionRequested;
         control.CreatePointRequested += OnViewportCreatePointRequested;
         control.MovePointRequested += OnViewportMovePointRequested;
+        control.GeometryDraftCommitRequested += OnViewportGeometryDraftCommitRequested;
+        control.DraftChanged += OnViewportDraftChanged;
         control.Bind(binding);
         _viewportControl = control;
         ViewportHost.Content = control;
@@ -342,6 +346,56 @@ public partial class ProjectWindow : Window
         UpdateViewportSelection();
     }
 
+    private async void OnViewportGeometryDraftCommitRequested(
+        MapEditTool tool,
+        System.Collections.Generic.IReadOnlyList<ScenePoint> vertices)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        var previousSelectedId = vm.SelectedObjectId;
+        if (tool == MapEditTool.CreatePolygon)
+        {
+            await vm.CreatePolygonAsync(vertices).ConfigureAwait(true);
+        }
+        else
+        {
+            await vm.CreateLineAsync(vertices).ConfigureAwait(true);
+        }
+
+        if (vm.SelectedObjectId != previousSelectedId
+            && vm.HasSelectedObject
+            && _viewportControl is not null)
+        {
+            _viewportControl.EditTool = MapEditTool.Select;
+        }
+
+        UpdateViewportSelection();
+    }
+
+    private void OnViewportDraftChanged(MapEditTool tool, int vertexCount)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        var label = tool == MapEditTool.CreatePolygon ? "面" : "线";
+        var minimum = tool == MapEditTool.CreatePolygon ? 3 : 2;
+        if (vertexCount == 0)
+        {
+            vm.WorkspaceStatusText =
+                $"创建{label}：单击左键添加顶点（至少 {minimum} 个）；Enter/双击提交，Backspace 删除上一顶点，Esc 取消。";
+            return;
+        }
+
+        vm.WorkspaceStatusText = vertexCount < minimum
+            ? $"创建{label}：已添加 {vertexCount} 个顶点，至少还需要 {minimum - vertexCount} 个；Enter/双击提交，Backspace 删除上一顶点，Esc 取消。"
+            : $"创建{label}：已添加 {vertexCount} 个顶点；Enter/双击提交，Backspace 删除上一顶点，Esc 取消。";
+    }
+
     private async void OnViewportMovePointRequested(Guid objectIdentityId, ScenePoint world)
     {
         if (DataContext is not ProjectWorkspaceViewModel vm)
@@ -353,11 +407,12 @@ public partial class ProjectWindow : Window
         UpdateViewportSelection();
     }
 
-    private async void OnSelectToolClick(object? sender, RoutedEventArgs e)
+    private void OnSelectToolClick(object? sender, RoutedEventArgs e)
     {
         if (_viewportControl is not null)
         {
             _viewportControl.EditTool = MapEditTool.Select;
+            _viewportControl.Focus();
         }
 
         if (DataContext is ProjectWorkspaceViewModel vm)
@@ -374,9 +429,32 @@ public partial class ProjectWindow : Window
         }
 
         _viewportControl.EditTool = MapEditTool.CreatePoint;
+        _viewportControl.Focus();
         if (DataContext is ProjectWorkspaceViewModel vm)
         {
             vm.WorkspaceStatusText = "创建点：在地图上单击放置新点。";
+        }
+    }
+
+    private void OnCreateLineToolClick(object? sender, RoutedEventArgs e)
+        => SelectDraftTool(MapEditTool.CreateLine, "线", 2);
+
+    private void OnCreatePolygonToolClick(object? sender, RoutedEventArgs e)
+        => SelectDraftTool(MapEditTool.CreatePolygon, "面", 3);
+
+    private void SelectDraftTool(MapEditTool tool, string label, int minimumVertices)
+    {
+        if (_viewportControl is null)
+        {
+            return;
+        }
+
+        _viewportControl.EditTool = tool;
+        _viewportControl.Focus();
+        if (DataContext is ProjectWorkspaceViewModel vm)
+        {
+            vm.WorkspaceStatusText =
+                $"创建{label}：单击左键添加顶点（至少 {minimumVertices} 个）；Enter/双击提交，Backspace 删除上一顶点，Esc 取消。";
         }
     }
 

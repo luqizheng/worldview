@@ -42,6 +42,12 @@ public sealed record CreatedMapPoint(Guid ObjectIdentityId, decimal X, decimal Y
 /// <summary>Renamed object identity and normalized canonical name.</summary>
 public sealed record RenamedMapObject(Guid ObjectIdentityId, string CanonicalName);
 
+/// <summary>Exact authoring coordinate supplied by the editor before profile quantization.</summary>
+public readonly record struct MapCoordinate(decimal X, decimal Y);
+
+/// <summary>Created line/polygon identity, type and default canonical name.</summary>
+public sealed record CreatedMapGeometry(Guid ObjectIdentityId, string TypeKey, string CanonicalName);
+
 /// <summary>
 /// Formal Application boundary for the minimal manual Map Editor vertical slice:
 /// initialize a blank Map for authoring (default extent + precision profile), create points,
@@ -65,6 +71,14 @@ public sealed class MapEditingUseCase(
     public const string PointGeometryRole = "location";
     public const string PointGeometryFamily = "point";
 
+    public const string RiverTypeKey = "river";
+    public const string RiverGeometryRole = "centerline";
+    public const string RiverGeometryFamily = "line_string";
+
+    public const string LandmassTypeKey = "landmass";
+    public const string LandmassGeometryRole = "extent";
+    public const string LandmassGeometryFamily = "polygon";
+
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 
     private long NowUtcMs => _timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
@@ -74,13 +88,36 @@ public sealed class MapEditingUseCase(
     {
         var state = MapInitialStateService.ReadActiveState(database, projectId, mapId);
         var hasProfile = HasPrecisionProfile(projectId, mapId, state);
+        var canUndo = state.Snapshot.Revision.ParentRevisionId is not null
+            && !IsAuthoringBaselineRevision(projectId, mapId, state);
         return new MapEditingReadiness(
             state.Snapshot.Extent is not null,
             hasProfile,
             state.Snapshot.Members.Count,
-            state.Snapshot.Revision.ParentRevisionId is not null,
+            canUndo,
             state.RedoChildren.Count > 0,
             state.Snapshot.Extent);
+    }
+
+    /// <summary>
+    /// True when the active revision is the editor's initialization baseline (formal extent
+    /// declaration over the empty revision-zero Map). The editor must not undo through this
+    /// boundary back to an uninitialized Map.
+    /// </summary>
+    private bool IsAuthoringBaselineRevision(
+        Guid projectId,
+        Guid mapId,
+        MapInitialStateRevisionState state)
+    {
+        if (state.Snapshot.Members.Count != 0
+            || state.Snapshot.Extent is null
+            || state.Snapshot.Revision.ParentRevisionId is not { } parentRevisionId)
+        {
+            return false;
+        }
+
+        var parent = MapInitialStateService.ReadRevisionSnapshot(database, projectId, mapId, parentRevisionId);
+        return parent.Members.Count == 0 && parent.Extent is null;
     }
 
     /// <summary>
@@ -155,39 +192,85 @@ public sealed class MapEditingUseCase(
                 $"点位 ({x}, {y}) 超出地图范围 [{extent.MinX}, {extent.MinY}] - [{extent.MaxX}, {extent.MaxY}]。");
         }
 
-        var canonicalName = NextPointName(projectId, state);
+        var canonicalName = NextName(projectId, state, "Point");
         var definitionJson = JsonSerializer.Serialize(new
         {
             canonical_name = canonicalName,
             poi_category = "natural_feature",
         });
 
-        var author = new AuthorFirstSliceGeometryUseCase(database, assetStore, _timeProvider);
-        var envelopeBytes = BuildEnvelopeBytes(projectId, mapId, state, PointGeometryFamily, new[] { x, y });
-        var result = await author.ExecuteAsync(
-            new AuthorFirstSliceGeometryRequest
-            {
-                ProjectId = projectId,
-                MapId = mapId,
-                Object = new FirstSliceGeometryAuthoringInput
-                {
-                    TypeKey = PointTypeKey,
-                    DefinitionPayloadJson = definitionJson,
-                    Components = new[]
-                    {
-                        new FirstSliceGeometryComponentInput
-                        {
-                            GeometryComponentId = GeometryRules.NewComponentId(),
-                            GeometryRole = PointGeometryRole,
-                            GeometryFamily = PointGeometryFamily,
-                            EnvelopeBytes = envelopeBytes,
-                        },
-                    },
-                },
-            },
+        var objectIdentityId = await CreateFirstSliceObjectAsync(
+            projectId,
+            mapId,
+            PointTypeKey,
+            PointGeometryRole,
+            PointGeometryFamily,
+            definitionJson,
+            new[] { x, y },
             cancellationToken).ConfigureAwait(false);
+        return new CreatedMapPoint(objectIdentityId, x, y);
+    }
 
-        return new CreatedMapPoint(result.ObjectIdentityId, x, y);
+    /// <summary>Create one river line_string from draft vertices (at least two distinct vertices).</summary>
+    public async Task<CreatedMapGeometry> CreateLineAsync(
+        Guid projectId,
+        Guid mapId,
+        IReadOnlyList<MapCoordinate> vertices,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (state, extent, _, profile) = RequireAuthoringContext(projectId, mapId);
+        var points = NormalizeVertices(vertices, profile, closeRing: false, minimumVertices: 2, "线");
+        RequireInsideExtent(extent, points, "线");
+        var canonicalName = NextName(projectId, state, "River");
+        var definitionJson = JsonSerializer.Serialize(new
+        {
+            canonical_name = canonicalName,
+            river_class = "perennial",
+        });
+        var body = points.Select(p => new[] { p.X, p.Y }).ToArray();
+        var objectIdentityId = await CreateFirstSliceObjectAsync(
+            projectId,
+            mapId,
+            RiverTypeKey,
+            RiverGeometryRole,
+            RiverGeometryFamily,
+            definitionJson,
+            body,
+            cancellationToken).ConfigureAwait(false);
+        return new CreatedMapGeometry(objectIdentityId, RiverTypeKey, canonicalName);
+    }
+
+    /// <summary>Create one landmass polygon from draft vertices (at least three distinct vertices; ring auto-closed).</summary>
+    public async Task<CreatedMapGeometry> CreateLandmassAsync(
+        Guid projectId,
+        Guid mapId,
+        IReadOnlyList<MapCoordinate> vertices,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var (state, extent, _, profile) = RequireAuthoringContext(projectId, mapId);
+        var points = NormalizeVertices(vertices, profile, closeRing: true, minimumVertices: 3, "面");
+        RequireInsideExtent(extent, points, "面");
+        var canonicalName = NextName(projectId, state, "Island");
+        var definitionJson = JsonSerializer.Serialize(new
+        {
+            canonical_name = canonicalName,
+            landform_class = "island",
+        });
+        var ring = points.Select(p => new[] { p.X, p.Y }).ToList();
+        ring.Add(new[] { points[0].X, points[0].Y });
+        var body = new[] { ring.ToArray() };
+        var objectIdentityId = await CreateFirstSliceObjectAsync(
+            projectId,
+            mapId,
+            LandmassTypeKey,
+            LandmassGeometryRole,
+            LandmassGeometryFamily,
+            definitionJson,
+            body,
+            cancellationToken).ConfigureAwait(false);
+        return new CreatedMapGeometry(objectIdentityId, LandmassTypeKey, canonicalName);
     }
 
     /// <summary>
@@ -238,7 +321,7 @@ public sealed class MapEditingUseCase(
             string.Equals(m.GeometryFamily, PointGeometryFamily, StringComparison.Ordinal))
             ?? throw new CoreDomainConflictException("点对象缺少可移动的点几何组件。");
 
-        var envelopeBytes = BuildEnvelopeBytes(projectId, mapId, state, PointGeometryFamily, new[] { x, y });
+        var envelopeBytes = BuildEnvelopeBytes(projectId, mapId, PointGeometryFamily, new[] { x, y });
         var (assetId, contentHash) = await PublishEnvelopeAssetAsync(
             projectId, envelopeBytes, spatialReference, pointManifest, cancellationToken).ConfigureAwait(false);
 
@@ -349,9 +432,10 @@ public sealed class MapEditingUseCase(
     {
         cancellationToken.ThrowIfCancellationRequested();
         var state = MapInitialStateService.ReadActiveState(database, projectId, mapId);
-        if (state.Snapshot.Revision.ParentRevisionId is null)
+        if (state.Snapshot.Revision.ParentRevisionId is null
+            || IsAuthoringBaselineRevision(projectId, mapId, state))
         {
-            throw new CoreDomainConflictException("没有可撤销的操作。");
+            throw new CoreDomainConflictException("没有可撤销的编辑操作（初始化基线不可撤销）。");
         }
 
         MapInitialStateService.Undo(
@@ -407,7 +491,108 @@ public sealed class MapEditingUseCase(
             string.Equals(type?.TypeKey, PointTypeKey, StringComparison.Ordinal));
     }
 
-    private string NextPointName(Guid projectId, MapInitialStateRevisionState state)
+    private async Task<Guid> CreateFirstSliceObjectAsync(
+        Guid projectId,
+        Guid mapId,
+        string typeKey,
+        string geometryRole,
+        string geometryFamily,
+        string definitionJson,
+        object body,
+        CancellationToken cancellationToken)
+    {
+        var author = new AuthorFirstSliceGeometryUseCase(database, assetStore, _timeProvider);
+        var envelopeBytes = BuildEnvelopeBytes(projectId, mapId, geometryFamily, body);
+        var result = await author.ExecuteAsync(
+            new AuthorFirstSliceGeometryRequest
+            {
+                ProjectId = projectId,
+                MapId = mapId,
+                Object = new FirstSliceGeometryAuthoringInput
+                {
+                    TypeKey = typeKey,
+                    DefinitionPayloadJson = definitionJson,
+                    Components = new[]
+                    {
+                        new FirstSliceGeometryComponentInput
+                        {
+                            GeometryComponentId = GeometryRules.NewComponentId(),
+                            GeometryRole = geometryRole,
+                            GeometryFamily = geometryFamily,
+                            EnvelopeBytes = envelopeBytes,
+                        },
+                    },
+                },
+            },
+            cancellationToken).ConfigureAwait(false);
+        return result.ObjectIdentityId;
+    }
+
+    private (MapInitialStateRevisionState State,
+        MapExtent Extent,
+        SpatialReferenceDefinitionRecord SpatialReference,
+        CoordinatePrecisionProfileRecord Profile) RequireAuthoringContext(Guid projectId, Guid mapId)
+    {
+        var state = MapInitialStateService.ReadActiveState(database, projectId, mapId);
+        var extent = state.Snapshot.Extent
+            ?? throw new CoreDomainConflictException("地图尚未初始化编辑范围与精度配置，请先初始化编辑范围。");
+        var spatialReference = RequireSpatialReference(projectId, mapId);
+        var profile = spatialReference.PrecisionProfile
+            ?? throw new CoreDomainConflictException(GeometryPublicationPrecisionGate.MissingProfileMessage);
+        return (state, extent, spatialReference, profile);
+    }
+
+    private static List<MapCoordinate> NormalizeVertices(
+        IReadOnlyList<MapCoordinate>? vertices,
+        CoordinatePrecisionProfileRecord profile,
+        bool closeRing,
+        int minimumVertices,
+        string label)
+    {
+        if (vertices is null || vertices.Count == 0)
+        {
+            throw new CoreDomainConflictException($"{label}至少需要 {minimumVertices} 个不同顶点。");
+        }
+
+        var normalized = new List<MapCoordinate>(vertices.Count);
+        foreach (var vertex in vertices)
+        {
+            var point = new MapCoordinate(
+                QuantizeCoordinate(vertex.X, profile),
+                QuantizeCoordinate(vertex.Y, profile));
+            if (normalized.Count == 0 || normalized[^1] != point)
+            {
+                normalized.Add(point);
+            }
+        }
+
+        if (closeRing && normalized.Count > 1 && normalized[^1] == normalized[0])
+        {
+            normalized.RemoveAt(normalized.Count - 1);
+        }
+
+        if (normalized.Count < minimumVertices || normalized.Distinct().Count() < minimumVertices)
+        {
+            throw new CoreDomainConflictException($"{label}至少需要 {minimumVertices} 个不同顶点。");
+        }
+
+        return normalized;
+    }
+
+    private static void RequireInsideExtent(MapExtent extent, IReadOnlyList<MapCoordinate> vertices, string label)
+    {
+        foreach (var vertex in vertices)
+        {
+            if (!IsInsideExtent(extent, vertex.X, vertex.Y))
+            {
+                throw new CoreDomainConflictException(
+                    $"{label}顶点 ({vertex.X}, {vertex.Y}) 超出地图范围 "
+                    + $"[{extent.MinX}, {extent.MinY}] - [{extent.MaxX}, {extent.MaxY}]。");
+            }
+        }
+    }
+
+    private string NextName(Guid projectId, MapInitialStateRevisionState state, string prefix)
     {
         var existing = new HashSet<string>(StringComparer.Ordinal);
         foreach (var member in state.Snapshot.Members)
@@ -421,7 +606,7 @@ public sealed class MapEditingUseCase(
 
         for (var number = 1; ; number++)
         {
-            var candidate = $"Point {number}";
+            var candidate = $"{prefix} {number}";
             if (!existing.Contains(candidate))
             {
                 return candidate;
@@ -481,9 +666,8 @@ public sealed class MapEditingUseCase(
     private byte[] BuildEnvelopeBytes(
         Guid projectId,
         Guid mapId,
-        MapInitialStateRevisionState state,
         string geometryFamily,
-        decimal[] pointBody)
+        object body)
     {
         var spatialReference = RequireSpatialReference(projectId, mapId);
         var profile = spatialReference.PrecisionProfile
@@ -498,7 +682,7 @@ public sealed class MapEditingUseCase(
             coordinate_precision_profile_id = profile.ProfileId,
             geometry_family = geometryFamily,
             dimension = GeometryRules.SupportedDimension,
-            body = pointBody,
+            body,
         });
         return Encoding.UTF8.GetBytes(json);
     }

@@ -58,10 +58,13 @@ public sealed class MapEditingEndToEndTests
             readiness = await editor.InitializeForAuthoringAsync(projectId, mapId);
             Assert.True(readiness.IsReady);
             Assert.Equal(MapEditingUseCase.DefaultExtent, readiness.Extent);
-            Assert.True(readiness.CanUndo); // extent declaration is a formal revision
+            Assert.False(readiness.CanUndo); // initialization is an un-undoable editing baseline
             Assert.False(readiness.CanRedo);
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.UndoAsync(projectId, mapId));
 
             var created = await editor.CreatePointAsync(projectId, mapId, 12.5m, -7.5m);
+            Assert.True(editor.ReadReadiness(projectId, mapId).CanUndo);
             var initialInfo = Assert.IsType<MapObjectEditInfo>(
                 editor.ReadObjectInfo(projectId, mapId, created.ObjectIdentityId));
             Assert.Equal("Point 1", initialInfo.CanonicalName);
@@ -166,6 +169,123 @@ public sealed class MapEditingEndToEndTests
     }
 
     [Fact]
+    public async Task ApplicationWorkflow_CreatesLineAndLandmass_AndKeepsInitializationAsBaseline()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"wv-map-geometry-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        ProjectSession? session = null;
+
+        try
+        {
+            (session, _) = await CreateAndOpenProjectAsync(root);
+            var projectId = Assert.IsType<Guid>(session.ProjectId);
+            var core = new SqliteCoreDomainDatabase(session.Database);
+            var mapId = MapService.CreateMap(core, projectId, "Geometry map", nowUtcMs: 100).Map.MapId;
+            var editor = new MapEditingUseCase(core, session.AssetStore);
+
+            var readiness = await editor.InitializeForAuthoringAsync(projectId, mapId);
+            Assert.False(readiness.CanUndo);
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.UndoAsync(projectId, mapId));
+
+            var line = await editor.CreateLineAsync(
+                projectId,
+                mapId,
+                new[]
+                {
+                    new MapCoordinate(0m, 0m),
+                    new MapCoordinate(10m, 0m),
+                    new MapCoordinate(10m, 5m),
+                });
+            var lineInfo = Assert.IsType<MapObjectEditInfo>(
+                editor.ReadObjectInfo(projectId, mapId, line.ObjectIdentityId));
+            Assert.Equal("River 1", lineInfo.CanonicalName);
+            Assert.Equal(MapEditingUseCase.RiverTypeKey, lineInfo.TypeKey);
+            Assert.False(lineInfo.IsPoint);
+
+            var landmass = await editor.CreateLandmassAsync(
+                projectId,
+                mapId,
+                new[]
+                {
+                    new MapCoordinate(20m, 20m),
+                    new MapCoordinate(30m, 20m),
+                    new MapCoordinate(25m, 30m),
+                });
+            var landmassInfo = Assert.IsType<MapObjectEditInfo>(
+                editor.ReadObjectInfo(projectId, mapId, landmass.ObjectIdentityId));
+            Assert.Equal("Island 1", landmassInfo.CanonicalName);
+            Assert.Equal(MapEditingUseCase.LandmassTypeKey, landmassInfo.TypeKey);
+            Assert.False(landmassInfo.IsPoint);
+
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.CreateLineAsync(projectId, mapId, new[] { new MapCoordinate(1m, 1m) }));
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.CreateLineAsync(
+                    projectId,
+                    mapId,
+                    new[] { new MapCoordinate(1m, 1m), new MapCoordinate(1m, 1m) }));
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.CreateLandmassAsync(
+                    projectId,
+                    mapId,
+                    new[] { new MapCoordinate(1m, 1m), new MapCoordinate(5m, 5m) }));
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.CreateLineAsync(
+                    projectId,
+                    mapId,
+                    new[] { new MapCoordinate(0m, 0m), new MapCoordinate(2001m, 0m) }));
+
+            var state = MapInitialStateService.ReadActiveState(core, projectId, mapId);
+            Assert.Equal(2, state.Snapshot.Members.Count);
+
+            var lineMember = state.Snapshot.Members.Single(m => m.ObjectIdentityId == line.ObjectIdentityId);
+            var lineManifest = Assert.Single(GeometryComponentManifestReader.Read(lineMember.MembershipPayloadJson));
+            var lineBody = await ReadEnvelopeBodyAsync(session, lineManifest.ContentHash);
+            Assert.Equal(3, lineBody.GetArrayLength());
+            Assert.Equal((0m, 0m), (lineBody[0][0].GetDecimal(), lineBody[0][1].GetDecimal()));
+            Assert.Equal((10m, 0m), (lineBody[1][0].GetDecimal(), lineBody[1][1].GetDecimal()));
+            Assert.Equal((10m, 5m), (lineBody[2][0].GetDecimal(), lineBody[2][1].GetDecimal()));
+
+            var landmassMember = state.Snapshot.Members.Single(m => m.ObjectIdentityId == landmass.ObjectIdentityId);
+            var landmassManifest = Assert.Single(GeometryComponentManifestReader.Read(landmassMember.MembershipPayloadJson));
+            var landmassBody = await ReadEnvelopeBodyAsync(session, landmassManifest.ContentHash);
+            var ring = landmassBody[0];
+            Assert.Equal(4, ring.GetArrayLength());
+            Assert.Equal((20m, 20m), (ring[0][0].GetDecimal(), ring[0][1].GetDecimal()));
+            Assert.Equal((30m, 20m), (ring[1][0].GetDecimal(), ring[1][1].GetDecimal()));
+            Assert.Equal((25m, 30m), (ring[2][0].GetDecimal(), ring[2][1].GetDecimal()));
+            Assert.Equal((20m, 20m), (ring[3][0].GetDecimal(), ring[3][1].GetDecimal()));
+
+            await editor.DeleteObjectAsync(projectId, mapId, line.ObjectIdentityId);
+            Assert.Single(MapInitialStateService.ReadActiveState(core, projectId, mapId).Snapshot.Members);
+            await editor.UndoAsync(projectId, mapId);
+            Assert.Equal(2, MapInitialStateService.ReadActiveState(core, projectId, mapId).Snapshot.Members.Count);
+            await editor.UndoAsync(projectId, mapId);
+            Assert.Single(MapInitialStateService.ReadActiveState(core, projectId, mapId).Snapshot.Members);
+            await editor.UndoAsync(projectId, mapId);
+            Assert.Empty(MapInitialStateService.ReadActiveState(core, projectId, mapId).Snapshot.Members);
+            Assert.False(editor.ReadReadiness(projectId, mapId).CanUndo);
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.UndoAsync(projectId, mapId));
+            await editor.RedoAsync(projectId, mapId);
+            Assert.Single(MapInitialStateService.ReadActiveState(core, projectId, mapId).Snapshot.Members);
+        }
+        finally
+        {
+            if (session is not null && session.State != ProjectSessionState.Closed)
+            {
+                try { await session.CloseAsync(); } catch { /* preserve the primary failure */ }
+            }
+
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task DesktopViewModel_RefreshesSelectionSnapshotThroughCreateMoveDeleteUndoRedo()
     {
         var root = Path.Combine(Path.GetTempPath(), $"wv-map-editing-vm-{Guid.NewGuid():N}");
@@ -210,10 +330,15 @@ public sealed class MapEditingEndToEndTests
             Assert.True(viewModel.IsEditingReady);
             Assert.False(viewModel.IsEditingSetupRequired);
             Assert.False(viewModel.CanInitializeEditing);
+            Assert.False(viewModel.CanUndo);
+            await viewModel.UndoMapEditAsync();
+            Assert.False(viewModel.CanUndo);
+            Assert.Contains("撤销失败", viewModel.WorkspaceStatusText);
 
             await viewModel.CreatePointAtAsync(new ScenePoint(10d, 20d));
             Assert.True(viewModel.HasSelectedObject);
             Assert.True(viewModel.IsSelectedPoint);
+            Assert.True(viewModel.CanUndo);
             Assert.Equal("Point 1", viewModel.SelectedObjectName);
             Assert.NotNull(viewModel.SelectedObjectId);
             Assert.Contains("Point 1", viewModel.WorkspaceStatusText);
@@ -275,6 +400,74 @@ public sealed class MapEditingEndToEndTests
             var redoSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             Assert.Empty(redoSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePointItem>());
 
+            await viewModel.CreateLineAsync(
+                new[]
+                {
+                    new ScenePoint(0d, 0d),
+                    new ScenePoint(40d, 10d),
+                    new ScenePoint(60d, 0d),
+                });
+            Assert.True(viewModel.HasSelectedObject);
+            Assert.False(viewModel.IsSelectedPoint);
+            Assert.Equal("River 1", viewModel.SelectedObjectName);
+            Assert.Equal("线（river）", viewModel.SelectedObjectTypeText);
+            Assert.Equal("—", viewModel.SelectedObjectCoordinatesText);
+            Assert.Contains("已创建线", viewModel.WorkspaceStatusText);
+            var lineId = viewModel.SelectedObjectId!.Value;
+            var lineSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
+            var lineItem = Assert.Single(lineSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+            Assert.Equal(lineId, lineItem.Source.ObjectIdentityId);
+            Assert.Contains(lineSnapshot.Labels.Candidates, c => c.SourceId == lineId && c.Text == "River 1");
+
+            await viewModel.SaveSelectedObjectNameAsync("  Main River  ");
+            Assert.Equal("Main River", viewModel.SelectedObjectName);
+            var renamedLineSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
+            Assert.Contains(renamedLineSnapshot.Labels.Candidates, c => c.SourceId == lineId && c.Text == "Main River");
+
+            await viewModel.DeleteSelectedObjectAsync();
+            var deletedLineSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
+            Assert.Empty(deletedLineSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+            await viewModel.UndoMapEditAsync();
+            var restoredLineSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
+            var restoredLine = Assert.Single(
+                restoredLineSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+            Assert.Equal(lineId, restoredLine.Source.ObjectIdentityId);
+            Assert.Equal(
+                "Main River",
+                new MapEditingUseCase(
+                    new SqliteCoreDomainDatabase(session!.Database),
+                    session.AssetStore).ReadObjectInfo(projectId, mapId, lineId)?.CanonicalName);
+
+            await viewModel.CreatePolygonAsync(
+                new[]
+                {
+                    new ScenePoint(-50d, -50d),
+                    new ScenePoint(-10d, -50d),
+                    new ScenePoint(-30d, -10d),
+                });
+            Assert.True(viewModel.HasSelectedObject);
+            Assert.False(viewModel.IsSelectedPoint);
+            Assert.Equal("Island 1", viewModel.SelectedObjectName);
+            Assert.Equal("面（landmass）", viewModel.SelectedObjectTypeText);
+            Assert.Equal("—", viewModel.SelectedObjectCoordinatesText);
+            Assert.Contains("已创建面", viewModel.WorkspaceStatusText);
+            var polygonId = viewModel.SelectedObjectId!.Value;
+            var polygonSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
+            var polygonItem = Assert.Single(
+                polygonSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePolygonItem>());
+            Assert.Equal(polygonId, polygonItem.Source.ObjectIdentityId);
+            Assert.Contains(polygonSnapshot.Labels.Candidates, c => c.SourceId == polygonId && c.Text == "Island 1");
+
+            await viewModel.DeleteSelectedObjectAsync();
+            var deletedPolygonSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
+            Assert.Empty(deletedPolygonSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePolygonItem>());
+            Assert.Single(deletedPolygonSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+            await viewModel.UndoMapEditAsync();
+            var restoredPolygonSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
+            var restoredPolygon = Assert.Single(
+                restoredPolygonSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePolygonItem>());
+            Assert.Equal(polygonId, restoredPolygon.Source.ObjectIdentityId);
+
             await viewModel.CloseProjectLifetimeAsync();
             viewModel = null;
             session = null;
@@ -328,6 +521,14 @@ public sealed class MapEditingEndToEndTests
         var session = Assert.IsType<ProjectSession>(opened.Session);
         Assert.True(session.IsReady);
         return (session, packageRoot);
+    }
+
+    private static async Task<JsonElement> ReadEnvelopeBodyAsync(ProjectSession session, string contentHash)
+    {
+        await using var stream = await session.AssetStore.OpenReadAsync(contentHash, CancellationToken.None);
+        Assert.NotNull(stream);
+        using var document = await JsonDocument.ParseAsync(stream!);
+        return document.RootElement.GetProperty("body").Clone();
     }
 
     private static async Task<(decimal X, decimal Y)> ReadPointCoordinatesAsync(ProjectSession session, string contentHash)

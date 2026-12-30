@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -16,6 +17,8 @@ internal enum MapEditTool
 {
     Select,
     CreatePoint,
+    CreateLine,
+    CreatePolygon,
 }
 
 /// <summary>
@@ -54,6 +57,8 @@ internal sealed class MapViewportControl : Control
     private Guid? _primaryObjectId;
     private ScenePoint? _dragPreviewWorldPoint;
     private Point? _createPreviewPoint;
+    private readonly List<ScenePoint> _draftVertices = new();
+    private ScenePoint? _draftPreviewWorldPoint;
 
     /// <summary>Primary click on an object or empty canvas; null clears selection.</summary>
     internal event Action<Guid?>? SelectionRequested;
@@ -63,6 +68,12 @@ internal sealed class MapViewportControl : Control
 
     /// <summary>Confirmed point move at world coordinates.</summary>
     internal event Action<Guid, ScenePoint>? MovePointRequested;
+
+    /// <summary>Confirmed line/polygon draft committed by Enter or double click.</summary>
+    internal event Action<MapEditTool, IReadOnlyList<ScenePoint>>? GeometryDraftCommitRequested;
+
+    /// <summary>Draft vertex count changed (0 = cleared); host updates its status hint.</summary>
+    internal event Action<MapEditTool, int>? DraftChanged;
 
     internal MapEditTool EditTool
     {
@@ -78,8 +89,42 @@ internal sealed class MapViewportControl : Control
             CancelPrimaryGesture();
             _createPreviewPoint = null;
             _dragPreviewWorldPoint = null;
+            _draftVertices.Clear();
+            _draftPreviewWorldPoint = null;
             InvalidateVisual();
         }
+    }
+
+    internal int DraftVertexCount => _draftVertices.Count;
+
+    internal void CancelDraft()
+    {
+        if (_draftVertices.Count == 0 && _draftPreviewWorldPoint is null)
+        {
+            return;
+        }
+
+        _draftVertices.Clear();
+        _draftPreviewWorldPoint = null;
+        InvalidateVisual();
+    }
+
+    internal bool TryCommitDraft()
+    {
+        var minimum = _editTool == MapEditTool.CreateLine ? 2 : 3;
+        if (_draftVertices.Count < minimum)
+        {
+            DraftChanged?.Invoke(_editTool, _draftVertices.Count);
+            return false;
+        }
+
+        var vertices = _draftVertices.ToArray();
+        var tool = _editTool;
+        _draftVertices.Clear();
+        _draftPreviewWorldPoint = null;
+        InvalidateVisual();
+        GeometryDraftCommitRequested?.Invoke(tool, vertices);
+        return true;
     }
 
     internal void SetSelectedWorldPoint(ScenePoint? point)
@@ -163,6 +208,7 @@ internal sealed class MapViewportControl : Control
 
         _binding = binding;
         _selectedWorldPoint = null;
+        CancelDraft();
         CancelPrimaryGesture();
         PushViewportSize();
         InvalidateVisual();
@@ -330,6 +376,44 @@ internal sealed class MapViewportControl : Control
             context.DrawLine(pen, new Point(pointer.X, pointer.Y - arm), new Point(pointer.X, pointer.Y + arm));
             context.DrawEllipse(PreviewBrush, pen, pointer, 5, 5);
         }
+
+        if ((_editTool is MapEditTool.CreateLine or MapEditTool.CreatePolygon) && _draftVertices.Count > 0)
+        {
+            var pen = new Pen(SelectionRingBrush, 1.5);
+            Point? previous = null;
+            Point first = default;
+            foreach (var vertex in _draftVertices)
+            {
+                var screen = transform.WorldToScreen(vertex);
+                var current = new Point(screen.X, screen.Y);
+                if (previous is { } prev)
+                {
+                    context.DrawLine(pen, prev, current);
+                }
+                else
+                {
+                    first = current;
+                }
+
+                context.DrawEllipse(PreviewBrush, pen, current, 4, 4);
+                previous = current;
+            }
+
+            if (_draftPreviewWorldPoint is { } previewWorld)
+            {
+                var previewScreen = transform.WorldToScreen(previewWorld);
+                var previewPoint = new Point(previewScreen.X, previewScreen.Y);
+                if (previous is { } last)
+                {
+                    context.DrawLine(new Pen(PreviewBrush, 1.5), last, previewPoint);
+                }
+
+                if (_editTool == MapEditTool.CreatePolygon && _draftVertices.Count >= 2)
+                {
+                    context.DrawLine(new Pen(PreviewBrush, 1), previewPoint, first);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -354,6 +438,12 @@ internal sealed class MapViewportControl : Control
         var properties = e.GetCurrentPoint(this).Properties;
         if (properties.IsLeftButtonPressed)
         {
+            if (_editTool is MapEditTool.CreateLine or MapEditTool.CreatePolygon)
+            {
+                HandleDraftPointerPressed(e);
+                return;
+            }
+
             BeginPrimaryGesture(e);
             return;
         }
@@ -369,6 +459,31 @@ internal sealed class MapViewportControl : Control
         _panActive = false;
         _lastPanPoint = _panOriginPoint;
         e.Pointer.Capture(this);
+        e.Handled = true;
+    }
+
+    private void HandleDraftPointerPressed(PointerPressedEventArgs e)
+    {
+        if (_binding is null || _binding.IsClosed)
+        {
+            return;
+        }
+
+        Focus();
+        if (e.ClickCount >= 2)
+        {
+            e.Handled = true;
+            TryCommitDraft();
+            return;
+        }
+
+        var pointer = e.GetPosition(this);
+        var transform = new ViewportTransform(_binding.Camera, Bounds.Width, Bounds.Height);
+        var world = transform.ScreenToWorld(new ViewportLogicalPixel(pointer.X, pointer.Y));
+        _draftVertices.Add(world);
+        _draftPreviewWorldPoint = world;
+        DraftChanged?.Invoke(_editTool, _draftVertices.Count);
+        InvalidateVisual();
         e.Handled = true;
     }
 
@@ -440,6 +555,18 @@ internal sealed class MapViewportControl : Control
         else
         {
             PointerWorldPositionChanged?.Invoke(null);
+        }
+
+        if ((_editTool is MapEditTool.CreateLine or MapEditTool.CreatePolygon)
+            && _binding is { IsClosed: false } draftBinding
+            && Bounds.Width > 0 && Bounds.Height > 0
+            && _draftVertices.Count > 0)
+        {
+            var draftPointer = e.GetPosition(this);
+            var draftTransform = new ViewportTransform(draftBinding.Camera, Bounds.Width, Bounds.Height);
+            _draftPreviewWorldPoint = draftTransform.ScreenToWorld(
+                new ViewportLogicalPixel(draftPointer.X, draftPointer.Y));
+            InvalidateVisual();
         }
 
         if (_primaryPointer is not null && ReferenceEquals(_primaryPointer, e.Pointer))
@@ -598,6 +725,43 @@ internal sealed class MapViewportControl : Control
     {
         base.OnPointerExited(e);
         PointerWorldPositionChanged?.Invoke(null);
+    }
+
+    protected override void OnKeyDown(Avalonia.Input.KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (_editTool is not (MapEditTool.CreateLine or MapEditTool.CreatePolygon))
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            CancelDraft();
+            DraftChanged?.Invoke(_editTool, 0);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Back)
+        {
+            if (_draftVertices.Count > 0)
+            {
+                _draftVertices.RemoveAt(_draftVertices.Count - 1);
+                _draftPreviewWorldPoint = _draftVertices.Count > 0 ? _draftVertices[^1] : null;
+                DraftChanged?.Invoke(_editTool, _draftVertices.Count);
+                InvalidateVisual();
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            TryCommitDraft();
+        }
     }
 
     protected override void OnLostFocus(FocusChangedEventArgs e)

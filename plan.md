@@ -2681,3 +2681,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - `MapEditingUseCase` 新增 `RenameObjectAsync`：仅重写当前 Object Definition 的 `canonical_name`（trim 后禁止空名），保留其余 descriptor 字段，经 `ObjectDefinitionService.EditDefinition` 的 expected-hash CAS 正式写入；不直接改表。定义编辑属于 retroactive current-definition，不进入 Initial State revision Undo/Redo 历史。
 - Inspector 增加可编辑名称文本框、`保存名称` 按钮与 Enter 提交；`ProjectWorkspaceViewModel.SaveSelectedObjectNameAsync` 校验空名/未变化，保存后刷新 Inspector、场景快照与地图标签，并在失败时恢复权威名称。
 - 扩展 `MapEditingEndToEndTests`：用例级验证重命名、CAS 前空名校验、其他定义字段保留与关闭重开后的名称持久化；Desktop 验证名称保存驱动场景标签更新（`Point 1` → `Spring`）且点位不变。验证：Debug 全解决方案 `2,506` 通过 / 0 失败（Desktop 592），Release `2,502` 通过 / 0 失败（Desktop 588）。限制：名称编辑不进入 Undo/Redo 栈；其他属性字段与线/面创建仍待后续切片。
+
+## 10.154 最小地图编辑器 M1：线/面创建闭环与初始化基线保护 — 2026-12-30
+
+- `MapEditingUseCase` 新增 `CreateLineAsync`（`river` / `line_string`，至少 2 个不同顶点，自动命名 `River N`）与 `CreateLandmassAsync`（`landmass` / `polygon`，至少 3 个不同顶点并自动追加首点闭合环，自动命名 `Island N`）；顶点按精度 profile 量化、校验范围并按连续重复顶点归类，统一经 `AuthorFirstSliceGeometryUseCase` 正式路径发布不可变 Asset 与 Initial State revision。初始化后的 extent 基线 revision 通过 `IsAuthoringBaselineRevision` 识别：`CanUndo=false`，`UndoAsync` 拒绝撤回到未初始化状态，空地图初始化为不可被编辑器 Undo 撤销的基线。
+- `MapViewportControl` 扩展 `MapEditTool` 为 `Select / CreatePoint / CreateLine / CreatePolygon`：线与面工具左键单击追加顶点、鼠标移动显示橡皮筋预览（面额外显示闭合预览线）、`Backspace` 删除上一顶点、`Enter` 或双击提交、`Esc` 取消草稿，提交/取消后清空草稿；右键平移与现有选择/点拖动路径保持不变。`ProjectWorkspaceViewModel` 增加 `CreateLineAsync/CreatePolygonAsync`，选中线/面时 Inspector 显示类型（`线（river）`/`面（landmass）`）与坐标 `—`，支持选择后改名、删除、Undo/Redo 与关闭重开；`ProjectWindow` 工具栏增加 `＋ 线`、`＋ 面` 按钮并绑定草稿事件与状态提示。
+- 测试：`MapEditingEndToEndTests` 更新初始化基线断言并新增 `ApplicationWorkflow_CreatesLineAndLandmass_AndKeepsInitializationAsBaseline`（线/面 envelope body、无效顶点/越界拒绝、删除/Undo 回到基线后不可再撤销、Redo 恢复）；Desktop ViewModel 流程补充线/面创建、快照条目与标签、改名、删除、Undo 恢复；`MapViewportControlInputTests` 新增 3 条草稿输入测试（线：加顶点/Backspace/Enter 提交；面：不足 3 点不提交/Esc 取消/3 点提交；双击提交且不重复末顶点）。验证：Debug 全解决方案 `2,510` 通过 / 0 失败（Desktop 596），Release `2,506` 通过 / 0 失败（Desktop 592）。
+- 范围限制：线/面暂不支持移动或顶点编辑（M4）；名称编辑仍不进入 Undo/Redo 栈；未做真实窗口 GUI 冒烟与独立审查；GPU 继续后置。提交推送 `master`（不建 PR）。

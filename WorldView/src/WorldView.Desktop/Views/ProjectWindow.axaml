@@ -231,6 +231,14 @@
                                 Click="OnCreatePointToolClick"
                                 IsEnabled="{Binding IsEditingReady, FallbackValue=False}"
                                 ToolTip.Tip="在地图上点击创建一个点（需先初始化编辑范围）" />
+                        <Button x:Name="CreateLineToolButton" Classes="tool-button" Content="＋ 线"
+                                Click="OnCreateLineToolClick"
+                                IsEnabled="{Binding IsEditingReady, FallbackValue=False}"
+                                ToolTip.Tip="连续左键添加顶点；Enter 或双击提交，Backspace 删除上一顶点，Esc 取消" />
+                        <Button x:Name="CreatePolygonToolButton" Classes="tool-button" Content="＋ 面"
+                                Click="OnCreatePolygonToolClick"
+                                IsEnabled="{Binding IsEditingReady, FallbackValue=False}"
+                                ToolTip.Tip="连续左键添加顶点；Enter 或双击提交（自动闭合），Backspace 删除上一顶点，Esc 取消" />
                         <Button x:Name="UndoButton" Classes="tool-button" Content="撤销"
                                 Click="OnUndoEditClick"
                                 IsEnabled="{Binding CanUndo, FallbackValue=False}"

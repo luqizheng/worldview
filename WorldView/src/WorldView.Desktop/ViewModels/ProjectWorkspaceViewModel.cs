@@ -776,7 +776,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
                 token => Editing.InitializeForAuthoringAsync(projectId, workspace.Context.MapId, token),
                 cancellationToken).ConfigureAwait(true);
             RefreshEditingState(workspace);
-            WorkspaceStatusText = "地图编辑范围已初始化（-1000..1000，最小要素 1 单位），可以开始创建点。";
+            WorkspaceStatusText = "地图编辑范围已初始化（-1000..1000，最小要素 1 单位），可以开始创建点、线、面。";
         }
         catch (Exception ex)
         {
@@ -822,6 +822,67 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         catch (Exception ex)
         {
             WorkspaceStatusText = $"创建点失败：{ex.Message}";
+            RefreshEditingState(workspace);
+        }
+        finally
+        {
+            IsEditingBusy = false;
+        }
+    }
+
+    public Task CreateLineAsync(
+        IReadOnlyList<ScenePoint> vertices,
+        CancellationToken cancellationToken = default)
+        => CreateGeometryAsync(isPolygon: false, vertices, cancellationToken);
+
+    public Task CreatePolygonAsync(
+        IReadOnlyList<ScenePoint> vertices,
+        CancellationToken cancellationToken = default)
+        => CreateGeometryAsync(isPolygon: true, vertices, cancellationToken);
+
+    private async Task CreateGeometryAsync(
+        bool isPolygon,
+        IReadOnlyList<ScenePoint> vertices,
+        CancellationToken cancellationToken)
+    {
+        if (SelectedWorkspace is not { } workspace
+            || Session.ProjectId is not { } projectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        var label = isPolygon ? "面" : "线";
+        if (!IsEditingReady)
+        {
+            WorkspaceStatusText = $"请先初始化地图编辑范围，再创建{label}。";
+            return;
+        }
+
+        IsEditingBusy = true;
+        try
+        {
+            var coordinates = new List<MapCoordinate>(vertices.Count);
+            foreach (var vertex in vertices)
+            {
+                coordinates.Add(new MapCoordinate(ToWorldDecimal(vertex.X), ToWorldDecimal(vertex.Y)));
+            }
+
+            var execution = await ExecuteMapSourceMutationAsync(
+                workspace,
+                token => isPolygon
+                    ? Editing.CreateLandmassAsync(projectId, workspace.Context.MapId, coordinates, token)
+                    : Editing.CreateLineAsync(projectId, workspace.Context.MapId, coordinates, token),
+                cancellationToken).ConfigureAwait(true);
+            var created = execution.MutationResult;
+            SelectedObjectId = created.ObjectIdentityId;
+            SelectedObjectWorldPoint = null;
+            RefreshEditingState(workspace);
+            WorkspaceStatusText = $"已创建{label}「{SelectedObjectName}」（已保存）。";
+        }
+        catch (Exception ex)
+        {
+            WorkspaceStatusText = $"创建{label}失败：{ex.Message}";
             RefreshEditingState(workspace);
         }
         finally
@@ -1055,9 +1116,9 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             IsEditingSetupRequired = !readiness.IsReady;
             CanInitializeEditing = !readiness.IsReady && readiness.MemberCount == 0;
             EditingSetupHint = readiness.IsReady
-                ? "左键选择对象；选择点后按住拖动可移动。"
+                ? "左键选择对象；选择点后按住拖动可移动；可切换工具创建点、线、面。"
                 : readiness.MemberCount == 0
-                    ? "此地图尚未配置编辑范围。点击“初始化编辑”后即可创建点。"
+                    ? "此地图尚未配置编辑范围。点击“初始化编辑”后即可创建点、线、面。"
                     : "此地图已有内容但缺少编辑精度配置，当前无法初始化。";
             CanUndo = readiness.CanUndo;
             CanRedo = readiness.CanRedo;
