@@ -1073,6 +1073,47 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         }
     }
 
+    public async Task TranslateSelectedGeometryAsync(
+        Guid objectIdentityId,
+        double deltaX,
+        double deltaY,
+        CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is not { } workspace
+            || Session.ProjectId is not { } projectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        var dx = ToWorldDecimal(deltaX);
+        var dy = ToWorldDecimal(deltaY);
+        var badge = SelectedMapObjectListItem?.TypeBadge ?? "对象";
+        IsEditingBusy = true;
+        try
+        {
+            var execution = await ExecuteMapSourceMutationAsync(
+                workspace,
+                token => Editing.TranslateGeometryAsync(
+                    projectId, workspace.Context.MapId, objectIdentityId, dx, dy, token),
+                cancellationToken).ConfigureAwait(true);
+            SelectedObjectId = objectIdentityId;
+            RefreshEditingState(workspace);
+            WorkspaceStatusText = execution.MutationResult
+                ? $"已平移{badge}「{SelectedObjectName}」（已保存）。"
+                : "平移未改变几何位置。";
+        }
+        catch (Exception ex)
+        {
+            WorkspaceStatusText = $"平移对象失败：{ex.Message}";
+            RefreshEditingState(workspace);
+        }
+        finally
+        {
+            IsEditingBusy = false;
+        }
+    }
+
     public async Task DeleteSelectedObjectAsync(CancellationToken cancellationToken = default)
     {
         if (SelectedWorkspace is not { } workspace
@@ -1338,7 +1379,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             };
             SelectedObjectHint = info.IsPoint
                 ? "选中点：按住左键拖动可移动；可改名或删除（可撤销）。"
-                : "选中对象可改名或删除（可撤销）；当前版本暂不支持移动线/面或编辑其顶点。";
+                : "选中线/面：按住左键拖动可整体平移；可改名或删除（可撤销）；顶点编辑暂未支持。";
             var point = FindPointInSnapshot(workspace, objectId);
             SelectedObjectWorldPoint = point;
             SelectedObjectCoordinatesText = point is { } p

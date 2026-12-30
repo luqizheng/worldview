@@ -2702,3 +2702,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - `ProjectWorkspaceViewModel.ExportSelectedViewportPng(path)` 复用当前选中工作区的存活 Binding 导出并更新状态栏；`ProjectWindow` 工具栏新增 `导出 PNG` 按钮（`ExportViewportButton`），经系统保存对话框选择本地路径（建议文件名取地图名并清理非法文件名），取消不写文件，失败在状态栏提示，成功提示文件名与像素尺寸。
 - `MapEditorWindowInteractionTests` 扩展：在完成线/面创建、改名、删除与 Undo 后导出当前视口，验证 PNG 签名、解码像素尺寸与导出结果一致且图像包含非背景地图内容，并验证状态提示。验证：Debug 全解决方案 `2,511` 通过 / 0 失败（Desktop `597`），Release 全解决方案 `2,507` 通过 / 0 失败（Desktop `593`）。
 - 范围限制：M3 剩余项（生成可导出的大型 `.wvproject` 夹具、500k 低缩放真实窗口验收与基于证据的预算默认策略决策）尚未完成；真实保存对话框与真实窗口导出未做 GUI 冒烟；预算仍未冻结、默认 identity。
+
+## 10.157 最小地图编辑器 M4（一）：线/面整体平移 — 2026-12-30
+
+- `MapEditingUseCase.TranslateGeometryAsync(projectId, mapId, objectIdentityId, deltaX, deltaY)`：仅接受 River（line_string）与 Landmass（polygon）；读取当前几何 Asset 的 envelope body，对每个顶点按 Map 精度配置量化并校验仍在声明范围内，保持线/面顶点数与面闭合环，发布新不可变几何 Asset 并在同一组件身份下重写 membership 后追加一次完整 Initial State revision；平移后无实际变化返回 false 且不写 revision；越界或量化后顶点塌缩抛出冲突错误。`RewritePointMembership` 更名为 `RewriteMembershipGeometryComponent` 复用于点/线/面。
+- `MapViewportControl`：选择工具下命中线/面并左键拖动超过既有死区阈值后，在释放时发出 `TranslateGeometryRequested(objectId, worldDeltaX, worldDeltaY)`（未拖动仍走原选择路径）；点的拖动逻辑不变。当前为释放后提交，不提供拖动过程实时预览。`ProjectWindow` 接线到 `ProjectWorkspaceViewModel.TranslateSelectedGeometryAsync`，平移成功保持选中并提示“已平移线/面「名称」（已保存）”，失败或无可撤销变化在状态栏提示；Inspector 选中线/面提示与选择工具提示更新为可拖动整体平移、顶点编辑暂未支持。
+- 测试：`MapEditingEndToEndTests` 新增 `ApplicationWorkflow_TranslatesLineAndLandmass_AndRejectsOutOfExtent`，覆盖线/面平移后的 exact Decimal 顶点与闭合环、零位移 no-op 不增加 revision、越界拒绝、Undo/Redo 恢复；Desktop VM 流程补充 `TranslateSelectedGeometryAsync` 后快照顶点与状态断言；`MapEditorWindowInteractionTests` 在真实 `ProjectWindow` 上对新建线执行真实指针左键拖动并验证场景顶点平移与状态提示。验证：Debug 全解决方案 `2,512` 通过 / 0 失败（Desktop `598`），Release 全解决方案 `2,508` 通过 / 0 失败（Desktop `594`）。
+- 范围限制：线/面顶点级编辑（增删/移动单个顶点）未做；拖动无实时预览；M3 剩余项（大型 `.wvproject` 夹具、500k 低缩放真实窗口验收与预算默认策略决策）仍待完成。

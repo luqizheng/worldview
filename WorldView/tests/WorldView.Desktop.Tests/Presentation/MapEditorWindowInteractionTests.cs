@@ -127,6 +127,29 @@ public sealed class MapEditorWindowInteractionTests
                 Assert.Equal("River 1", window.InspectorNameText.Text);
                 Assert.Equal("共 1 个对象：点 0 · 线 1 · 面 0", window.MapObjectSummaryText.Text);
 
+                // Drag the selected line on the canvas: the whole line translates by the
+                // pointer delta through MapViewportControl -> ProjectWindow -> VM -> use case.
+                var dragWorkspace = Assert.Single(viewModel.Workspaces);
+                var dragBinding = Assert.IsType<MapViewportBinding>(viewModel.GetViewportBinding(dragWorkspace));
+                var lineBeforeDrag = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+                var dragStartWorld = new ScenePoint(
+                    (lineBeforeDrag.Parts[0].Vertices[0].X + lineBeforeDrag.Parts[0].Vertices[1].X) / 2d,
+                    (lineBeforeDrag.Parts[0].Vertices[0].Y + lineBeforeDrag.Parts[0].Vertices[1].Y) / 2d);
+                var dragTransform = new ViewportTransform(dragBinding.Camera, viewport.Bounds.Width, viewport.Bounds.Height);
+                var dragScreen = dragTransform.WorldToScreen(dragStartWorld);
+                var dragStart = viewport.TranslatePoint(new Point(dragScreen.X, dragScreen.Y), window)!.Value;
+                var dragEnd = new Point(dragStart.X + 24d, dragStart.Y);
+                window.MouseMove(dragStart);
+                window.MouseDown(dragStart, MouseButton.Left);
+                window.MouseMove(dragEnd);
+                window.MouseUp(dragEnd, MouseButton.Left);
+                await PumpUntilAsync(() => viewModel.WorkspaceStatusText.Contains("已平移线"), "拖动线后未完成整体平移");
+                var lineAfterDrag = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+                Assert.True(lineAfterDrag.Parts[0].Vertices[0].X > lineBeforeDrag.Parts[0].Vertices[0].X);
+                Assert.Equal(lineId, viewModel.SelectedObjectId);
+
                 // Create a polygon through real toolbar + canvas clicks + Enter.
                 ClickControl(window, window.CreatePolygonToolButton);
                 Pump();

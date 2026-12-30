@@ -54,6 +54,7 @@ internal sealed class MapViewportControl : Control
     private Point _primaryOriginPoint;
     private bool _primaryDragActive;
     private bool _primaryIsPoint;
+    private bool _primaryIsGeometry;
     private Guid? _primaryObjectId;
     private ScenePoint? _dragPreviewWorldPoint;
     private Point? _createPreviewPoint;
@@ -68,6 +69,9 @@ internal sealed class MapViewportControl : Control
 
     /// <summary>Confirmed point move at world coordinates.</summary>
     internal event Action<Guid, ScenePoint>? MovePointRequested;
+
+    /// <summary>Confirmed drag translation for a selected line or polygon (world-unit delta).</summary>
+    internal event Action<Guid, double, double>? TranslateGeometryRequested;
 
     /// <summary>Confirmed line/polygon draft committed by Enter or double click.</summary>
     internal event Action<MapEditTool, IReadOnlyList<ScenePoint>>? GeometryDraftCommitRequested;
@@ -499,6 +503,7 @@ internal sealed class MapViewportControl : Control
         _primaryPointer = e.Pointer;
         _primaryDragActive = false;
         _primaryIsPoint = false;
+        _primaryIsGeometry = false;
         _primaryObjectId = null;
         _dragPreviewWorldPoint = null;
 
@@ -531,6 +536,10 @@ internal sealed class MapViewportControl : Control
                     _primaryIsPoint = true;
                     _selectedWorldPoint = pointItem.Position;
                     InvalidateVisual();
+                }
+                else if (chosen.Item is SceneLineItem or ScenePolygonItem)
+                {
+                    _primaryIsGeometry = true;
                 }
             }
         }
@@ -595,6 +604,16 @@ internal sealed class MapViewportControl : Control
                         _dragPreviewWorldPoint = dragTransform.ScreenToWorld(
                             new ViewportLogicalPixel(pointerNow.X, pointerNow.Y));
                         InvalidateVisual();
+                        e.Handled = true;
+                    }
+                }
+                else if (_primaryIsGeometry && _primaryObjectId is not null)
+                {
+                    var dx = pointerNow.X - _primaryOriginPoint.X;
+                    var dy = pointerNow.Y - _primaryOriginPoint.Y;
+                    if (_primaryDragActive || dx * dx + dy * dy >= EditDragThresholdDips * EditDragThresholdDips)
+                    {
+                        _primaryDragActive = true;
                         e.Handled = true;
                     }
                 }
@@ -681,7 +700,9 @@ internal sealed class MapViewportControl : Control
         var tool = _editTool;
         var objectId = _primaryObjectId;
         var isPoint = _primaryIsPoint;
+        var isGeometry = _primaryIsGeometry;
         var dragActive = _primaryDragActive;
+        var originPoint = _primaryOriginPoint;
         var binding = _binding;
         var pointer = e.GetPosition(this);
         var pointerToRelease = _primaryPointer;
@@ -713,6 +734,18 @@ internal sealed class MapViewportControl : Control
             _selectedWorldPoint = world;
             InvalidateVisual();
             MovePointRequested?.Invoke(objectId.Value, world);
+            return;
+        }
+
+        if (isGeometry && dragActive && objectId is not null)
+        {
+            var transform = new ViewportTransform(binding.Camera, Bounds.Width, Bounds.Height);
+            var start = transform.ScreenToWorld(
+                new ViewportLogicalPixel(originPoint.X, originPoint.Y));
+            var end = transform.ScreenToWorld(
+                new ViewportLogicalPixel(pointer.X, pointer.Y));
+            InvalidateVisual();
+            TranslateGeometryRequested?.Invoke(objectId.Value, end.X - start.X, end.Y - start.Y);
             return;
         }
 
@@ -791,6 +824,7 @@ internal sealed class MapViewportControl : Control
         _primaryPointer = null;
         _primaryDragActive = false;
         _primaryIsPoint = false;
+        _primaryIsGeometry = false;
         _primaryObjectId = null;
         _dragPreviewWorldPoint = null;
         _createPreviewPoint = null;

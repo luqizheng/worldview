@@ -325,7 +325,7 @@ public sealed class MapEditingUseCase(
         var (assetId, contentHash) = await PublishEnvelopeAssetAsync(
             projectId, envelopeBytes, spatialReference, pointManifest, cancellationToken).ConfigureAwait(false);
 
-        var updatedMembershipJson = RewritePointMembership(
+        var updatedMembershipJson = RewriteMembershipGeometryComponent(
             target.MembershipPayloadJson, pointManifest.GeometryComponentId, assetId, contentHash);
         var writes = state.Snapshot.Members.Select(m => new InitialObjectWrite
         {
@@ -345,6 +345,193 @@ public sealed class MapEditingUseCase(
             state.Cursor.CursorVersion,
             writes,
             NowUtcMs);
+    }
+
+    /// <summary>
+    /// Translate a line or landmass by a world-space delta: every vertex is quantized on the
+    /// Map precision grid, checked against the declared extent, published as a new immutable
+    /// geometry Asset under the same component identity, and appended as one complete
+    /// Initial State revision. Returns false when quantization leaves every vertex unchanged.
+    /// </summary>
+    public async Task<bool> TranslateGeometryAsync(
+        Guid projectId,
+        Guid mapId,
+        Guid objectIdentityId,
+        decimal deltaX,
+        decimal deltaY,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var state = MapInitialStateService.ReadActiveState(database, projectId, mapId);
+        var extent = state.Snapshot.Extent
+            ?? throw new CoreDomainConflictException("地图尚未声明范围，无法平移对象。");
+        if (!HasPrecisionProfile(projectId, mapId, state))
+        {
+            throw new CoreDomainConflictException("地图尚未安装空间精度配置，无法平移对象。");
+        }
+
+        var spatialReference = RequireSpatialReference(projectId, mapId);
+        var profile = spatialReference.PrecisionProfile
+            ?? throw new CoreDomainConflictException(GeometryPublicationPrecisionGate.MissingProfileMessage);
+
+        var target = state.Snapshot.Members.FirstOrDefault(m => m.ObjectIdentityId == objectIdentityId)
+            ?? throw new CoreDomainConflictException($"对象 {objectIdentityId} 不在当前地图的初始状态中。");
+        var identity = database.FindObject(projectId, objectIdentityId)
+            ?? throw new CoreDomainConflictException($"对象 {objectIdentityId} 不存在。");
+        var type = database.FindObjectType(projectId, identity.ObjectTypeId)
+            ?? throw new CoreDomainDataException($"对象 {objectIdentityId} 引用的 Object Type 不存在。");
+
+        string geometryFamily;
+        if (string.Equals(type.TypeKey, RiverTypeKey, StringComparison.Ordinal))
+        {
+            geometryFamily = RiverGeometryFamily;
+        }
+        else if (string.Equals(type.TypeKey, LandmassTypeKey, StringComparison.Ordinal))
+        {
+            geometryFamily = LandmassGeometryFamily;
+        }
+        else
+        {
+            throw new CoreDomainConflictException("当前最小编辑器仅支持整体平移线或面对象。");
+        }
+
+        var manifests = GeometryComponentManifestReader.Read(target.MembershipPayloadJson);
+        var component = manifests.SingleOrDefault(m =>
+            string.Equals(m.GeometryFamily, geometryFamily, StringComparison.Ordinal))
+            ?? throw new CoreDomainConflictException("对象缺少可平移的线/面几何组件。");
+
+        var originalBytes = await ReadAssetBytesAsync(component.ContentHash, cancellationToken).ConfigureAwait(false);
+        var changed = false;
+        object body;
+        using (var document = JsonDocument.Parse(originalBytes))
+        {
+            if (!document.RootElement.TryGetProperty("body", out var bodyElement))
+            {
+                throw new CoreDomainDataException("几何 Asset 缺少 body。");
+            }
+
+            if (geometryFamily == RiverGeometryFamily)
+            {
+                var positions = new List<decimal[]>();
+                foreach (var position in bodyElement.EnumerateArray())
+                {
+                    positions.Add(TranslatePosition(position, deltaX, deltaY, extent, profile, ref changed));
+                }
+
+                if (positions.Count < 2 || positions.Distinct(new PositionComparer()).Count() < 2)
+                {
+                    throw new CoreDomainConflictException("平移后线至少需要 2 个不同顶点。");
+                }
+
+                body = positions.ToArray();
+            }
+            else
+            {
+                var rings = new List<decimal[][]>();
+                foreach (var ringElement in bodyElement.EnumerateArray())
+                {
+                    var ring = new List<decimal[]>();
+                    foreach (var position in ringElement.EnumerateArray())
+                    {
+                        ring.Add(TranslatePosition(position, deltaX, deltaY, extent, profile, ref changed));
+                    }
+
+                    var distinctCount = ring.Count > 1 && ring[0].SequenceEqual(ring[^1])
+                        ? ring.Take(ring.Count - 1).Distinct(new PositionComparer()).Count()
+                        : ring.Distinct(new PositionComparer()).Count();
+                    if (ring.Count < 4 || distinctCount < 3)
+                    {
+                        throw new CoreDomainConflictException("平移后面至少需要 3 个不同顶点并保持闭合环。");
+                    }
+
+                    rings.Add(ring.ToArray());
+                }
+
+                if (rings.Count == 0)
+                {
+                    throw new CoreDomainDataException("面几何缺少多边形环。");
+                }
+
+                body = rings.ToArray();
+            }
+        }
+
+        if (!changed)
+        {
+            return false;
+        }
+
+        var envelopeBytes = BuildEnvelopeBytes(projectId, mapId, geometryFamily, body);
+        var (assetId, contentHash) = await PublishEnvelopeAssetAsync(
+            projectId, envelopeBytes, spatialReference, component, cancellationToken).ConfigureAwait(false);
+        var updatedMembershipJson = RewriteMembershipGeometryComponent(
+            target.MembershipPayloadJson, component.GeometryComponentId, assetId, contentHash);
+        var writes = state.Snapshot.Members.Select(m => new InitialObjectWrite
+        {
+            ObjectIdentityId = m.ObjectIdentityId,
+            MembershipPayloadJson = m.ObjectIdentityId == objectIdentityId
+                ? updatedMembershipJson
+                : m.MembershipPayloadJson,
+            PlacementPayloadJson = m.PlacementPayloadJson,
+            PlacementSchemaVersion = m.PlacementSchemaVersion,
+        }).ToArray();
+
+        MapInitialStateService.AppendRevision(
+            database,
+            projectId,
+            mapId,
+            state.Cursor.ActiveRevisionId,
+            state.Cursor.CursorVersion,
+            writes,
+            NowUtcMs);
+        return true;
+    }
+
+    private static decimal[] TranslatePosition(
+        JsonElement position,
+        decimal deltaX,
+        decimal deltaY,
+        MapExtent extent,
+        CoordinatePrecisionProfileRecord profile,
+        ref bool changed)
+    {
+        if (position.ValueKind != JsonValueKind.Array || position.GetArrayLength() != 2)
+        {
+            throw new CoreDomainDataException("几何顶点必须是二维坐标数组。");
+        }
+
+        var x = QuantizeCoordinate(position[0].GetDecimal() + deltaX, profile);
+        var y = QuantizeCoordinate(position[1].GetDecimal() + deltaY, profile);
+        if (!IsInsideExtent(extent, x, y))
+        {
+            throw new CoreDomainConflictException(
+                $"平移后顶点 ({x}, {y}) 超出地图范围 [{extent.MinX}, {extent.MinY}] - [{extent.MaxX}, {extent.MaxY}]。");
+        }
+
+        if (x != position[0].GetDecimal() || y != position[1].GetDecimal())
+        {
+            changed = true;
+        }
+
+        return new[] { x, y };
+    }
+
+    private sealed class PositionComparer : IEqualityComparer<decimal[]>
+    {
+        public bool Equals(decimal[]? left, decimal[]? right)
+            => left is not null && right is not null && left.Length == 2 && right.Length == 2
+                && left[0] == right[0] && left[1] == right[1];
+
+        public int GetHashCode(decimal[] obj) => HashCode.Combine(obj[0], obj[1]);
+    }
+
+    private async Task<byte[]> ReadAssetBytesAsync(string contentHash, CancellationToken cancellationToken)
+    {
+        await using var stream = await assetStore.OpenReadAsync(contentHash, cancellationToken).ConfigureAwait(false)
+            ?? throw new CoreDomainDataException($"几何 Asset {contentHash} 缺少字节数据。");
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+        return buffer.ToArray();
     }
 
     /// <summary>Delete an object from the active Initial State revision (revision history remains).</summary>
@@ -796,7 +983,7 @@ public sealed class MapEditingUseCase(
         }
     }
 
-    private static string RewritePointMembership(
+    private static string RewriteMembershipGeometryComponent(
         string membershipPayloadJson,
         Guid geometryComponentId,
         Guid assetId,

@@ -286,6 +286,102 @@ public sealed class MapEditingEndToEndTests
     }
 
     [Fact]
+    public async Task ApplicationWorkflow_TranslatesLineAndLandmass_AndRejectsOutOfExtent()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"wv-map-translate-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        ProjectSession? session = null;
+
+        try
+        {
+            (session, _) = await CreateAndOpenProjectAsync(root);
+            var projectId = Assert.IsType<Guid>(session.ProjectId);
+            var core = new SqliteCoreDomainDatabase(session.Database);
+            var mapId = MapService.CreateMap(core, projectId, "Translate map", nowUtcMs: 100).Map.MapId;
+            var editor = new MapEditingUseCase(core, session.AssetStore);
+            await editor.InitializeForAuthoringAsync(projectId, mapId);
+
+            var line = await editor.CreateLineAsync(
+                projectId,
+                mapId,
+                new[]
+                {
+                    new MapCoordinate(0m, 0m),
+                    new MapCoordinate(10m, 0m),
+                    new MapCoordinate(10m, 5m),
+                });
+            var landmass = await editor.CreateLandmassAsync(
+                projectId,
+                mapId,
+                new[]
+                {
+                    new MapCoordinate(20m, 20m),
+                    new MapCoordinate(30m, 20m),
+                    new MapCoordinate(25m, 30m),
+                });
+
+            Assert.True(await editor.TranslateGeometryAsync(projectId, mapId, line.ObjectIdentityId, 5m, -2m));
+            var state = MapInitialStateService.ReadActiveState(core, projectId, mapId);
+            var lineManifest = Assert.Single(GeometryComponentManifestReader.Read(
+                state.Snapshot.Members.Single(m => m.ObjectIdentityId == line.ObjectIdentityId).MembershipPayloadJson));
+            var lineBody = await ReadEnvelopeBodyAsync(session, lineManifest.ContentHash);
+            Assert.Equal((5m, -2m), (lineBody[0][0].GetDecimal(), lineBody[0][1].GetDecimal()));
+            Assert.Equal((15m, -2m), (lineBody[1][0].GetDecimal(), lineBody[1][1].GetDecimal()));
+            Assert.Equal((15m, 3m), (lineBody[2][0].GetDecimal(), lineBody[2][1].GetDecimal()));
+
+            Assert.True(await editor.TranslateGeometryAsync(projectId, mapId, landmass.ObjectIdentityId, -5m, 10m));
+            state = MapInitialStateService.ReadActiveState(core, projectId, mapId);
+            var landmassManifest = Assert.Single(GeometryComponentManifestReader.Read(
+                state.Snapshot.Members.Single(m => m.ObjectIdentityId == landmass.ObjectIdentityId).MembershipPayloadJson));
+            var landmassBody = await ReadEnvelopeBodyAsync(session, landmassManifest.ContentHash);
+            var ring = landmassBody[0];
+            Assert.Equal(4, ring.GetArrayLength());
+            Assert.Equal((15m, 30m), (ring[0][0].GetDecimal(), ring[0][1].GetDecimal()));
+            Assert.Equal((25m, 30m), (ring[1][0].GetDecimal(), ring[1][1].GetDecimal()));
+            Assert.Equal((20m, 40m), (ring[2][0].GetDecimal(), ring[2][1].GetDecimal()));
+            Assert.Equal((15m, 30m), (ring[3][0].GetDecimal(), ring[3][1].GetDecimal()));
+
+            var cursorBeforeNoOp = state.Cursor.CursorVersion;
+            Assert.False(await editor.TranslateGeometryAsync(projectId, mapId, line.ObjectIdentityId, 0m, 0m));
+            Assert.Equal(
+                cursorBeforeNoOp,
+                MapInitialStateService.ReadActiveState(core, projectId, mapId).Cursor.CursorVersion);
+
+            await Assert.ThrowsAsync<CoreDomainConflictException>(
+                () => editor.TranslateGeometryAsync(projectId, mapId, line.ObjectIdentityId, 2000m, 0m));
+            Assert.Equal(
+                cursorBeforeNoOp,
+                MapInitialStateService.ReadActiveState(core, projectId, mapId).Cursor.CursorVersion);
+
+            await editor.UndoAsync(projectId, mapId);
+            state = MapInitialStateService.ReadActiveState(core, projectId, mapId);
+            var undoneManifest = Assert.Single(GeometryComponentManifestReader.Read(
+                state.Snapshot.Members.Single(m => m.ObjectIdentityId == landmass.ObjectIdentityId).MembershipPayloadJson));
+            var undoneRing = (await ReadEnvelopeBodyAsync(session, undoneManifest.ContentHash))[0];
+            Assert.Equal((20m, 20m), (undoneRing[0][0].GetDecimal(), undoneRing[0][1].GetDecimal()));
+
+            await editor.RedoAsync(projectId, mapId);
+            state = MapInitialStateService.ReadActiveState(core, projectId, mapId);
+            var redoneManifest = Assert.Single(GeometryComponentManifestReader.Read(
+                state.Snapshot.Members.Single(m => m.ObjectIdentityId == landmass.ObjectIdentityId).MembershipPayloadJson));
+            var redoneRing = (await ReadEnvelopeBodyAsync(session, redoneManifest.ContentHash))[0];
+            Assert.Equal((15m, 30m), (redoneRing[0][0].GetDecimal(), redoneRing[0][1].GetDecimal()));
+        }
+        finally
+        {
+            if (session is not null && session.State != ProjectSessionState.Closed)
+            {
+                try { await session.CloseAsync(); } catch { /* preserve the primary failure */ }
+            }
+
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task DesktopViewModel_RefreshesSelectionSnapshotThroughCreateMoveDeleteUndoRedo()
     {
         var root = Path.Combine(Path.GetTempPath(), $"wv-map-editing-vm-{Guid.NewGuid():N}");
@@ -448,6 +544,15 @@ public sealed class MapEditingEndToEndTests
             var lineItem = Assert.Single(lineSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
             Assert.Equal(lineId, lineItem.Source.ObjectIdentityId);
             Assert.Contains(lineSnapshot.Labels.Candidates, c => c.SourceId == lineId && c.Text == "River 1");
+
+            await viewModel.TranslateSelectedGeometryAsync(lineId, 5d, 2d);
+            Assert.Contains("已平移线", viewModel.WorkspaceStatusText);
+            Assert.Equal(lineId, viewModel.SelectedObjectId);
+            var translatedLineSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
+            var translatedLine = Assert.Single(
+                translatedLineSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+            Assert.Equal(5d, translatedLine.Parts[0].Vertices[0].X, 6);
+            Assert.Equal(2d, translatedLine.Parts[0].Vertices[0].Y, 6);
 
             await viewModel.SaveSelectedObjectNameAsync("  Main River  ");
             Assert.Equal("Main River", viewModel.SelectedObjectName);

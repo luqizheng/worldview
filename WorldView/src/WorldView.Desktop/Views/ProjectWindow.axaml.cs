@@ -282,6 +282,7 @@ public partial class ProjectWindow : Window
             _viewportControl.SelectionRequested -= OnViewportSelectionRequested;
             _viewportControl.CreatePointRequested -= OnViewportCreatePointRequested;
             _viewportControl.MovePointRequested -= OnViewportMovePointRequested;
+            _viewportControl.TranslateGeometryRequested -= OnViewportTranslateGeometryRequested;
             _viewportControl.GeometryDraftCommitRequested -= OnViewportGeometryDraftCommitRequested;
             _viewportControl.DraftChanged -= OnViewportDraftChanged;
         }
@@ -303,6 +304,7 @@ public partial class ProjectWindow : Window
         control.SelectionRequested += OnViewportSelectionRequested;
         control.CreatePointRequested += OnViewportCreatePointRequested;
         control.MovePointRequested += OnViewportMovePointRequested;
+        control.TranslateGeometryRequested += OnViewportTranslateGeometryRequested;
         control.GeometryDraftCommitRequested += OnViewportGeometryDraftCommitRequested;
         control.DraftChanged += OnViewportDraftChanged;
         control.Bind(binding);
@@ -406,6 +408,17 @@ public partial class ProjectWindow : Window
         }
 
         await vm.MoveSelectedPointAsync(objectIdentityId, world).ConfigureAwait(true);
+        UpdateViewportSelection();
+    }
+
+    private async void OnViewportTranslateGeometryRequested(Guid objectIdentityId, double deltaX, double deltaY)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        await vm.TranslateSelectedGeometryAsync(objectIdentityId, deltaX, deltaY).ConfigureAwait(true);
         UpdateViewportSelection();
     }
 
