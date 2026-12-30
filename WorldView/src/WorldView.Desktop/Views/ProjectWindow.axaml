@@ -343,6 +343,49 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Spacing="8">
                             <TextBlock Classes="eyebrow" Text="INSPECTOR" />
+
+                            <Border x:Name="MapContentPanel"
+                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                    CornerRadius="6" Padding="8">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Classes="section-title" Text="内容" FontSize="13" />
+                                    <TextBlock x:Name="MapObjectSummaryText"
+                                               Text="{Binding MapObjectSummaryText, FallbackValue='0 个对象'}"
+                                               FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                               TextWrapping="Wrap" />
+                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                            CornerRadius="4"
+                                            IsVisible="{Binding HasMapObjects, FallbackValue=False}">
+                                        <ListBox x:Name="MapObjectList" MaxHeight="220"
+                                                 ItemsSource="{Binding MapObjects}"
+                                                 SelectedItem="{Binding SelectedMapObjectListItem, Mode=TwoWay}"
+                                                 Background="Transparent" BorderThickness="0">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:MapObjectListItem">
+                                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                                        <Border Background="{DynamicResource AccentSoftBrush}"
+                                                                CornerRadius="3" Padding="5,1"
+                                                                VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding TypeBadge}" FontSize="11"
+                                                                       Foreground="{DynamicResource AccentBrush}" />
+                                                        </Border>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   VerticalAlignment="Center"
+                                                                   ToolTip.Tip="{Binding TypeLabel}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </Border>
+                                    <TextBlock x:Name="MapObjectListEmptyText"
+                                               IsVisible="{Binding !HasMapObjects, FallbackValue=True}"
+                                               FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Text="当前地图还没有对象。初始化编辑后可通过工具栏创建点、线、面。" />
+                                </StackPanel>
+                            </Border>
+
                             <TextBlock Classes="section-title" Text="对象属性" FontSize="14" />
 
                             <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
@@ -375,15 +418,19 @@
                                 <TextBlock x:Name="InspectorCoordinatesText"
                                            Text="{Binding SelectedObjectCoordinatesText}" />
                                 <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
-                                           TextWrapping="Wrap"
-                                           Text="选中点后按住左键拖动可移动；删除可通过撤销恢复。名称保存属于当前定义编辑，不进入撤销栈。" />
+                                           TextWrapping="Wrap" Text="{Binding SelectedObjectHint}" />
+                                <Button x:Name="InspectorDeleteButton" HorizontalAlignment="Left"
+                                        Padding="8,3" FontSize="12" Content="删除所选对象"
+                                        Click="OnDeleteSelectedClick"
+                                        IsEnabled="{Binding CanDeleteSelectedObject, FallbackValue=False}"
+                                        ToolTip.Tip="删除当前选中的对象（Delete；可通过撤销恢复）" />
                             </StackPanel>
 
                             <TextBlock x:Name="InspectorEmptyText"
                                        FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
                                        TextWrapping="Wrap"
                                        IsVisible="{Binding !HasSelectedObject, FallbackValue=True}"
-                                       Text="点击画布上的对象以查看属性。" />
+                                       Text="点击画布或内容列表中的对象以查看属性。" />
                             <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
                                        TextWrapping="Wrap"
                                        IsVisible="{Binding IsEditingReady, FallbackValue=False}"

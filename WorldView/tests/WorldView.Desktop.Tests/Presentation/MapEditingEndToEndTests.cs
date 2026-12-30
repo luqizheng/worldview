@@ -334,11 +334,23 @@ public sealed class MapEditingEndToEndTests
             await viewModel.UndoMapEditAsync();
             Assert.False(viewModel.CanUndo);
             Assert.Contains("撤销失败", viewModel.WorkspaceStatusText);
+            Assert.False(viewModel.HasMapObjects);
+            Assert.Equal("0 个对象", viewModel.MapObjectSummaryText);
+            Assert.Empty(viewModel.MapObjects);
+            Assert.Null(viewModel.SelectedMapObjectListItem);
 
             await viewModel.CreatePointAtAsync(new ScenePoint(10d, 20d));
             Assert.True(viewModel.HasSelectedObject);
             Assert.True(viewModel.IsSelectedPoint);
             Assert.True(viewModel.CanUndo);
+            Assert.True(viewModel.HasMapObjects);
+            Assert.Equal("共 1 个对象：点 1 · 线 0 · 面 0", viewModel.MapObjectSummaryText);
+            var pointRow = Assert.Single(viewModel.MapObjects);
+            Assert.Equal("Point 1", pointRow.Name);
+            Assert.Equal("点", pointRow.TypeBadge);
+            Assert.True(pointRow.IsPoint);
+            Assert.Same(pointRow, viewModel.SelectedMapObjectListItem);
+            Assert.Contains("拖动", viewModel.SelectedObjectHint);
             Assert.Equal("Point 1", viewModel.SelectedObjectName);
             Assert.NotNull(viewModel.SelectedObjectId);
             Assert.Contains("Point 1", viewModel.WorkspaceStatusText);
@@ -367,6 +379,8 @@ public sealed class MapEditingEndToEndTests
             Assert.Equal("Spring", viewModel.SelectedObjectName);
             Assert.Equal("Spring", viewModel.EditableObjectName);
             Assert.Contains("已重命名", viewModel.WorkspaceStatusText);
+            Assert.Equal("Spring", Assert.Single(viewModel.MapObjects).Name);
+            Assert.Equal("Spring", viewModel.SelectedMapObjectListItem?.Name);
             var renamedSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             var renamedPoint = Assert.Single(
                 renamedSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePointItem>());
@@ -387,10 +401,17 @@ public sealed class MapEditingEndToEndTests
             await viewModel.DeleteSelectedObjectAsync();
             Assert.False(viewModel.HasSelectedObject);
             Assert.Null(viewModel.SelectedObjectId);
+            Assert.Empty(viewModel.MapObjects);
+            Assert.False(viewModel.HasMapObjects);
+            Assert.Null(viewModel.SelectedMapObjectListItem);
+            Assert.Equal("0 个对象", viewModel.MapObjectSummaryText);
             var deletedSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             Assert.Empty(deletedSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePointItem>());
 
             await viewModel.UndoMapEditAsync();
+            var restoredRow = Assert.Single(viewModel.MapObjects);
+            Assert.Equal("Spring", restoredRow.Name);
+            Assert.Null(viewModel.SelectedMapObjectListItem);
             var undoSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             var restored = Assert.Single(
                 undoSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePointItem>());
@@ -399,6 +420,7 @@ public sealed class MapEditingEndToEndTests
             await viewModel.RedoMapEditAsync();
             var redoSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             Assert.Empty(redoSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePointItem>());
+            Assert.Empty(viewModel.MapObjects);
 
             await viewModel.CreateLineAsync(
                 new[]
@@ -414,6 +436,14 @@ public sealed class MapEditingEndToEndTests
             Assert.Equal("—", viewModel.SelectedObjectCoordinatesText);
             Assert.Contains("已创建线", viewModel.WorkspaceStatusText);
             var lineId = viewModel.SelectedObjectId!.Value;
+            Assert.Equal("共 1 个对象：点 0 · 线 1 · 面 0", viewModel.MapObjectSummaryText);
+            var lineRow = Assert.Single(viewModel.MapObjects);
+            Assert.Equal(lineId, lineRow.ObjectIdentityId);
+            Assert.Equal("River 1", lineRow.Name);
+            Assert.Equal("线", lineRow.TypeBadge);
+            Assert.False(lineRow.IsPoint);
+            Assert.Same(lineRow, viewModel.SelectedMapObjectListItem);
+            Assert.Contains("线/面", viewModel.SelectedObjectHint);
             var lineSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             var lineItem = Assert.Single(lineSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
             Assert.Equal(lineId, lineItem.Source.ObjectIdentityId);
@@ -421,13 +451,19 @@ public sealed class MapEditingEndToEndTests
 
             await viewModel.SaveSelectedObjectNameAsync("  Main River  ");
             Assert.Equal("Main River", viewModel.SelectedObjectName);
+            Assert.Equal("Main River", Assert.Single(viewModel.MapObjects).Name);
+            Assert.Equal("Main River", viewModel.SelectedMapObjectListItem?.Name);
             var renamedLineSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             Assert.Contains(renamedLineSnapshot.Labels.Candidates, c => c.SourceId == lineId && c.Text == "Main River");
 
             await viewModel.DeleteSelectedObjectAsync();
+            Assert.Empty(viewModel.MapObjects);
             var deletedLineSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             Assert.Empty(deletedLineSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
             await viewModel.UndoMapEditAsync();
+            var restoredLineRow = Assert.Single(viewModel.MapObjects);
+            Assert.Equal(lineId, restoredLineRow.ObjectIdentityId);
+            Assert.Equal("Main River", restoredLineRow.Name);
             var restoredLineSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             var restoredLine = Assert.Single(
                 restoredLineSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
@@ -452,17 +488,37 @@ public sealed class MapEditingEndToEndTests
             Assert.Equal("—", viewModel.SelectedObjectCoordinatesText);
             Assert.Contains("已创建面", viewModel.WorkspaceStatusText);
             var polygonId = viewModel.SelectedObjectId!.Value;
+            Assert.Equal("共 2 个对象：点 0 · 线 1 · 面 1", viewModel.MapObjectSummaryText);
+            Assert.Equal(2, viewModel.MapObjects.Count);
+            var polygonRow = viewModel.MapObjects.Single(item => item.ObjectIdentityId == polygonId);
+            Assert.Equal("Island 1", polygonRow.Name);
+            Assert.Equal("面", polygonRow.TypeBadge);
+            Assert.Same(polygonRow, viewModel.SelectedMapObjectListItem);
             var polygonSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             var polygonItem = Assert.Single(
                 polygonSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePolygonItem>());
             Assert.Equal(polygonId, polygonItem.Source.ObjectIdentityId);
             Assert.Contains(polygonSnapshot.Labels.Candidates, c => c.SourceId == polygonId && c.Text == "Island 1");
 
+            viewModel.SelectedMapObjectListItem = restoredLineRow;
+            Assert.Equal(lineId, viewModel.SelectedObjectId);
+            Assert.Equal("Main River", viewModel.SelectedObjectName);
+            Assert.Equal("线（river）", viewModel.SelectedObjectTypeText);
+            Assert.False(viewModel.IsSelectedPoint);
+            Assert.Same(restoredLineRow, viewModel.SelectedMapObjectListItem);
+
+            viewModel.SelectedMapObjectListItem = polygonRow;
+            Assert.Equal(polygonId, viewModel.SelectedObjectId);
+            Assert.Equal("Island 1", viewModel.SelectedObjectName);
+            Assert.Same(polygonRow, viewModel.SelectedMapObjectListItem);
+
             await viewModel.DeleteSelectedObjectAsync();
             var deletedPolygonSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             Assert.Empty(deletedPolygonSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePolygonItem>());
             Assert.Single(deletedPolygonSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+            Assert.Single(viewModel.MapObjects);
             await viewModel.UndoMapEditAsync();
+            Assert.Equal(2, viewModel.MapObjects.Count);
             var restoredPolygonSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             var restoredPolygon = Assert.Single(
                 restoredPolygonSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePolygonItem>());

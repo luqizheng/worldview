@@ -745,11 +745,134 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     [ObservableProperty]
     private string _selectedObjectCoordinatesText = "—";
 
+    [ObservableProperty]
+    private string _selectedObjectHint = "点击画布或内容列表中的对象以查看属性。";
+
+    /// <summary>Active map objects shown in the content/navigation panel (authoritative member order).</summary>
+    public ObservableCollection<MapObjectListItem> MapObjects { get; } = new();
+
+    [ObservableProperty]
+    private bool _hasMapObjects;
+
+    [ObservableProperty]
+    private string _mapObjectSummaryText = "0 个对象";
+
+    [ObservableProperty]
+    private MapObjectListItem? _selectedMapObjectListItem;
+
+    private bool _syncingMapObjectSelection;
+
     partial void OnSelectedWorkspaceChanged(MapWorkspaceSession? value)
     {
         SelectedObjectId = null;
         SelectedObjectWorldPoint = null;
         RefreshEditingState(value);
+    }
+
+    partial void OnSelectedMapObjectListItemChanged(MapObjectListItem? value)
+    {
+        if (_syncingMapObjectSelection)
+        {
+            return;
+        }
+
+        if (value is null)
+        {
+            // A ListBox selection reset during list rebuilds must not clear the authoritative
+            // selection while the selected object is still present in the list.
+            if (SelectedObjectId is { } currentId
+                && MapObjects.Any(item => item.ObjectIdentityId == currentId))
+            {
+                return;
+            }
+
+            if (SelectedObjectId is not null)
+            {
+                SelectObject(null);
+            }
+
+            return;
+        }
+
+        if (value.ObjectIdentityId != SelectedObjectId)
+        {
+            SelectObject(value.ObjectIdentityId);
+        }
+    }
+
+    private void RefreshMapObjects(MapWorkspaceSession? workspace)
+    {
+        _syncingMapObjectSelection = true;
+        try
+        {
+            MapObjects.Clear();
+            if (workspace is not null && Session.ProjectId is { } projectId)
+            {
+                try
+                {
+                    foreach (var info in Editing.ReadActiveObjects(projectId, workspace.Context.MapId))
+                    {
+                        MapObjects.Add(CreateMapObjectListItem(info));
+                    }
+                }
+                catch (Exception)
+                {
+                    MapObjects.Clear();
+                }
+            }
+
+            HasMapObjects = MapObjects.Count > 0;
+            var total = MapObjects.Count;
+            if (total == 0)
+            {
+                MapObjectSummaryText = "0 个对象";
+            }
+            else
+            {
+                var points = MapObjects.Count(item => item.TypeKey == MapEditingUseCase.PointTypeKey);
+                var lines = MapObjects.Count(item => item.TypeKey == MapEditingUseCase.RiverTypeKey);
+                var polygons = MapObjects.Count(item => item.TypeKey == MapEditingUseCase.LandmassTypeKey);
+                var others = total - points - lines - polygons;
+                MapObjectSummaryText = others > 0
+                    ? $"共 {total} 个对象：点 {points} · 线 {lines} · 面 {polygons} · 其他 {others}"
+                    : $"共 {total} 个对象：点 {points} · 线 {lines} · 面 {polygons}";
+            }
+
+            SelectedMapObjectListItem = SelectedObjectId is { } selectedId
+                ? MapObjects.FirstOrDefault(item => item.ObjectIdentityId == selectedId)
+                : null;
+        }
+        finally
+        {
+            _syncingMapObjectSelection = false;
+        }
+    }
+
+    private void SyncMapObjectListSelection()
+    {
+        _syncingMapObjectSelection = true;
+        try
+        {
+            SelectedMapObjectListItem = SelectedObjectId is { } selectedId
+                ? MapObjects.FirstOrDefault(item => item.ObjectIdentityId == selectedId)
+                : null;
+        }
+        finally
+        {
+            _syncingMapObjectSelection = false;
+        }
+    }
+
+    private static MapObjectListItem CreateMapObjectListItem(MapObjectEditInfo info)
+    {
+        var (badge, label) = info.TypeKey switch
+        {
+            MapEditingUseCase.PointTypeKey => ("点", "点（point_of_interest）"),
+            MapEditingUseCase.RiverTypeKey => ("线", "线（river）"),
+            MapEditingUseCase.LandmassTypeKey => ("面", "面（landmass）"),
+            _ => ("?", info.TypeKey),
+        };
+        return new MapObjectListItem(info.ObjectIdentityId, info.CanonicalName, info.TypeKey, badge, label, info.IsPoint);
     }
 
     /// <summary>Select an object from viewport hit testing, or clear the selection with null.</summary>
@@ -1122,6 +1245,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
                     : "此地图已有内容但缺少编辑精度配置，当前无法初始化。";
             CanUndo = readiness.CanUndo;
             CanRedo = readiness.CanRedo;
+            RefreshMapObjects(workspace);
             RefreshSelectedObject(workspace);
         }
         catch (Exception)
@@ -1143,6 +1267,19 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         CanRedo = false;
         SelectedObjectId = null;
         SelectedObjectWorldPoint = null;
+        _syncingMapObjectSelection = true;
+        try
+        {
+            MapObjects.Clear();
+            HasMapObjects = false;
+            MapObjectSummaryText = "0 个对象";
+            SelectedMapObjectListItem = null;
+        }
+        finally
+        {
+            _syncingMapObjectSelection = false;
+        }
+
         ClearSelectedObjectFields();
     }
 
@@ -1153,6 +1290,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             || SelectedObjectId is not { } objectId)
         {
             ClearSelectedObjectFields();
+            SyncMapObjectListSelection();
             return;
         }
 
@@ -1164,6 +1302,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
                 SelectedObjectId = null;
                 SelectedObjectWorldPoint = null;
                 ClearSelectedObjectFields();
+                SyncMapObjectListSelection();
                 return;
             }
 
@@ -1176,19 +1315,24 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             SelectedObjectTypeText = info.TypeKey switch
             {
                 MapEditingUseCase.PointTypeKey => "点（point_of_interest）",
-                "river" => "线（river）",
-                "landmass" => "面（landmass）",
+                MapEditingUseCase.RiverTypeKey => "线（river）",
+                MapEditingUseCase.LandmassTypeKey => "面（landmass）",
                 _ => info.TypeKey,
             };
+            SelectedObjectHint = info.IsPoint
+                ? "选中点：按住左键拖动可移动；可改名或删除（可撤销）。"
+                : "选中对象可改名或删除（可撤销）；当前版本暂不支持移动线/面或编辑其顶点。";
             var point = FindPointInSnapshot(workspace, objectId);
             SelectedObjectWorldPoint = point;
             SelectedObjectCoordinatesText = point is { } p
                 ? string.Create(CultureInfo.InvariantCulture, $"X {p.X:F1}  Y {p.Y:F1}")
                 : "—";
+            SyncMapObjectListSelection();
         }
         catch (Exception)
         {
             ClearSelectedObjectFields();
+            SyncMapObjectListSelection();
         }
     }
 
@@ -1202,6 +1346,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         EditableObjectName = string.Empty;
         SelectedObjectTypeText = "—";
         SelectedObjectCoordinatesText = "—";
+        SelectedObjectHint = "点击画布或内容列表中的对象以查看属性。";
     }
 
     private ScenePoint? FindPointInSnapshot(MapWorkspaceSession workspace, Guid objectIdentityId)

@@ -475,11 +475,29 @@ public sealed class MapEditingUseCase(
     public MapObjectEditInfo? ReadObjectInfo(Guid projectId, Guid mapId, Guid objectIdentityId)
     {
         var state = MapInitialStateService.ReadActiveState(database, projectId, mapId);
-        if (!state.Snapshot.Members.Any(m => m.ObjectIdentityId == objectIdentityId))
+        return state.Snapshot.Members.Any(m => m.ObjectIdentityId == objectIdentityId)
+            ? ReadObjectInfoCore(projectId, objectIdentityId)
+            : null;
+    }
+
+    /// <summary>Read every active member of the map in authoritative Initial State member order.</summary>
+    public IReadOnlyList<MapObjectEditInfo> ReadActiveObjects(Guid projectId, Guid mapId)
+    {
+        var state = MapInitialStateService.ReadActiveState(database, projectId, mapId);
+        var result = new List<MapObjectEditInfo>(state.Snapshot.Members.Count);
+        foreach (var member in state.Snapshot.Members)
         {
-            return null;
+            if (ReadObjectInfoCore(projectId, member.ObjectIdentityId) is { } info)
+            {
+                result.Add(info);
+            }
         }
 
+        return result;
+    }
+
+    private MapObjectEditInfo? ReadObjectInfoCore(Guid projectId, Guid objectIdentityId)
+    {
         var identity = database.FindObject(projectId, objectIdentityId);
         var type = identity is null ? null : database.FindObjectType(projectId, identity.ObjectTypeId);
         var definition = database.ReadObjectDefinition(projectId, objectIdentityId);

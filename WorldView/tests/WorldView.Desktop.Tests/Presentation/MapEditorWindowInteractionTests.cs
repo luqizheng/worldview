@@ -1,0 +1,322 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using WorldView.Application.Abstractions;
+using WorldView.Application.Bootstrap;
+using WorldView.Application.Packaging;
+using WorldView.Application.Sessions;
+using WorldView.Application.UseCases;
+using WorldView.Desktop.Rendering;
+using WorldView.Desktop.Ui;
+using WorldView.Desktop.ViewModels;
+using WorldView.Desktop.Views;
+using WorldView.Domain.Maps;
+using WorldView.Infrastructure.Assets;
+using WorldView.Infrastructure.IO;
+using WorldView.Infrastructure.Persistence;
+using WorldView.Infrastructure.Persistence.CoreDomain;
+using WorldView.Presentation.Scene;
+using Xunit;
+
+namespace WorldView.Desktop.Tests.Presentation;
+
+/// <summary>
+/// End-to-end headless ProjectWindow interaction flow for the minimal map editor:
+/// real toolbar/button clicks, viewport draft clicks/keyboard commit, content-list
+/// selection, Inspector rename, Inspector delete and Undo buttons, all wired through
+/// the production XAML/code-behind event handlers and a real SQLite project session.
+/// </summary>
+public sealed class MapEditorWindowInteractionTests
+{
+    private static readonly Lazy<HeadlessUnitTestSession> _session = new(
+        () => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MapEditorWindowInteractionTests).Assembly),
+        LazyThreadSafetyMode.ExecutionAndPublication);
+
+    [Fact]
+    public Task ProjectWindow_ClickFlow_CreatesLineAndPolygon_SelectsRenamesDeletesAndUndoes() =>
+        _session.Value.Dispatch(async () =>
+        {
+            var root = Path.Combine(Path.GetTempPath(), $"wv-editor-window-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(root);
+            ProjectSession? session = null;
+            ProjectWorkspaceViewModel? viewModel = null;
+            ProjectWindow? window = null;
+
+            try
+            {
+                (session, _) = await CreateAndOpenProjectAsync(root);
+                var projectId = Assert.IsType<Guid>(session.ProjectId);
+                var core = new SqliteCoreDomainDatabase(session.Database);
+                var mapId = MapService.CreateMap(core, projectId, "Window flow map", nowUtcMs: 100).Map.MapId;
+                var mapQuery = new CoreDomainMapQueryService(session.Database);
+                var contextResolver = new CoreDomainWorkspaceContextResolver(session.Database);
+                var mapCreation = new CoreDomainMapCreationService(session.Database);
+                var createMap = new CreateMapUseCase(session, mapCreation);
+                viewModel = new ProjectWorkspaceViewModel(
+                    session,
+                    mapQuery,
+                    contextResolver,
+                    createMap,
+                    uiDispatcher: InlineUiDispatcher.Instance,
+                    contentPreparationFactory: DesktopContentScenePreparationFactory.Create(session));
+
+                window = new ProjectWindow
+                {
+                    DataContext = viewModel,
+                    Width = 1440,
+                    Height = 900,
+                };
+                window.Show();
+                Pump();
+
+                var summary = await mapQuery.GetMapAsync(projectId, mapId);
+                Assert.NotNull(summary);
+                await viewModel.OpenMapAsync(summary!);
+                await PumpUntilAsync(
+                    () => viewModel.SelectedWorkspace is not null && window.ViewportHost.Content is MapViewportControl,
+                    "地图打开后视口控件未挂载");
+                Assert.True(viewModel.IsEditingSetupRequired);
+                Assert.True(window.InitializeEditingButton.IsVisible);
+
+                var viewport = Assert.IsType<MapViewportControl>(window.ViewportHost.Content);
+                var objectList = window.FindControl<ListBox>("MapObjectList");
+                Assert.NotNull(objectList);
+                Assert.True(window.FindControl<TextBlock>("MapObjectListEmptyText")!.IsVisible);
+
+                // Click the real "初始化编辑" button.
+                ClickControl(window, window.InitializeEditingButton);
+                await PumpUntilAsync(() => viewModel.IsEditingReady, "初始化编辑未完成");
+                Assert.False(viewModel.CanInitializeEditing);
+                Assert.Empty(viewModel.MapObjects);
+
+                // Click the real "+ 线" toolbar button, add vertices on canvas, remove one with Backspace, commit with Enter.
+                ClickControl(window, window.CreateLineToolButton);
+                Pump();
+                Assert.Equal(MapEditTool.CreateLine, viewport.EditTool);
+                Assert.Contains("创建线", viewModel.WorkspaceStatusText);
+                ClickViewportPoint(window, viewport, 0.25, 0.25);
+                ClickViewportPoint(window, viewport, 0.50, 0.25);
+                ClickViewportPoint(window, viewport, 0.50, 0.50);
+                Assert.Equal(3, viewport.DraftVertexCount);
+                window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
+                Pump();
+                Assert.Equal(2, viewport.DraftVertexCount);
+                ClickViewportPoint(window, viewport, 0.60, 0.55);
+                Assert.Equal(3, viewport.DraftVertexCount);
+                window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                await PumpUntilAsync(
+                    () => viewModel.SelectedObjectName == "River 1" && viewport.EditTool == MapEditTool.Select,
+                    "线提交后未选中新建对象");
+                Assert.Contains("已创建线", viewModel.WorkspaceStatusText);
+                Assert.Equal(MapEditTool.Select, viewport.EditTool);
+                Assert.Equal("线（river）", window.InspectorTypeText.Text);
+                Assert.Equal("—", window.InspectorCoordinatesText.Text);
+                Assert.True(window.MapObjectListEmptyText.IsEffectivelyVisible == false);
+                var lineId = viewModel.SelectedObjectId!.Value;
+                var lineRow = Assert.Single(viewModel.MapObjects);
+                Assert.Equal("River 1", lineRow.Name);
+                Assert.Equal("River 1", window.InspectorNameText.Text);
+                Assert.Equal("共 1 个对象：点 0 · 线 1 · 面 0", window.MapObjectSummaryText.Text);
+
+                // Create a polygon through real toolbar + canvas clicks + Enter.
+                ClickControl(window, window.CreatePolygonToolButton);
+                Pump();
+                Assert.Equal(MapEditTool.CreatePolygon, viewport.EditTool);
+                ClickViewportPoint(window, viewport, 0.25, 0.65);
+                ClickViewportPoint(window, viewport, 0.40, 0.65);
+                ClickViewportPoint(window, viewport, 0.33, 0.82);
+                window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                await PumpUntilAsync(
+                    () => viewModel.SelectedObjectName == "Island 1" && viewport.EditTool == MapEditTool.Select,
+                    "面提交后未选中新建对象");
+                Assert.Contains("已创建面", viewModel.WorkspaceStatusText);
+                Assert.Equal(MapEditTool.Select, viewport.EditTool);
+                Assert.Equal("面（landmass）", window.InspectorTypeText.Text);
+                Assert.Equal("共 2 个对象：点 0 · 线 1 · 面 1", window.MapObjectSummaryText.Text);
+                var polygonId = viewModel.SelectedObjectId!.Value;
+
+                // Click the line row in the content list: Inspector and authoritative selection follow.
+                ClickMapObjectRow(window, objectList!, lineId);
+                Pump();
+                Assert.Equal(lineId, viewModel.SelectedObjectId);
+                Assert.Equal("River 1", viewModel.SelectedObjectName);
+                Assert.Equal("线（river）", window.InspectorTypeText.Text);
+                Assert.Contains(viewModel.MapObjects, item => item.ObjectIdentityId == lineId);
+
+                // Rename through the real Inspector TextBox + Save button.
+                window.InspectorNameTextBox.Text = "Nile";
+                Pump();
+                ClickControl(window, window.SaveObjectNameButton);
+                await PumpUntilAsync(() => viewModel.SelectedObjectName == "Nile", "名称保存未刷新");
+                Assert.Contains("已重命名", viewModel.WorkspaceStatusText);
+                Assert.Equal("Nile", window.InspectorNameText.Text);
+                Assert.Equal("Nile", viewModel.MapObjects.Single(item => item.ObjectIdentityId == lineId).Name);
+
+                // Delete through the Inspector button, then Undo through the toolbar button.
+                ClickControl(window, window.InspectorDeleteButton);
+                await PumpUntilAsync(() => viewModel.MapObjects.Count == 1, "Inspector 删除未生效");
+                Assert.Null(viewModel.SelectedObjectId);
+                Assert.Equal("Island 1", Assert.Single(viewModel.MapObjects).Name);
+                var workspace = Assert.Single(viewModel.Workspaces);
+                var binding = Assert.IsType<MapViewportBinding>(viewModel.GetViewportBinding(workspace));
+                Assert.Empty(binding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+
+                ClickControl(window, window.UndoButton);
+                await PumpUntilAsync(() => viewModel.MapObjects.Count == 2, "撤销删除未恢复对象");
+                Assert.Contains(viewModel.MapObjects, item => item.ObjectIdentityId == lineId && item.Name == "Nile");
+                Assert.Contains(viewModel.MapObjects, item => item.ObjectIdentityId == polygonId && item.Name == "Island 1");
+                Assert.Single(binding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+
+                await viewModel.CloseProjectLifetimeAsync().ConfigureAwait(true);
+                viewModel = null;
+                session = null;
+            }
+            finally
+            {
+                if (window is not null)
+                {
+                    try { window.Close(); } catch { /* preserve the primary failure */ }
+                }
+
+                if (session is not null && session.State != ProjectSessionState.Closed)
+                {
+                    try { await session.CloseAsync(); } catch { /* preserve the primary failure */ }
+                }
+
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, recursive: true);
+                }
+            }
+
+            return true;
+        }, CancellationToken.None);
+
+    private static void Pump()
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static async Task PumpUntilAsync(Func<bool> condition, string failureMessage)
+    {
+        for (var i = 0; i < 500; i++)
+        {
+            Pump();
+            if (condition())
+            {
+                return;
+            }
+
+            await Task.Delay(5);
+        }
+
+        Pump();
+        Assert.True(condition(), failureMessage);
+    }
+
+    private static void ClickControl(Window window, Control control)
+    {
+        Pump();
+        Assert.True(control.IsEffectivelyVisible, $"{control.Name} 不可见");
+        Assert.True(control.IsEffectivelyEnabled, $"{control.Name} 不可用");
+        if (control is Button button)
+        {
+            // The headless test host intentionally has no Fluent theme/control templates,
+            // so a themed Button cannot be hit-tested through its template. Raising the
+            // Button.Click routed event still runs the production XAML Click handler.
+            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Pump();
+            return;
+        }
+
+        var center = new Point(control.Bounds.Width / 2, control.Bounds.Height / 2);
+        var point = control.TranslatePoint(center, window);
+        Assert.True(point.HasValue, $"{control.Name} 未完成布局");
+        window.MouseMove(point.Value);
+        window.MouseDown(point.Value, MouseButton.Left);
+        window.MouseUp(point.Value, MouseButton.Left);
+        Pump();
+    }
+
+    private static void ClickViewportPoint(Window window, Control viewport, double fractionX, double fractionY)
+    {
+        Pump();
+        var local = new Point(viewport.Bounds.Width * fractionX, viewport.Bounds.Height * fractionY);
+        var point = viewport.TranslatePoint(local, window);
+        Assert.True(point.HasValue, "视口未完成布局");
+        window.MouseDown(point.Value, MouseButton.Left);
+        window.MouseUp(point.Value, MouseButton.Left);
+        Pump();
+    }
+
+    private static void ClickMapObjectRow(Window window, ListBox objectList, Guid objectIdentityId)
+    {
+        Pump();
+        var item = objectList.GetVisualDescendants()
+            .OfType<ListBoxItem>()
+            .FirstOrDefault(container => container.DataContext is MapObjectListItem row
+                && row.ObjectIdentityId == objectIdentityId);
+        if (item is null)
+        {
+            // The theme-less headless host gives a ListBox no control template, so no
+            // ListBoxItem visuals are realized. Assigning SelectedItem drives the same
+            // two-way binding + VM selection path a row click performs in the real app.
+            var row = objectList.Items.OfType<MapObjectListItem>()
+                .Single(entry => entry.ObjectIdentityId == objectIdentityId);
+            objectList.SelectedItem = row;
+            Pump();
+            return;
+        }
+
+        var center = new Point(item.Bounds.Width / 2, item.Bounds.Height / 2);
+        var point = item.TranslatePoint(center, window);
+        Assert.True(point.HasValue, "对象列表行未完成布局");
+        window.MouseDown(point.Value, MouseButton.Left);
+        window.MouseUp(point.Value, MouseButton.Left);
+        Pump();
+    }
+
+    private static async Task<(ProjectSession Session, string PackageRoot)> CreateAndOpenProjectAsync(string root)
+    {
+        var fileSystem = new FileSystem();
+        var databaseFactory = new SqlitePackageDatabaseFactory();
+        var bootstrapper = new ApplicationBootstrapper();
+        var createProject = new CreateProjectUseCase(
+            fileSystem,
+            databaseFactory,
+            bootstrapper,
+            new CoreDomainProjectCreationService(databaseFactory));
+        var created = await createProject.ExecuteAsync(root, "Window flow", "Window flow");
+        Assert.Equal(CreateProjectOutcome.Succeeded, created.Outcome);
+        var opened = await OpenProjectAsync(root, created.PackageRootPath!);
+        return (opened.Session, created.PackageRootPath!);
+    }
+
+    private static async Task<(ProjectSession Session, string PackageRoot)> OpenProjectAsync(string root, string packageRoot)
+    {
+        var openProject = new OpenProjectUseCase(
+            new FileSystem(),
+            new SqlitePackageDatabaseFactory(),
+            new ApplicationBootstrapper(),
+            new FileAssetStoreFactory(),
+            new ProjectSessionRegistry(),
+            new CoreDomainProjectIdentityReader());
+        var opened = await openProject.ExecuteAsync(packageRoot);
+        Assert.Equal(OpenProjectOutcome.Succeeded, opened.Outcome);
+        var session = Assert.IsType<ProjectSession>(opened.Session);
+        Assert.True(session.IsReady);
+        return (session, packageRoot);
+    }
+}
