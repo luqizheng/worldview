@@ -249,6 +249,59 @@ public sealed class MapEditorWindowInteractionTests
                 Assert.Equal("共 2 个对象：点 0 · 线 1 · 面 1", window.MapObjectSummaryText.Text);
                 var polygonId = viewModel.SelectedObjectId!.Value;
 
+                // Drag a selected polygon vertex: the closed preview ring follows the pointer
+                // while the authoritative snapshot stays unchanged until release.
+                var polygonTransform = new ViewportTransform(
+                    dragBinding.Camera, viewport.Bounds.Width, viewport.Bounds.Height);
+                var polygonBeforeVertexDrag = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<ScenePolygonItem>());
+                Assert.Equal(3, polygonBeforeVertexDrag.Polygons[0].Rings[0].Vertices.Count);
+                var polygonVertexBeforeDrag = polygonBeforeVertexDrag.Polygons[0].Rings[0].Vertices[0];
+                var polygonVertexScreen = polygonTransform.WorldToScreen(polygonVertexBeforeDrag);
+                var polygonVertexStart = viewport.TranslatePoint(
+                    new Point(polygonVertexScreen.X, polygonVertexScreen.Y), window)!.Value;
+                var polygonVertexEnd = new Point(polygonVertexStart.X + 16d, polygonVertexStart.Y - 10d);
+                window.MouseMove(polygonVertexStart);
+                window.MouseDown(polygonVertexStart, MouseButton.Left);
+                window.MouseMove(polygonVertexEnd);
+                Assert.Equal(0, viewport.SelectedGeometryVertexIndex);
+                Assert.Equal(3, viewport.GeometryPreviewVertices.Count);
+                Assert.True(viewport.GeometryPreviewVertices[0].Y < polygonVertexBeforeDrag.Y);
+                Assert.Equal(
+                    polygonVertexBeforeDrag,
+                    Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
+                        .SelectMany(layer => layer.Items).OfType<ScenePolygonItem>())
+                        .Polygons[0].Rings[0].Vertices[0]);
+                window.MouseUp(polygonVertexEnd, MouseButton.Left);
+                await PumpUntilAsync(
+                    () => viewModel.WorkspaceStatusText.Contains("已移动面顶点"), "拖动面顶点后未完成顶点编辑");
+                var polygonAfterVertexDrag = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<ScenePolygonItem>());
+                Assert.True(polygonAfterVertexDrag.Polygons[0].Rings[0].Vertices[0].Y < polygonVertexBeforeDrag.Y);
+                Assert.Equal(polygonId, viewModel.SelectedObjectId);
+
+                // A polygon already at its minimum of three vertices must keep all vertices
+                // when Delete is pressed on a selected vertex.
+                var polygonDeleteVertex = polygonAfterVertexDrag.Polygons[0].Rings[0].Vertices[1];
+                var polygonDeleteScreen = polygonTransform.WorldToScreen(polygonDeleteVertex);
+                var polygonDeletePoint = viewport.TranslatePoint(
+                    new Point(polygonDeleteScreen.X, polygonDeleteScreen.Y), window)!.Value;
+                window.MouseMove(polygonDeletePoint);
+                window.MouseDown(polygonDeletePoint, MouseButton.Left);
+                window.MouseUp(polygonDeletePoint, MouseButton.Left);
+                Pump();
+                Assert.Equal(1, viewport.SelectedGeometryVertexIndex);
+                window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+                await PumpUntilAsync(
+                    () => viewModel.WorkspaceStatusText.Contains("面至少保留 3 个顶点"),
+                    "面顶点删除下限未生效");
+                Assert.Equal(
+                    3,
+                    Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
+                        .SelectMany(layer => layer.Items).OfType<ScenePolygonItem>())
+                        .Polygons[0].Rings[0].Vertices.Count);
+                Assert.Equal(-1, viewport.SelectedGeometryVertexIndex);
+
                 // Click the line row in the content list: Inspector and authoritative selection follow.
                 ClickMapObjectRow(window, objectList!, lineId);
                 Pump();

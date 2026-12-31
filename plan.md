@@ -2758,3 +2758,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 测试：`MapEditorWindowInteractionTests.ProjectWindow_ClickFlow_CreatesLineAndPolygon_SelectsRenamesDeletesAndUndoes` 在真实 `ProjectWindow` 上补充拖动中 `SelectedGeometryVertexIndex == 1`、`GeometryPreviewVertices[1]` 已移动而权威快照仍保持原坐标的断言；补充单击选中残留顶点后真实键盘 `Delete` 删除并等待快照顶点数从 3 变 2、新顶点数与选中索引清空断言。修正键盘删除等待条件：原等待 `WorkspaceStatusText.Contains("已删除线顶点")` 会被前序双击删点遗留的同文案立即满足，改为等待权威快照顶点数实际变为 2。
 - 验证：Debug 全解决方案 2,515 通过 / 0 失败（Desktop 601），Release 全解决方案 2,511 通过 / 0 失败（Desktop 597）。
 - 范围限制：仍为单顶点编辑，未支持多顶点批量编辑；拖动过程仅渲染预览，释放后一次提交且未单独节流；完整 `WorldView.Desktop` 产品壳（设置页 + authored/500k `.wvproject` 打开链路）GUI 冒烟未完成；PRA-05 独立审查仍未完成/未 APPROVED。
+
+## 10.164 最小地图编辑器 M4（六）：多边形顶点拖动预览与键盘 Delete 下限的真实窗口覆盖 — 2026-12-31
+
+- 扩展 `MapEditorWindowInteractionTests.ProjectWindow_ClickFlow_CreatesLineAndPolygon_SelectsRenamesDeletesAndUndoes`，在真实 `ProjectWindow` 新建面后补测：拖动选中面顶点时 `SelectedGeometryVertexIndex == 0`、`GeometryPreviewVertices[0].Y` 已按指针上移且保持 3 个闭环顶点，权威 `ScenePolygonItem` 快照在释放前仍为原坐标；释放后快照面顶点更新并提示“已移动面顶点”。
+- 补测面顶点数已到下限 3 时：单击选中另一顶点按键盘 `Delete`，状态栏提示“面至少保留 3 个顶点”，权威快照仍保持 3 个顶点，选中索引清空，覆盖闭环几何的最小顶点保护与键盘删除路径。
+- 测试访问器按 `ScenePolygonItem.Polygons[0].Rings[0].Vertices` 读取闭环顶点。
+- 验证：Debug 全解决方案 2,515 通过 / 0 失败（Desktop 601），Release 重跑全解决方案 2,511 通过 / 0 失败（Desktop 597）。说明：首次 Release 全量出现 1 个既有 `Pra05PreparedRuntimeIntegrationTests.Binding_WithRuntimeVisibleSetBudget_PublishesReducedDrawItems` 等待 Prepared 帧 30 秒超时，随后该测试类 Release 定向连跑 3 次与 Release 全量重跑均通过 0 失败，属未复现的既有异步时序抖动；本次仅改测试，未改生产代码。
