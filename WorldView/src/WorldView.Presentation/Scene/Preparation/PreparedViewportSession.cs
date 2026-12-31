@@ -62,9 +62,11 @@ public sealed class PreparedViewportSession : IDisposable
 
     /// <summary>
     /// Schedules preparation for the source snapshot and captured viewport. Identical
-    /// (source, request) pairs reuse the in-flight/completed task; newer requests cancel the
-    /// previous debounce/build and become the latest accepted generation. Never throws for
-    /// ordinary preparation failures; inspect the returned outcome.
+    /// (source, request) pairs reuse the in-flight/completed successful task; a failed,
+    /// cancelled, stale or rejected attempt is not cached, so a later schedule for the same
+    /// pair may retry. Newer requests cancel the previous debounce/build and become the latest
+    /// accepted generation. Never throws for ordinary preparation failures; inspect the
+    /// returned outcome.
     /// </summary>
     public async Task<PreparedFramePreparationOutcome?> ScheduleAsync(
         SceneSnapshot sourceSnapshot,
@@ -232,12 +234,15 @@ public sealed class PreparedViewportSession : IDisposable
 
                 if (accepted)
                     FramePublished?.Invoke(snapshot);
+                return outcome;
             }
 
+            ClearCompletedAttempt(scheduleId, sourceSnapshot, request);
             return outcome;
         }
         catch (OperationCanceledException)
         {
+            ClearCompletedAttempt(scheduleId, sourceSnapshot, request);
             return new PreparedFramePreparationOutcome(
                 PreparedFramePreparationStatus.Cancelled,
                 null,
@@ -247,12 +252,35 @@ public sealed class PreparedViewportSession : IDisposable
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
+            ClearCompletedAttempt(scheduleId, sourceSnapshot, request);
             return new PreparedFramePreparationOutcome(
                 PreparedFramePreparationStatus.Failed,
                 null,
                 0,
                 "PreparedViewportSessionFailed",
                 exception.Message);
+        }
+    }
+
+    /// <summary>
+    /// Drops a non-published attempt from the dedupe key so a later schedule for the same
+    /// (source, request) can retry. Only clears state still owned by this attempt's schedule id.
+    /// </summary>
+    private void ClearCompletedAttempt(
+        long scheduleId,
+        SceneSnapshot sourceSnapshot,
+        PreparedViewportRequest request)
+    {
+        lock (_gate)
+        {
+            if (scheduleId == _scheduleId
+                && ReferenceEquals(_activeKeySource, sourceSnapshot)
+                && _activeKeyRequest == request)
+            {
+                _activeKeySource = null;
+                _activeKeyRequest = null;
+                _activeTask = null;
+            }
         }
     }
 }

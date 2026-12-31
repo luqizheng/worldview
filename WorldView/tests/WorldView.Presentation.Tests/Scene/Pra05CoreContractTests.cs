@@ -1164,6 +1164,28 @@ public sealed class Pra05CoreContractTests
     }
 
     [Fact]
+    public async Task PreparedSession_FailedAttemptIsNotCached_SameRequestRetriesAndPublishes()
+    {
+        var source = BuildSnapshot(Point(Source("point_of_interest", out _), 0, 0));
+        var query = new ScriptedQuery { FailNext = true };
+        var options = Options(source, query: query);
+        using var session = new PreparedViewportSession(_ => options);
+        var published = new List<SceneSnapshot>();
+        session.FramePublished += snapshot => published.Add(snapshot);
+
+        var failed = await session.ScheduleAsync(source, Viewport(generation: 1));
+        Assert.Equal(PreparedFramePreparationStatus.Failed, failed!.Status);
+        Assert.Empty(published);
+        Assert.Same(source, session.ResolveSnapshot(source, Viewport(generation: 1)));
+
+        // The same (source, request) must be retried instead of reusing the completed failure forever.
+        var retried = await session.ScheduleAsync(source, Viewport(generation: 1));
+        Assert.Equal(PreparedFramePreparationStatus.Published, retried!.Status);
+        Assert.Single(published);
+        Assert.Same(retried.Snapshot, session.ResolveSnapshot(source, Viewport(generation: 1)));
+    }
+
+    [Fact]
     public async Task PreparedSession_DisposeReleasesAndRejectsScheduling()
     {
         var source = BuildSnapshot(Point(Source("point_of_interest", out _), 0, 0));

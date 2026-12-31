@@ -2765,3 +2765,17 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 补测面顶点数已到下限 3 时：单击选中另一顶点按键盘 `Delete`，状态栏提示“面至少保留 3 个顶点”，权威快照仍保持 3 个顶点，选中索引清空，覆盖闭环几何的最小顶点保护与键盘删除路径。
 - 测试访问器按 `ScenePolygonItem.Polygons[0].Rings[0].Vertices` 读取闭环顶点。
 - 验证：Debug 全解决方案 2,515 通过 / 0 失败（Desktop 601），Release 重跑全解决方案 2,511 通过 / 0 失败（Desktop 597）。说明：首次 Release 全量出现 1 个既有 `Pra05PreparedRuntimeIntegrationTests.Binding_WithRuntimeVisibleSetBudget_PublishesReducedDrawItems` 等待 Prepared 帧 30 秒超时，随后该测试类 Release 定向连跑 3 次与 Release 全量重跑均通过 0 失败，属未复现的既有异步时序抖动；本次仅改测试，未改生产代码。
+
+## 10.165 PRA-05 PreparedViewportSession 失败尝试不缓存并允许同请求重试 — 2026-12-31
+
+- 现象：Release 全量测试中 `Pra05PreparedRuntimeIntegrationTests.Binding_WithRuntimeVisibleSetBudget_PublishesReducedDrawItems` 偶发等待 Prepared 帧 30 秒超时（此前 10.164 已记录一次，后续全量再次复现）。排查发现 `PreparedViewportSession.ScheduleAsync` 对相同 `(source, request)` 只要 `_activeTask` 非空就永久复用已完成任务；若该次准备以 `Failed`/`Cancelled`/`StaleDiscarded` 等非 `Published` 结果结束，后续同一视口请求会反复拿到同一个失败任务，永不重试，导致轮询等待超时。
+- 修复：新增 `ClearCompletedAttempt`，在 `RunAsync` 以非 `Published` 结果返回（包括普通异常/取消路径）时，仅当 `scheduleId`、`_activeKeySource`、`_activeKeyRequest` 仍属于当前尝试才清空去重键与 `_activeTask`，允许下一次同请求重新调度；成功 `Published` 的尝试仍保留去重语义。更新 `ScheduleAsync` 文档说明失败的尝试不缓存。
+- 测试：`Pra05CoreContractTests` 新增 `PreparedSession_FailedAttemptIsNotCached_SameRequestRetriesAndPublishes`，模拟首次构建失败后以完全相同 `(source, request)` 再次调度，断言第二次发布成功并触发 `FramePublished`（修复前会复用失败任务并失败）。
+- 验证：Debug 全解决方案 2,517 通过 / 0 失败（Desktop 602，Presentation 509），Release 全解决方案 2,513 通过 / 0 失败（Desktop 598，Presentation 509）；含同批提交的产品壳设置持久化冒烟测试。
+
+## 10.166 产品壳设置页持久化到磁盘 `.wvproject` 重开链路冒烟 — 2026-12-31
+
+- 新增 `ProductShellSettingsPersistenceTests.ProductWindow_SettingsToggleOnDiskPackage_AppliesPersistedBudgetOnReopen`：在临时目录通过真实 `CreateProjectUseCase` 创建并打开磁盘 `.wvproject` 包，按生产装配方式构造真实 `ProjectWorkspaceViewModel`（真实 `CoreDomainMapQueryService`、`DesktopContentScenePreparationFactory`、`PreparedViewportRuntimeConfig.BenchmarkCandidate`、`AppSettingsService`）和真实 `ProjectWindow`。
+- 测试在设置页通过真实控件 `LowZoomPerformanceModeCheckBox`、`LowZoomBudgetComboBox` 开启低缩放大图性能模式并选择 `20,000` 预算，断言默认时 `CreateEffectivePreparedConfig().OverviewVisibleSetPolicy` 为 null（identity full-detail）、开启后设置文件 `preferences/app-settings.json` 落盘且状态提示“重新打开地图后生效”；随后关闭窗口与项目会话，重新从同一磁盘包打开并创建全新的 `AppSettingsService` 与 `ProjectWorkspaceViewModel`，断言持久化开关与预算被恢复、新地图绑定拥有 `PreparedSession` 且有效策略为 `pra05-overview-visible-set-v2` + `MaxDrawItems=20,000`，设置页真实控件也回显开启状态与 `20,000` 选项。
+- 验证：Debug 全解决方案 2,517 通过 / 0 失败（Desktop 602，Presentation 509），Release 全解决方案 2,513 通过 / 0 失败（Desktop 598，Presentation 509）。
+- 限制：仍为 headless `ProjectWindow` + 真实 SQLite 包链路冒烟，不是 Windows 桌面真实 OS 顶级窗口（StartWindow → ProjectWindow）的人工/GUI 自动化冒烟；500k 正式 `.wvproject` 仍未生成/打开，PRA-05 独立审查仍未完成。
