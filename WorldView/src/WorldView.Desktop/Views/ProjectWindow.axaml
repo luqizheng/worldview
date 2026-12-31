@@ -358,9 +358,14 @@
                                                Text="{Binding MapObjectSummaryText, FallbackValue='0 个对象'}"
                                                FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
                                                TextWrapping="Wrap" />
+                                    <TextBox x:Name="MapObjectFilterTextBox"
+                                             Text="{Binding MapObjectFilterText, Mode=TwoWay}"
+                                             IsEnabled="{Binding HasMapObjects, FallbackValue=False}"
+                                             FontSize="11"
+                                             Watermark="按名称或类型筛选…" />
                                     <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                                             CornerRadius="4"
-                                            IsVisible="{Binding HasMapObjects, FallbackValue=False}">
+                                            IsVisible="{Binding HasFilteredMapObjects, FallbackValue=False}">
                                         <ListBox x:Name="MapObjectList" MaxHeight="220"
                                                  ItemsSource="{Binding MapObjects}"
                                                  SelectedItem="{Binding SelectedMapObjectListItem, Mode=TwoWay}"
@@ -383,6 +388,11 @@
                                             </ListBox.ItemTemplate>
                                         </ListBox>
                                     </Border>
+                                    <TextBlock x:Name="MapObjectFilterNoMatchesText"
+                                               IsVisible="{Binding HasMapObjectFilterNoMatches, FallbackValue=False}"
+                                               FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Text="没有匹配的对象，调整筛选条件或清空筛选。" />
                                     <TextBlock x:Name="MapObjectListEmptyText"
                                                IsVisible="{Binding !HasMapObjects, FallbackValue=True}"
                                                FontSize="11" Foreground="{DynamicResource MutedTextBrush}"

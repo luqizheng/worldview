@@ -788,11 +788,22 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     [ObservableProperty]
     private string _selectedObjectHint = "点击画布或内容列表中的对象以查看属性。";
 
-    /// <summary>Active map objects shown in the content/navigation panel (authoritative member order).</summary>
+    /// <summary>Active map objects shown in the content/navigation panel (filtered, authoritative member order).</summary>
     public ObservableCollection<MapObjectListItem> MapObjects { get; } = new();
+
+    private readonly List<MapObjectListItem> _allMapObjects = new();
 
     [ObservableProperty]
     private bool _hasMapObjects;
+
+    [ObservableProperty]
+    private bool _hasFilteredMapObjects;
+
+    [ObservableProperty]
+    private bool _hasMapObjectFilterNoMatches;
+
+    [ObservableProperty]
+    private string _mapObjectFilterText = string.Empty;
 
     [ObservableProperty]
     private string _mapObjectSummaryText = "0 个对象";
@@ -802,10 +813,16 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
 
     private bool _syncingMapObjectSelection;
 
+    partial void OnMapObjectFilterTextChanged(string value)
+    {
+        ApplyMapObjectFilter();
+    }
+
     partial void OnSelectedWorkspaceChanged(MapWorkspaceSession? value)
     {
         SelectedObjectId = null;
         SelectedObjectWorldPoint = null;
+        MapObjectFilterText = string.Empty;
         RefreshEditingState(value);
     }
 
@@ -845,47 +862,93 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         _syncingMapObjectSelection = true;
         try
         {
-            MapObjects.Clear();
+            _allMapObjects.Clear();
             if (workspace is not null && Session.ProjectId is { } projectId)
             {
                 try
                 {
                     foreach (var info in Editing.ReadActiveObjects(projectId, workspace.Context.MapId))
                     {
-                        MapObjects.Add(CreateMapObjectListItem(info));
+                        _allMapObjects.Add(CreateMapObjectListItem(info));
                     }
                 }
                 catch (Exception)
                 {
-                    MapObjects.Clear();
+                    _allMapObjects.Clear();
                 }
             }
 
-            HasMapObjects = MapObjects.Count > 0;
-            var total = MapObjects.Count;
-            if (total == 0)
-            {
-                MapObjectSummaryText = "0 个对象";
-            }
-            else
-            {
-                var points = MapObjects.Count(item => item.TypeKey == MapEditingUseCase.PointTypeKey);
-                var lines = MapObjects.Count(item => item.TypeKey == MapEditingUseCase.RiverTypeKey);
-                var polygons = MapObjects.Count(item => item.TypeKey == MapEditingUseCase.LandmassTypeKey);
-                var others = total - points - lines - polygons;
-                MapObjectSummaryText = others > 0
-                    ? $"共 {total} 个对象：点 {points} · 线 {lines} · 面 {polygons} · 其他 {others}"
-                    : $"共 {total} 个对象：点 {points} · 线 {lines} · 面 {polygons}";
-            }
-
-            SelectedMapObjectListItem = SelectedObjectId is { } selectedId
-                ? MapObjects.FirstOrDefault(item => item.ObjectIdentityId == selectedId)
-                : null;
+            HasMapObjects = _allMapObjects.Count > 0;
+            ApplyMapObjectFilterCore();
         }
         finally
         {
             _syncingMapObjectSelection = false;
         }
+    }
+
+    private void ApplyMapObjectFilter()
+    {
+        var previousSyncing = _syncingMapObjectSelection;
+        _syncingMapObjectSelection = true;
+        try
+        {
+            ApplyMapObjectFilterCore();
+        }
+        finally
+        {
+            _syncingMapObjectSelection = previousSyncing;
+        }
+    }
+
+    private void ApplyMapObjectFilterCore()
+    {
+        var filter = MapObjectFilterText.Trim();
+        var filterActive = filter.Length > 0;
+
+        MapObjects.Clear();
+        foreach (var item in _allMapObjects)
+        {
+            if (!filterActive || MatchesMapObjectFilter(item, filter))
+            {
+                MapObjects.Add(item);
+            }
+        }
+
+        HasFilteredMapObjects = MapObjects.Count > 0;
+        HasMapObjectFilterNoMatches = _allMapObjects.Count > 0 && filterActive && MapObjects.Count == 0;
+
+        var total = _allMapObjects.Count;
+        if (total == 0)
+        {
+            MapObjectSummaryText = "0 个对象";
+        }
+        else if (filterActive)
+        {
+            MapObjectSummaryText = $"显示 {MapObjects.Count} / 共 {total} 个对象";
+        }
+        else
+        {
+            var points = _allMapObjects.Count(item => item.TypeKey == MapEditingUseCase.PointTypeKey);
+            var lines = _allMapObjects.Count(item => item.TypeKey == MapEditingUseCase.RiverTypeKey);
+            var polygons = _allMapObjects.Count(item => item.TypeKey == MapEditingUseCase.LandmassTypeKey);
+            var others = total - points - lines - polygons;
+            MapObjectSummaryText = others > 0
+                ? $"共 {total} 个对象：点 {points} · 线 {lines} · 面 {polygons} · 其他 {others}"
+                : $"共 {total} 个对象：点 {points} · 线 {lines} · 面 {polygons}";
+        }
+
+        SelectedMapObjectListItem = SelectedObjectId is { } selectedId
+            ? MapObjects.FirstOrDefault(item => item.ObjectIdentityId == selectedId)
+            : null;
+    }
+
+    private static bool MatchesMapObjectFilter(MapObjectListItem item, string filter)
+    {
+        return item.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
+            || item.TypeKey.Contains(filter, StringComparison.OrdinalIgnoreCase)
+            || item.TypeBadge.Contains(filter, StringComparison.OrdinalIgnoreCase)
+            || item.TypeLabel.Contains(filter, StringComparison.OrdinalIgnoreCase);
     }
 
     private void SyncMapObjectListSelection()
@@ -1605,8 +1668,12 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         _syncingMapObjectSelection = true;
         try
         {
+            _allMapObjects.Clear();
             MapObjects.Clear();
             HasMapObjects = false;
+            HasFilteredMapObjects = false;
+            HasMapObjectFilterNoMatches = false;
+            MapObjectFilterText = string.Empty;
             MapObjectSummaryText = "0 个对象";
             SelectedMapObjectListItem = null;
         }

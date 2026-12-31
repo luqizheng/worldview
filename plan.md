@@ -2805,3 +2805,20 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 切换 Settings 页：真实控件显示“低缩放大图性能模式”默认未勾选，“最大绘制要素数”下拉框默认禁用并回显 `50,000（推荐，保留细节最多）`，状态文本“设置已保存在本机；重新打开地图后生效。”；未修改设置。
 - 测试结束后关闭 ProjectWindow 与 StartWindow 并释放桌面控制；本次未修改代码或新增自动化测试，未生成截图/耗时证据文件，不做性能数值声明。
 - 限制：验证的是 1,200 对象 authored 配方真实 `.wvproject` 的产品壳打开、渲染、选择与设置页链路；不是 500k 正式包，也不替代 PRA-05 独立审查（仍未完成/未 APPROVED）。
+
+## 10.170 地图编辑器：Inspector 内容列表按名称/类型筛选 — 2026-12-31
+
+- 背景：真实桌面冒烟在 1,200 对象的 authored dense-city 地图上确认内容列表可打开，但缺少快速定位对象的方式；此前 10.169 记录中“M2 内容列表暂无搜索/过滤”仍成立。
+- 变更：
+  - `ProjectWorkspaceViewModel` 保留完整 `_allMapObjects` 后备列表，`MapObjects` 作为筛选后的可见集合；新增 `MapObjectFilterText`、`HasFilteredMapObjects`、`HasMapObjectFilterNoMatches`。
+  - 筛选按去除首尾空白后的文本做大小写不敏感匹配，覆盖对象名称、类型键（如 `river` / `landmass`）、类型徽标（点/线/面）和类型标签。
+  - 筛选生效时摘要显示 `显示 X / 共 Y 个对象`，无匹配时显示“没有匹配的对象，调整筛选条件或清空筛选。”；清空筛选恢复原有分类统计。
+  - 筛选仅为视图过滤：不改变权威 `SelectedObjectId`、Inspector 属性内容或地图数据；被筛掉的已选对象保持选中，重新匹配时列表重新同步选中行；切换地图工作区或关闭地图时重置筛选。
+  - `ProjectWindow.axaml` 在内容列表上方新增 `MapObjectFilterTextBox`（`Watermark=按名称或类型筛选…`），无匹配时显示 `MapObjectFilterNoMatchesText`；列表可见性改绑 `HasFilteredMapObjects`。
+- 测试与验证：
+  - `MapEditingEndToEndTests` 新增筛选断言：按 `river` 隐藏已选面时不丢 `SelectedObjectId`/`SelectedObjectName`，按 `LANDMASS` 重新匹配同一列表项，`missing` 显示 0/2 与无匹配状态，清空后恢复 2 项与分类摘要并保持选中。
+  - `MapEditorWindowInteractionTests` 通过真实 `MapObjectFilterTextBox` 输入文本，验证 `island`、`river`、`no-such-object`、清空四种状态及摘要、无匹配提示和 Inspector 选中保持。
+  - 定向测试：`MapEditingEndToEndTests` 6/6 通过，`MapEditorWindowInteractionTests` 1/1 通过（首次运行 E2E 因测试对 `LANDMASS` 与已选对象匹配预期写反失败，修正测试后通过；产品代码未因该失败改动）。
+  - 全量测试：Debug 2,518 通过 / 0 失败，Release 2,514 通过 / 0 失败；`dotnet build ... Debug --no-restore` 0 错误。
+  - 真实桌面 GUI 冒烟（LEO-003，PIP）：启动最新 Debug 版，从 `pra05-authored-dense-city.wvproject` 打开地图；在 Inspector 筛选框输入 `river` 后摘要为 `显示 123 / 共 1200 个对象` 并只显示 River 对象；改为 `zzz` 后显示 `显示 0 / 共 1200 个对象` 与无匹配提示；清空后恢复 `共 1200 个对象：点 60 · 线 123 · 面 1017`。测试后关闭窗口并释放桌面控制；未修改地图数据或设置。
+- 限制：筛选是当前会话的视图状态，不持久化；无拼音/模糊搜索；`RefreshMapObjects` 仍会先构建全部对象列表项，筛选不等于 500k 列表虚拟化或性能优化；不替代 PRA-05 独立审查。

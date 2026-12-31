@@ -338,6 +338,45 @@ public sealed class MapEditorWindowInteractionTests
                 Assert.Equal("Nile", persistedLine?.CanonicalName);
                 Assert.Equal("seasonal", persistedLine?.EditableAttributeValue);
 
+                // Filter the content list through the real Inspector TextBox. Filtering must not
+                // drop the authoritative selected object, even while that row is hidden.
+                window.MapObjectFilterTextBox.Text = "island";
+                Pump();
+                Assert.Equal("island", viewModel.MapObjectFilterText);
+                Assert.Equal("显示 1 / 共 2 个对象", window.MapObjectSummaryText.Text);
+                Assert.Equal(polygonId, Assert.Single(viewModel.MapObjects).ObjectIdentityId);
+                Assert.True(viewModel.HasMapObjects);
+                Assert.True(viewModel.HasFilteredMapObjects);
+                Assert.False(viewModel.HasMapObjectFilterNoMatches);
+                Assert.Equal(lineId, viewModel.SelectedObjectId);
+                Assert.Equal("Nile", viewModel.SelectedObjectName);
+                Assert.Null(viewModel.SelectedMapObjectListItem);
+                Assert.Equal("Nile", window.InspectorNameText.Text);
+
+                window.MapObjectFilterTextBox.Text = "river";
+                Pump();
+                Assert.Equal(lineId, Assert.Single(viewModel.MapObjects).ObjectIdentityId);
+                Assert.Equal("显示 1 / 共 2 个对象", viewModel.MapObjectSummaryText);
+                Assert.Equal(lineId, viewModel.SelectedMapObjectListItem?.ObjectIdentityId);
+
+                window.MapObjectFilterTextBox.Text = "no-such-object";
+                Pump();
+                Assert.Empty(viewModel.MapObjects);
+                Assert.True(viewModel.HasMapObjects);
+                Assert.False(viewModel.HasFilteredMapObjects);
+                Assert.True(viewModel.HasMapObjectFilterNoMatches);
+                Assert.True(window.MapObjectFilterNoMatchesText.IsVisible);
+                Assert.Equal("显示 0 / 共 2 个对象", viewModel.MapObjectSummaryText);
+                Assert.Equal(lineId, viewModel.SelectedObjectId);
+
+                window.MapObjectFilterTextBox.Text = string.Empty;
+                Pump();
+                Assert.Equal(2, viewModel.MapObjects.Count);
+                Assert.Equal("共 2 个对象：点 0 · 线 1 · 面 1", window.MapObjectSummaryText.Text);
+                Assert.False(viewModel.HasMapObjectFilterNoMatches);
+                Assert.False(window.MapObjectFilterNoMatchesText.IsVisible);
+                Assert.Equal(lineId, viewModel.SelectedMapObjectListItem?.ObjectIdentityId);
+
                 // Delete through the Inspector button, then Undo through the toolbar button.
                 ClickControl(window, window.InspectorDeleteButton);
                 await PumpUntilAsync(() => viewModel.MapObjects.Count == 1, "Inspector 删除未生效");
