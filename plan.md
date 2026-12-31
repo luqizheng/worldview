@@ -2786,3 +2786,13 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 断言：打开完成后 `OpenLoadingState == Idle`、非在途、`ProjectOpened` 收到唯一就绪会话（项目显示名 `Startup smoke`）、状态文本以“已打开：”开头、最近项目记录收到规范化包路径；再次打开同一包走 `DuplicateOpen` 分支，`ProjectOpened` 收到同一个既有会话而不创建第二个 `ProjectSession`。
 - 验证：Debug 全解决方案 2,518 通过 / 0 失败（Desktop 603，Presentation 509），Release 全解决方案 2,514 通过 / 0 失败（Desktop 599，Presentation 509）。
 - 限制：覆盖启动面 ViewModel 的真实包打开与 `ProjectOpened` 事件语义；未创建真实 `StartWindow` OS 顶级窗口或执行 Windows GUI 自动化点击（测试应用明确不实例化生产 `StartWindow`），500k 正式 `.wvproject` 仍未生成/打开，PRA-05 独立审查仍未完成。
+
+## 10.168 真实桌面 GUI 冒烟：StartWindow → ProjectWindow → 打开地图与设置页 — 2026-12-31
+
+- 基线：`master` 与 `origin/master` 均为 `b6e39c0934adf0dfcaac09a99d530affe70bba22`，工作区干净；`dotnet build WorldView.sln --configuration Debug --no-restore -v:minimal` 0 错误（本地时间 15:42 生成最新 `WorldView.Desktop.exe`）。
+- 在 LEO-003 通过 GCU 桌面自动化（PIP）启动最新 Debug `WorldView.Desktop.exe`：`StartWindow` 显示“项目中心”，在最近项目列表选择磁盘包 `C:\Users\luqiz\AppData\Local\Temp\pra04-labels-gui\pra04-labels.wvproject`，点击“打开所选项目”后真实进入 `World View — 项目工作区`（项目 `I7 real content`）。
+- 通过“打开地图 ^P”选择包内唯一地图 `I7 populated map`：编辑器显示缩放 267%，状态栏提示“工作区「I7 populated map」… 已打开。场景已发布（快照 v1）。”；Inspector 显示“共 4 个对象：点 2 · 线 1 · 面 1”，视口真实绘制 Island / River / Spring / Second spring。
+- 在 Inspector 内容列表选择 `Island`：视口显示选中面与顶点手柄，Inspector 显示名称 `Island`、地貌类型下拉 `island`、类型“面（landmass）”、坐标等字段，Delete 按钮与撤销按钮可用；未改动名称/属性/几何。
+- 切换 Settings 页：真实控件显示“低缩放大图性能模式”复选框默认未勾选，“最大绘制要素数”下拉框默认禁用并回显 `50,000（推荐，保留细节最多）`，状态文本“设置已保存在本机；重新打开地图后生效。”；未修改设置。
+- 测试结束后关闭 ProjectWindow 与 StartWindow 并释放桌面控制；本次未修改代码或新增自动化测试，未生成截图证据文件。
+- 限制：仅验证小型 4 对象真实 `.wvproject` 包的 `StartWindow → ProjectWindow → 打开地图 → 选择对象 → 设置页显示` 真实桌面链路；不等同于 500k 正式包打开/性能验收，不替代全量测试与 PRA-05 独立审查（仍未完成/未 APPROVED）。
