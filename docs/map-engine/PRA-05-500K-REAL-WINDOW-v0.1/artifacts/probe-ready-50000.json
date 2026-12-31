@@ -1,0 +1,11 @@
+{
+  "processId": 31120,
+  "hwnd": 2885536,
+  "title": "WorldView PRA-05 500k Real Window Probe",
+  "width": 1120,
+  "height": 640,
+  "scaling": 1.25,
+  "frameSnapshotVersion": 3,
+  "policyKey": "pra05-overview-visible-set-v2:max=50000:labelReserve=0.10",
+  "budgetKey": "50000"
+}

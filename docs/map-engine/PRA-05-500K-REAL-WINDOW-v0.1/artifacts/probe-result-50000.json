@@ -1,0 +1,53 @@
+{
+  "fixtureId": "formal-vectors-500k",
+  "fixtureObjectCount": 500000,
+  "fixtureLabelSourceCount": 5000,
+  "fixtureLabelCandidateCount": 5000,
+  "budgetKey": "50000",
+  "policyKey": "pra05-overview-visible-set-v2:max=50000:labelReserve=0.10",
+  "requestedZoom": 0.05,
+  "finalCamera": {
+    "x": 0,
+    "y": 0,
+    "zoom": 0.05
+  },
+  "windowLogicalWidth": 1120,
+  "windowLogicalHeight": 640,
+  "renderScaling": 1.25,
+  "fixtureBuildMs": 2925,
+  "requestSceneMs": 1903.0138,
+  "firstPreparedFrameTotalMs": 2648.6996,
+  "lowZoomPreparedFrameMs": 612.6877,
+  "snapshotVersion": 3,
+  "timing": {
+    "preparationMs": 297.1402,
+    "candidateQueryMs": 27.2781,
+    "chunkBuildMs": 2.9346,
+    "drawBatchMs": 157.0378,
+    "selectionMs": 54.5348
+  },
+  "counts": {
+    "visibleChunkCount": 1144,
+    "builtChunkCount": 0,
+    "reusedChunkCount": 1144,
+    "fragmentCount": 32129,
+    "largeFeatureCandidateCount": 14877,
+    "largeFeatureFragmentCount": 14877,
+    "drawItemCount": 50000,
+    "visibleSetCandidateCount": 275738,
+    "visibleSetSelectedCount": 50000,
+    "visibleSetSuppressedCount": 225738,
+    "labelFiltered": true,
+    "labelFilterSourceCount": 50000
+  },
+  "visibleBounds": {
+    "minX": -11216.000000000002,
+    "minY": -6416.000000000001,
+    "maxX": 11216.000000000002,
+    "maxY": 6416.000000000001
+  },
+  "input": {
+    "bindingId": "693de593-32de-4b30-88a1-3b25791e0022",
+    "runtimeReady": true
+  }
+}

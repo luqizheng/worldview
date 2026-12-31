@@ -1,0 +1,6 @@
+fixture=formal-vectors-500k budget=50000 zoom=0.05
+window=1120x640 scaling=1.25
+requestScene>Published elapsedMs=1903.0 failure= diagnostic= stage=
+firstPreparedVersion=2 totalMs=2648.7 prepMs=391.9
+result=C:\projects\worldview\docs\map-engine\PRA-05-500K-REAL-WINDOW-v0.1\run-50000\probe-result-50000.json
+READY

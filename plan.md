@@ -2739,3 +2739,14 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 口径说明：V1 Registry 对 `point_of_interest` / `river` / `landmass` 均要求非空 `canonical_name`，因此正式物化的 1,200 个对象全部具备标签来源，而非冻结配方估算的 77 个标签；测试中已明确断言 1,200 个 `MapSceneLabelSourceStatus.Available` 并注释该 Registry 约束，不伪造 77 标签口径。
 - 新增 `Pra05AuthoredPackageFixtureTests.AuthoredDenseCity_MaterializesFormalProjectPackage_AndProjectsAllObjects`：断言包后缀 `.wvproject`、对象数（1,200 总计 / 1,017 landmass / 123 river / 60 point）、extent，关闭并重新打开包后用 `ReadMapSceneProjectionSourceUseCase` 断言投影对象类型、名称非空与标签来源；支持在设置 `WV_PRA05_AUTHORED_FIXTURE_OUT` 时把生成的夹具复制到仓库外指定路径，未设置时仅在临时目录运行并在 finally 清理，不默认向仓库写入夹具。
 - 验证：Debug 全解决方案 `2,515` 通过 / 0 失败（Desktop `601`），Release 全解决方案 `2,511` 通过 / 0 失败（Desktop `597`）。范围限制：夹具仅用于 PRA-05 性能/真实窗口验证，不改变默认 identity 运行时、不冻结预算；500k 低缩放真实窗口验收与后续默认策略决策仍待完成。
+
+## 10.162 PRA-05 500k 低缩放真实窗口证据与预算默认策略决策 — 2026-12-31
+
+- 新增真实顶层窗口探针 `WorldView/tests/WorldView.Pra05RealWindowProbe`（独立 Exe 项目，不加入解决方案测试项目；Desktop/Presentation 通过 `InternalsVisibleTo` 仅供探针访问内部运行时类型）：将冻结夹具 `formal-vectors-500k` 的 `SceneSnapshot` 装配进真实 `ViewportPresentationRuntime` + `MapViewportBinding` + `MapViewportControl`，在 Windows 顶层 Avalonia 窗口中发布 Prepared 帧，使用 DPI-aware 系统截屏取证。它验证真实窗口渲染/合成路径，但直接注入内存夹具，不等同于完整产品壳 + `.wvproject` 打开链路。
+- 环境：Windows NT 10.0.26300.0，Intel i9-13900H / 31.7 GB RAM，桌面 1536×960 / 125% 缩放，Debug Avalonia 12.1.6，`zoom=0.05`、center `(0,0)`、`BenchmarkCandidate`（512 chunk、75ms debounce、v2 策略 + 10% 标签预留）。
+- 真实窗口测量（`docs/map-engine/PRA-05-500K-REAL-WINDOW-v0.1/artifacts/probe-result-*.json`）：identity 源请求 1884.4 ms、首 Prepared 帧累计 3496.0 ms、低缩放切换至 Prepared 帧 606.9 ms、prep 368.1 ms、绘制 275,738；5,000 为 2085.0 / 2529.8 / 406.2 ms，prep 133.3 ms，绘制 5,000（抑制 270,738）；20,000 为 1878.8 / 2411.3 / 482.0 ms，prep 216.2 ms，绘制 20,000（抑制 255,738）；50,000 为 1903.0 / 2648.7 / 612.7 ms，prep 297.1 ms，绘制 50,000（抑制 225,738）。四组均发布 snapshotVersion=3，标签过滤在预算路径生效。
+- 真实窗口截屏（1418×847 含窗口 chrome，客户端 1400×800）相对 identity 客户端像素差异：5,000 `92.74%`、20,000 `27.17%`、50,000 `10.60%`；四张 PNG 与 JSON 证据保存于 `docs/map-engine/PRA-05-500K-REAL-WINDOW-v0.1/artifacts/`，README 记录完整方法与复现命令，`capture-window.ps1` 为 DPI-aware 截屏脚本。
+- 产品决策（实现方按既有授权代定）：运行时默认保持 identity full-detail，低缩放大图性能模式继续默认关闭；用户显式开启时冻结推荐默认预算 `50,000`，保留 `20,000` 作为“更省性能”备选；冻结 `pra05-overview-visible-set-v2` 与 `ReservedLabelBudgetFraction=0.10`；5,000/10,000 仅用于测试/基准，不暴露为设置选项；其余 chunk/cache 等参数不冻结。理由：50,000 视觉退化最小且 prep 优于 identity，但真实窗口低缩放切换约 0.61 s，仍未达到实时目标且相比 identity 无稳定低缩放总延迟优势，不应默认启用有损模式；5,000 像素差异 92.74% 不可作为正常默认档。
+- 限制：未生成/打开 500k 正式 `.wvproject`，未在完整 `WorldView.Desktop` 产品壳通过设置页 + 重开项目路径验证 500k；连续平移/缩放帧耗时、GPU、macOS 未验证；本证据不替代 PRA-05 独立审查（独立审查仍未通过/未完成，结论不升级为 APPROVED）。
+
+验证：Debug 全解决方案 2,515 通过 / 0 失败（Desktop 601），Release 全解决方案 2,511 通过 / 0 失败（Desktop 597）；真实窗口探针独立项目 Debug 构建与四组运行全部退出码 0，四张真实窗口 PNG 与 JSON/日志证据均已生成。

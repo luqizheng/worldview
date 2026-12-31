@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>WorldView.Pra05RealWindowProbe</AssemblyName>
+    <RootNamespace>WorldView.Pra05RealWindowProbe</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WorldView.Desktop\WorldView.Desktop.csproj" />
+    <ProjectReference Include="..\WorldView.TestFixtures\WorldView.TestFixtures.csproj" />
+  </ItemGroup>
+
+</Project>

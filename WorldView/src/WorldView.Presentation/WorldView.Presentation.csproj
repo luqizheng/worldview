@@ -17,6 +17,7 @@
     <InternalsVisibleTo Include="WorldView.Desktop.Tests" />
     <!-- PRA-05 fixture support (test-only): constructs immutable synthetic SceneSnapshot instances. -->
     <InternalsVisibleTo Include="WorldView.TestFixtures" />
+    <InternalsVisibleTo Include="WorldView.Pra05RealWindowProbe" />
   </ItemGroup>
 
 </Project>

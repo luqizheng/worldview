@@ -33,6 +33,7 @@
   -->
   <ItemGroup>
     <InternalsVisibleTo Include="WorldView.Desktop.Tests" />
+    <InternalsVisibleTo Include="WorldView.Pra05RealWindowProbe" />
   </ItemGroup>
 
   <!-- PRA-04 pinned map-label fonts: embedded as Avalonia resources (read back by exact bytes). -->

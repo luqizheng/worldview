@@ -1,0 +1,6 @@
+fixture=formal-vectors-500k budget=identity zoom=0.05
+window=1120x640 scaling=1.25
+requestScene>Published elapsedMs=1884.4 failure= diagnostic= stage=
+firstPreparedVersion=2 totalMs=3496.0 prepMs=1344.7
+result=C:\projects\worldview\docs\map-engine\PRA-05-500K-REAL-WINDOW-v0.1\run-identity\probe-result-identity.json
+READY
