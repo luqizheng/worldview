@@ -2731,3 +2731,11 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - `ProjectWorkspaceViewModel` 新增 `InsertSelectedVertexAsync`、`DeleteSelectedVertexAsync` 与共用 `PersistSelectedGeometryVerticesAsync`，按线/面在 UI 层提示最少顶点数限制（线 2、面 3），状态栏提示“已添加/删除线/面顶点（已保存）”；`ProjectWindow` 接线 `InsertVertexRequested`、`DeleteVertexRequested` 并更新选择工具提示。
 - 测试：`MapEditingEndToEndTests` Desktop VM 流程补充线与面的顶点插入、删除、最小顶点数拒绝与快照几何断言；`MapEditorWindowInteractionTests` 在真实 `ProjectWindow` + 真实 SQLite 流程中对选中线执行真实指针双击边线加点、双击顶点手柄删点并验证状态与场景几何；属性编辑改为真实 ComboBox 选择与保存。验证：Debug 全解决方案 `2,514` 通过 / 0 失败，Release 全解决方案 `2,510` 通过 / 0 失败。
 - 范围限制：顶点插入位置由双击边线的投影决定，暂不支持键盘 Delete 删除选中顶点，也不支持多顶点批量编辑；拖动/提交过程仍无整条几何实时预览；M3 剩余项（大型 `.wvproject` 夹具、500k 低缩放真实窗口验收与预算默认策略决策）仍待完成；未做真实窗口 GUI 冒烟与独立审查。
+
+## 10.161 M3 收尾项：PRA-05 authored dense-city `.wvproject` 夹具生成 — 2026-12-31
+
+- 新增测试夹具 `Pra05AuthoredPackageFixture`：按冻结配方 `authored-dense-city-1200` 生成真实 `.wvproject` 包，包含 1,000 个建筑矩形面（`landmass`）、60 个地标点（`point_of_interest`）、120 条道路线（`river`）、3 条河流线与 17 个大型面（`landmass`），共 1,200 对象，extent `(-600,-400)-(600,400)`，几何全部按声明 precision profile 量化并通过 `ValidateGeometryAssetEnvelopeUseCase` 的正式信封语义验证与 Asset 证据登记。
+- 性能修正：原先通过 `MapEditingUseCase` 逐对象创建会让每个对象追加完整 Initial State revision 快照，1,200 对象产生 O(n²) 成员/Asset 链接写入（初测 5 分钟仅完成 326 个对象、数据库已 121MB）；改为在测试夹具中暂存对象定义与 Map 注册（不逐对象追加 revision），最后调用一次 `MapInitialStateService.AppendRevision` 原子发布全部 1,200 成员，完整 revision 与几何链接校验仍由 Domain/持久化正式路径执行，单次夹具物化耗时约 3 分 30 秒。
+- 口径说明：V1 Registry 对 `point_of_interest` / `river` / `landmass` 均要求非空 `canonical_name`，因此正式物化的 1,200 个对象全部具备标签来源，而非冻结配方估算的 77 个标签；测试中已明确断言 1,200 个 `MapSceneLabelSourceStatus.Available` 并注释该 Registry 约束，不伪造 77 标签口径。
+- 新增 `Pra05AuthoredPackageFixtureTests.AuthoredDenseCity_MaterializesFormalProjectPackage_AndProjectsAllObjects`：断言包后缀 `.wvproject`、对象数（1,200 总计 / 1,017 landmass / 123 river / 60 point）、extent，关闭并重新打开包后用 `ReadMapSceneProjectionSourceUseCase` 断言投影对象类型、名称非空与标签来源；支持在设置 `WV_PRA05_AUTHORED_FIXTURE_OUT` 时把生成的夹具复制到仓库外指定路径，未设置时仅在临时目录运行并在 finally 清理，不默认向仓库写入夹具。
+- 验证：Debug 全解决方案 `2,515` 通过 / 0 失败（Desktop `601`），Release 全解决方案 `2,511` 通过 / 0 失败（Desktop `597`）。范围限制：夹具仅用于 PRA-05 性能/真实窗口验证，不改变默认 identity 运行时、不冻结预算；500k 低缩放真实窗口验收与后续默认策略决策仍待完成。
