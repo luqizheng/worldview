@@ -2779,3 +2779,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 测试在设置页通过真实控件 `LowZoomPerformanceModeCheckBox`、`LowZoomBudgetComboBox` 开启低缩放大图性能模式并选择 `20,000` 预算，断言默认时 `CreateEffectivePreparedConfig().OverviewVisibleSetPolicy` 为 null（identity full-detail）、开启后设置文件 `preferences/app-settings.json` 落盘且状态提示“重新打开地图后生效”；随后关闭窗口与项目会话，重新从同一磁盘包打开并创建全新的 `AppSettingsService` 与 `ProjectWorkspaceViewModel`，断言持久化开关与预算被恢复、新地图绑定拥有 `PreparedSession` 且有效策略为 `pra05-overview-visible-set-v2` + `MaxDrawItems=20,000`，设置页真实控件也回显开启状态与 `20,000` 选项。
 - 验证：Debug 全解决方案 2,517 通过 / 0 失败（Desktop 602，Presentation 509），Release 全解决方案 2,513 通过 / 0 失败（Desktop 598，Presentation 509）。
 - 限制：仍为 headless `ProjectWindow` + 真实 SQLite 包链路冒烟，不是 Windows 桌面真实 OS 顶级窗口（StartWindow → ProjectWindow）的人工/GUI 自动化冒烟；500k 正式 `.wvproject` 仍未生成/打开，PRA-05 独立审查仍未完成。
+
+## 10.167 启动面 StartViewModel 打开真实磁盘 `.wvproject` 包链路测试 — 2026-12-31
+
+- 新增 `StartViewModelRealPackageTests.StartViewModel_OpensRealDiskPackage_RaisesProjectOpened_AndReusesDuplicateSession`：通过真实 `CreateProjectUseCase` 在临时目录创建磁盘 `.wvproject` 包，注入真实 `OpenProjectUseCase`（FileSystem、SqlitePackageDatabaseFactory、ApplicationBootstrapper、FileAssetStoreFactory、ProjectSessionRegistry、CoreDomainProjectIdentityReader）与记录型 `IRecentProjectsStore`，调用产品启动面同一个 `StartViewModel.OpenProjectPackageAsync`。
+- 断言：打开完成后 `OpenLoadingState == Idle`、非在途、`ProjectOpened` 收到唯一就绪会话（项目显示名 `Startup smoke`）、状态文本以“已打开：”开头、最近项目记录收到规范化包路径；再次打开同一包走 `DuplicateOpen` 分支，`ProjectOpened` 收到同一个既有会话而不创建第二个 `ProjectSession`。
+- 验证：Debug 全解决方案 2,518 通过 / 0 失败（Desktop 603，Presentation 509），Release 全解决方案 2,514 通过 / 0 失败（Desktop 599，Presentation 509）。
+- 限制：覆盖启动面 ViewModel 的真实包打开与 `ProjectOpened` 事件语义；未创建真实 `StartWindow` OS 顶级窗口或执行 Windows GUI 自动化点击（测试应用明确不实例化生产 `StartWindow`），500k 正式 `.wvproject` 仍未生成/打开，PRA-05 独立审查仍未完成。
