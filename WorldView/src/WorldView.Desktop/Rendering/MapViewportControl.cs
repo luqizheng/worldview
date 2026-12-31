@@ -53,6 +53,7 @@ internal sealed class MapViewportControl : Control
     private Guid? _selectedGeometryObjectId;
     private ScenePoint[] _selectedGeometryVertices = Array.Empty<ScenePoint>();
     private bool _selectedGeometryIsClosed;
+    private int _selectedGeometryVertexIndex = -1;
     private bool _pressedGeometryWasSelected;
     private IPointer? _primaryPointer;
     private Point _primaryOriginPoint;
@@ -107,6 +108,7 @@ internal sealed class MapViewportControl : Control
 
             _editTool = value;
             CancelPrimaryGesture();
+            _selectedGeometryVertexIndex = -1;
             _createPreviewPoint = null;
             _dragPreviewWorldPoint = null;
             _draftVertices.Clear();
@@ -158,12 +160,47 @@ internal sealed class MapViewportControl : Control
         if (_selectedGeometryObjectId != objectIdentityId)
         {
             _pressedGeometryWasSelected = false;
+            _selectedGeometryVertexIndex = -1;
         }
 
         _selectedGeometryObjectId = objectIdentityId;
         _selectedGeometryVertices = vertices is null ? Array.Empty<ScenePoint>() : vertices.ToArray();
         _selectedGeometryIsClosed = isClosed && _selectedGeometryVertices.Length >= 3;
+        if (_selectedGeometryVertexIndex >= _selectedGeometryVertices.Length)
+        {
+            _selectedGeometryVertexIndex = -1;
+        }
+
         InvalidateVisual();
+    }
+
+    internal int SelectedGeometryVertexIndex => _selectedGeometryVertexIndex;
+
+    /// <summary>
+    /// Geometry vertices as they should be displayed now: during a vertex drag the
+    /// dragged vertex is replaced by the live pointer preview while the authoritative
+    /// scene snapshot remains unchanged until pointer release commits the edit.
+    /// </summary>
+    internal IReadOnlyList<ScenePoint> GeometryPreviewVertices
+    {
+        get
+        {
+            if (_selectedGeometryVertices.Length == 0)
+            {
+                return Array.Empty<ScenePoint>();
+            }
+
+            if (_dragVertexPreviewWorldPoint is { } preview
+                && _primaryVertexIndex >= 0
+                && _primaryVertexIndex < _selectedGeometryVertices.Length)
+            {
+                var copy = _selectedGeometryVertices.ToArray();
+                copy[_primaryVertexIndex] = preview;
+                return copy;
+            }
+
+            return _selectedGeometryVertices;
+        }
     }
 
     /// <summary>右键手势指针：按下即登记（含死区阶段），捕获保证释放事件可达。</summary>
@@ -244,6 +281,7 @@ internal sealed class MapViewportControl : Control
         _selectedGeometryObjectId = null;
         _selectedGeometryVertices = Array.Empty<ScenePoint>();
         _selectedGeometryIsClosed = false;
+        _selectedGeometryVertexIndex = -1;
         CancelDraft();
         CancelPrimaryGesture();
         PushViewportSize();
@@ -393,13 +431,17 @@ internal sealed class MapViewportControl : Control
         if (_editTool == MapEditTool.Select && _selectedGeometryObjectId is not null
             && _selectedGeometryVertices.Length > 0)
         {
-            var geometryPen = new Pen(PreviewBrush, 1.5);
+            var previewVertices = GeometryPreviewVertices;
+            var isDraggingVertex = _dragVertexPreviewWorldPoint is not null
+                && _primaryVertexIndex >= 0
+                && _primaryVertexIndex < previewVertices.Count;
+            var geometryPen = new Pen(PreviewBrush, isDraggingVertex ? 2 : 1.5);
             var handlePen = new Pen(SelectionRingBrush, 1.5);
             Point? previous = null;
             Point first = default;
-            foreach (var vertex in _selectedGeometryVertices)
+            for (var index = 0; index < previewVertices.Count; index++)
             {
-                var screen = transform.WorldToScreen(vertex);
+                var screen = transform.WorldToScreen(previewVertices[index]);
                 var current = new Point(screen.X, screen.Y);
                 if (previous is { } prev)
                 {
@@ -418,16 +460,17 @@ internal sealed class MapViewportControl : Control
                 context.DrawLine(geometryPen, last, first);
             }
 
-            foreach (var vertex in _selectedGeometryVertices)
+            var highlightedVertexIndex = isDraggingVertex ? _primaryVertexIndex : _selectedGeometryVertexIndex;
+            for (var index = 0; index < previewVertices.Count; index++)
             {
-                var screen = transform.WorldToScreen(vertex);
-                context.DrawEllipse(Brushes.White, handlePen, new Point(screen.X, screen.Y), 4, 4);
-            }
-
-            if (_dragVertexPreviewWorldPoint is { } vertexPreview)
-            {
-                var screen = transform.WorldToScreen(vertexPreview);
-                context.DrawEllipse(PreviewBrush, handlePen, new Point(screen.X, screen.Y), 5, 5);
+                var screen = transform.WorldToScreen(previewVertices[index]);
+                var isHighlighted = index == highlightedVertexIndex;
+                context.DrawEllipse(
+                    isHighlighted ? PreviewBrush : Brushes.White,
+                    handlePen,
+                    new Point(screen.X, screen.Y),
+                    isHighlighted ? 5 : 4,
+                    isHighlighted ? 5 : 4);
             }
         }
 
@@ -531,6 +574,7 @@ internal sealed class MapViewportControl : Control
                 if (TryHitSelectedVertex(doubleClickPointer, out var deleteVertexIndex))
                 {
                     _pressedGeometryWasSelected = false;
+                    _selectedGeometryVertexIndex = -1;
                     e.Handled = true;
                     DeleteVertexRequested?.Invoke(selectedId, deleteVertexIndex);
                     return;
@@ -539,6 +583,7 @@ internal sealed class MapViewportControl : Control
                 if (TryHitSelectedGeometrySegment(doubleClickPointer, out var insertIndex, out var insertWorld))
                 {
                     _pressedGeometryWasSelected = false;
+                    _selectedGeometryVertexIndex = -1;
                     e.Handled = true;
                     InsertVertexRequested?.Invoke(selectedId, insertIndex, insertWorld);
                     return;
@@ -608,6 +653,7 @@ internal sealed class MapViewportControl : Control
         _primaryObjectId = null;
         _dragPreviewWorldPoint = null;
         _dragVertexPreviewWorldPoint = null;
+        _selectedGeometryVertexIndex = -1;
         if (e.ClickCount <= 1)
         {
             _pressedGeometryWasSelected = false;
@@ -630,6 +676,7 @@ internal sealed class MapViewportControl : Control
             _primaryObjectId = selectedGeometryId;
             _primaryIsVertex = true;
             _primaryVertexIndex = vertexIndex;
+            _selectedGeometryVertexIndex = vertexIndex;
             if (e.ClickCount <= 1)
             {
                 _pressedGeometryWasSelected = true;
@@ -638,6 +685,7 @@ internal sealed class MapViewportControl : Control
             Focus();
             e.Pointer.Capture(this);
             e.Handled = true;
+            InvalidateVisual();
             return;
         }
 
@@ -916,6 +964,20 @@ internal sealed class MapViewportControl : Control
     protected override void OnKeyDown(Avalonia.Input.KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (_editTool == MapEditTool.Select
+            && e.Key == Key.Delete
+            && _selectedGeometryObjectId is { } selectedGeometryId
+            && _selectedGeometryVertexIndex >= 0
+            && _selectedGeometryVertexIndex < _selectedGeometryVertices.Length)
+        {
+            var vertexIndex = _selectedGeometryVertexIndex;
+            _selectedGeometryVertexIndex = -1;
+            e.Handled = true;
+            InvalidateVisual();
+            DeleteVertexRequested?.Invoke(selectedGeometryId, vertexIndex);
+            return;
+        }
+
         if (_editTool is not (MapEditTool.CreateLine or MapEditTool.CreatePolygon))
         {
             return;

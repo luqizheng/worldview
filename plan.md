@@ -2750,3 +2750,11 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 限制：未生成/打开 500k 正式 `.wvproject`，未在完整 `WorldView.Desktop` 产品壳通过设置页 + 重开项目路径验证 500k；连续平移/缩放帧耗时、GPU、macOS 未验证；本证据不替代 PRA-05 独立审查（独立审查仍未通过/未完成，结论不升级为 APPROVED）。
 
 验证：Debug 全解决方案 2,515 通过 / 0 失败（Desktop 601），Release 全解决方案 2,511 通过 / 0 失败（Desktop 597）；真实窗口探针独立项目 Debug 构建与四组运行全部退出码 0，四张真实窗口 PNG 与 JSON/日志证据均已生成。
+
+## 10.163 最小地图编辑器 M4（五）：顶点拖动实时预览与键盘 Delete 删除选中顶点 — 2026-12-31
+
+- `MapViewportControl` 新增选中几何顶点语义：`SelectedGeometryVertexIndex` 记录当前选中的顶点（对象切换、工具切换、重新按下、顶点越界时清空），单击顶点手柄时设置并在释放后保留；选择工具下按键盘 `Delete` 会清空选中索引并触发既有 `DeleteVertexRequested(objectId, vertexIndex)`，复用 `ProjectWorkspaceViewModel.DeleteSelectedVertexAsync` 的持久化、最小顶点数（线 2、面 3）与 Undo/Redo 路径。
+- 顶点拖动实时整条几何预览：新增只读 `GeometryPreviewVertices`，拖动期间把被拖顶点替换为指针世界坐标预览值，`DrawEditingOverlay` 用该预览绘制整条线/面（拖动时线宽 2）、高亮选中/拖动顶点手柄（半径 5），不改变权威快照；指针释放后才经既有 `MoveVertexRequested` 提交持久化。双击删点/插点触发前清空选中顶点索引，避免删除后旧索引残留。
+- 测试：`MapEditorWindowInteractionTests.ProjectWindow_ClickFlow_CreatesLineAndPolygon_SelectsRenamesDeletesAndUndoes` 在真实 `ProjectWindow` 上补充拖动中 `SelectedGeometryVertexIndex == 1`、`GeometryPreviewVertices[1]` 已移动而权威快照仍保持原坐标的断言；补充单击选中残留顶点后真实键盘 `Delete` 删除并等待快照顶点数从 3 变 2、新顶点数与选中索引清空断言。修正键盘删除等待条件：原等待 `WorkspaceStatusText.Contains("已删除线顶点")` 会被前序双击删点遗留的同文案立即满足，改为等待权威快照顶点数实际变为 2。
+- 验证：Debug 全解决方案 2,515 通过 / 0 失败（Desktop 601），Release 全解决方案 2,511 通过 / 0 失败（Desktop 597）。
+- 范围限制：仍为单顶点编辑，未支持多顶点批量编辑；拖动过程仅渲染预览，释放后一次提交且未单独节流；完整 `WorldView.Desktop` 产品壳（设置页 + authored/500k `.wvproject` 打开链路）GUI 冒烟未完成；PRA-05 独立审查仍未完成/未 APPROVED。

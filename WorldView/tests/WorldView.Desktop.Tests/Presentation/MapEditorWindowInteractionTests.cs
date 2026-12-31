@@ -158,6 +158,13 @@ public sealed class MapEditorWindowInteractionTests
                 window.MouseMove(vertexStart);
                 window.MouseDown(vertexStart, MouseButton.Left);
                 window.MouseMove(vertexEnd);
+                Assert.Equal(1, viewport.SelectedGeometryVertexIndex);
+                Assert.True(viewport.GeometryPreviewVertices[1].X > vertexBeforeDrag.X);
+                Assert.Equal(
+                    vertexBeforeDrag,
+                    Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
+                        .SelectMany(layer => layer.Items).OfType<SceneLineItem>())
+                        .Parts[0].Vertices[1]);
                 window.MouseUp(vertexEnd, MouseButton.Left);
                 await PumpUntilAsync(() => viewModel.WorkspaceStatusText.Contains("已移动线顶点"), "拖动顶点后未完成顶点编辑");
                 var lineAfterVertexDrag = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
@@ -202,6 +209,28 @@ public sealed class MapEditorWindowInteractionTests
                 var lineAfterVertexDelete = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
                     .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
                 Assert.Equal(3, lineAfterVertexDelete.Parts[0].Vertices.Count);
+
+                // Single-click a vertex handle to select it, then press Delete to remove it.
+                var keyboardDeleteVertex = lineAfterVertexDelete.Parts[0].Vertices[0];
+                var keyboardDeleteScreen = currentTransform.WorldToScreen(keyboardDeleteVertex);
+                var keyboardDeletePoint = viewport.TranslatePoint(
+                    new Point(keyboardDeleteScreen.X, keyboardDeleteScreen.Y), window)!.Value;
+                window.MouseMove(keyboardDeletePoint);
+                window.MouseDown(keyboardDeletePoint, MouseButton.Left);
+                window.MouseUp(keyboardDeletePoint, MouseButton.Left);
+                Pump();
+                Assert.Equal(0, viewport.SelectedGeometryVertexIndex);
+                window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+                await PumpUntilAsync(
+                    () => dragBinding.CaptureFrame().Snapshot!.Layers
+                        .SelectMany(layer => layer.Items).OfType<SceneLineItem>()
+                        .Single().Parts[0].Vertices.Count == 2,
+                    "键盘 Delete 未删除选中顶点");
+                var lineAfterKeyboardDelete = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+                Assert.Equal(2, lineAfterKeyboardDelete.Parts[0].Vertices.Count);
+                Assert.Contains("已删除线顶点", viewModel.WorkspaceStatusText);
+                Assert.Equal(-1, viewport.SelectedGeometryVertexIndex);
 
                 // Create a polygon through real toolbar + canvas clicks + Enter.
                 ClickControl(window, window.CreatePolygonToolButton);
