@@ -2796,3 +2796,12 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 切换 Settings 页：真实控件显示“低缩放大图性能模式”复选框默认未勾选，“最大绘制要素数”下拉框默认禁用并回显 `50,000（推荐，保留细节最多）`，状态文本“设置已保存在本机；重新打开地图后生效。”；未修改设置。
 - 测试结束后关闭 ProjectWindow 与 StartWindow 并释放桌面控制；本次未修改代码或新增自动化测试，未生成截图证据文件。
 - 限制：仅验证小型 4 对象真实 `.wvproject` 包的 `StartWindow → ProjectWindow → 打开地图 → 选择对象 → 设置页显示` 真实桌面链路；不等同于 500k 正式包打开/性能验收，不替代全量测试与 PRA-05 独立审查（仍未完成/未 APPROVED）。
+
+## 10.169 真实桌面 GUI 冒烟：产品壳打开 authored dense-city `.wvproject` — 2026-12-31
+
+- 在 LEO-003 通过 GCU 桌面自动化（PIP）启动最新 Debug `WorldView.Desktop.exe`：`StartWindow` 点击“浏览项目包…”，在原生文件夹选择对话框中选中 `C:\projects\worldview-fixtures\pra05-authored-dense-city.wvproject`，点击“打开项目”后进入 `World View — 项目工作区`（项目 `PRA-05 Authored Dense City`，`project.sqlite` 6,946,816 字节）。
+- 通过“打开地图 ^P”打开包内唯一地图 `PRA-05 Authored Dense City`：编辑器以 67% 显示，状态栏提示“工作区「PRA-05 Authored Dense City」… 已打开。场景已发布（快照 v1）。”；Inspector 显示“共 1200 个对象：点 60 · 线 123 · 面 1017”，与夹具配方一致；真实视口绘制了全部建筑/河流/道路/点及可见标签。
+- 在 Inspector 内容列表选择 `River 6`：Inspector 显示名称 `River 6`、河流类型下拉 `perennial`、类型“线（river）”；未修改名称、属性或几何。
+- 切换 Settings 页：真实控件显示“低缩放大图性能模式”默认未勾选，“最大绘制要素数”下拉框默认禁用并回显 `50,000（推荐，保留细节最多）`，状态文本“设置已保存在本机；重新打开地图后生效。”；未修改设置。
+- 测试结束后关闭 ProjectWindow 与 StartWindow 并释放桌面控制；本次未修改代码或新增自动化测试，未生成截图/耗时证据文件，不做性能数值声明。
+- 限制：验证的是 1,200 对象 authored 配方真实 `.wvproject` 的产品壳打开、渲染、选择与设置页链路；不是 500k 正式包，也不替代 PRA-05 独立审查（仍未完成/未 APPROVED）。
