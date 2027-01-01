@@ -2854,3 +2854,17 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
   - 定向测试：`MapViewportBindingDefaultCameraFallbackTests` 6/6 通过，`ProjectWindowZoomReadoutTests` 2/2 通过。全量测试：Debug `2,522` 通过 / 0 失败，Release `2,518` 通过 / 0 失败。
   - 真实桌面 GUI 冒烟（LEO-003，GCU PIP，最新 Debug `WorldView.Desktop.exe`）：打开仓库内 `fixtures\wvproject\guangdong-demo.wvproject`，初始工具栏/状态栏为 27%；点击工具栏放大 4 次到 55%；点击“适应窗口”后恢复 27%，状态栏显示“已按当前视口适配显示范围。”，视口重新完整显示广东省轮廓、岛屿与城市标签。测试后关闭窗口并释放桌面控制。冒烟发现桌面应用打开包会触碰 `project.sqlite` 元数据（内容不变但工作区变脏），已 `git checkout` 恢复夹具，并在 `fixtures/README.md` 补充打开后如遇脏工作区应恢复包或使用临时副本的说明。
 - 范围限制：无任何范围与已发布内容的空白地图仍无法适配，按提示等待场景发布或先初始化范围；不改变默认取景、不做选中对象自动居中/缩放；不改 PRA-05 预算与运行时默认策略；不替代 PRA-05 独立审查。
+
+## 10.174 地图编辑器：内容列表双击对象将视口居中到对象 — 2027-01-01
+
+- 背景：内容列表（含名称/类型筛选）可用于找到对象，但放大画布后从列表选中位于视口外的对象不会移动相机，用户仍要手动平移寻找；补齐筛选 → 定位 → 检查属性的手动调试闭环。
+- 变更：
+  - `ProjectWorkspaceViewModel` 新增 `TryGetSelectedObjectFocusPoint(out ScenePoint)`：从当前工作区已发布 `SceneSnapshot` 中读取选中对象——点为自身位置；线为全部 part 顶点范围包围盒中心；面为各 polygon 外环顶点范围包围盒中心（孔洞不参与）；使用有限值过滤，无选择/无快照/无几何时返回 false。不修改对象内容、持久化或场景快照。
+  - `MapViewportControl` 新增 `CenterOnWorldPoint(ScenePoint)`：经标准 `binding.SetCamera(new ViewportCamera(world.X, world.Y, current.Zoom))` 提交相机并保持当前缩放，随后 `InvalidateVisual` 并触发 `CameraChanged` 刷新工具栏/状态栏缩放读数；拒绝 NaN/Infinity；不改变选中态与场景快照。
+  - `ProjectWindow` 的 `MapObjectList` 增加 `DoubleTapped="OnMapObjectListDoubleTapped"` 与 ToolTip 提示；处理器仅响应真实 `ListBoxItem` 后代上的双击（忽略滚动条/空白），必要时先选中该行对象，再调用 `TryGetSelectedObjectFocusPoint` + `CenterOnWorldPoint`，状态栏显示 `已将视口居中到「对象名」（保持当前缩放）。`；定位失败时提示“当前场景尚未发布或对象缺少可定位几何”。
+- 测试：
+  - `MapEditingEndToEndTests` 扩展桌面 ViewModel 垂直切片：点定位 `(25,30)`；新建线定位 `(30,5)`；整体平移 `(5,2)` 后定位 `(35,7)`；新建面定位 `(-30,-30)`。
+  - `ProjectWindowZoomReadoutTests` 新增 headless 控件用例：相机 `(1,2,3)` 调用 `CenterOnWorldPoint(123.5,-45.25)` 后中心变为 `(123.5,-45.25)`、缩放保持 `3`、触发 `CameraChanged`，非法 NaN 输入返回 false 且不改变相机。
+  - 定向测试：`MapEditingEndToEndTests` 6/6 通过、`ProjectWindowZoomReadoutTests` 3/3 通过。全量：Debug `2,523` 通过 / 0 失败，Release `2,519` 通过 / 0 失败。
+  - 真实桌面 GUI 冒烟（LEO-003，GCU PIP，最新 Debug `WorldView.Desktop.exe`）：为避免打开包触碰仓库夹具，先复制到临时目录 `%TEMP%\wv-focus-smoke\guangdong-demo.wvproject`；打开地图初始 27%，点击放大 4 次到 56%，内容筛选输入 `广州` 得到 `显示 1 / 共 44 个对象`；双击列表项 `广州市` 后对象被选中并出现 Inspector 属性（`landmark`、`X -34.3 Y -68.0`），画布视口居中显示蓝色选中环，工具栏/状态栏缩放仍为 56%，状态栏显示“已将视口居中到「广州市」（保持当前缩放）。”；测试后关闭窗口、释放桌面控制并删除临时副本，仓库内夹具保持未修改。
+- 范围限制：只居中不平移缩放（不自动改变 zoom）；定位中心对线/面取整体包围盒中心，不针对单个 part/孔洞调整；从画布点击对象不会自动居中，仅内容列表双击触发；不改 PRA-05 预算与运行时默认策略；不替代 PRA-05 独立审查。

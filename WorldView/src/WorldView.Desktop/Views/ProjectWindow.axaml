@@ -369,6 +369,8 @@
                                         <ListBox x:Name="MapObjectList" MaxHeight="220"
                                                  ItemsSource="{Binding MapObjects}"
                                                  SelectedItem="{Binding SelectedMapObjectListItem, Mode=TwoWay}"
+                                                 DoubleTapped="OnMapObjectListDoubleTapped"
+                                                 ToolTip.Tip="单击查看属性，双击将视口居中到对象（保持当前缩放）"
                                                  Background="Transparent" BorderThickness="0">
                                             <ListBox.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:MapObjectListItem">

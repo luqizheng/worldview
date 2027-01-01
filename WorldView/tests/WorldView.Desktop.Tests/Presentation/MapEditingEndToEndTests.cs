@@ -717,6 +717,8 @@ public sealed class MapEditingEndToEndTests
             viewModel.SelectObject(objectId);
             Assert.True(viewModel.HasSelectedObject);
             Assert.Contains("25", viewModel.SelectedObjectCoordinatesText);
+            Assert.True(viewModel.TryGetSelectedObjectFocusPoint(out var pointFocus));
+            Assert.Equal(new ScenePoint(25d, 30d), pointFocus);
 
             await viewModel.DeleteSelectedObjectAsync();
             Assert.False(viewModel.HasSelectedObject);
@@ -768,6 +770,8 @@ public sealed class MapEditingEndToEndTests
             var lineItem = Assert.Single(lineSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
             Assert.Equal(lineId, lineItem.Source.ObjectIdentityId);
             Assert.Contains(lineSnapshot.Labels.Candidates, c => c.SourceId == lineId && c.Text == "River 1");
+            Assert.True(viewModel.TryGetSelectedObjectFocusPoint(out var lineFocus));
+            Assert.Equal(new ScenePoint(30d, 5d), lineFocus);
 
             await viewModel.TranslateSelectedGeometryAsync(lineId, 5d, 2d);
             Assert.Contains("已平移线", viewModel.WorkspaceStatusText);
@@ -777,6 +781,8 @@ public sealed class MapEditingEndToEndTests
                 translatedLineSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
             Assert.Equal(5d, translatedLine.Parts[0].Vertices[0].X, 6);
             Assert.Equal(2d, translatedLine.Parts[0].Vertices[0].Y, 6);
+            Assert.True(viewModel.TryGetSelectedObjectFocusPoint(out var translatedLineFocus));
+            Assert.Equal(new ScenePoint(35d, 7d), translatedLineFocus);
             Assert.True(viewModel.TryGetSelectedGeometryOverlay(lineId, out var overlayVertices, out var overlayClosed));
             Assert.Equal(3, overlayVertices.Count);
             Assert.False(overlayClosed);
@@ -883,6 +889,8 @@ public sealed class MapEditingEndToEndTests
                 polygonSnapshot.Layers.SelectMany(layer => layer.Items).OfType<ScenePolygonItem>());
             Assert.Equal(polygonId, polygonItem.Source.ObjectIdentityId);
             Assert.Contains(polygonSnapshot.Labels.Candidates, c => c.SourceId == polygonId && c.Text == "Island 1");
+            Assert.True(viewModel.TryGetSelectedObjectFocusPoint(out var polygonFocus));
+            Assert.Equal(new ScenePoint(-30d, -30d), polygonFocus);
 
             // Content-list filtering is a view concern: it narrows visible rows without changing
             // the authoritative selected object or the persisted map content.

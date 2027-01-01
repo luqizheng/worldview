@@ -228,6 +228,45 @@ public sealed class ProjectWindowZoomReadoutTests
             }
         }, CancellationToken.None);
 
+    [Fact]
+    public Task CenterOnWorldPoint_PreservesZoomAndRaisesCameraChanged() =>
+        _session.Value.Dispatch(() =>
+        {
+            var binding = new MapViewportBinding(new WorkspaceViewState());
+            var control = new MapViewportControl();
+            control.Bind(binding);
+            var window = new Window
+            {
+                Width = 800,
+                Height = 600,
+                Content = control
+            };
+
+            try
+            {
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                Dispatcher.UIThread.RunJobs();
+
+                binding.SetCamera(new ViewportCamera(1, 2, 3));
+                var notifications = 0;
+                control.CameraChanged += () => notifications++;
+
+                Assert.True(control.CenterOnWorldPoint(new ScenePoint(123.5, -45.25)));
+                Assert.Equal(123.5, binding.Camera.CenterX, 8);
+                Assert.Equal(-45.25, binding.Camera.CenterY, 8);
+                Assert.Equal(3, binding.Camera.Zoom, 8);
+                Assert.True(notifications > 0, "Expected CameraChanged after centering on a world point.");
+                Assert.False(control.CenterOnWorldPoint(new ScenePoint(double.NaN, 0)));
+                Assert.Equal(123.5, binding.Camera.CenterX, 8);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, CancellationToken.None);
+
     private static void PumpUntil(Func<bool> condition, Task task)
     {
         var deadline = DateTime.UtcNow.AddSeconds(10);

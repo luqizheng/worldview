@@ -1206,6 +1206,80 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         return false;
     }
 
+    /// <summary>
+    /// 当前选中对象在已发布场景中的定位中心：点为自身位置，线/面为所有组成
+    /// 范围包围盒中心（面的孔洞不参与取中心）。无选择或快照未发布时返回 false。
+    /// </summary>
+    internal bool TryGetSelectedObjectFocusPoint(out ScenePoint focusPoint)
+    {
+        focusPoint = default;
+        if (SelectedObjectId is not { } id || SelectedWorkspace is not { } workspace)
+        {
+            return false;
+        }
+
+        var snapshot = GetViewportBinding(workspace)?.Runtime.Publisher.Current;
+        if (snapshot is null)
+        {
+            return false;
+        }
+
+        foreach (var layer in snapshot.Layers)
+        {
+            foreach (var item in layer.Items)
+            {
+                if (item is ScenePointItem point && point.Source.ObjectIdentityId == id)
+                {
+                    focusPoint = point.Position;
+                    return double.IsFinite(focusPoint.X) && double.IsFinite(focusPoint.Y);
+                }
+
+                if (item is SceneLineItem line && line.Source.ObjectIdentityId == id)
+                {
+                    return TryComputeBoundsCenter(
+                        line.Parts.SelectMany(part => part.Vertices),
+                        out focusPoint);
+                }
+
+                if (item is ScenePolygonItem polygon && polygon.Source.ObjectIdentityId == id)
+                {
+                    return TryComputeBoundsCenter(
+                        polygon.Polygons
+                            .Where(poly => poly.Rings.Count > 0)
+                            .SelectMany(poly => poly.Rings[0].Vertices),
+                        out focusPoint);
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryComputeBoundsCenter(IEnumerable<ScenePoint> vertices, out ScenePoint center)
+    {
+        center = default;
+        var minX = double.PositiveInfinity;
+        var minY = double.PositiveInfinity;
+        var maxX = double.NegativeInfinity;
+        var maxY = double.NegativeInfinity;
+        var any = false;
+        foreach (var vertex in vertices)
+        {
+            if (!double.IsFinite(vertex.X) || !double.IsFinite(vertex.Y))
+                continue;
+            any = true;
+            minX = Math.Min(minX, vertex.X);
+            minY = Math.Min(minY, vertex.Y);
+            maxX = Math.Max(maxX, vertex.X);
+            maxY = Math.Max(maxY, vertex.Y);
+        }
+
+        if (!any)
+            return false;
+        center = new ScenePoint(minX / 2 + maxX / 2, minY / 2 + maxY / 2);
+        return true;
+    }
+
     public async Task MoveSelectedVertexAsync(
         Guid objectIdentityId,
         int vertexIndex,

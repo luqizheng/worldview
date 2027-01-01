@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using WorldView.Application.Abstractions;
 using WorldView.Application.Sessions;
 using WorldView.Desktop.Rendering;
@@ -801,6 +802,39 @@ public partial class ProjectWindow : Window
         {
             await vm.OpenMapAsync(map).ConfigureAwait(true);
         }
+    }
+
+    /// <summary>
+    /// 内容列表双击对象：先确保该对象被选中，再将其几何中心移到视口中心并保持当前缩放。
+    /// 只响应真实列表项上的双击，忽略滚动条/空白区域。
+    /// </summary>
+    private void OnMapObjectListDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm
+            || _viewportControl is null
+            || sender is not ListBox list
+            || list.SelectedItem is not MapObjectListItem item
+            || e.Source is not Visual source
+            || source.FindAncestorOfType<ListBoxItem>() is null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (vm.SelectedObjectId != item.ObjectIdentityId)
+        {
+            vm.SelectObject(item.ObjectIdentityId);
+        }
+
+        if (!vm.TryGetSelectedObjectFocusPoint(out var focusPoint)
+            || !_viewportControl.CenterOnWorldPoint(focusPoint))
+        {
+            vm.WorkspaceStatusText = "定位对象失败：当前场景尚未发布或对象缺少可定位几何。";
+            return;
+        }
+
+        vm.WorkspaceStatusText = $"已将视口居中到「{item.Name}」（保持当前缩放）。";
+        _viewportControl.Focus();
     }
 
     /// <summary>工具栏放大（视口中心锚点；复用滚轮同一 ZoomAt 数学）。</summary>

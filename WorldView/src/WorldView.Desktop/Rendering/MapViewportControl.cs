@@ -340,6 +340,25 @@ internal sealed class MapViewportControl : Control
         return true;
     }
 
+    /// <summary>
+    /// 将视口相机中心移动到指定世界坐标并保持当前缩放。不改变场景快照或选中态；
+    /// 通过标准 SetCamera 路径提交并通知读数订阅者。
+    /// </summary>
+    internal bool CenterOnWorldPoint(ScenePoint world)
+    {
+        if (_binding is null || _binding.IsClosed
+            || !double.IsFinite(world.X) || !double.IsFinite(world.Y))
+        {
+            return false;
+        }
+
+        var camera = _binding.Camera;
+        _binding.SetCamera(new ViewportCamera(world.X, world.Y, camera.Zoom));
+        InvalidateVisual();
+        CameraChanged?.Invoke();
+        return true;
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
