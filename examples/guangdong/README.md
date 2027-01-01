@@ -56,13 +56,16 @@ python examples\guangdong\extract_guangdong.py C:\projects\worldview-fixtures\th
 ## Materializing and opening the `.wvproject` example
 
 The `GuangdongExamplePackageFixture` test helper materializes the JSON through
-the same Core Domain authoring path as the editor. To write a persistent local
-example package, run from `WorldView`:
+the same Core Domain authoring path as the editor. A ready-to-open copy is also
+committed at `fixtures/wvproject/guangdong-demo.wvproject` for manual debugging.
+
+To write a persistent local example package, run from `WorldView`:
 
 ```powershell
 $env:WV_GUANGDONG_EXAMPLE_OUT = 'C:\projects\worldview-fixtures\guangdong-demo.wvproject'
 dotnet test tests\WorldView.Desktop.Tests\WorldView.Desktop.Tests.csproj --configuration Debug --filter-class "*GuangdongExamplePackageFixtureTests*"
 ```
 
-Then use `WorldView.Desktop` → `StartWindow` → `浏览项目包…` and choose the
+Then use `WorldView.Desktop` → `StartWindow` → `浏览项目包…` and choose either
+the checked-in `fixtures/wvproject/guangdong-demo.wvproject` directory or the
 generated `.wvproject` directory.

@@ -2833,3 +2833,10 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
   - Debug 全解决方案 `2,519` 通过 / 0 失败，Release 全解决方案 `2,515` 通过 / 0 失败。
   - 真实桌面 GUI 冒烟（LEO-003，GCU PIP，最新 Debug `WorldView.Desktop.exe`）：`StartWindow` 通过“浏览项目包…”选择 `C:\projects\worldview-fixtures\guangdong-demo.wvproject`，进入 `World View — 项目工作区`（标题 `广东省示意地图`）；通过“打开地图 ^P”打开包内唯一地图，编辑器以 27% 显示并状态栏提示场景已发布（快照 v1），Inspector 显示“共 44 个对象：点 21 · 线 0 · 面 23”，真实视口绘制广东省轮廓、岛屿与城市标签；在内容筛选框输入 `广州` 显示 `显示 1 / 共 44 个对象`，选中 `广州市` 后 Inspector 显示名称、POI 类别 `landmark`、类型“点（point_of_interest）”与坐标（`X -34.3 Y -68.0`）。未修改名称、属性或几何；测试后关闭 ProjectWindow 与 StartWindow 并释放桌面控制。
 - 范围限制：该示例是产品壳与地图编辑器的手动演示/冒烟样例，不加入核心自动化测试的数据基线；WorldView 仍只支持本地笛卡尔平面坐标，示例投影是演示性转换，不代表具备真实 CRS/GIS 投影能力；数据仅作演示，不是测绘、导航或行政边界权威数据；无河流对象；不涉及 PRA-05 预算/运行时默认策略，也不替代 PRA-05 独立审查。
+
+## 10.172 将手动调试用 `.wvproject` 夹具纳入仓库 — 2027-01-01
+
+- 背景：用户建议把 `C:\projects\worldview-fixtures` 中的调试夹具提交进源码，方便团队成员直接打开调试；原夹具散落在仓库外，新环境需要重新用测试环境变量物化。
+- 变更：在仓库根新增 `fixtures/wvproject/`，原样复制两个已生成且可打开的正式包：`guangdong-demo.wvproject`（46 文件 / 800,280 字节，44 对象：23 landmass + 21 point）与 `pra05-authored-dense-city.wvproject`（1,085 文件 / 7,370,228 字节，1,200 对象：1,017 landmass + 123 river + 60 point）。新增 `fixtures/README.md` 说明用途、打开方式、编辑前先复制到临时目录、包来源与再生成命令；`examples/guangdong/README.md` 补充仓库内夹具路径。两个包已逐文件 SHA-256 对比确认与仓库外原包一致；已检查 `project.sqlite` 不含本机绝对路径或 `worldview-fixtures` 路径，`manifest.json` 仅包含包格式版本、数据库相对路径与创建时间。Git 按二进制文件处理（`.gitignore` 无需改动）。
+- 刻意不提交：`third-party/China-GeoData` 是第三方 Git 浅克隆（约 13 MB，含 `.git`），仅作为 `extract_guangdong.py` 的输入源；仓库已保留派生 JSON、MIT 许可证与重新拉取命令，避免把上游完整历史和重复数据塞进本项目。
+- 约定：这些二进制包仅作本地手动调试与产品壳/渲染器冒烟夹具，自动化测试仍使用确定性代码夹具，不把仓库内包作为测试基线；打开查看不会修改包，若要编辑保存应先复制到仓库外临时目录，避免调试产生脏工作区。本次未修改产品代码与测试代码，既有 Debug `2,519` / Release `2,515` 结果保持有效。
