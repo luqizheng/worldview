@@ -18,9 +18,12 @@ do not depend on these binary packages.
    of the `.wvproject` directories above.
 3. Open the project, then open its map from **Map Editor / 打开地图**.
 
-The packages are checked-in binary artifacts. Opening a map for inspection
-does not change them, but if you want to edit and save while debugging, copy
-the package to a scratch directory first so the repository stays clean.
+The packages are checked-in binary artifacts. Opening a map does not change the
+map content, but the desktop app may still touch `project.sqlite` metadata on
+open; if the working tree becomes dirty, restore the package with
+`git checkout -- fixtures/wvproject/...` or work on a scratch copy. If you want
+to edit and save while debugging, copy the package to a scratch directory first
+so the repository stays clean.
 
 ## Provenance and regeneration
 

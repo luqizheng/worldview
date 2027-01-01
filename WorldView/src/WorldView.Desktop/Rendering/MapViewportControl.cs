@@ -319,9 +319,9 @@ internal sealed class MapViewportControl : Control
     }
 
     /// <summary>
-    /// 适应窗口（WP-30C-UI-LAYOUT-02）：当前视口驻留诊断地图时适配其世界范围，
-    /// 返回 true；无 Binding 或无诊断地图返回 false（正式地图尚无权威 extent，
-    /// 调用方如实呈现，不虚构适配行为）。
+    /// 适应窗口（WP-30C-UI-LAYOUT-02）：优先适配当前诊断地图；否则适配正式地图的
+    /// 权威 Map Extent 或已发布内容 RenderBounds，返回 true。无 Binding 或无可用
+    /// 显示范围时返回 false（调用方如实呈现，不虚构适配行为）。
     /// </summary>
     internal bool ZoomToFit()
     {
@@ -330,7 +330,7 @@ internal sealed class MapViewportControl : Control
             return false;
         }
 
-        if (!_binding.TryFitDemoScene())
+        if (!_binding.TryFitDemoScene() && !_binding.TryFitFormalMap())
         {
             return false;
         }

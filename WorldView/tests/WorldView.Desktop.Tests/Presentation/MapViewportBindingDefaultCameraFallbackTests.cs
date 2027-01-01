@@ -172,4 +172,118 @@ public sealed class MapViewportBindingDefaultCameraFallbackTests
             await binding.RequestClose();
         }
     }
+
+    [Fact]
+    public async Task Binding_FormalMapFit_UsesMatchingDeclaredExtentAfterManualCameraChange()
+    {
+        var mapId = Guid.NewGuid();
+        var viewState = new WorkspaceViewState();
+        var publishedInitialState = InitialState(mapId, Guid.NewGuid());
+        var publishedSpatialReference = SpatialReference('f');
+        var runtime = CreateContentRuntime(publishedInitialState, publishedSpatialReference, includePoint: true);
+        var binding = new MapViewportBinding(viewState, runtime: runtime);
+
+        try
+        {
+            binding.OnViewportChanged(800, 600, 1);
+            var outcome = await binding.RequestSceneAsync(new ValidatedWorkspaceContext
+            {
+                MapId = mapId,
+                BranchId = null,
+                RootHistoryId = Guid.NewGuid(),
+                HistoricalTime = HistoricalTime.Epoch
+            }, TestContext.Current.CancellationToken);
+            Assert.Equal(PresentationRequestState.Published, outcome.Outcome.State);
+
+            binding.SetDeclaredMapExtent(
+                new MapSceneExtentSnapshot(-100m, -50m, 100m, 50m),
+                publishedInitialState,
+                publishedSpatialReference);
+            binding.SetCamera(new ViewportCamera(40, 30, 0.5));
+
+            Assert.True(binding.TryFitFormalMap());
+            Assert.Equal(0, binding.Camera.CenterX, 8);
+            Assert.Equal(0, binding.Camera.CenterY, 8);
+            Assert.Equal((800d - 72d) / 200d, binding.Camera.Zoom, 8);
+            Assert.Equal(3.64d, binding.Camera.Zoom, 8);
+        }
+        finally
+        {
+            await binding.RequestClose();
+        }
+    }
+
+    [Fact]
+    public async Task Binding_FormalMapFit_WithStaleDeclaredExtent_FallsBackToPublishedRenderBounds()
+    {
+        var mapId = Guid.NewGuid();
+        var viewState = new WorkspaceViewState();
+        var publishedInitialState = InitialState(mapId, Guid.NewGuid());
+        var publishedSpatialReference = SpatialReference('1');
+        var staleInitialState = InitialState(mapId, Guid.NewGuid());
+        var staleSpatialReference = SpatialReference('2');
+        var runtime = CreateContentRuntime(publishedInitialState, publishedSpatialReference, includePoint: true);
+        var binding = new MapViewportBinding(viewState, runtime: runtime);
+
+        try
+        {
+            binding.OnViewportChanged(800, 600, 1);
+            var outcome = await binding.RequestSceneAsync(new ValidatedWorkspaceContext
+            {
+                MapId = mapId,
+                BranchId = null,
+                RootHistoryId = Guid.NewGuid(),
+                HistoricalTime = HistoricalTime.Epoch
+            }, TestContext.Current.CancellationToken);
+            Assert.Equal(PresentationRequestState.Published, outcome.Outcome.State);
+
+            binding.SetDeclaredMapExtent(
+                new MapSceneExtentSnapshot(10_000m, 10_000m, 20_000m, 20_000m),
+                staleInitialState,
+                staleSpatialReference);
+            binding.SetCamera(new ViewportCamera(0, 0, 1));
+
+            Assert.True(binding.TryFitFormalMap());
+            Assert.Equal(100, binding.Camera.CenterX, 8);
+            Assert.Equal(200, binding.Camera.CenterY, 8);
+            Assert.True(binding.Camera.Zoom > 0);
+            Assert.NotEqual(15_000, binding.Camera.CenterX);
+        }
+        finally
+        {
+            await binding.RequestClose();
+        }
+    }
+
+    [Fact]
+    public async Task Binding_FormalMapFit_WithoutExtentOrContent_ReturnsFalseAndKeepsCamera()
+    {
+        var mapId = Guid.NewGuid();
+        var viewState = new WorkspaceViewState();
+        var publishedInitialState = InitialState(mapId, Guid.NewGuid());
+        var publishedSpatialReference = SpatialReference('3');
+        var runtime = CreateContentRuntime(publishedInitialState, publishedSpatialReference, includePoint: false);
+        var binding = new MapViewportBinding(viewState, runtime: runtime);
+
+        try
+        {
+            binding.OnViewportChanged(800, 600, 1);
+            var outcome = await binding.RequestSceneAsync(new ValidatedWorkspaceContext
+            {
+                MapId = mapId,
+                BranchId = null,
+                RootHistoryId = Guid.NewGuid(),
+                HistoricalTime = HistoricalTime.Epoch
+            }, TestContext.Current.CancellationToken);
+            Assert.Equal(PresentationRequestState.Published, outcome.Outcome.State);
+
+            binding.SetCamera(new ViewportCamera(5, 6, 7));
+            Assert.False(binding.TryFitFormalMap());
+            Assert.Equal(new ViewportCamera(5, 6, 7), binding.Camera);
+        }
+        finally
+        {
+            await binding.RequestClose();
+        }
+    }
 }

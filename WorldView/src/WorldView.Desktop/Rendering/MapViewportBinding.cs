@@ -749,6 +749,54 @@ internal class MapViewportBinding
     }
 
     /// <summary>
+    /// 将当前正式地图适配到视口（工具栏「适应窗口」）：优先使用与已发布快照同源的
+    /// 权威 Map Extent，其次使用已发布内容的 RenderBounds；无诊断地图之外的 Demo
+    /// 场景或无可用范围时返回 false。适配通过 <see cref="SetCamera"/> 走标准相机变更路径，
+    /// 不修改已完成采集的 SceneSnapshot，也不改变未来默认取景规则。
+    /// </summary>
+    internal bool TryFitFormalMap()
+    {
+        if (_demoScene is not null || _width <= 0 || _height <= 0)
+        {
+            return false;
+        }
+
+        var snapshot = _runtime.Publisher.Current;
+        var declaredExtent = _declaredExtentState;
+        if (declaredExtent?.Extent is { } extent
+            && DeclaredExtentMatchesPublishedSnapshot(snapshot)
+            && TryComputeFitCamera(
+                _width,
+                _height,
+                (double)extent.MinX,
+                (double)extent.MinY,
+                (double)extent.MaxX,
+                (double)extent.MaxY,
+                out var extentCamera))
+        {
+            SetCamera(extentCamera);
+            return true;
+        }
+
+        var renderBounds = snapshot?.RenderBounds ?? SceneBounds.Empty;
+        if (renderBounds.HasContent
+            && TryComputeFitCamera(
+                _width,
+                _height,
+                renderBounds.MinX,
+                renderBounds.MinY,
+                renderBounds.MaxX,
+                renderBounds.MaxY,
+                out var contentCamera))
+        {
+            SetCamera(contentCamera);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Supplies the declared extent from the same authoritative source capture that
     /// activates SCID/2. It is Desktop viewport state, never written into SceneSnapshot.
     /// </summary>
@@ -780,20 +828,14 @@ internal class MapViewportBinding
             return;
 
         var declaredExtent = _declaredExtentState;
-        var declaredSourceMatchesPublishedSnapshot = snapshot is null
-            || (snapshot.MapInitialStateIdentity is { } publishedMapInitialState
-                && publishedMapInitialState.Equals(declaredExtent?.MapInitialStateIdentity)
-                && snapshot.SpatialReferenceIdentity is { } publishedSpatialReference
-                && publishedSpatialReference.Equals(declaredExtent?.SpatialReferenceIdentity));
-        if (declaredExtent?.Extent is { } extent && declaredSourceMatchesPublishedSnapshot)
-        {
-            if (FitDefaultCamera(
+        if (declaredExtent?.Extent is { } extent
+            && DeclaredExtentMatchesPublishedSnapshot(snapshot)
+            && FitDefaultCamera(
                     (double)extent.MinX,
                     (double)extent.MinY,
                     (double)extent.MaxX,
                     (double)extent.MaxY))
-                return;
-        }
+            return;
 
         var renderBounds = snapshot?.RenderBounds ?? WorldView.Presentation.Scene.SceneBounds.Empty;
         if (renderBounds.HasContent
@@ -809,8 +851,37 @@ internal class MapViewportBinding
         _viewState.Zoom = ViewportCamera.Default.Zoom;
     }
 
+    private bool DeclaredExtentMatchesPublishedSnapshot(WorldView.Presentation.Scene.SceneSnapshot? snapshot)
+    {
+        var declaredExtent = _declaredExtentState;
+        return snapshot is null
+            || (snapshot.MapInitialStateIdentity is { } publishedMapInitialState
+                && publishedMapInitialState.Equals(declaredExtent?.MapInitialStateIdentity)
+                && snapshot.SpatialReferenceIdentity is { } publishedSpatialReference
+                && publishedSpatialReference.Equals(declaredExtent?.SpatialReferenceIdentity));
+    }
+
     private bool FitDefaultCamera(double minX, double minY, double maxX, double maxY)
     {
+        if (!TryComputeFitCamera(_width, _height, minX, minY, maxX, maxY, out var camera))
+            return false;
+
+        _viewState.CameraX = camera.CenterX;
+        _viewState.CameraY = camera.CenterY;
+        _viewState.Zoom = camera.Zoom;
+        return true;
+    }
+
+    private static bool TryComputeFitCamera(
+        double width,
+        double height,
+        double minX,
+        double minY,
+        double maxX,
+        double maxY,
+        out ViewportCamera camera)
+    {
+        camera = default;
         var extentWidth = maxX - minX;
         var extentHeight = maxY - minY;
         if (!double.IsFinite(extentWidth) || !double.IsFinite(extentHeight)
@@ -818,15 +889,13 @@ internal class MapViewportBinding
             return false;
 
         const double margin = 36;
-        var usableWidth = Math.Max(1, _width - margin * 2);
-        var usableHeight = Math.Max(1, _height - margin * 2);
+        var usableWidth = Math.Max(1, width - margin * 2);
+        var usableHeight = Math.Max(1, height - margin * 2);
         var zoom = Math.Min(usableWidth / extentWidth, usableHeight / extentHeight);
         if (!double.IsFinite(zoom) || zoom <= 0)
             return false;
 
-        _viewState.CameraX = minX / 2 + maxX / 2;
-        _viewState.CameraY = minY / 2 + maxY / 2;
-        _viewState.Zoom = zoom;
+        camera = new ViewportCamera(minX / 2 + maxX / 2, minY / 2 + maxY / 2, zoom);
         return true;
     }
 

@@ -2839,4 +2839,18 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
 - 背景：用户建议把 `C:\projects\worldview-fixtures` 中的调试夹具提交进源码，方便团队成员直接打开调试；原夹具散落在仓库外，新环境需要重新用测试环境变量物化。
 - 变更：在仓库根新增 `fixtures/wvproject/`，原样复制两个已生成且可打开的正式包：`guangdong-demo.wvproject`（46 文件 / 800,280 字节，44 对象：23 landmass + 21 point）与 `pra05-authored-dense-city.wvproject`（1,085 文件 / 7,370,228 字节，1,200 对象：1,017 landmass + 123 river + 60 point）。新增 `fixtures/README.md` 说明用途、打开方式、编辑前先复制到临时目录、包来源与再生成命令；`examples/guangdong/README.md` 补充仓库内夹具路径。两个包已逐文件 SHA-256 对比确认与仓库外原包一致；已检查 `project.sqlite` 不含本机绝对路径或 `worldview-fixtures` 路径，`manifest.json` 仅包含包格式版本、数据库相对路径与创建时间。Git 按二进制文件处理（`.gitignore` 无需改动）。
 - 刻意不提交：`third-party/China-GeoData` 是第三方 Git 浅克隆（约 13 MB，含 `.git`），仅作为 `extract_guangdong.py` 的输入源；仓库已保留派生 JSON、MIT 许可证与重新拉取命令，避免把上游完整历史和重复数据塞进本项目。
-- 约定：这些二进制包仅作本地手动调试与产品壳/渲染器冒烟夹具，自动化测试仍使用确定性代码夹具，不把仓库内包作为测试基线；打开查看不会修改包，若要编辑保存应先复制到仓库外临时目录，避免调试产生脏工作区。本次未修改产品代码与测试代码，既有 Debug `2,519` / Release `2,515` 结果保持有效。
+- 约定：这些二进制包仅作本地手动调试与产品壳/渲染器冒烟夹具，自动化测试仍使用确定性代码夹具，不把仓库内包作为测试基线；打开查看不会修改地图内容，但桌面应用可能触碰 `project.sqlite` 元数据，若要编辑保存应先复制到仓库外临时目录，遇脏工作区可恢复包文件。本次未修改产品代码与测试代码，既有 Debug `2,519` / Release `2,515` 结果保持有效。
+
+## 10.173 地图编辑器：正式地图「适应窗口」可用 — 2027-01-01
+
+- 背景：工具栏「适应窗口」此前仅通过 `MapViewportBinding.TryFitDemoScene()` 适配内存 Demo 诊断地图，正式 `.wvproject` 地图点击后返回失败并提示“仅对已生成的 Demo 诊断地图可用”，尽管实际打开地图时已有默认取景逻辑（权威 Map Extent 优先、其次已发布内容 RenderBounds）。
+- 变更：
+  - `MapViewportBinding` 新增 `TryFitFormalMap()`：非 Demo 场景且视口尺寸有效时，优先使用与当前已发布快照同源的权威 `MapSceneExtentSnapshot`，来源身份不匹配或缺失时回退到已发布快照的 `RenderBounds`（`HasContent` 时），经标准 `SetCamera` 路径提交相机（推进视口代并触发 Prepared 重排），不修改 `SceneSnapshot`，也不改变未来默认取景规则。
+  - 抽取 `DeclaredExtentMatchesPublishedSnapshot` 与 `TryComputeFitCamera` 共用默认取景计算（36 逻辑像素边距、保持方面比取较小缩放、居中范围），`ApplyDefaultCamera` 行为保持不变。
+  - `MapViewportControl.ZoomToFit()` 先尝试 Demo 场景，再尝试正式地图范围；`ProjectWindow` 更新“适应窗口”提示为“当前地图暂无可适配的显示范围（请先打开地图并等待场景发布）”，并给工具栏按钮补 `x:Name="ZoomToFitButton"`、更新 ToolTip。
+- 测试：
+  - `MapViewportBindingDefaultCameraFallbackTests` 新增 3 个用例：匹配声明范围时在手动相机变更后仍能按声明范围适配（居中 `(0,0)`、缩放 `3.64`）；声明范围来源身份过期时回退已发布内容 `RenderBounds`；既无范围也无内容时返回 false 且保持相机不变。
+  - `ProjectWindowZoomReadoutTests` 扩展真实 `ProjectWindow` + headless 控件流程：地图打开后手动设相机到 `(40,30,0.5)`，触发真实 `ZoomToFitButton` 点击，断言恢复权威范围居中与适配缩放、状态栏文案刷新且工具栏/状态栏缩放读数一致。
+  - 定向测试：`MapViewportBindingDefaultCameraFallbackTests` 6/6 通过，`ProjectWindowZoomReadoutTests` 2/2 通过。全量测试：Debug `2,522` 通过 / 0 失败，Release `2,518` 通过 / 0 失败。
+  - 真实桌面 GUI 冒烟（LEO-003，GCU PIP，最新 Debug `WorldView.Desktop.exe`）：打开仓库内 `fixtures\wvproject\guangdong-demo.wvproject`，初始工具栏/状态栏为 27%；点击工具栏放大 4 次到 55%；点击“适应窗口”后恢复 27%，状态栏显示“已按当前视口适配显示范围。”，视口重新完整显示广东省轮廓、岛屿与城市标签。测试后关闭窗口并释放桌面控制。冒烟发现桌面应用打开包会触碰 `project.sqlite` 元数据（内容不变但工作区变脏），已 `git checkout` 恢复夹具，并在 `fixtures/README.md` 补充打开后如遇脏工作区应恢复包或使用临时副本的说明。
+- 范围限制：无任何范围与已发布内容的空白地图仍无法适配，按提示等待场景发布或先初始化范围；不改变默认取景、不做选中对象自动居中/缩放；不改 PRA-05 预算与运行时默认策略；不替代 PRA-05 独立审查。

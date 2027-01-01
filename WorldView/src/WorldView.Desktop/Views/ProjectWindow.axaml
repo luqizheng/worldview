@@ -221,8 +221,8 @@
                                    Foreground="{DynamicResource MutedTextBrush}" Text="—" />
                         <Button Classes="tool-button" Content="＋" Click="OnZoomInClick"
                                 ToolTip.Tip="放大（以视口中心为锚点，Ctrl+=）" />
-                        <Button Classes="tool-button" Content="适应窗口" Click="OnZoomToFitClick"
-                                ToolTip.Tip="适配当前视口中的 Demo 诊断地图范围（正式地图尚无权威显示范围）" />
+                        <Button x:Name="ZoomToFitButton" Classes="tool-button" Content="适应窗口" Click="OnZoomToFitClick"
+                                ToolTip.Tip="将当前地图范围适配到视口（优先权威 Map Extent，其次已发布内容范围）" />
                         <Border Width="1" Margin="2,3" Background="{DynamicResource BorderBrush}" />
                         <Button x:Name="SelectToolButton" Classes="tool-button" Content="选择"
                                 Click="OnSelectToolClick"

@@ -812,8 +812,8 @@ public partial class ProjectWindow : Window
         => _viewportControl?.ZoomAtCenter(1 / ZoomStep);
 
     /// <summary>
-    /// 适应窗口：仅当视口驻留 Demo 诊断地图时可适配；正式地图尚无权威 extent
-    /// （DESIGN-EXTENT 门槛），如实呈现说明，不虚构适配行为。
+    /// 适应窗口：诊断地图按其世界范围适配；正式地图优先按权威 Map Extent，
+    /// 其次按已发布内容 RenderBounds 适配。无可用范围时如实提示。
     /// </summary>
     private void OnZoomToFitClick(object? sender, RoutedEventArgs e)
     {
@@ -830,7 +830,7 @@ public partial class ProjectWindow : Window
 
         vm.WorkspaceStatusText = _viewportControl.ZoomToFit()
             ? "已按当前视口适配显示范围。"
-            : "适应窗口当前仅对已生成的 Demo 诊断地图可用（正式地图尚无权威显示范围）。";
+            : "当前地图暂无可适配的显示范围（请先打开地图并等待场景发布）。";
     }
 
     /// <summary>

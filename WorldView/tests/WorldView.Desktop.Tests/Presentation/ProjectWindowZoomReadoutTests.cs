@@ -148,6 +148,26 @@ public sealed class ProjectWindowZoomReadoutTests
                 Assert.NotEqual("100%", expected);
                 Assert.Equal(expected, toolbar.Text);
                 Assert.Equal($"缩放 {expected}", status.Text);
+
+                // User pans/zooms away, then clicks the real toolbar "适应窗口" button:
+                // the formal map should re-fit its authoritative extent and refresh readouts.
+                binding.SetCamera(new ViewportCamera(40, 30, 0.5));
+                Dispatcher.UIThread.RunJobs();
+                var fitButton = window.FindControl<Button>("ZoomToFitButton");
+                Assert.NotNull(fitButton);
+                fitButton!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal(0, binding.Camera.CenterX, 8);
+                Assert.Equal(0, binding.Camera.CenterY, 8);
+                Assert.True(binding.Camera.Zoom > 2,
+                    $"Expected fit-window to restore declared extent zoom, but zoom was {binding.Camera.Zoom}.");
+                Assert.Equal("已按当前视口适配显示范围。", vm.WorkspaceStatusText);
+                var fittedExpected = $"{Math.Round(binding.Camera.Zoom * 100)}%";
+                Assert.Equal(fittedExpected, toolbar.Text);
+                Assert.Equal($"缩放 {fittedExpected}", status.Text);
             }
             finally
             {
