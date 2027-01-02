@@ -448,6 +448,32 @@
                                 <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Text="坐标" />
                                 <TextBlock x:Name="InspectorCoordinatesText"
                                            Text="{Binding SelectedObjectCoordinatesText}" />
+                                <StackPanel Spacing="4"
+                                            IsVisible="{Binding IsSelectedPoint, FallbackValue=False}">
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                               Text="精确坐标（小数）" />
+                                    <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="6">
+                                        <TextBlock Grid.Column="0" Text="X" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBox x:Name="InspectorPointXTextBox" Grid.Column="1"
+                                                 Text="{Binding EditablePointXText, Mode=TwoWay}"
+                                                 IsEnabled="{Binding CanSavePointCoordinates, FallbackValue=False}"
+                                                 KeyDown="OnInspectorCoordinateKeyDown"
+                                                 Watermark="X" />
+                                        <TextBlock Grid.Column="2" Text="Y" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBox x:Name="InspectorPointYTextBox" Grid.Column="3"
+                                                 Text="{Binding EditablePointYText, Mode=TwoWay}"
+                                                 IsEnabled="{Binding CanSavePointCoordinates, FallbackValue=False}"
+                                                 KeyDown="OnInspectorCoordinateKeyDown"
+                                                 Watermark="Y" />
+                                    </Grid>
+                                    <Button x:Name="SavePointCoordinatesButton" Classes="primary"
+                                            HorizontalAlignment="Left" Padding="8,3" FontSize="12"
+                                            Content="应用坐标" Click="OnSavePointCoordinatesClick"
+                                            IsEnabled="{Binding CanSavePointCoordinates, FallbackValue=False}"
+                                            ToolTip.Tip="应用输入的 X / Y 坐标到当前选中点（Enter；可撤销）" />
+                                </StackPanel>
                                 <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
                                            TextWrapping="Wrap" Text="{Binding SelectedObjectHint}" />
                                 <Button x:Name="InspectorDeleteButton" HorizontalAlignment="Left"

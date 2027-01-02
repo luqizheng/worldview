@@ -450,6 +450,126 @@ public sealed class MapEditorWindowInteractionTests
             return true;
         }, CancellationToken.None);
 
+    [Fact]
+    public Task ProjectWindow_PointCoordinateInspector_AppliesValidatesAndRejectsInvalidInput() =>
+        _session.Value.Dispatch(async () =>
+        {
+            var root = Path.Combine(Path.GetTempPath(), $"wv-coordinate-window-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(root);
+            ProjectSession? session = null;
+            ProjectWorkspaceViewModel? viewModel = null;
+            ProjectWindow? window = null;
+
+            try
+            {
+                (session, _) = await CreateAndOpenProjectAsync(root);
+                var projectId = Assert.IsType<Guid>(session.ProjectId);
+                var core = new SqliteCoreDomainDatabase(session.Database);
+                var mapId = MapService.CreateMap(core, projectId, "Coordinate flow map", nowUtcMs: 100).Map.MapId;
+                var mapQuery = new CoreDomainMapQueryService(session.Database);
+                var contextResolver = new CoreDomainWorkspaceContextResolver(session.Database);
+                var mapCreation = new CoreDomainMapCreationService(session.Database);
+                var createMap = new CreateMapUseCase(session, mapCreation);
+                viewModel = new ProjectWorkspaceViewModel(
+                    session,
+                    mapQuery,
+                    contextResolver,
+                    createMap,
+                    uiDispatcher: InlineUiDispatcher.Instance,
+                    contentPreparationFactory: DesktopContentScenePreparationFactory.Create(session));
+
+                window = new ProjectWindow
+                {
+                    DataContext = viewModel,
+                    Width = 1440,
+                    Height = 900,
+                };
+                window.Show();
+                Pump();
+
+                var summary = await mapQuery.GetMapAsync(projectId, mapId);
+                Assert.NotNull(summary);
+                await viewModel.OpenMapAsync(summary!);
+                await PumpUntilAsync(
+                    () => viewModel.SelectedWorkspace is not null && window.ViewportHost.Content is MapViewportControl,
+                    "地图打开后视口控件未挂载");
+                ClickControl(window, window.InitializeEditingButton);
+                await PumpUntilAsync(() => viewModel.IsEditingReady, "初始化编辑未完成");
+
+                var viewport = Assert.IsType<MapViewportControl>(window.ViewportHost.Content);
+                ClickControl(window, window.CreatePointToolButton);
+                Pump();
+                ClickViewportPoint(window, viewport, 0.5, 0.5);
+                await PumpUntilAsync(
+                    () => viewModel.SelectedObjectName == "Point 1" && window.InspectorPointXTextBox.Text.Length > 0,
+                    "创建点后未选中且未填充坐标输入框");
+
+                Assert.True(viewModel.IsSelectedPoint);
+                Assert.True(viewModel.CanSavePointCoordinates);
+                Assert.True(window.InspectorPointXTextBox.IsEffectivelyEnabled);
+                Assert.True(window.InspectorPointYTextBox.IsEffectivelyEnabled);
+                Assert.True(window.SavePointCoordinatesButton.IsEffectivelyEnabled);
+
+                window.InspectorPointXTextBox.Text = "15.5";
+                window.InspectorPointYTextBox.Text = "-25.5";
+                Pump();
+                ClickControl(window, window.SavePointCoordinatesButton);
+                await PumpUntilAsync(
+                    () => viewModel.WorkspaceStatusText.Contains("已移动点"),
+                    "应用坐标后未保存");
+                var workspace = Assert.Single(viewModel.Workspaces);
+                var binding = Assert.IsType<MapViewportBinding>(viewModel.GetViewportBinding(workspace));
+                var moved = Assert.Single(binding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<ScenePointItem>());
+                Assert.Equal(new ScenePoint(15.5d, -25.5d), moved.Position);
+                Assert.Equal("15.5", window.InspectorPointXTextBox.Text);
+                Assert.Equal("-25.5", window.InspectorPointYTextBox.Text);
+
+                window.InspectorPointXTextBox.Text = "not-a-number";
+                Pump();
+                ClickControl(window, window.SavePointCoordinatesButton);
+                Pump();
+                Assert.Contains("坐标格式无效", viewModel.WorkspaceStatusText);
+                Assert.Equal("not-a-number", window.InspectorPointXTextBox.Text);
+                var unchanged = Assert.Single(binding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<ScenePointItem>());
+                Assert.Equal(new ScenePoint(15.5d, -25.5d), unchanged.Position);
+
+                window.InspectorPointXTextBox.Text = "5000";
+                window.InspectorPointYTextBox.Text = "0";
+                Pump();
+                ClickControl(window, window.SavePointCoordinatesButton);
+                await PumpUntilAsync(
+                    () => viewModel.WorkspaceStatusText.Contains("移动点失败"),
+                    "超出地图范围的坐标未给出失败提示");
+                Assert.Equal("15.5", window.InspectorPointXTextBox.Text);
+                Assert.Equal("-25.5", window.InspectorPointYTextBox.Text);
+
+                await viewModel.CloseProjectLifetimeAsync().ConfigureAwait(true);
+                viewModel = null;
+                session = null;
+            }
+            finally
+            {
+                if (window is not null)
+                {
+                    try { window.Close(); } catch { /* preserve the primary failure */ }
+                }
+
+                if (session is not null && session.State != ProjectSessionState.Closed)
+                {
+                    try { await session.CloseAsync(); } catch { /* preserve the primary failure */ }
+                }
+
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, recursive: true);
+                }
+            }
+
+            return true;
+        }, CancellationToken.None);
+
     private static void Pump()
     {
         Dispatcher.UIThread.RunJobs();

@@ -775,6 +775,15 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     private bool _canSaveObjectAttribute;
 
     [ObservableProperty]
+    private string _editablePointXText = string.Empty;
+
+    [ObservableProperty]
+    private string _editablePointYText = string.Empty;
+
+    [ObservableProperty]
+    private bool _canSavePointCoordinates;
+
+    [ObservableProperty]
     private string _selectedAttributeOptionsText = string.Empty;
 
     [ObservableProperty]
@@ -1464,6 +1473,43 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         await TranslateSelectedGeometryAsync(objectId, deltaX, deltaY, cancellationToken).ConfigureAwait(true);
     }
 
+    /// <summary>
+    /// Apply Inspector numeric X/Y fields to the currently selected point through the same
+    /// revision-backed MovePoint path used by dragging and arrow-key nudging.
+    /// </summary>
+    public async Task SaveSelectedPointCoordinatesAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is null
+            || SelectedObjectId is not { } objectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        if (!IsSelectedPoint)
+        {
+            WorkspaceStatusText = "仅点对象支持直接输入坐标；线/面请拖动或使用方向键微调。";
+            return;
+        }
+
+        if (!TryParseInputCoordinate(EditablePointXText, out var x)
+            || !TryParseInputCoordinate(EditablePointYText, out var y))
+        {
+            WorkspaceStatusText = "坐标格式无效：请输入十进制数字，例如 -34.3 或 120。";
+            return;
+        }
+
+        await MoveSelectedPointAsync(objectId, new ScenePoint(x, y), cancellationToken).ConfigureAwait(true);
+    }
+
+    private static bool TryParseInputCoordinate(string? text, out double value)
+        => double.TryParse(
+               (text ?? string.Empty).Trim(),
+               NumberStyles.Float,
+               CultureInfo.InvariantCulture,
+               out value)
+           && double.IsFinite(value);
+
     public async Task TranslateSelectedGeometryAsync(
         Guid objectIdentityId,
         double deltaX,
@@ -1836,13 +1882,20 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
                 _ => info.TypeKey,
             };
             SelectedObjectHint = info.IsPoint
-                ? "选中点：按住左键拖动可移动；方向键微调（Shift 加速）；可改名或删除（可撤销）。"
+                ? "选中点：按住左键拖动可移动；方向键微调（Shift 加速）；可在下方输入精确坐标；可改名或删除（可撤销）。"
                 : "选中线/面：拖动对象整体平移；方向键微调对象（Shift 加速）；拖动顶点手柄移动顶点；双击边线添加顶点，双击顶点删除顶点；可改名或删除（可撤销）。";
             var point = FindPointInSnapshot(workspace, objectId);
             SelectedObjectWorldPoint = point;
             SelectedObjectCoordinatesText = point is { } p
                 ? string.Create(CultureInfo.InvariantCulture, $"X {p.X:F1}  Y {p.Y:F1}")
                 : "—";
+            CanSavePointCoordinates = info.IsPoint && point is not null;
+            EditablePointXText = point is { } editablePoint
+                ? editablePoint.X.ToString("0.###", CultureInfo.InvariantCulture)
+                : string.Empty;
+            EditablePointYText = point is { } editablePointY
+                ? editablePointY.Y.ToString("0.###", CultureInfo.InvariantCulture)
+                : string.Empty;
             SyncMapObjectListSelection();
         }
         catch (Exception)
@@ -1870,6 +1923,9 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         EditableAttributeOptions = Array.Empty<string>();
         SelectedAttributeOptionsText = string.Empty;
         SelectedObjectCoordinatesText = "—";
+        CanSavePointCoordinates = false;
+        EditablePointXText = string.Empty;
+        EditablePointYText = string.Empty;
         SelectedObjectHint = "点击画布或内容列表中的对象以查看属性。";
     }
 

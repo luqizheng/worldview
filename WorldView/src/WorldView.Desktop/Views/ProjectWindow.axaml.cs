@@ -671,6 +671,31 @@ public partial class ProjectWindow : Window
         }
     }
 
+    private async void OnSavePointCoordinatesClick(object? sender, RoutedEventArgs e)
+    {
+        await SaveSelectedPointCoordinatesAsync();
+    }
+
+    private async void OnInspectorCoordinateKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        await SaveSelectedPointCoordinatesAsync();
+    }
+
+    private async Task SaveSelectedPointCoordinatesAsync()
+    {
+        if (DataContext is ProjectWorkspaceViewModel vm)
+        {
+            await vm.SaveSelectedPointCoordinatesAsync().ConfigureAwait(true);
+            UpdateViewportSelection();
+        }
+    }
+
     private async Task UndoFromKeyboardAsync(ProjectWorkspaceViewModel vm)
     {
         await vm.UndoMapEditAsync().ConfigureAwait(true);

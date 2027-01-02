@@ -732,6 +732,46 @@ public sealed class MapEditingEndToEndTests
                     .SelectMany(layer => layer.Items).OfType<ScenePointItem>());
             Assert.Equal(new ScenePoint(25d, 30d), restoredNudgedPoint.Position);
 
+            Assert.True(viewModel.CanSavePointCoordinates);
+            Assert.Equal("25", viewModel.EditablePointXText);
+            Assert.Equal("30", viewModel.EditablePointYText);
+            viewModel.EditablePointXText = "12.5";
+            viewModel.EditablePointYText = "-8.5";
+            await viewModel.SaveSelectedPointCoordinatesAsync();
+            Assert.Contains("已移动点", viewModel.WorkspaceStatusText);
+            var coordinatePoint = Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<ScenePointItem>());
+            Assert.Equal(new ScenePoint(12.5d, -8.5d), coordinatePoint.Position);
+            Assert.Equal("12.5", viewModel.EditablePointXText);
+            Assert.Equal("-8.5", viewModel.EditablePointYText);
+
+            viewModel.EditablePointXText = "abc";
+            viewModel.EditablePointYText = "0";
+            await viewModel.SaveSelectedPointCoordinatesAsync();
+            Assert.Contains("坐标格式无效", viewModel.WorkspaceStatusText);
+            Assert.Equal("abc", viewModel.EditablePointXText);
+            Assert.Equal(new ScenePoint(12.5d, -8.5d), Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<ScenePointItem>()).Position);
+
+            viewModel.EditablePointXText = "5000";
+            viewModel.EditablePointYText = "0";
+            await viewModel.SaveSelectedPointCoordinatesAsync();
+            Assert.Contains("移动点失败", viewModel.WorkspaceStatusText);
+            Assert.Equal("12.5", viewModel.EditablePointXText);
+            Assert.Equal("-8.5", viewModel.EditablePointYText);
+            Assert.Equal(new ScenePoint(12.5d, -8.5d), Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<ScenePointItem>()).Position);
+
+            viewModel.EditablePointXText = "25";
+            viewModel.EditablePointYText = "30";
+            await viewModel.SaveSelectedPointCoordinatesAsync();
+            Assert.Equal(new ScenePoint(25d, 30d), Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<ScenePointItem>()).Position);
+
             await viewModel.DeleteSelectedObjectAsync();
             Assert.False(viewModel.HasSelectedObject);
             Assert.Null(viewModel.SelectedObjectId);
@@ -778,6 +818,11 @@ public sealed class MapEditingEndToEndTests
             Assert.False(lineRow.IsPoint);
             Assert.Same(lineRow, viewModel.SelectedMapObjectListItem);
             Assert.Contains("线/面", viewModel.SelectedObjectHint);
+            Assert.False(viewModel.CanSavePointCoordinates);
+            Assert.Equal(string.Empty, viewModel.EditablePointXText);
+            Assert.Equal(string.Empty, viewModel.EditablePointYText);
+            await viewModel.SaveSelectedPointCoordinatesAsync();
+            Assert.Contains("仅点对象支持直接输入坐标", viewModel.WorkspaceStatusText);
             var lineSnapshot = Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot);
             var lineItem = Assert.Single(lineSnapshot.Layers.SelectMany(layer => layer.Items).OfType<SceneLineItem>());
             Assert.Equal(lineId, lineItem.Source.ObjectIdentityId);

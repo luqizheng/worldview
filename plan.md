@@ -2882,3 +2882,17 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
   - 全量测试：Debug `2,524` 通过 / 0 失败，Release `2,520` 通过 / 0 失败（`dotnet test WorldView.sln --configuration Debug/Release --no-restore --output detailed`）。
   - 真实桌面 GUI 冒烟（LEO-003，GCU PIP，最新 Debug `WorldView.Desktop.exe`）：将 `fixtures\wvproject\guangdong-demo.wvproject` 复制到临时目录 `%TEMP%\wv-nudge-smoke\guangdong-demo.wvproject` 打开并进入地图；筛选 `广州`、双击 `广州市` 选中并居中，Inspector 初始坐标 `X -34.3 Y -68.0`；在视口按 `Right` 后坐标变为 `X -33.3 Y -68.0`，状态栏显示“已移动点「广州市」（已保存）。”；再按 `shift+Down` 后坐标 `X -33.3 Y -67.0`，状态栏仍为已保存。测试后关闭 ProjectWindow 与 StartWindow、释放桌面控制并删除临时副本，仓库内夹具保持未修改。
 - 范围限制：仅 Select 工具且选中点或线/面时响应方向键，纯键盘选中列表不触发微调；每次按键一次可撤销编辑并保存，不自动居中视口；不扩展到顶点级独立方向键微调或吸附；真实 GUI 冒烟中 GCU 的 `shift+Down` 未体现 Shift 加速（仅观察到步长 1），Shift×10 由 headless 测试覆盖，需在真实键盘或改用等价自动化输入复验；不改 PRA-05 预算与运行时默认策略；不替代 PRA-05 独立审查。
+
+## 10.176 地图编辑器：Inspector 数值输入精确坐标 — 2027-01-02
+
+- 背景：选中点后此前只能通过鼠标拖动或方向键微调移动；拖动受像素换算与命中容差影响，方向键则依赖基准点反复递增，缺少直接输入目标坐标并复用撤销历史的精确编辑入口。
+- 变更：
+  - `ProjectWorkspaceViewModel` 新增 `EditablePointXText`、`EditablePointYText`、`CanSavePointCoordinates` 与 `SaveSelectedPointCoordinatesAsync`：仅点对象启用；按不依赖区域设置的十进制格式解析两个坐标（`NumberStyles.Float` / `InvariantCulture`，要求有限数）；格式非法时保留输入并提示“坐标格式无效：请输入十进制数字，例如 -34.3 或 120。”，不修改地图；解析成功后调用现有 `MoveSelectedPointAsync`，复用正式 `MovePointAsync` 的空间精度量化、地图范围校验、场景快照刷新与 Initial State revision 撤销/重做路径，不新增持久化或领域接口。
+  - `RefreshSelectedObject` 从已发布快照同步选中点坐标到两个输入框（`0.###` 格式），并仅在有快照点时启用；清除选中或快照缺失时禁用并清空字段。`ClearSelectedObjectFields` 同步清理新增字段。
+  - `ProjectWindow.axaml` Inspector 在只读坐标下方增加“精确坐标（小数）”输入区：`InspectorPointXTextBox`、`InspectorPointYTextBox` 与 `SavePointCoordinatesButton`（“应用坐标”），仅在 `IsSelectedPoint` 时显示；`ProjectWindow.axaml.cs` 增加按钮 Click 与两个输入框 Enter 键处理，统一调用 `SaveSelectedPointCoordinatesAsync` 并刷新视口选中叠加；选中点提示补充“可在下方输入精确坐标”。
+- 测试：
+  - `MapEditingEndToEndTests` 扩展桌面 ViewModel 垂直切片：点选中后输入 `12.5` / `-8.5` 应用成功并刷新场景位置与输入框；输入 `abc` 被拒绝且持久快照保持 `(12.5,-8.5)`；输入超出地图范围的 `5000` 返回“移动点失败”并回填当前实际坐标 `12.5` / `-8.5`；恢复 `(25,30)` 验证后续删除/撤销语义不变；选中线时 `CanSavePointCoordinates` 为 false、字段为空且调用返回“仅点对象支持直接输入坐标”。
+  - `MapEditorWindowInteractionTests` 新增 `ProjectWindow_PointCoordinateInspector_AppliesValidatesAndRejectsInvalidInput`：真实 `ProjectWindow` + headless 流程点击 `＋ 点` 创建点，通过 Inspector 文本框与“应用坐标”按钮应用 `15.5` / `-25.5`，断言场景点与输入框同步；非法文本 `not-a-number` 保留输入且场景不变；越界 `5000` 显示移动失败并回填实际坐标。定向运行 `MapEditingEndToEndTests` 6/6 通过、`MapEditorWindowInteractionTests` 2/2 通过。
+  - 全量测试：Debug `2,525` 通过 / 0 失败，Release `2,521` 通过 / 0 失败（`dotnet test WorldView.sln --configuration Debug/Release --no-restore --output detailed`）。
+  - 真实桌面 GUI 冒烟（LEO-003，GCU PIP，最新 Debug `WorldView.Desktop.exe`）：复制 `fixtures\wvproject\guangdong-demo.wvproject` 到临时目录 `%TEMP%\wv-coord-smoke\guangdong-demo.wvproject`，打开地图并筛选 `广州`、双击 `广州市`；Inspector 显示只读 `X -34.3 Y -68.0` 及可编辑输入框 `-34.3` / `-68`。将 X 改为 `-30`、Y 改为 `-64.5` 后点击“应用坐标”，Inspector 变为 `X -30.0 Y -64.5`，状态栏显示“已移动点「广州市」（已保存）。”，画布蓝色选中环同步移动。再将 X 改为 `abc` 点击“应用坐标”，状态栏显示格式错误提示且只读坐标保持 `X -30.0 Y -64.5`。点击工具栏“撤销”后，Inspector 与输入框恢复 `-34.3` / `-68`，状态栏显示“已撤销上一步编辑。”。测试后关闭 ProjectWindow 与 StartWindow、释放桌面控制并删除临时副本，仓库内夹具保持未修改。
+- 范围限制：仅点对象支持直接输入 X/Y；线/面仍通过整体平移、方向键微调与顶点手柄编辑，不提供多顶点坐标表格；输入坐标仍受空间精度配置量化（例如 `-8.25` 可能被量化为 `-8.2`）和地图声明范围约束；非法格式不自动恢复输入框便于用户修正，越界失败会回填实际坐标；坐标编辑走地图几何 revision 可撤销，不改变名称/属性定义编辑不进入撤销栈的既有边界；不改 PRA-05 预算与运行时默认策略；不替代 PRA-05 独立审查。
