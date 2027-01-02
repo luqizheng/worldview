@@ -826,6 +826,13 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     [ObservableProperty]
     private string _mapObjectFilterText = string.Empty;
 
+    /// <summary>
+    /// 内容列表类型筛选：0=全部类型，1=点，2=线，3=面（对应 Inspector 下拉框索引）。
+    /// 与文本筛选为 AND 关系；越界值按“全部类型”处理。
+    /// </summary>
+    [ObservableProperty]
+    private int _mapObjectTypeFilterIndex;
+
     [ObservableProperty]
     private string _mapObjectSummaryText = "0 个对象";
 
@@ -839,11 +846,17 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         ApplyMapObjectFilter();
     }
 
+    partial void OnMapObjectTypeFilterIndexChanged(int value)
+    {
+        ApplyMapObjectFilter();
+    }
+
     partial void OnSelectedWorkspaceChanged(MapWorkspaceSession? value)
     {
         SelectedObjectId = null;
         SelectedObjectWorldPoint = null;
         MapObjectFilterText = string.Empty;
+        MapObjectTypeFilterIndex = 0;
         RefreshEditingState(value);
     }
 
@@ -925,12 +938,21 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     private void ApplyMapObjectFilterCore()
     {
         var filter = MapObjectFilterText.Trim();
-        var filterActive = filter.Length > 0;
+        var textFilterActive = filter.Length > 0;
+        var typeFilterKey = MapObjectTypeFilterIndex switch
+        {
+            1 => MapEditingUseCase.PointTypeKey,
+            2 => MapEditingUseCase.RiverTypeKey,
+            3 => MapEditingUseCase.LandmassTypeKey,
+            _ => null,
+        };
+        var filterActive = textFilterActive || typeFilterKey is not null;
 
         MapObjects.Clear();
         foreach (var item in _allMapObjects)
         {
-            if (!filterActive || MatchesMapObjectFilter(item, filter))
+            if ((!textFilterActive || MatchesMapObjectFilter(item, filter))
+                && (typeFilterKey is null || item.TypeKey == typeFilterKey))
             {
                 MapObjects.Add(item);
             }
@@ -1906,6 +1928,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             HasFilteredMapObjects = false;
             HasMapObjectFilterNoMatches = false;
             MapObjectFilterText = string.Empty;
+            MapObjectTypeFilterIndex = 0;
             MapObjectSummaryText = "0 个对象";
             SelectedMapObjectListItem = null;
         }

@@ -361,6 +361,16 @@
                                                Text="{Binding MapObjectSummaryText, FallbackValue='0 个对象'}"
                                                FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
                                                TextWrapping="Wrap" />
+                                    <ComboBox x:Name="MapObjectTypeFilterComboBox"
+                                              SelectedIndex="{Binding MapObjectTypeFilterIndex, Mode=TwoWay}"
+                                              IsEnabled="{Binding HasMapObjects, FallbackValue=False}"
+                                              FontSize="11" HorizontalAlignment="Stretch"
+                                              ToolTip.Tip="按对象类型筛选内容列表（与文本筛选同时生效）">
+                                        <ComboBoxItem Content="全部类型" />
+                                        <ComboBoxItem Content="点" />
+                                        <ComboBoxItem Content="线" />
+                                        <ComboBoxItem Content="面" />
+                                    </ComboBox>
                                     <TextBox x:Name="MapObjectFilterTextBox"
                                              Text="{Binding MapObjectFilterText, Mode=TwoWay}"
                                              IsEnabled="{Binding HasMapObjects, FallbackValue=False}"

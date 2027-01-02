@@ -1052,6 +1052,37 @@ public sealed class MapEditingEndToEndTests
             Assert.Same(polygonRow, viewModel.SelectedMapObjectListItem);
             Assert.False(viewModel.HasMapObjectFilterNoMatches);
 
+            viewModel.MapObjectTypeFilterIndex = 2;
+            Assert.Equal("显示 1 / 共 2 个对象", viewModel.MapObjectSummaryText);
+            Assert.Equal(lineId, Assert.Single(viewModel.MapObjects).ObjectIdentityId);
+            Assert.Null(viewModel.SelectedMapObjectListItem);
+            Assert.Equal(polygonId, viewModel.SelectedObjectId);
+            Assert.Equal("Island 1", viewModel.SelectedObjectName);
+            viewModel.MapObjectFilterText = "landmass";
+            Assert.Empty(viewModel.MapObjects);
+            Assert.True(viewModel.HasMapObjectFilterNoMatches);
+            Assert.Equal("显示 0 / 共 2 个对象", viewModel.MapObjectSummaryText);
+            viewModel.MapObjectFilterText = "river";
+            Assert.Equal(lineId, Assert.Single(viewModel.MapObjects).ObjectIdentityId);
+            Assert.False(viewModel.HasMapObjectFilterNoMatches);
+            viewModel.MapObjectFilterText = string.Empty;
+            viewModel.MapObjectTypeFilterIndex = 1;
+            Assert.Empty(viewModel.MapObjects);
+            Assert.True(viewModel.HasMapObjectFilterNoMatches);
+            Assert.Equal("显示 0 / 共 2 个对象", viewModel.MapObjectSummaryText);
+            viewModel.MapObjectTypeFilterIndex = 3;
+            Assert.Equal("显示 1 / 共 2 个对象", viewModel.MapObjectSummaryText);
+            Assert.Equal(polygonId, Assert.Single(viewModel.MapObjects).ObjectIdentityId);
+            Assert.Same(polygonRow, viewModel.SelectedMapObjectListItem);
+            Assert.False(viewModel.HasMapObjectFilterNoMatches);
+            Assert.Equal(polygonId, viewModel.SelectedObjectId);
+            viewModel.MapObjectTypeFilterIndex = 99;
+            Assert.Equal(2, viewModel.MapObjects.Count);
+            Assert.Equal("共 2 个对象：点 0 · 线 1 · 面 1", viewModel.MapObjectSummaryText);
+            Assert.False(viewModel.HasMapObjectFilterNoMatches);
+            viewModel.MapObjectTypeFilterIndex = 0;
+            Assert.Equal(2, viewModel.MapObjects.Count);
+
             await viewModel.InsertSelectedVertexAsync(polygonId, 0, new ScenePoint(-30d, -30d));
             Assert.Contains("已添加面顶点", viewModel.WorkspaceStatusText);
             var insertedPolygon = Assert.Single(

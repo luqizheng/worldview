@@ -450,6 +450,38 @@ public sealed class MapEditorWindowInteractionTests
                 Assert.False(window.MapObjectFilterNoMatchesText.IsVisible);
                 Assert.Equal(lineId, viewModel.SelectedMapObjectListItem?.ObjectIdentityId);
 
+                // Type filter ComboBox narrows rows by point/line/polygon and composes with text filter.
+                Assert.Equal(0, window.MapObjectTypeFilterComboBox.SelectedIndex);
+                window.MapObjectTypeFilterComboBox.SelectedIndex = 3;
+                Pump();
+                Assert.Equal(3, viewModel.MapObjectTypeFilterIndex);
+                Assert.Equal("显示 1 / 共 2 个对象", window.MapObjectSummaryText.Text);
+                Assert.Equal(polygonId, Assert.Single(viewModel.MapObjects).ObjectIdentityId);
+                Assert.Null(viewModel.SelectedMapObjectListItem);
+                Assert.Equal(lineId, viewModel.SelectedObjectId);
+                window.MapObjectFilterTextBox.Text = "Nile";
+                Pump();
+                Assert.Empty(viewModel.MapObjects);
+                Assert.True(viewModel.HasMapObjectFilterNoMatches);
+                Assert.Equal("显示 0 / 共 2 个对象", window.MapObjectSummaryText.Text);
+                window.MapObjectTypeFilterComboBox.SelectedIndex = 2;
+                Pump();
+                Assert.Equal(lineId, Assert.Single(viewModel.MapObjects).ObjectIdentityId);
+                Assert.Equal("显示 1 / 共 2 个对象", window.MapObjectSummaryText.Text);
+                Assert.False(viewModel.HasMapObjectFilterNoMatches);
+                window.MapObjectTypeFilterComboBox.SelectedIndex = 1;
+                window.MapObjectFilterTextBox.Text = string.Empty;
+                Pump();
+                Assert.Empty(viewModel.MapObjects);
+                Assert.True(viewModel.HasMapObjectFilterNoMatches);
+                Assert.Equal("显示 0 / 共 2 个对象", window.MapObjectSummaryText.Text);
+                window.MapObjectTypeFilterComboBox.SelectedIndex = 0;
+                Pump();
+                Assert.Equal(2, viewModel.MapObjects.Count);
+                Assert.Equal("共 2 个对象：点 0 · 线 1 · 面 1", window.MapObjectSummaryText.Text);
+                Assert.Equal(lineId, viewModel.SelectedMapObjectListItem?.ObjectIdentityId);
+                Assert.False(viewModel.HasMapObjectFilterNoMatches);
+
                 // Delete through the Inspector button, then Undo through the toolbar button.
                 ClickControl(window, window.InspectorDeleteButton);
                 await PumpUntilAsync(() => viewModel.MapObjects.Count == 1, "Inspector 删除未生效");

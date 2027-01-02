@@ -2925,3 +2925,17 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
   - 全量测试：Debug `2,526` 通过 / 0 失败，Release `2,522` 通过 / 0 失败（新增 1 个 Fact；`dotnet test WorldView.sln --configuration Debug/Release --no-restore --output detailed`）。
   - 真实桌面 GUI 冒烟（LEO-003，GCU PIP，最新 Debug `WorldView.Desktop.exe`）：复制 `fixtures\wvproject\guangdong-demo.wvproject` 到临时目录 `%TEMP%\wv-focus-sel-smoke\guangdong-demo.wvproject`；打开地图后“聚焦选中”按钮在无选择时为禁用；筛选 `岛屿 14` 选中面对象后按钮启用，Inspector 显示中心 `816.2 / 565.4`、范围 `44.1 × 51.3`，点击“聚焦选中”后工具栏/状态栏缩放从 `27%` 变为 `200%`，状态提示“已按选中对象范围聚焦「广东岛屿 14」。”。再筛选并选中 `广州市` 点对象（Inspector `X -34.3 Y -68.0`），点击“聚焦选中”后缩放保持 `200%`，状态提示“已将视口居中到「广州市」（点保持当前缩放）。”。测试后关闭 ProjectWindow 与 StartWindow、释放桌面控制并删除临时副本，仓库内夹具保持未修改。说明：本次 GCU 会话窗口焦点标记异常，改用已公开的 AX `invoke`/`select` 操作真实 UI 控件完成冒烟，未绕过权限或注入外部输入。
 - 范围限制：只改变瞬态视口相机，不修改几何、属性、撤销历史或持久化；点仅居中保持缩放，不对点自动放大；线/面按外环/全部顶点包围盒取景，孔洞不参与；极小对象最大放大到“当前缩放或 200%”中较大者，超过 200% 的当前缩放不会被拉低；不提供滚动动画/过渡；不改 PRA-05 预算与运行时默认策略；不替代 PRA-05 独立审查。
+
+## 10.179 地图编辑器：内容列表按对象类型筛选 — 2027-01-02
+
+- 背景：内容列表此前只有名称/类型文本筛选；在广东省 44 对象或 1200 对象密集地图中查看某类对象（如只看面岛屿或只看点城市）需要构造特定关键字或逐个滚动。增加明确的点/线/面类型下拉筛选，并与既有文本筛选按 AND 组合。
+- 变更：
+  - `ProjectWorkspaceViewModel` 新增 `MapObjectTypeFilterIndex`（0=全部类型、1=点、2=线、3=面，对应 Inspector 下拉索引；越界值按全部类型处理）及变更回调触发 `ApplyMapObjectFilter`。`ApplyMapObjectFilterCore` 同时应用文本筛选（名称/typeKey/TypeBadge/TypeLabel 不区分大小写包含）与类型筛选（精确匹配 point_of_interest / river / landmass）；任一筛选生效时摘要继续显示“显示 X / 共 N 个对象”，无筛选时保留“共 N 个对象：点 … · 线 … · 面 …”统计；无匹配标记“没有匹配的对象，调整筛选条件或清空筛选。”在组合筛选为空时生效。
+  - 筛选仍是纯视图关注点：不会改变权威选中对象、持久化数据或已发布快照；被筛掉的当前选中对象保持 `SelectedObjectId` 与 Inspector 显示，`SelectedMapObjectListItem` 置空；切换工作区或清空工作区时重置文本与类型筛选为默认（全部类型）。
+  - `ProjectWindow.axaml` 内容区摘要下方新增 `MapObjectTypeFilterComboBox`（项：全部类型 / 点 / 线 / 面），`SelectedIndex` 双向绑定 `MapObjectTypeFilterIndex`，跟随 `HasMapObjects` 启用；文本筛选框保持原样，位于下拉框下方。
+- 测试：
+  - `MapEditingEndToEndTests` 扩展内容列表筛选断言：1 线 + 1 面地图中切到线类型显示 1/2 且隐藏当前选中的面但保留选中/Inspector；线类型 + 文本 `landmass` 组合为 0 并置无匹配标记；线类型 + `river` 恢复 1 条；点类型无对象置无匹配；面类型显示 1 条并恢复 `SelectedMapObjectListItem`；越界索引 99 回退全部显示 2 条；索引 0 回到完整摘要。定向该类 6/6 通过。
+  - `MapEditorWindowInteractionTests` 扩展现有真实 `ProjectWindow` + headless 流程：断言 `MapObjectTypeFilterComboBox` 初始索引 0；设置为 3（面）后仅显示 Island 1、隐藏的当前选中 Nile 保持 `SelectedObjectId`；叠加文本 `Nile` 组合为空并显示无匹配、摘要 0/2；切到线类型恢复 Nile；切到点类型并清空文本为空/无匹配；复原全部类型后恢复 2 对象与完整摘要。定向该类 2/2 通过。
+  - 全量测试：Debug `2,526` 通过 / 0 失败，Release `2,522` 通过 / 0 失败（扩展既有测试，未新增 Fact；`dotnet test WorldView.sln --configuration Debug/Release --no-restore --output detailed`）。
+  - 真实桌面 GUI 冒烟（LEO-003，GCU PIP，最新 Debug `WorldView.Desktop.exe`）：复制 `fixtures\wvproject\guangdong-demo.wvproject` 到临时目录 `%TEMP%\wv-type-smoke\guangdong-demo.wvproject` 并打开广东省示意地图；内容摘要初始为“共 44 个对象：点 21 · 线 0 · 面 23”，下拉框值为“全部类型”。展开下拉选择“点”后摘要变为“显示 21 / 共 44 个对象”；选择“面”后变为“显示 23 / 共 44 个对象”；保持“面”并在文本筛选输入 `广州` 后变为“显示 0 / 共 44 个对象”且显示“没有匹配的对象，调整筛选条件或清空筛选。”；清空文本并把下拉框恢复“全部类型”后摘要恢复“共 44 个对象：点 21 · 线 0 · 面 23”。测试后关闭 ProjectWindow 与 StartWindow、释放桌面控制并删除临时副本，仓库内夹具保持未修改。
+- 范围限制：类型筛选只提供全部/点/线/面四档，未单列其他未知类型（仅在全部类型下可见）；与文本筛选为 AND 关系；摘要沿用“显示 X / 共 N 个对象”不显示分类型计数；筛选不改变权威选中、几何、属性、撤销历史或持久化；不提供多选类型或保存筛选偏好；不改 PRA-05 预算与运行时默认策略；不替代 PRA-05 独立审查。
