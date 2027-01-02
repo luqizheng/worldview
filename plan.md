@@ -2868,3 +2868,17 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
   - 定向测试：`MapEditingEndToEndTests` 6/6 通过、`ProjectWindowZoomReadoutTests` 3/3 通过。全量：Debug `2,523` 通过 / 0 失败，Release `2,519` 通过 / 0 失败。
   - 真实桌面 GUI 冒烟（LEO-003，GCU PIP，最新 Debug `WorldView.Desktop.exe`）：为避免打开包触碰仓库夹具，先复制到临时目录 `%TEMP%\wv-focus-smoke\guangdong-demo.wvproject`；打开地图初始 27%，点击放大 4 次到 56%，内容筛选输入 `广州` 得到 `显示 1 / 共 44 个对象`；双击列表项 `广州市` 后对象被选中并出现 Inspector 属性（`landmark`、`X -34.3 Y -68.0`），画布视口居中显示蓝色选中环，工具栏/状态栏缩放仍为 56%，状态栏显示“已将视口居中到「广州市」（保持当前缩放）。”；测试后关闭窗口、释放桌面控制并删除临时副本，仓库内夹具保持未修改。
 - 范围限制：只居中不平移缩放（不自动改变 zoom）；定位中心对线/面取整体包围盒中心，不针对单个 part/孔洞调整；从画布点击对象不会自动居中，仅内容列表双击触发；不改 PRA-05 预算与运行时默认策略；不替代 PRA-05 独立审查。
+
+## 10.175 地图编辑器：方向键微调选中对象（Shift 加速） — 2027-01-02
+
+- 背景：选中点或线/面后精确移动只能依靠鼠标拖动，鼠标拖动受像素换算与命中容差影响，难以做稳定的小步微调；复用现有可撤销的点移动与几何整体平移路径补齐键盘微调。
+- 变更：
+  - `ProjectWorkspaceViewModel` 新增 `NudgeSelectedObjectAsync(double deltaX, double deltaY, CancellationToken = default)`：按当前选择分支——选中点为 `MoveSelectedPointAsync`，选中线/面为 `TranslateSelectedGeometryAsync`；带 `IsEditingBusy` 保护，不改可撤销语义、不直接落库，沿用既有编辑保存与 Undo/Redo。
+  - `MapViewportControl` 新增 `NudgeSelectedObjectRequested` 事件；`OnKeyDown` 仅在 `MapEditTool.Select` 且有点或线/面选中时消费方向键：Left/Right 映射 `dx = ∓step`，Up/Down 按世界坐标 Y 向下增大映射 `dy = ∓step`；默认步长 `1`，按住 Shift 为 `10`；方向键事件标记已处理，无选中时不消费。最终选择后可继续用方向键连续微调。
+  - `ProjectWindow` 在 `RebuildViewportView` 中订阅/退订该事件，处理器调用 `NudgeSelectedObjectAsync` 后刷新 `UpdateViewportSelection()`，保持画布选中叠加与 Inspector 坐标同步；选择工具 ToolTip 与 Inspector 选中提示补充“方向键微调（Shift 加速）”。
+- 测试：
+  - `MapViewportControlInputTests` 新增 `SelectTool_ArrowKeys_RequestSelectedObjectNudge_WithShiftMultiplier`：断言 Right/Shift+Down/Left/Down 分别产生 `(1,0)`、`(0,-10)`、`(-1,0)`、`(0,1)`，且无选中时方向键不再触发事件；该测试类 20/20 通过。
+  - `MapEditingEndToEndTests` 新增垂直切片断言：点 `(25,30)` 经 `NudgeSelectedObjectAsync(2,-3)` 到 `(27,27)` 并反向恢复；线整体平移后经 `NudgeSelectedObjectAsync(0,4)` 顶点 y 从 2 变为 6 并反向恢复；该测试类 6/6 通过。
+  - 全量测试：Debug `2,524` 通过 / 0 失败，Release `2,520` 通过 / 0 失败（`dotnet test WorldView.sln --configuration Debug/Release --no-restore --output detailed`）。
+  - 真实桌面 GUI 冒烟（LEO-003，GCU PIP，最新 Debug `WorldView.Desktop.exe`）：将 `fixtures\wvproject\guangdong-demo.wvproject` 复制到临时目录 `%TEMP%\wv-nudge-smoke\guangdong-demo.wvproject` 打开并进入地图；筛选 `广州`、双击 `广州市` 选中并居中，Inspector 初始坐标 `X -34.3 Y -68.0`；在视口按 `Right` 后坐标变为 `X -33.3 Y -68.0`，状态栏显示“已移动点「广州市」（已保存）。”；再按 `shift+Down` 后坐标 `X -33.3 Y -67.0`，状态栏仍为已保存。测试后关闭 ProjectWindow 与 StartWindow、释放桌面控制并删除临时副本，仓库内夹具保持未修改。
+- 范围限制：仅 Select 工具且选中点或线/面时响应方向键，纯键盘选中列表不触发微调；每次按键一次可撤销编辑并保存，不自动居中视口；不扩展到顶点级独立方向键微调或吸附；真实 GUI 冒烟中 GCU 的 `shift+Down` 未体现 Shift 加速（仅观察到步长 1），Shift×10 由 headless 测试覆盖，需在真实键盘或改用等价自动化输入复验；不改 PRA-05 预算与运行时默认策略；不替代 PRA-05 独立审查。

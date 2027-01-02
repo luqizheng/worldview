@@ -1434,6 +1434,36 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         }
     }
 
+    public async Task NudgeSelectedObjectAsync(
+        double deltaX,
+        double deltaY,
+        CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is null
+            || SelectedObjectId is not { } objectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        if (IsSelectedPoint)
+        {
+            if (SelectedObjectWorldPoint is not { } currentPoint)
+            {
+                WorkspaceStatusText = "微调失败：当前选中点缺少坐标。";
+                return;
+            }
+
+            await MoveSelectedPointAsync(
+                objectId,
+                new ScenePoint(currentPoint.X + deltaX, currentPoint.Y + deltaY),
+                cancellationToken).ConfigureAwait(true);
+            return;
+        }
+
+        await TranslateSelectedGeometryAsync(objectId, deltaX, deltaY, cancellationToken).ConfigureAwait(true);
+    }
+
     public async Task TranslateSelectedGeometryAsync(
         Guid objectIdentityId,
         double deltaX,
@@ -1806,8 +1836,8 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
                 _ => info.TypeKey,
             };
             SelectedObjectHint = info.IsPoint
-                ? "选中点：按住左键拖动可移动；可改名或删除（可撤销）。"
-                : "选中线/面：拖动对象整体平移；拖动顶点手柄移动顶点；双击边线添加顶点，双击顶点删除顶点；可改名或删除（可撤销）。";
+                ? "选中点：按住左键拖动可移动；方向键微调（Shift 加速）；可改名或删除（可撤销）。"
+                : "选中线/面：拖动对象整体平移；方向键微调对象（Shift 加速）；拖动顶点手柄移动顶点；双击边线添加顶点，双击顶点删除顶点；可改名或删除（可撤销）。";
             var point = FindPointInSnapshot(workspace, objectId);
             SelectedObjectWorldPoint = point;
             SelectedObjectCoordinatesText = point is { } p

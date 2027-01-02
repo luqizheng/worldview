@@ -720,6 +720,18 @@ public sealed class MapEditingEndToEndTests
             Assert.True(viewModel.TryGetSelectedObjectFocusPoint(out var pointFocus));
             Assert.Equal(new ScenePoint(25d, 30d), pointFocus);
 
+            await viewModel.NudgeSelectedObjectAsync(2d, -3d);
+            Assert.Contains("已移动点", viewModel.WorkspaceStatusText);
+            var nudgedPoint = Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<ScenePointItem>());
+            Assert.Equal(new ScenePoint(27d, 27d), nudgedPoint.Position);
+            await viewModel.NudgeSelectedObjectAsync(-2d, 3d);
+            var restoredNudgedPoint = Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<ScenePointItem>());
+            Assert.Equal(new ScenePoint(25d, 30d), restoredNudgedPoint.Position);
+
             await viewModel.DeleteSelectedObjectAsync();
             Assert.False(viewModel.HasSelectedObject);
             Assert.Null(viewModel.SelectedObjectId);
@@ -783,6 +795,18 @@ public sealed class MapEditingEndToEndTests
             Assert.Equal(2d, translatedLine.Parts[0].Vertices[0].Y, 6);
             Assert.True(viewModel.TryGetSelectedObjectFocusPoint(out var translatedLineFocus));
             Assert.Equal(new ScenePoint(35d, 7d), translatedLineFocus);
+
+            await viewModel.NudgeSelectedObjectAsync(0d, 4d);
+            Assert.Contains("已平移线", viewModel.WorkspaceStatusText);
+            var nudgedLine = Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+            Assert.Equal(6d, nudgedLine.Parts[0].Vertices[0].Y, 6);
+            await viewModel.NudgeSelectedObjectAsync(0d, -4d);
+            var restoredNudgedLine = Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+            Assert.Equal(2d, restoredNudgedLine.Parts[0].Vertices[0].Y, 6);
             Assert.True(viewModel.TryGetSelectedGeometryOverlay(lineId, out var overlayVertices, out var overlayClosed));
             Assert.Equal(3, overlayVertices.Count);
             Assert.False(overlayClosed);

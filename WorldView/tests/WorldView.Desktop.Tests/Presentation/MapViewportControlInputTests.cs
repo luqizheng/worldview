@@ -683,6 +683,33 @@ public class MapViewportControlInputTests
         Assert.Equal(0, host.Viewport.DraftVertexCount);
     });
 
+    [Fact]
+    public Task SelectTool_ArrowKeys_RequestSelectedObjectNudge_WithShiftMultiplier() =>
+        RunOnHeadlessUiThread(() =>
+    {
+        using var host = ViewportHost.Create();
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var requests = new List<(double Dx, double Dy)>();
+        host.Viewport.NudgeSelectedObjectRequested += (dx, dy) => requests.Add((dx, dy));
+        host.Viewport.EditTool = MapEditTool.Select;
+        host.Viewport.SetSelectedWorldPoint(new ScenePoint(0, 0));
+        host.Viewport.Focus();
+        Dispatcher.UIThread.RunJobs();
+
+        host.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        host.KeyPress(Key.Up, RawInputModifiers.Shift, PhysicalKey.ArrowUp, null);
+        host.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
+        host.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+
+        Assert.Equal(new[] { (1d, 0d), (0d, -10d), (-1d, 0d), (0d, 1d) }, requests);
+
+        host.Viewport.SetSelectedWorldPoint(null);
+        host.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        Assert.Equal(4, requests.Count);
+    });
+
     /// <summary>把测试体派发到 headless UI 线程（保持测试体全同步、断言在 UI 线程上）。</summary>
     private static Task RunOnHeadlessUiThread(Action testBody) =>
         _session.Value.Dispatch(testBody, CancellationToken.None);

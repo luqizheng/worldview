@@ -285,6 +285,7 @@ public partial class ProjectWindow : Window
             _viewportControl.CreatePointRequested -= OnViewportCreatePointRequested;
             _viewportControl.MovePointRequested -= OnViewportMovePointRequested;
             _viewportControl.TranslateGeometryRequested -= OnViewportTranslateGeometryRequested;
+            _viewportControl.NudgeSelectedObjectRequested -= OnViewportNudgeSelectedObjectRequested;
             _viewportControl.MoveVertexRequested -= OnViewportMoveVertexRequested;
             _viewportControl.InsertVertexRequested -= OnViewportInsertVertexRequested;
             _viewportControl.DeleteVertexRequested -= OnViewportDeleteVertexRequested;
@@ -310,6 +311,7 @@ public partial class ProjectWindow : Window
         control.CreatePointRequested += OnViewportCreatePointRequested;
         control.MovePointRequested += OnViewportMovePointRequested;
         control.TranslateGeometryRequested += OnViewportTranslateGeometryRequested;
+        control.NudgeSelectedObjectRequested += OnViewportNudgeSelectedObjectRequested;
         control.MoveVertexRequested += OnViewportMoveVertexRequested;
         control.InsertVertexRequested += OnViewportInsertVertexRequested;
         control.DeleteVertexRequested += OnViewportDeleteVertexRequested;
@@ -436,6 +438,17 @@ public partial class ProjectWindow : Window
         }
 
         await vm.TranslateSelectedGeometryAsync(objectIdentityId, deltaX, deltaY).ConfigureAwait(true);
+        UpdateViewportSelection();
+    }
+
+    private async void OnViewportNudgeSelectedObjectRequested(double deltaX, double deltaY)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        await vm.NudgeSelectedObjectAsync(deltaX, deltaY).ConfigureAwait(true);
         UpdateViewportSelection();
     }
 

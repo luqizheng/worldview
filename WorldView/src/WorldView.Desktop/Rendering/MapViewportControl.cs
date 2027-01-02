@@ -81,6 +81,9 @@ internal sealed class MapViewportControl : Control
     /// <summary>Confirmed drag translation for a selected line or polygon (world-unit delta).</summary>
     internal event Action<Guid, double, double>? TranslateGeometryRequested;
 
+    /// <summary>Arrow-key nudge request for the selected point/line/polygon (world-unit delta).</summary>
+    internal event Action<double, double>? NudgeSelectedObjectRequested;
+
     /// <summary>Confirmed drag of one selected line/polygon vertex to a new world position.</summary>
     internal event Action<Guid, int, ScenePoint>? MoveVertexRequested;
 
@@ -983,6 +986,36 @@ internal sealed class MapViewportControl : Control
     protected override void OnKeyDown(Avalonia.Input.KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (_editTool == MapEditTool.Select
+            && (_selectedWorldPoint is not null || _selectedGeometryObjectId is not null))
+        {
+            var step = (e.KeyModifiers & KeyModifiers.Shift) != 0 ? 10d : 1d;
+            var dx = 0d;
+            var dy = 0d;
+            switch (e.Key)
+            {
+                case Key.Left:
+                    dx = -step;
+                    break;
+                case Key.Right:
+                    dx = step;
+                    break;
+                case Key.Up:
+                    dy = -step;
+                    break;
+                case Key.Down:
+                    dy = step;
+                    break;
+            }
+
+            if (dx != 0d || dy != 0d)
+            {
+                e.Handled = true;
+                NudgeSelectedObjectRequested?.Invoke(dx, dy);
+                return;
+            }
+        }
+
         if (_editTool == MapEditTool.Select
             && e.Key == Key.Delete
             && _selectedGeometryObjectId is { } selectedGeometryId
