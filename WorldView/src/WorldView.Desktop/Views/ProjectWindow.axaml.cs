@@ -696,6 +696,31 @@ public partial class ProjectWindow : Window
         }
     }
 
+    private async void OnApplyGeometryTranslateClick(object? sender, RoutedEventArgs e)
+    {
+        await TranslateSelectedGeometryByInputAsync();
+    }
+
+    private async void OnInspectorGeometryDeltaKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        await TranslateSelectedGeometryByInputAsync();
+    }
+
+    private async Task TranslateSelectedGeometryByInputAsync()
+    {
+        if (DataContext is ProjectWorkspaceViewModel vm)
+        {
+            await vm.TranslateSelectedObjectByInputAsync().ConfigureAwait(true);
+            UpdateViewportSelection();
+        }
+    }
+
     private async Task UndoFromKeyboardAsync(ProjectWorkspaceViewModel vm)
     {
         await vm.UndoMapEditAsync().ConfigureAwait(true);

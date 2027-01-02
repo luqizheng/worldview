@@ -448,6 +448,10 @@
                                 <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Text="坐标" />
                                 <TextBlock x:Name="InspectorCoordinatesText"
                                            Text="{Binding SelectedObjectCoordinatesText}" />
+                                <TextBlock x:Name="InspectorGeometrySummaryText"
+                                           FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                           Text="{Binding SelectedObjectGeometrySummaryText}"
+                                           IsVisible="{Binding CanTranslateSelectedGeometry, FallbackValue=False}" />
                                 <StackPanel Spacing="4"
                                             IsVisible="{Binding IsSelectedPoint, FallbackValue=False}">
                                     <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
@@ -473,6 +477,32 @@
                                             Content="应用坐标" Click="OnSavePointCoordinatesClick"
                                             IsEnabled="{Binding CanSavePointCoordinates, FallbackValue=False}"
                                             ToolTip.Tip="应用输入的 X / Y 坐标到当前选中点（Enter；可撤销）" />
+                                </StackPanel>
+                                <StackPanel Spacing="4"
+                                            IsVisible="{Binding CanTranslateSelectedGeometry, FallbackValue=False}">
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                               Text="整体平移（增量 ΔX / ΔY）" />
+                                    <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="6">
+                                        <TextBlock Grid.Column="0" Text="ΔX" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBox x:Name="InspectorGeometryDeltaXTextBox" Grid.Column="1"
+                                                 Text="{Binding EditableGeometryDeltaXText, Mode=TwoWay}"
+                                                 IsEnabled="{Binding CanTranslateSelectedGeometry, FallbackValue=False}"
+                                                 KeyDown="OnInspectorGeometryDeltaKeyDown"
+                                                 Watermark="ΔX" />
+                                        <TextBlock Grid.Column="2" Text="ΔY" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBox x:Name="InspectorGeometryDeltaYTextBox" Grid.Column="3"
+                                                 Text="{Binding EditableGeometryDeltaYText, Mode=TwoWay}"
+                                                 IsEnabled="{Binding CanTranslateSelectedGeometry, FallbackValue=False}"
+                                                 KeyDown="OnInspectorGeometryDeltaKeyDown"
+                                                 Watermark="ΔY" />
+                                    </Grid>
+                                    <Button x:Name="TranslateGeometryButton" Classes="primary"
+                                            HorizontalAlignment="Left" Padding="8,3" FontSize="12"
+                                            Content="应用平移" Click="OnApplyGeometryTranslateClick"
+                                            IsEnabled="{Binding CanTranslateSelectedGeometry, FallbackValue=False}"
+                                            ToolTip.Tip="按 ΔX / ΔY 整体平移当前选中线/面（Enter；可撤销）" />
                                 </StackPanel>
                                 <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
                                            TextWrapping="Wrap" Text="{Binding SelectedObjectHint}" />

@@ -784,6 +784,18 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     private bool _canSavePointCoordinates;
 
     [ObservableProperty]
+    private string _editableGeometryDeltaXText = string.Empty;
+
+    [ObservableProperty]
+    private string _editableGeometryDeltaYText = string.Empty;
+
+    [ObservableProperty]
+    private bool _canTranslateSelectedGeometry;
+
+    [ObservableProperty]
+    private string _selectedObjectGeometrySummaryText = string.Empty;
+
+    [ObservableProperty]
     private string _selectedAttributeOptionsText = string.Empty;
 
     [ObservableProperty]
@@ -1222,11 +1234,35 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
     internal bool TryGetSelectedObjectFocusPoint(out ScenePoint focusPoint)
     {
         focusPoint = default;
+        if (!TryGetSelectedObjectBounds(out var bounds))
+        {
+            return false;
+        }
+
+        focusPoint = new ScenePoint(
+            bounds.MinX / 2 + bounds.MaxX / 2,
+            bounds.MinY / 2 + bounds.MaxY / 2);
+        return double.IsFinite(focusPoint.X) && double.IsFinite(focusPoint.Y);
+    }
+
+    /// <summary>当前选中对象在已发布场景中的范围（点为零尺寸范围，线/面为外环顶点包围盒）。</summary>
+    internal bool TryGetSelectedObjectBounds(out SceneBounds bounds)
+    {
+        bounds = SceneBounds.Empty;
         if (SelectedObjectId is not { } id || SelectedWorkspace is not { } workspace)
         {
             return false;
         }
 
+        return TryGetSelectedObjectBounds(workspace, id, out bounds);
+    }
+
+    private bool TryGetSelectedObjectBounds(
+        MapWorkspaceSession workspace,
+        Guid objectIdentityId,
+        out SceneBounds bounds)
+    {
+        bounds = SceneBounds.Empty;
         var snapshot = GetViewportBinding(workspace)?.Runtime.Publisher.Current;
         if (snapshot is null)
         {
@@ -1237,26 +1273,31 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         {
             foreach (var item in layer.Items)
             {
-                if (item is ScenePointItem point && point.Source.ObjectIdentityId == id)
+                if (item is ScenePointItem point && point.Source.ObjectIdentityId == objectIdentityId)
                 {
-                    focusPoint = point.Position;
-                    return double.IsFinite(focusPoint.X) && double.IsFinite(focusPoint.Y);
+                    if (!double.IsFinite(point.Position.X) || !double.IsFinite(point.Position.Y))
+                    {
+                        return false;
+                    }
+
+                    bounds = SceneBounds.FromPoints(new[] { point.Position });
+                    return true;
                 }
 
-                if (item is SceneLineItem line && line.Source.ObjectIdentityId == id)
+                if (item is SceneLineItem line && line.Source.ObjectIdentityId == objectIdentityId)
                 {
-                    return TryComputeBoundsCenter(
+                    return TryComputeVertexBounds(
                         line.Parts.SelectMany(part => part.Vertices),
-                        out focusPoint);
+                        out bounds);
                 }
 
-                if (item is ScenePolygonItem polygon && polygon.Source.ObjectIdentityId == id)
+                if (item is ScenePolygonItem polygon && polygon.Source.ObjectIdentityId == objectIdentityId)
                 {
-                    return TryComputeBoundsCenter(
+                    return TryComputeVertexBounds(
                         polygon.Polygons
                             .Where(poly => poly.Rings.Count > 0)
                             .SelectMany(poly => poly.Rings[0].Vertices),
-                        out focusPoint);
+                        out bounds);
                 }
             }
         }
@@ -1264,9 +1305,9 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         return false;
     }
 
-    private static bool TryComputeBoundsCenter(IEnumerable<ScenePoint> vertices, out ScenePoint center)
+    private static bool TryComputeVertexBounds(IEnumerable<ScenePoint> vertices, out SceneBounds bounds)
     {
-        center = default;
+        bounds = SceneBounds.Empty;
         var minX = double.PositiveInfinity;
         var minY = double.PositiveInfinity;
         var maxX = double.NegativeInfinity;
@@ -1285,7 +1326,7 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
 
         if (!any)
             return false;
-        center = new ScenePoint(minX / 2 + maxX / 2, minY / 2 + maxY / 2);
+        bounds = SceneBounds.FromCorners(minX, minY, maxX, maxY);
         return true;
     }
 
@@ -1500,6 +1541,47 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         }
 
         await MoveSelectedPointAsync(objectId, new ScenePoint(x, y), cancellationToken).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Translate the currently selected line/polygon by Inspector numeric delta values through
+    /// the same revision-backed TranslateGeometry path used by dragging and arrow-key nudging.
+    /// </summary>
+    public async Task TranslateSelectedObjectByInputAsync(CancellationToken cancellationToken = default)
+    {
+        if (SelectedWorkspace is null
+            || SelectedObjectId is not { } objectId
+            || IsEditingBusy)
+        {
+            return;
+        }
+
+        if (IsSelectedPoint)
+        {
+            WorkspaceStatusText = "点对象请使用精确坐标输入或方向键微调。";
+            return;
+        }
+
+        if (!CanTranslateSelectedGeometry)
+        {
+            WorkspaceStatusText = "当前选中对象缺少可平移几何。";
+            return;
+        }
+
+        if (!TryParseInputCoordinate(EditableGeometryDeltaXText, out var deltaX)
+            || !TryParseInputCoordinate(EditableGeometryDeltaYText, out var deltaY))
+        {
+            WorkspaceStatusText = "平移量格式无效：请输入十进制数字，例如 5 或 -2.5。";
+            return;
+        }
+
+        if (deltaX == 0d && deltaY == 0d)
+        {
+            WorkspaceStatusText = "平移量为 0，未移动对象。";
+            return;
+        }
+
+        await TranslateSelectedGeometryAsync(objectId, deltaX, deltaY, cancellationToken).ConfigureAwait(true);
     }
 
     private static bool TryParseInputCoordinate(string? text, out double value)
@@ -1883,12 +1965,24 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             };
             SelectedObjectHint = info.IsPoint
                 ? "选中点：按住左键拖动可移动；方向键微调（Shift 加速）；可在下方输入精确坐标；可改名或删除（可撤销）。"
-                : "选中线/面：拖动对象整体平移；方向键微调对象（Shift 加速）；拖动顶点手柄移动顶点；双击边线添加顶点，双击顶点删除顶点；可改名或删除（可撤销）。";
+                : "选中线/面：拖动对象整体平移；方向键微调对象（Shift 加速）；可在下方输入整体平移量；拖动顶点手柄移动顶点；双击边线添加顶点，双击顶点删除顶点；可改名或删除（可撤销）。";
             var point = FindPointInSnapshot(workspace, objectId);
+            var hasGeometryBounds = TryGetSelectedObjectBounds(workspace, objectId, out var geometryBounds);
             SelectedObjectWorldPoint = point;
-            SelectedObjectCoordinatesText = point is { } p
-                ? string.Create(CultureInfo.InvariantCulture, $"X {p.X:F1}  Y {p.Y:F1}")
-                : "—";
+            SelectedObjectCoordinatesText = info.IsPoint
+                ? point is { } p
+                    ? string.Create(CultureInfo.InvariantCulture, $"X {p.X:F1}  Y {p.Y:F1}")
+                    : "—"
+                : hasGeometryBounds
+                    ? string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"包围盒中心 X {geometryBounds.MinX / 2 + geometryBounds.MaxX / 2:F1}  Y {geometryBounds.MinY / 2 + geometryBounds.MaxY / 2:F1}")
+                    : "—";
+            SelectedObjectGeometrySummaryText = !info.IsPoint && hasGeometryBounds
+                ? string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"范围 {geometryBounds.MaxX - geometryBounds.MinX:F1} × {geometryBounds.MaxY - geometryBounds.MinY:F1}")
+                : string.Empty;
             CanSavePointCoordinates = info.IsPoint && point is not null;
             EditablePointXText = point is { } editablePoint
                 ? editablePoint.X.ToString("0.###", CultureInfo.InvariantCulture)
@@ -1896,6 +1990,9 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
             EditablePointYText = point is { } editablePointY
                 ? editablePointY.Y.ToString("0.###", CultureInfo.InvariantCulture)
                 : string.Empty;
+            CanTranslateSelectedGeometry = !info.IsPoint && hasGeometryBounds;
+            EditableGeometryDeltaXText = CanTranslateSelectedGeometry ? "0" : string.Empty;
+            EditableGeometryDeltaYText = CanTranslateSelectedGeometry ? "0" : string.Empty;
             SyncMapObjectListSelection();
         }
         catch (Exception)
@@ -1923,9 +2020,13 @@ public partial class ProjectWorkspaceViewModel : ObservableObject
         EditableAttributeOptions = Array.Empty<string>();
         SelectedAttributeOptionsText = string.Empty;
         SelectedObjectCoordinatesText = "—";
+        SelectedObjectGeometrySummaryText = string.Empty;
         CanSavePointCoordinates = false;
         EditablePointXText = string.Empty;
         EditablePointYText = string.Empty;
+        CanTranslateSelectedGeometry = false;
+        EditableGeometryDeltaXText = string.Empty;
+        EditableGeometryDeltaYText = string.Empty;
         SelectedObjectHint = "点击画布或内容列表中的对象以查看属性。";
     }
 

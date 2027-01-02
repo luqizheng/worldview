@@ -119,7 +119,11 @@ public sealed class MapEditorWindowInteractionTests
                 Assert.Contains("已创建线", viewModel.WorkspaceStatusText);
                 Assert.Equal(MapEditTool.Select, viewport.EditTool);
                 Assert.Equal("线（river）", window.InspectorTypeText.Text);
-                Assert.Equal("—", window.InspectorCoordinatesText.Text);
+                Assert.Contains("包围盒中心", window.InspectorCoordinatesText.Text);
+                Assert.StartsWith("范围 ", window.InspectorGeometrySummaryText.Text);
+                Assert.True(window.InspectorGeometrySummaryText.IsEffectivelyVisible);
+                Assert.True(window.TranslateGeometryButton.IsEffectivelyVisible);
+                Assert.True(window.TranslateGeometryButton.IsEffectivelyEnabled);
                 Assert.True(window.MapObjectListEmptyText.IsEffectivelyVisible == false);
                 var lineId = viewModel.SelectedObjectId!.Value;
                 var lineRow = Assert.Single(viewModel.MapObjects);
@@ -127,12 +131,54 @@ public sealed class MapEditorWindowInteractionTests
                 Assert.Equal("River 1", window.InspectorNameText.Text);
                 Assert.Equal("共 1 个对象：点 0 · 线 1 · 面 0", window.MapObjectSummaryText.Text);
 
-                // Drag the selected line on the canvas: the whole line translates by the
-                // pointer delta through MapViewportControl -> ProjectWindow -> VM -> use case.
                 var dragWorkspace = Assert.Single(viewModel.Workspaces);
                 var dragBinding = Assert.IsType<MapViewportBinding>(viewModel.GetViewportBinding(dragWorkspace));
                 var lineBeforeDrag = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
                     .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+
+                // Apply, validate, and reverse a numeric whole-object translation through the real
+                // Inspector delta TextBoxes and button before pointer dragging.
+                Assert.Equal("0", window.InspectorGeometryDeltaXTextBox.Text);
+                Assert.Equal("0", window.InspectorGeometryDeltaYTextBox.Text);
+                window.InspectorGeometryDeltaXTextBox.Text = "2";
+                window.InspectorGeometryDeltaYTextBox.Text = "-1";
+                Pump();
+                ClickControl(window, window.TranslateGeometryButton);
+                await PumpUntilAsync(() => viewModel.WorkspaceStatusText.Contains("已平移线"), "输入平移量后未完成整体平移");
+                var lineAfterInputTranslate = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+                Assert.Equal(lineBeforeDrag.Parts[0].Vertices[0].X + 2d, lineAfterInputTranslate.Parts[0].Vertices[0].X, 6);
+                Assert.Equal(lineBeforeDrag.Parts[0].Vertices[0].Y - 1d, lineAfterInputTranslate.Parts[0].Vertices[0].Y, 6);
+                Assert.Equal("0", window.InspectorGeometryDeltaXTextBox.Text);
+                Assert.Equal("0", window.InspectorGeometryDeltaYTextBox.Text);
+
+                window.InspectorGeometryDeltaXTextBox.Text = "bad";
+                Pump();
+                ClickControl(window, window.TranslateGeometryButton);
+                Pump();
+                Assert.Contains("平移量格式无效", viewModel.WorkspaceStatusText);
+                Assert.Equal("bad", window.InspectorGeometryDeltaXTextBox.Text);
+                var lineAfterInvalidDelta = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+                Assert.Equal(lineAfterInputTranslate.Parts[0].Vertices[0].X, lineAfterInvalidDelta.Parts[0].Vertices[0].X, 6);
+                Assert.Equal(lineAfterInputTranslate.Parts[0].Vertices[0].Y, lineAfterInvalidDelta.Parts[0].Vertices[0].Y, 6);
+
+                window.InspectorGeometryDeltaXTextBox.Text = "-2";
+                window.InspectorGeometryDeltaYTextBox.Text = "1";
+                Pump();
+                ClickControl(window, window.TranslateGeometryButton);
+                await PumpUntilAsync(
+                    () =>
+                    {
+                        var current = dragBinding.CaptureFrame().Snapshot!.Layers
+                            .SelectMany(layer => layer.Items).OfType<SceneLineItem>().Single();
+                        return Math.Abs(current.Parts[0].Vertices[0].X - lineBeforeDrag.Parts[0].Vertices[0].X) < 1e-6
+                               && Math.Abs(current.Parts[0].Vertices[0].Y - lineBeforeDrag.Parts[0].Vertices[0].Y) < 1e-6;
+                    },
+                    "反向输入平移量未恢复线位置");
+
+                // Drag the selected line on the canvas: the whole line translates by the
+                // pointer delta through MapViewportControl -> ProjectWindow -> VM -> use case.
                 var dragStartWorld = new ScenePoint(
                     (lineBeforeDrag.Parts[0].Vertices[0].X + lineBeforeDrag.Parts[0].Vertices[1].X) / 2d,
                     (lineBeforeDrag.Parts[0].Vertices[0].Y + lineBeforeDrag.Parts[0].Vertices[1].Y) / 2d);
@@ -144,7 +190,12 @@ public sealed class MapEditorWindowInteractionTests
                 window.MouseDown(dragStart, MouseButton.Left);
                 window.MouseMove(dragEnd);
                 window.MouseUp(dragEnd, MouseButton.Left);
-                await PumpUntilAsync(() => viewModel.WorkspaceStatusText.Contains("已平移线"), "拖动线后未完成整体平移");
+                await PumpUntilAsync(
+                    () => dragBinding.CaptureFrame().Snapshot!.Layers
+                        .SelectMany(layer => layer.Items).OfType<SceneLineItem>()
+                        .Single().Parts[0].Vertices[0].X > lineBeforeDrag.Parts[0].Vertices[0].X + 1e-6,
+                    "拖动线后未完成整体平移");
+                Assert.Contains("已平移线", viewModel.WorkspaceStatusText);
                 var lineAfterDrag = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
                     .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
                 Assert.True(lineAfterDrag.Parts[0].Vertices[0].X > lineBeforeDrag.Parts[0].Vertices[0].X);

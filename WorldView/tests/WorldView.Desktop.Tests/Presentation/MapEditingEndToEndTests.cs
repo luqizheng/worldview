@@ -733,6 +733,10 @@ public sealed class MapEditingEndToEndTests
             Assert.Equal(new ScenePoint(25d, 30d), restoredNudgedPoint.Position);
 
             Assert.True(viewModel.CanSavePointCoordinates);
+            Assert.False(viewModel.CanTranslateSelectedGeometry);
+            Assert.Equal(string.Empty, viewModel.SelectedObjectGeometrySummaryText);
+            await viewModel.TranslateSelectedObjectByInputAsync();
+            Assert.Contains("点对象请使用精确坐标输入或方向键微调", viewModel.WorkspaceStatusText);
             Assert.Equal("25", viewModel.EditablePointXText);
             Assert.Equal("30", viewModel.EditablePointYText);
             viewModel.EditablePointXText = "12.5";
@@ -807,7 +811,11 @@ public sealed class MapEditingEndToEndTests
             Assert.False(viewModel.IsSelectedPoint);
             Assert.Equal("River 1", viewModel.SelectedObjectName);
             Assert.Equal("线（river）", viewModel.SelectedObjectTypeText);
-            Assert.Equal("—", viewModel.SelectedObjectCoordinatesText);
+            Assert.Contains("包围盒中心 X 30.0  Y 5.0", viewModel.SelectedObjectCoordinatesText);
+            Assert.Equal("范围 60.0 × 10.0", viewModel.SelectedObjectGeometrySummaryText);
+            Assert.True(viewModel.CanTranslateSelectedGeometry);
+            Assert.Equal("0", viewModel.EditableGeometryDeltaXText);
+            Assert.Equal("0", viewModel.EditableGeometryDeltaYText);
             Assert.Contains("已创建线", viewModel.WorkspaceStatusText);
             var lineId = viewModel.SelectedObjectId!.Value;
             Assert.Equal("共 1 个对象：点 0 · 线 1 · 面 0", viewModel.MapObjectSummaryText);
@@ -840,6 +848,62 @@ public sealed class MapEditingEndToEndTests
             Assert.Equal(2d, translatedLine.Parts[0].Vertices[0].Y, 6);
             Assert.True(viewModel.TryGetSelectedObjectFocusPoint(out var translatedLineFocus));
             Assert.Equal(new ScenePoint(35d, 7d), translatedLineFocus);
+            Assert.Contains("包围盒中心 X 35.0  Y 7.0", viewModel.SelectedObjectCoordinatesText);
+            Assert.Equal("范围 60.0 × 10.0", viewModel.SelectedObjectGeometrySummaryText);
+            Assert.True(viewModel.TryGetSelectedObjectBounds(out var lineBounds));
+            Assert.Equal(5d, lineBounds.MinX, 6);
+            Assert.Equal(2d, lineBounds.MinY, 6);
+            Assert.Equal(65d, lineBounds.MaxX, 6);
+            Assert.Equal(12d, lineBounds.MaxY, 6);
+
+            viewModel.EditableGeometryDeltaXText = "1.5";
+            viewModel.EditableGeometryDeltaYText = "-2.5";
+            await viewModel.TranslateSelectedObjectByInputAsync();
+            Assert.Contains("已平移线", viewModel.WorkspaceStatusText);
+            var inputTranslatedLine = Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+            Assert.Equal(6.5d, inputTranslatedLine.Parts[0].Vertices[0].X, 6);
+            Assert.Equal(-0.5d, inputTranslatedLine.Parts[0].Vertices[0].Y, 6);
+            Assert.Equal("0", viewModel.EditableGeometryDeltaXText);
+            Assert.Equal("0", viewModel.EditableGeometryDeltaYText);
+
+            viewModel.EditableGeometryDeltaXText = "abc";
+            viewModel.EditableGeometryDeltaYText = "0";
+            await viewModel.TranslateSelectedObjectByInputAsync();
+            Assert.Contains("平移量格式无效", viewModel.WorkspaceStatusText);
+            Assert.Equal("abc", viewModel.EditableGeometryDeltaXText);
+            Assert.Equal(6.5d, Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>()).Parts[0].Vertices[0].X, 6);
+
+            viewModel.EditableGeometryDeltaXText = "0";
+            viewModel.EditableGeometryDeltaYText = "0";
+            await viewModel.TranslateSelectedObjectByInputAsync();
+            Assert.Contains("平移量为 0", viewModel.WorkspaceStatusText);
+            Assert.Equal(6.5d, Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>()).Parts[0].Vertices[0].X, 6);
+
+            viewModel.EditableGeometryDeltaXText = "5000";
+            viewModel.EditableGeometryDeltaYText = "0";
+            await viewModel.TranslateSelectedObjectByInputAsync();
+            Assert.Contains("平移对象失败", viewModel.WorkspaceStatusText);
+            Assert.Equal("0", viewModel.EditableGeometryDeltaXText);
+            Assert.Equal("0", viewModel.EditableGeometryDeltaYText);
+            Assert.Equal(6.5d, Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>()).Parts[0].Vertices[0].X, 6);
+
+            viewModel.EditableGeometryDeltaXText = "-1.5";
+            viewModel.EditableGeometryDeltaYText = "2.5";
+            await viewModel.TranslateSelectedObjectByInputAsync();
+            var restoredInputLine = Assert.Single(
+                Assert.IsType<SceneSnapshot>(binding.CaptureFrame().Snapshot).Layers
+                    .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
+            Assert.Equal(5d, restoredInputLine.Parts[0].Vertices[0].X, 6);
+            Assert.Equal(2d, restoredInputLine.Parts[0].Vertices[0].Y, 6);
+            Assert.Contains("包围盒中心 X 35.0  Y 7.0", viewModel.SelectedObjectCoordinatesText);
 
             await viewModel.NudgeSelectedObjectAsync(0d, 4d);
             Assert.Contains("已平移线", viewModel.WorkspaceStatusText);
@@ -944,7 +1008,9 @@ public sealed class MapEditingEndToEndTests
             Assert.Equal("面（landmass）", viewModel.SelectedObjectTypeText);
             Assert.Equal("地貌类型", viewModel.SelectedAttributeLabel);
             Assert.Equal("island", viewModel.SelectedAttributeValue);
-            Assert.Equal("—", viewModel.SelectedObjectCoordinatesText);
+            Assert.Contains("包围盒中心 X -30.0  Y -30.0", viewModel.SelectedObjectCoordinatesText);
+            Assert.Equal("范围 40.0 × 40.0", viewModel.SelectedObjectGeometrySummaryText);
+            Assert.True(viewModel.CanTranslateSelectedGeometry);
             Assert.Contains("已创建面", viewModel.WorkspaceStatusText);
             var polygonId = viewModel.SelectedObjectId!.Value;
             Assert.Equal("共 2 个对象：点 0 · 线 1 · 面 1", viewModel.MapObjectSummaryText);
