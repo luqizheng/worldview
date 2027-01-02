@@ -754,8 +754,7 @@ internal class MapViewportBinding
     /// 场景或无可用范围时返回 false。适配通过 <see cref="SetCamera"/> 走标准相机变更路径，
     /// 不修改已完成采集的 SceneSnapshot，也不改变未来默认取景规则。
     /// </summary>
-    internal bool TryFitFormalMap()
-    {
+    internal bool TryFitFormalMap()    {
         if (_demoScene is not null || _width <= 0 || _height <= 0)
         {
             return false;
@@ -794,6 +793,69 @@ internal class MapViewportBinding
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// 聚焦选中对象范围（工具栏「聚焦选中」）。零尺寸点范围保持当前缩放仅居中；
+    /// 线或面按包围盒适配并保留 36 像素边距，极小/退化尺度最多放大到“当前缩放或 200%”
+    /// 中较大者，避免因零高度线或极小对象产生不可用的极端缩放。
+    /// 通过 <see cref="SetCamera"/> 提交，不修改场景快照或默认取景规则。
+    /// </summary>
+    internal bool TryFocusBounds(WorldView.Presentation.Scene.SceneBounds bounds)
+    {
+        if (_demoScene is not null || _width <= 0 || _height <= 0)
+            return false;
+
+        if (!TryComputeFocusCamera(_width, _height, bounds, _viewState.Zoom, out var camera))
+            return false;
+
+        SetCamera(camera);
+        return true;
+    }
+
+    internal static bool TryComputeFocusCamera(
+        double width,
+        double height,
+        WorldView.Presentation.Scene.SceneBounds bounds,
+        double currentZoom,
+        out ViewportCamera camera)
+    {
+        camera = default;
+        if (!double.IsFinite(width) || !double.IsFinite(height) || width <= 0 || height <= 0
+            || !double.IsFinite(currentZoom) || currentZoom <= 0
+            || !bounds.HasContent)
+            return false;
+
+        var extentWidth = bounds.MaxX - bounds.MinX;
+        var extentHeight = bounds.MaxY - bounds.MinY;
+        if (!double.IsFinite(extentWidth) || !double.IsFinite(extentHeight)
+            || extentWidth < 0 || extentHeight < 0)
+            return false;
+
+        var centerX = bounds.MinX / 2 + bounds.MaxX / 2;
+        var centerY = bounds.MinY / 2 + bounds.MaxY / 2;
+        if (!double.IsFinite(centerX) || !double.IsFinite(centerY))
+            return false;
+
+        if (extentWidth == 0 && extentHeight == 0)
+        {
+            camera = new ViewportCamera(centerX, centerY, currentZoom);
+            return true;
+        }
+
+        const double margin = 36;
+        const double minimumFocusZoomCeiling = 2;
+        var usableWidth = Math.Max(1, width - margin * 2);
+        var usableHeight = Math.Max(1, height - margin * 2);
+        var zoomX = extentWidth > 0 ? usableWidth / extentWidth : double.PositiveInfinity;
+        var zoomY = extentHeight > 0 ? usableHeight / extentHeight : double.PositiveInfinity;
+        var zoom = Math.Min(zoomX, zoomY);
+        if (!double.IsFinite(zoom) || zoom <= 0)
+            return false;
+
+        zoom = Math.Min(zoom, Math.Max(currentZoom, minimumFocusZoomCeiling));
+        camera = new ViewportCamera(centerX, centerY, zoom);
+        return true;
     }
 
     /// <summary>

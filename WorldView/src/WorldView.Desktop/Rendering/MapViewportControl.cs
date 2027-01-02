@@ -344,6 +344,27 @@ internal sealed class MapViewportControl : Control
     }
 
     /// <summary>
+    /// 聚焦当前选中对象范围：点保持当前缩放仅居中，线/面按包围盒适配并限制极端放大。
+    /// 场景快照/选中态不变；通过标准 SetCamera 提交并通知读数订阅者。
+    /// </summary>
+    internal bool FocusOnBounds(SceneBounds bounds)
+    {
+        if (_binding is null || _binding.IsClosed)
+        {
+            return false;
+        }
+
+        if (!_binding.TryFocusBounds(bounds))
+        {
+            return false;
+        }
+
+        InvalidateVisual();
+        CameraChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>
     /// 将视口相机中心移动到指定世界坐标并保持当前缩放。不改变场景快照或选中态；
     /// 通过标准 SetCamera 路径提交并通知读数订阅者。
     /// </summary>

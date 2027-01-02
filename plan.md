@@ -2911,3 +2911,17 @@ The product owner explicitly accepts `PRA-04-TEXT-SHAPING-LABEL-LAYOUT-CONTRACT-
   - 全量测试：Debug `2,525` 通过 / 0 失败，Release `2,521` 通过 / 0 失败（扩展既有测试，未新增 Fact；`dotnet test WorldView.sln --configuration Debug/Release --no-restore --output detailed`）。
   - 真实桌面 GUI 冒烟（LEO-003，GCU PIP，最新 Debug `WorldView.Desktop.exe`）：复制 `fixtures\wvproject\guangdong-demo.wvproject` 到临时目录 `%TEMP%\wv-geom-smoke\guangdong-demo.wvproject`，打开地图并筛选 `轮廓`、双击选中 `广东省轮廓`；Inspector 显示“包围盒中心 X 0.0 Y 0.0”“范围 1800.0 × 1374.2”，整体平移输入框为 `0 / 0`。将 ΔX 改为 `50`、ΔY 改为 `-25` 后点击“应用平移”，Inspector 变为“包围盒中心 X 50.0 Y -25.0”，范围保持 `1800.0 × 1374.2`，输入框重置为 `0 / 0`，状态栏显示“已平移面「广东省轮廓」（已保存）。”。再将 ΔX 改为 `bad` 点击“应用平移”，状态栏显示“平移量格式无效：请输入十进制数字，例如 5 或 -2.5。”且几何中心保持 `50.0 / -25.0`。点击工具栏“撤销”后，中心恢复 `0.0 / 0.0`、范围不变、输入框为 `0 / 0`，状态栏显示“已撤销上一步编辑。”。测试后关闭 ProjectWindow 与 StartWindow、释放桌面控制并删除临时副本，仓库内夹具保持未修改。
 - 范围限制：数值平移只支持线/面整体平移，不支持旋转、缩放、镜像或单顶点坐标表格；包围盒按线全部顶点或面外环计算，孔洞不参与中心/范围；增量与平移后坐标仍受空间精度量化（如 0.1 步长）与地图声明范围约束；非法输入保留文本框便于修正，越界失败回填当前状态；线/面几何平移走地图几何 revision 可撤销，不改变名称/属性定义编辑不进入撤销栈的既有边界；不改 PRA-05 预算与运行时默认策略；不替代 PRA-05 独立审查。
+
+## 10.178 地图编辑器：工具栏「聚焦选中」按对象范围取景 — 2027-01-02
+
+- 背景：内容列表双击定位保持当前缩放，适合保持上下文但难以看清密集地图中的小对象；“适应窗口”又总是回到全图。工具栏新增按选中对象几何范围取景的入口，并自然复用上一项 `TryGetSelectedObjectBounds` 的线/面外环包围盒与中心语义。
+- 变更：
+  - `MapViewportBinding` 新增 `TryFocusBounds(SceneBounds)` 与纯函数 `TryComputeFocusCamera(width, height, bounds, currentZoom, out camera)`：零尺寸点范围保持当前缩放仅居中；线/面按包围盒适配视口并保留 36 像素边距，水平/垂直退化线仅用非零轴计算适配缩放；极小对象或二次聚焦最多放大到 `max(当前缩放, 2.0)`，避免极端缩放，同时不会把已高于 200% 的当前视野反向拉远；空范围、非法尺寸、非有限坐标或诊断 Demo 场景返回 false。
+  - `MapViewportControl` 新增 `FocusOnBounds(SceneBounds)`：调用 `TryFocusBounds`，通过标准 `SetCamera` 提交相机，执行 `InvalidateVisual` 并触发 `CameraChanged` 刷新工具栏/状态栏缩放读数；不改变场景快照、选中态或撤销历史。
+  - `ProjectWindow.axaml` 工具栏“适应窗口”后新增 `FocusSelectionButton`（“聚焦选中”），仅当 `HasSelectedObject` 为 true 时启用；`ProjectWindow.axaml.cs` 新增 `OnFocusSelectionClick`：调用 `TryGetSelectedObjectBounds` 与 `FocusOnBounds`，点状态提示“已将视口居中到「名称」（点保持当前缩放）。”，线/面提示“已按选中对象范围聚焦「名称」。”，失败如实提示并保持视口不动；成功后把焦点交还视口便于继续方向键微调。
+- 测试：
+  - `ProjectWindowZoomReadoutTests` 新增 `FocusOnBounds_FitsObjects_ClampsTinyShapes_AndKeepsPointZoom`：断言大范围适配缩放/中心计算、极小对象夹到 `max(currentZoom,2)`、当前缩放高于 2 时不被拉远、水平退化线按宽度适配缩放并保留 Y 中心、空范围/零宽视口拒绝；并通过真实 `MapViewportControl` + `MapViewportBinding` 验证点聚焦保持当前缩放并居中、线/面聚焦更新相机/中心并触发 `CameraChanged`、空范围失败不改变相机。定向该类 4/4 通过。
+  - `MapEditorWindowInteractionTests` 扩展现有真实 `ProjectWindow` + headless 流程：创建线后断言 `FocusSelectionButton` 可用，点击后相机中心/缩放等于 `TryComputeFocusCamera` 预期且放大、状态提示“已按选中对象范围聚焦”；点坐标测试中点击聚焦按钮断言点居中、缩放不变且状态提示“点保持当前缩放”。定向该类 2/2 通过。
+  - 全量测试：Debug `2,526` 通过 / 0 失败，Release `2,522` 通过 / 0 失败（新增 1 个 Fact；`dotnet test WorldView.sln --configuration Debug/Release --no-restore --output detailed`）。
+  - 真实桌面 GUI 冒烟（LEO-003，GCU PIP，最新 Debug `WorldView.Desktop.exe`）：复制 `fixtures\wvproject\guangdong-demo.wvproject` 到临时目录 `%TEMP%\wv-focus-sel-smoke\guangdong-demo.wvproject`；打开地图后“聚焦选中”按钮在无选择时为禁用；筛选 `岛屿 14` 选中面对象后按钮启用，Inspector 显示中心 `816.2 / 565.4`、范围 `44.1 × 51.3`，点击“聚焦选中”后工具栏/状态栏缩放从 `27%` 变为 `200%`，状态提示“已按选中对象范围聚焦「广东岛屿 14」。”。再筛选并选中 `广州市` 点对象（Inspector `X -34.3 Y -68.0`），点击“聚焦选中”后缩放保持 `200%`，状态提示“已将视口居中到「广州市」（点保持当前缩放）。”。测试后关闭 ProjectWindow 与 StartWindow、释放桌面控制并删除临时副本，仓库内夹具保持未修改。说明：本次 GCU 会话窗口焦点标记异常，改用已公开的 AX `invoke`/`select` 操作真实 UI 控件完成冒烟，未绕过权限或注入外部输入。
+- 范围限制：只改变瞬态视口相机，不修改几何、属性、撤销历史或持久化；点仅居中保持缩放，不对点自动放大；线/面按外环/全部顶点包围盒取景，孔洞不参与；极小对象最大放大到“当前缩放或 200%”中较大者，超过 200% 的当前缩放不会被拉低；不提供滚动动画/过渡；不改 PRA-05 预算与运行时默认策略；不替代 PRA-05 独立审查。

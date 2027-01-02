@@ -931,6 +931,36 @@ public partial class ProjectWindow : Window
     }
 
     /// <summary>
+    /// 聚焦选中对象：点为保持当前缩放居中；线/面按选中几何包围盒适配视口（极小对象
+    /// 最多放大到当前缩放或 200% 中较大者）。只改变瞬态相机，不修改快照或撤销历史。
+    /// </summary>
+    private void OnFocusSelectionClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ProjectWorkspaceViewModel vm)
+        {
+            return;
+        }
+
+        if (_viewportControl is null)
+        {
+            vm.WorkspaceStatusText = "请先打开并选中一个地图工作区，再聚焦选中对象。";
+            return;
+        }
+
+        if (!vm.TryGetSelectedObjectBounds(out var bounds)
+            || !_viewportControl.FocusOnBounds(bounds))
+        {
+            vm.WorkspaceStatusText = "聚焦选中对象失败：请先选中对象并等待场景发布。";
+            return;
+        }
+
+        vm.WorkspaceStatusText = vm.IsSelectedPoint
+            ? $"已将视口居中到「{vm.SelectedObjectName}」（点保持当前缩放）。"
+            : $"已按选中对象范围聚焦「{vm.SelectedObjectName}」。";
+        _viewportControl.Focus();
+    }
+
+    /// <summary>
     /// Tab 关闭按钮（WP-30C-UI-TABS-01）：只关闭对应 MapWorkspaceSession（经
     /// ViewModel 唯一核心路径）；不删除地图数据、不关闭项目会话。
     /// </summary>

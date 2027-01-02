@@ -136,6 +136,28 @@ public sealed class MapEditorWindowInteractionTests
                 var lineBeforeDrag = Assert.Single(dragBinding.CaptureFrame().Snapshot!.Layers
                     .SelectMany(layer => layer.Items).OfType<SceneLineItem>());
 
+                var lineVerticesBeforeFocus = lineBeforeDrag.Parts[0].Vertices;
+                var lineBoundsBeforeFocus = SceneBounds.FromCorners(
+                    lineVerticesBeforeFocus.Min(vertex => vertex.X),
+                    lineVerticesBeforeFocus.Min(vertex => vertex.Y),
+                    lineVerticesBeforeFocus.Max(vertex => vertex.X),
+                    lineVerticesBeforeFocus.Max(vertex => vertex.Y));
+                var zoomBeforeFocus = dragBinding.Camera.Zoom;
+                Assert.True(window.FocusSelectionButton.IsEffectivelyEnabled);
+                ClickControl(window, window.FocusSelectionButton);
+                Pump();
+                Assert.True(MapViewportBinding.TryComputeFocusCamera(
+                    viewport.Bounds.Width,
+                    viewport.Bounds.Height,
+                    lineBoundsBeforeFocus,
+                    zoomBeforeFocus,
+                    out var expectedFocusCamera));
+                Assert.Equal(expectedFocusCamera.CenterX, dragBinding.Camera.CenterX, 6);
+                Assert.Equal(expectedFocusCamera.CenterY, dragBinding.Camera.CenterY, 6);
+                Assert.Equal(expectedFocusCamera.Zoom, dragBinding.Camera.Zoom, 6);
+                Assert.True(dragBinding.Camera.Zoom > zoomBeforeFocus);
+                Assert.Contains("已按选中对象范围聚焦", viewModel.WorkspaceStatusText);
+
                 // Apply, validate, and reverse a numeric whole-object translation through the real
                 // Inspector delta TextBoxes and button before pointer dragging.
                 Assert.Equal("0", window.InspectorGeometryDeltaXTextBox.Text);
@@ -560,6 +582,19 @@ public sealed class MapEditorWindowInteractionTests
                 Assert.True(window.InspectorPointXTextBox.IsEffectivelyEnabled);
                 Assert.True(window.InspectorPointYTextBox.IsEffectivelyEnabled);
                 Assert.True(window.SavePointCoordinatesButton.IsEffectivelyEnabled);
+
+                var focusWorkspace = Assert.Single(viewModel.Workspaces);
+                var focusBinding = Assert.IsType<MapViewportBinding>(viewModel.GetViewportBinding(focusWorkspace));
+                var createdPoint = Assert.Single(focusBinding.CaptureFrame().Snapshot!.Layers
+                    .SelectMany(layer => layer.Items).OfType<ScenePointItem>()).Position;
+                var pointFocusZoomBefore = focusBinding.Camera.Zoom;
+                Assert.True(window.FocusSelectionButton.IsEffectivelyEnabled);
+                ClickControl(window, window.FocusSelectionButton);
+                Pump();
+                Assert.Equal(createdPoint.X, focusBinding.Camera.CenterX, 6);
+                Assert.Equal(createdPoint.Y, focusBinding.Camera.CenterY, 6);
+                Assert.Equal(pointFocusZoomBefore, focusBinding.Camera.Zoom, 8);
+                Assert.Contains("点保持当前缩放", viewModel.WorkspaceStatusText);
 
                 window.InspectorPointXTextBox.Text = "15.5";
                 window.InspectorPointYTextBox.Text = "-25.5";

@@ -267,6 +267,76 @@ public sealed class ProjectWindowZoomReadoutTests
             }
         }, CancellationToken.None);
 
+    [Fact]
+    public Task FocusOnBounds_FitsObjects_ClampsTinyShapes_AndKeepsPointZoom() =>
+        _session.Value.Dispatch(() =>
+        {
+            var largeBounds = SceneBounds.FromCorners(100, 50, 500, 250);
+            Assert.True(MapViewportBinding.TryComputeFocusCamera(800, 600, largeBounds, 0.5, out var largeCamera));
+            Assert.Equal(300, largeCamera.CenterX, 8);
+            Assert.Equal(150, largeCamera.CenterY, 8);
+            var expectedZoom = Math.Min((800d - 72d) / 400d, (600d - 72d) / 200d);
+            Assert.Equal(expectedZoom, largeCamera.Zoom, 8);
+
+            var tinyBounds = SceneBounds.FromCorners(10, 20, 11, 21);
+            Assert.True(MapViewportBinding.TryComputeFocusCamera(800, 600, tinyBounds, 0.5, out var tinyCamera));
+            Assert.Equal(2, tinyCamera.Zoom, 8);
+
+            Assert.True(MapViewportBinding.TryComputeFocusCamera(800, 600, tinyBounds, 3.64, out var alreadyZoomedCamera));
+            Assert.Equal(3.64, alreadyZoomedCamera.Zoom, 8);
+
+            var horizontalLine = SceneBounds.FromCorners(0, 10, 100, 10);
+            Assert.True(MapViewportBinding.TryComputeFocusCamera(800, 600, horizontalLine, 0.5, out var lineCamera));
+            Assert.Equal(50, lineCamera.CenterX, 8);
+            Assert.Equal(10, lineCamera.CenterY, 8);
+            Assert.Equal(2, lineCamera.Zoom, 8);
+
+            Assert.False(MapViewportBinding.TryComputeFocusCamera(800, 600, SceneBounds.Empty, 1, out _));
+            Assert.False(MapViewportBinding.TryComputeFocusCamera(0, 600, largeBounds, 1, out _));
+
+            var binding = new MapViewportBinding(new WorkspaceViewState());
+            var control = new MapViewportControl();
+            control.Bind(binding);
+            var window = new Window
+            {
+                Width = 800,
+                Height = 600,
+                Content = control
+            };
+
+            try
+            {
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                Dispatcher.UIThread.RunJobs();
+
+                binding.SetCamera(new ViewportCamera(10, 20, 0.75));
+                var notifications = 0;
+                control.CameraChanged += () => notifications++;
+
+                Assert.True(control.FocusOnBounds(SceneBounds.FromPoints(new[] { new ScenePoint(123.5, -45.25) })));
+                Assert.Equal(123.5, binding.Camera.CenterX, 8);
+                Assert.Equal(-45.25, binding.Camera.CenterY, 8);
+                Assert.Equal(0.75, binding.Camera.Zoom, 8);
+                Assert.True(notifications > 0, "Expected CameraChanged after focusing a point.");
+
+                var before = notifications;
+                Assert.True(control.FocusOnBounds(largeBounds));
+                Assert.Equal(300, binding.Camera.CenterX, 8);
+                Assert.Equal(150, binding.Camera.CenterY, 8);
+                Assert.Equal(expectedZoom, binding.Camera.Zoom, 6);
+                Assert.True(notifications > before, "Expected CameraChanged after focusing bounds.");
+                Assert.False(control.FocusOnBounds(SceneBounds.Empty));
+                Assert.Equal(300, binding.Camera.CenterX, 8);
+                Assert.Equal(expectedZoom, binding.Camera.Zoom, 6);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, CancellationToken.None);
+
     private static void PumpUntil(Func<bool> condition, Task task)
     {
         var deadline = DateTime.UtcNow.AddSeconds(10);
